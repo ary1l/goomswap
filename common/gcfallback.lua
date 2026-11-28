@@ -35,9 +35,11 @@ function fallback.NotLoaded(word)
     local mine = (gProfile ~= nil) and gProfile.FileName or nil
     local what = (gs == job .. '.lua') and (gs .. ' is a GearSwap file (Ashita can\'t load those)')
         or ((mine ~= nil) and (mine .. ' isn\'t a GoomSwap job file') or ('there is no ' .. job .. '.lua'))
-    err(word .. ': GoomSwap isn\'t loaded on ' .. job .. ': ' .. what .. '. /gcedit or /gcbuild loads GoomSwap\'s '
-        .. job .. ' example' .. ((gs ~= nil) and (', /gcimport ' .. gs .. ' brings your GearSwap sets in') or '')
-        .. '; or copy examples\\' .. job .. '.lua into your character folder and /lac load.')
+    local fix = (gs ~= nil)
+        and ('/gcedit or /gcimport ' .. gs .. ' brings your GearSwap sets in; /gcbuild starts from GoomSwap\'s '
+            .. job .. ' example without them')
+        or ('/gcedit or /gcbuild loads GoomSwap\'s ' .. job .. ' example')
+    err(word .. ': GoomSwap isn\'t loaded on ' .. job .. ': ' .. what .. '. ' .. fix .. '; or copy examples\\' .. job .. '.lua into your character folder and /lac load.')
 end
 
 function fallback.Run(command)
