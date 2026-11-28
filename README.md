@@ -44,8 +44,10 @@ More pictures of the editor (in game, and mockups of some panels) are in [its do
 
 ## First use
 
-1. Copy `examples/<JOB>.lua` into your character's luashitacast folder and `/lac load` it. Don't use `/lac newlua`:
-   its empty job file doesn't load GoomSwap, so `/gcbuild`, `/gcimport` and `/gcedit` won't exist on that job. Coming
+1. Copy `examples/<JOB>.lua` into your character's luashitacast folder and `/lac load` it. On a job file that isn't
+   GoomSwap (`/lac newlua`'s, your own), `/gcbuild`, `/gcimport` and `/gcedit` load that job's example first, then
+   run; Save in the editor writes your `<JOB>.lua` (backed up). That needs a GoomSwap file loaded once that game
+   session: logging straight onto such a job, nothing of GoomSwap is running yet. Coming
    from GearSwap: put your job file in your character's luashitacast folder and, on a job with a GoomSwap file
    loaded (an example is fine), run `/gcimport <file>`. A GearSwap file named `<JOB>.lua` doesn't load in LuAshitacast:
    run it from another job, or rename it.
