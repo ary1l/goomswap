@@ -44,7 +44,8 @@ More pictures of the editor (in game, and mockups of some panels) are in [its do
 
 ## First use
 
-1. Load the matching example job file. `/lac newlua` can create the profile folder and an empty job file. Coming
+1. Copy `examples/<JOB>.lua` into your character's luashitacast folder and `/lac load` it. Don't use `/lac newlua`:
+   its empty job file doesn't load GoomSwap, so `/gcbuild`, `/gcimport` and `/gcedit` won't exist on that job. Coming
    from GearSwap: put your job file in your character's luashitacast folder and, on a job with a GoomSwap file
    loaded (an example is fine), run `/gcimport <file>`. A GearSwap file named `<JOB>.lua` doesn't load in LuAshitacast:
    run it from another job, or rename it.
