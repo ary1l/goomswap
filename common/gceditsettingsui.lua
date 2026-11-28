@@ -1021,11 +1021,71 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             set_tip(tostring((job_entry('WeaponModes') or {})[2]) .. '\n\nKey: WeaponModes')
         end
         imgui.SameLine(LABEL_W)
-        chips(wm)
+        -- right-click a mode: earlier or later, staged as the set list's /wm order menu does (document.wmOrder,
+        -- written by Save, gceditsets); None keeps its place
+        local doc = editorState.document
+        local order = {}
+        if (doc ~= nil) and (doc.wmOrder ~= nil) then
+            for _, m in ipairs(doc.wmOrder) do order[#order + 1] = m end
+        else
+            for _, m in ipairs(wm) do
+                if string.lower(tostring(m)) ~= 'none' then order[#order + 1] = m end
+            end
+            for _, ns in ipairs((doc ~= nil) and doc.newSets or {}) do -- + /wm mode's, added by Save
+                local m = string.match(ns.name or '', '^Weapon_([^_]+)$')
+                if m ~= nil then order[#order + 1] = m end
+            end
+        end
+        local shown, oi = {}, 1
+        for _, m in ipairs(wm) do
+            if string.lower(tostring(m)) == 'none' then shown[#shown + 1] = m
+            elseif order[oi] ~= nil then shown[#shown + 1], oi = order[oi], oi + 1 end
+        end
+        for i = oi, #order do shown[#shown + 1] = order[i] end
+        if #shown == 0 then imgui.TextColored(palette.dim, '(none yet)') end
+        for i, m in ipairs(shown) do
+            if i > 1 then fit_line(pill_w(m)) end
+            W.Pill(tostring(m), palette.text, palette.chipBg)
+            if (doc ~= nil) and (string.lower(tostring(m)) ~= 'none') then
+                if imgui.IsItemHovered() then set_tip('Right-click: earlier or later in /wm (written on Save)') end
+                if imgui.IsItemClicked(1) then
+                    shortcutBox.wmMove = m
+                    imgui.OpenPopup('##wm_chip_order')
+                end
+            end
+        end
+        if imgui.BeginPopup('##wm_chip_order') then
+            local at = nil
+            for i, m in ipairs(order) do
+                if m == shortcutBox.wmMove then at = i end
+            end
+            imgui.TextColored(palette.dim, '/wm ' .. tostring(shortcutBox.wmMove))
+            for _, mv in ipairs({ { 'Earlier in /wm', -1 }, { 'Later in /wm', 1 } }) do
+                local to = (at ~= nil) and (at + mv[2]) or 0
+                local ok = (to >= 1) and (to <= #order)
+                if not ok and (imgui.BeginDisabled ~= nil) then imgui.BeginDisabled() end
+                local clicked = imgui.Selectable(mv[1] .. '##wmchip', false) -- as gcedit's ctx.menu_item
+                if not ok and (imgui.BeginDisabled ~= nil) then imgui.EndDisabled() end
+                if clicked and ok then
+                    order[at], order[to] = order[to], order[at]
+                    local file = {}
+                    for _, m in ipairs(wm) do
+                        if string.lower(tostring(m)) ~= 'none' then file[#file + 1] = m end
+                    end
+                    local same = (#file == #order)
+                    for i, m in ipairs(order) do
+                        if file[i] ~= m then same = false end
+                    end
+                    doc.wmOrder = (not same) and order or nil -- back to the file's: nothing to save
+                    feedback('/wm order: ' .. table.concat(order, ', ') .. (same and '' or ' (written on Save)') .. '.')
+                end
+            end
+            imgui.EndPopup()
+        end
         imgui.SetCursorPosX(LABEL_W)
         if imgui.PushTextWrapPos ~= nil then imgui.PushTextWrapPos(0) end
         imgui.TextColored(palette.dim, 'Add: + /wm mode (WEAPONS heading). Take out: delete its Weapon_ set. Order: '
-            .. 'right-click a Weapon_ set.')
+            .. 'right-click a mode here (or a Weapon_ set in the set list).')
         if imgui.PopTextWrapPos ~= nil then imgui.PopTextWrapPos() end
         local dw, dhow = files.Job('DefaultWeapons')
         if (type(dw) == 'table') or not editable_how(dhow) then
