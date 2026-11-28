@@ -200,6 +200,32 @@ return function(imgui, palette, set_tip)
         end
     end
 
+    -- Right-click order: the item's index per popup, and the popup itself: Earlier / Later. Returns the moved
+    -- copy of list when one was picked, else nil. fixed(i): an index that keeps its place (None).
+    local listMove = {}
+    function W.MoveMenu(popup, list, at, fixed)
+        if not imgui.BeginPopup(popup) then return nil end
+        local out = nil
+        if (at ~= nil) and (list[at] ~= nil) then
+            imgui.TextColored(palette.dim, tostring(list[at]))
+            for _, mv in ipairs({ { 'Earlier', -1 }, { 'Later', 1 } }) do
+                local to = at + mv[2]
+                while (fixed ~= nil) and (to >= 1) and (to <= #list) and fixed(to) do to = to + mv[2] end
+                local ok = (to >= 1) and (to <= #list)
+                if not ok and (imgui.BeginDisabled ~= nil) then imgui.BeginDisabled() end
+                local clicked = imgui.Selectable(mv[1] .. '##' .. popup, false)
+                if not ok and (imgui.BeginDisabled ~= nil) then imgui.EndDisabled() end
+                if clicked and ok then
+                    out = {}
+                    for i, v in ipairs(list) do out[i] = v end
+                    out[at], out[to] = out[to], out[at]
+                end
+            end
+        end
+        imgui.EndPopup()
+        return out
+    end
+
     -- A list of names. opts: hint (the add box's), suggest(text) -> names, unique (default true), width.
     function W.List(id, list, opts)
         opts = opts or {}
@@ -213,9 +239,16 @@ return function(imgui, palette, set_tip)
                 changed = true
             end
             if imgui.IsItemHovered() then
-                set_tip(((opts.tip ~= nil) and (opts.tip(v) .. '\n') or '') .. 'Click to remove it.')
+                set_tip(((opts.tip ~= nil) and (opts.tip(v) .. '\n') or '') .. 'Click to remove it.'
+                    .. ((#list > 1) and '\nRight-click: move it earlier or later.' or ''))
+            end
+            if imgui.IsItemClicked(1) and (#list > 1) then
+                listMove[id] = i
+                imgui.OpenPopup('##move_' .. id)
             end
         end
+        local moved = W.MoveMenu('##move_' .. id, out, listMove[id])
+        if moved ~= nil then out, changed = moved, true end
         if #(list or {}) == 0 then imgui.TextColored(palette.dim, '(none yet)') end
         local b = box(id)
         imgui.PushItemWidth(opts.width or 200)

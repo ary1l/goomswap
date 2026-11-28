@@ -918,15 +918,30 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     function M.MinWidth() return CAT_W[1] + LABEL_W + 230 end
     -- Every mode list in one place, by what each does: the job file's own lists (written by Save), the built-in
     -- cycles (each value wears a set of its own: fill it, there is nothing to add), and the bar pills left off.
+    -- [4]: the cycle's name, gcinclude.CycleOrder's key (gcruntime SetVariables), as the engine makes it
     local BUILT_IN = {
         { '/idleset', { 'Default', 'Refresh', 'Regen', 'Regain', 'Reraise' },
-            'Idle_<value> over Idle (Idle_Refresh...)' },
+            'Idle_<value> over Idle (Idle_Refresh...)', 'IdleSet' },
         { '/wsset', { 'Default', 'Low', 'High', 'PDL', 'Acc', 'SubtleBlow' },
-            "the WS set's _LowBuff, _HighBuff, _PDL, _Acc or _SubtleBlow" } }
-    local TANK = { '/tankset', { 'None', 'Main', 'MEVA' }, 'Tank_Main or Tank_MEVA' }
-    local STAFF = { '/weapon', { 'Club', 'Staff' }, "the job file's rules go by it (Staff: Idle_Staff)" }
+            "the WS set's _LowBuff, _HighBuff, _PDL, _Acc or _SubtleBlow", 'WsSet' } }
+    local TANK = { '/tankset', { 'None', 'Main', 'MEVA' }, 'Tank_Main or Tank_MEVA', 'TankSet' }
+    local STAFF = { '/weapon', { 'Club', 'Staff' }, "the job file's rules go by it (Staff: Idle_Staff)", 'Weapon' }
     local BUILT_IN_JOB = { PLD = { TANK }, RUN = { TANK }, BLM = { STAFF }, SCH = { STAFF },
-        PUP = { { '/pupmode', { 'Tank', 'Melee', 'Ranger', 'Mage' }, 'Pet_<value> and Idle_Pet_<value>' } } }
+        PUP = { { '/pupmode', { 'Tank', 'Melee', 'Ranger', 'Mage' }, 'Pet_<value> and Idle_Pet_<value>', 'PupMode' } } }
+    -- A built-in cycle's values in gcinclude.CycleOrder's order (staged or the file's), the rest after, as gcruntime
+    local function cycle_order(f)
+        local co = files.Job('CycleOrder')
+        local want = (type(co) == 'table') and co[f[4]] or nil
+        if type(want) ~= 'table' then return f[2] end
+        local out, used = {}, {}
+        for _, w in ipairs(want) do
+            for i, v in ipairs(f[2]) do
+                if not used[i] and (string.lower(tostring(w)) == string.lower(v)) then out[#out + 1], used[i] = v, true end
+            end
+        end
+        for i, v in ipairs(f[2]) do if not used[i] then out[#out + 1] = v end end
+        return out
+    end
     local function section(title, hint)
         imgui.Spacing()
         imgui.TextColored(palette.blue, title)
@@ -1221,7 +1236,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 imgui.Spacing()
             end
         end
-        section('Built in', 'nothing to add: each value wears a set of its own, so fill that set')
+        section('Built in', 'nothing to add: each value wears a set of its own, so fill that set. Right-click a value '
+            .. 'to move it in the cycle; a job still loads on Default (None, Club, Tank)')
         local fixed = {}
         for _, f in ipairs(BUILT_IN) do fixed[#fixed + 1] = f end
         for _, f in ipairs(BUILT_IN_JOB[job_abbr()] or {}) do fixed[#fixed + 1] = f end
@@ -1231,7 +1247,29 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 set_tip(f[1] .. ': GoomSwap\'s own values, on every job file. Each wears ' .. f[3] .. '.')
             end
             imgui.SameLine(LABEL_W)
-            chips(f[2])
+            local vals = cycle_order(f)
+            for i, m in ipairs(vals) do
+                if i > 1 then fit_line(pill_w(m)) end
+                W.Pill(m, palette.text, palette.chipBg)
+                if editorState.document ~= nil then
+                    if imgui.IsItemHovered() then set_tip('Right-click: earlier or later in ' .. f[1] .. ' (written on Save)') end
+                    if imgui.IsItemClicked(1) then
+                        shortcutBox.cycleMove = { f[4], i }
+                        imgui.OpenPopup('##cycle_' .. f[4])
+                    end
+                end
+            end
+            local at = (shortcutBox.cycleMove ~= nil) and (shortcutBox.cycleMove[1] == f[4]) and shortcutBox.cycleMove[2] or nil
+            local moved = W.MoveMenu('##cycle_' .. f[4], vals, at)
+            if moved ~= nil then
+                local co = {}
+                for k, v in pairs(files.Job('CycleOrder') or {}) do co[k] = v end
+                local same = true
+                for i, v in ipairs(moved) do if f[2][i] ~= v then same = false end end
+                co[f[4]] = (not same) and moved or nil
+                files.StageJob('CycleOrder', (next(co) ~= nil) and co or files.REMOVE)
+                feedback(f[1] .. ' order: ' .. table.concat(moved, ', ') .. ' (written on Save).')
+            end
             imgui.SetCursorPosX(LABEL_W)
             if imgui.PushTextWrapPos ~= nil then imgui.PushTextWrapPos(0) end
             imgui.TextColored(palette.dim, 'wears ' .. f[3])
