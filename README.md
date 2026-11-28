@@ -26,39 +26,65 @@ More pictures of the editor (in game, and mockups of some panels) are in [its do
 
 ## Install
 
-**Ashita v4**
+GoomSwap runs on **Ashita v4** with the **LuAshitacast** addon. It does not run on Windower: GearSwap files are
+imported, never loaded (see [Coming from GearSwap](#coming-from-gearswap)).
 
-1. Copy `common/` and `examples/` into `Ashita-V4beta-main/config/addons/luashitacast/`.
-2. Copy `examples/<JOB>.lua` into your character's LuAshitacast profile folder (or, once one job file loads, make the
-   others in `/gcedit`: the file name menu, **New job file**). Add `examples/char.lua` there if you want
-   per-character settings.
-3. Load LuAshitacast and your job file: `/addon load luashitacast`, then `/lac load`.
-4. Optional: Ashita's Packer plugin (`/load packer`) for `/lac gear`, which puts your sets' gear and Packer items in
-   your bags (`/gcedit` Settings, **Get gear now**).
-5. Load Ashita's `debuff` addon (`/addon load debuff`): it provides `/cancel`, which GoomSwap uses to drop Sneak or
-   Stoneskin before recasting them and to cancel Stoneskin while you are asleep.
-6. Einherjar: a separate addon, not part of this repository (`/ejenter`).
-7. Sequencer and PacketFlow are recommended for multiboxing and action timing: [Sequencer](https://github.com/ThornyFFXI/Sequencer),
-   [PacketFlow](https://github.com/ThornyFFXI/PacketFlow). [Multisend](https://github.com/ThornyFFXI/Multisend)
-   (`/load multisend`) lets your boxes tell each other about incoming Cures and buffs (received sets).
+1. Download this repository (**Code > Download ZIP**) and copy its `common` and `examples` folders into
+   `<your Ashita folder>/config/addons/luashitacast/`. Note the **config**; make the `luashitacast` folder if it isn't
+   there.
+
+   ```
+   config/addons/luashitacast/
+   ├── common/          GoomSwap itself: every GoomSwap job file loads it
+   ├── examples/        one GoomSwap job file per job, to start from
+   └── <Name>_<ID>/     your character folder: your job files go here
+       ├── WAR.lua      a copy of examples/WAR.lua (one per job you play)
+       └── char.lua     optional: this character's settings (examples/char.lua)
+   ```
+
+2. Copy `examples/<JOB>.lua` for the job you're on into your character folder. No character folder yet (or don't
+   know your ID)? Load LuAshitacast and run `/lac newlua`: it makes `<Name>_<ID>/` with an empty `<JOB>.lua`. Replace
+   that file with the example's.
+3. In game: `/addon load luashitacast`, `/addon load debuff`, then `/lac load`. Chat shows `Loaded profile: <JOB>.lua`.
+
+LuAshitacast loads `<JOB>.lua` from your character folder on every job change. Only a GoomSwap job file (one
+that loads `common\gcinclude.lua`, as every example does) has GoomSwap's commands (`/gcedit`, `/gcbuild`, `/wm`...).
+
+**Required:** LuAshitacast; `debuff` (its `/cancel` drops Sneak or Stoneskin before a recast).
+**Optional:** the Packer plugin (`/load packer`) for `/lac gear`, which fetches your sets' gear;
+[Sequencer](https://github.com/ThornyFFXI/Sequencer) and [PacketFlow](https://github.com/ThornyFFXI/PacketFlow) for
+action timing; [Multisend](https://github.com/ThornyFFXI/Multisend) so multiboxed characters share incoming Cures and
+buffs.
 
 ## First use
 
-1. Load the matching example job file. `/lac newlua` can create the profile folder and an empty job file. Coming
-   from GearSwap: put your job file in your character's luashitacast folder and, on a job with a GoomSwap file
-   loaded (an example is fine), run `/gcimport <file>`. A GearSwap file named `<JOB>.lua` doesn't load in LuAshitacast:
-   run it from another job, or rename it.
-2. Run `/gcbuild` to create `<JOB>.proposed.lua` with gear you own, or open `/gcedit` and choose **Keep only my gear**.
-3. Use the editor's **To fill** tab to fill empty or missing slots: click one, pick the item, and it takes you back to
-   the list for the next. **Use worn** copies your current gear into a set; **+ N to add** under a heading makes a set
-   it usually has.
-4. Choose **Save + reload**. The previous file is backed up; the newest three editor backups per job are kept
-   by default (`EditorBackupKeep = 0` keeps all). Other job files use **Save file** without changing your active job.
-5. Run `/checksets`; the editor's **What goes on** tab shows what an action actually put on, slot by slot.
+Start from whichever of these matches what you have:
 
-While a job file is new (still the example, or a `/gcbuild` draft), the editor shows a **Getting started** list of
-these steps, each ticked from what GoomSwap sees, with a button for each. It goes away once every step is done, or
-with **Hide** (until you restart the game).
+### New to gear swapping
+
+With the example loaded, `/gcbuild` writes `<JOB>.proposed.lua`: the example's sets with only the gear you own. It
+opens in the set editor.
+
+### Coming from GearSwap
+
+Put your GearSwap file in your character folder as `<Name>_<JOB>.lua`, never `<JOB>.lua` (that is the name
+LuAshitacast loads, and a GearSwap file can't load). With the example loaded: `/gcimport <Name>_<JOB>.lua`. Its sets
+open in the set editor; its logic is not imported (add rules in `/gcedit`).
+
+### Your own LuAshitacast file
+
+Keep it as `<JOB>.lua`. On another job with a GoomSwap file loaded, open `/gcedit`, pick your file in the file name
+menu; its Rules page offers **Adopt** ([Rules](docs/rules.md#adopt-a-plain-luashitacast-file)).
+
+### Then
+
+1. In the editor's **To fill** tab, fill the empty or missing slots: click one, pick the item.
+2. **Save + reload** writes your `<JOB>.lua` (the old one is backed up: the newest three per job by default,
+   `EditorBackupKeep = 0` keeps all).
+3. `/checksets` lists gear your sets name that you don't have.
+
+Other jobs: change job and repeat, or make them in `/gcedit` (file name menu, **New job file**). While a job file is
+new, the editor shows a **Getting started** list of these steps.
 
 ## Weapon modes
 
@@ -116,6 +142,11 @@ See [all commands and keys](docs/commands.md).
 
 ## Troubleshooting
 
+- **`/gcedit`, `/gcbuild`, `/wm`... do nothing:** the loaded `<JOB>.lua` isn't a GoomSwap job file (an empty
+  `/lac newlua` file, your own, or a GearSwap file). Replace it with `examples/<JOB>.lua` and `/lac load`. After a
+  GoomSwap file has loaded once that game session, `/gcbuild`, `/gcimport` and `/gcedit` load the example for you.
+- **The game crashes changing jobs or zoning:** GoomSwap sets its command aliases (`/alias`) on every job change.
+  Turn off alias messages: `aliases.silent = 1` under `[ashita.misc]` in your boot file (`config/boot/<yours>.ini`).
 - **Changes do not apply:** `/lac reload`.
 - **A slot will not change:** `/unlock`; check TP and Aftermath weapon holds.
 - **A set is empty or gear is missing:** run `/checksets` and inspect the set in `/gcedit`.

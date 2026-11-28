@@ -8,6 +8,30 @@ function gcinclude.Say(msg) print(chat.header('GoomSwap'):append(chat.message(ms
 function gcinclude.Err(msg) print(chat.header('GoomSwap'):append(chat.error(msg))); gcinclude.Relay(msg, true) end
 function gcinclude.Queue(cmd) AshitaCore:GetChatManager():QueueCommand(-1, cmd) end -- a chat command, as typed
 
+-- A job file that isn't GoomSwap (/lac newlua's, your own) never sets /gcbuild, /gcimport, /gcedit. This listener
+-- stays after GoomSwap unloads (LAC keeps a profile's events until the addon unloads) and, while no GoomSwap file
+-- is loaded, takes those commands to common\gcfallback.lua. Globals only: this load's gcinclude may be gone by then.
+GoomSwapActive, GoomSwapReady = true, false
+ashita.events.register('command', 'goomswap_fallback', function (e)
+    if GoomSwapActive then return end
+    local word = string.lower(string.match(e.command or '', '^(/%S+)') or '')
+    -- /gcbuild /gcimport /gcedit run (the example loaded); GoomSwap's other /gc... commands say why they can't. Its
+    -- short commands (/wm /th /dt /lock...) are left alone: other addons may use those names.
+    local run = (word == '/gcbuild') or (word == '/gcimport') or (word == '/gcedit')
+    if not run and ((type(GoomSwapCommands) ~= 'table') or not GoomSwapCommands[word]) then return end
+    e.blocked = true
+    local ok, mod = pcall(gFunc.LoadFile, 'common\\gcfallback.lua')
+    if ok and (type(mod) == 'table') then
+        if run then
+            mod.Run(e.command) -- not in a pcall: LAC's UnloadProfile sleeps (coroutine.sleep), as under /lac load
+        else
+            mod.NotLoaded(word)
+        end
+    else
+        print(chat.header('GoomSwap'):append(chat.error(word .. ': common\\gcfallback.lua failed to load')))
+    end
+end)
+
 local runtime = gFunc.LoadFile('common\\gcruntime.lua')
 runtime.Settings.Install(gcinclude)
 gcdisplay = gFunc.LoadFile('common\\gcdisplay.lua')
@@ -41,6 +65,10 @@ gcinclude.AliasList = T{'gcmessages','wsdistance','dt','mdt','th','kite','mset',
 gcinclude.ExitItems = { ontic = 'ontic extremity', shard = 'v. con. shard', }
 for k in pairs(gcinclude.ExitItems) do
     if not gcinclude.AliasList:contains(k) then table.insert(gcinclude.AliasList, k) end
+end
+GoomSwapCommands = {} -- the /gc... ones, for the fallback listener above
+for _, v in ipairs(gcinclude.AliasList) do
+    if (string.sub(v, 1, 2) == 'gc') then GoomSwapCommands['/' .. v] = true end
 end
 gcinclude.Towns = T{'Tavnazian Safehold','Aht Urhgan Whitegate','Nashmau','Southern San d\'Oria [S]',
     'Bastok Markets [S]','Windurst Waters [S]','San d\'Oria-Jeuno Airship','Bastok-Jeuno Airship',
@@ -3090,6 +3118,7 @@ end
 
 function gcinclude.Unload()
     gcinclude.Stopped = true -- a pending InitStep retry of this load does nothing now
+    GoomSwapActive, GoomSwapReady = false, false -- /gcbuild, /gcimport, /gcedit now go to common\gcfallback.lua
     gcinclude.ClearKeybinds()
     gcauto.Stop()
     ashita.events.unregister('d3d_present', 'gcinclude_tick')
@@ -3144,6 +3173,15 @@ end
 
 function gcinclude.EditorCommand(setName, slot)
     if not loadEditor() then return end
+    if gcinclude.LoadedFromExamples() and not gcinclude.Editor.IsOpen() then
+        -- the shared example: open it as a draft whose Save writes this character's <JOB>.lua
+        local job = gcinclude.JobName(AshitaCore:GetMemoryManager():GetPlayer():GetMainJob())
+        if (job ~= nil) then
+            gcinclude.EditorDraft(job, gProfile.FilePath, string.format('%sconfig\\addons\\luashitacast\\%s_%u\\',
+                AshitaCore:GetInstallPath(), gState.PlayerName, gState.PlayerId), '/gcedit')
+            return
+        end
+    end
     if gcinclude.Editor.IsOpen() then
         -- open: /gcedit asks before dropping unsaved changes; /gcedit <set> goes to that set, keeping them
         if (setName == nil) then gcinclude.Editor.RequestClose() else gcinclude.Editor.Show(setName, slot) end
@@ -3244,6 +3282,15 @@ function gcinclude.UnchangedExample()
     return exampleOf.job
 end
 
+-- The loaded job file is in luashitacast\examples\ (gcfallback.lua loads it from there): the editor must not save
+-- over the shared example, so its edits go to this character's <JOB>.lua instead (EditorDraft).
+function gcinclude.LoadedFromExamples()
+    if (gProfile == nil) or (type(gProfile.FilePath) ~= 'string') then return false end
+    local ex = string.lower(AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\examples\\')
+    local path = string.lower(string.gsub(gProfile.FilePath, '/', '\\'))
+    return string.sub(path, 1, #ex) == ex
+end
+
 -- After /gcbuild: the draft opens in the set editor; its Save writes it as this job's file (the old one
 -- backed up) and reloads. Another job's draft is only written: LAC loads that job's file on the job change.
 function gcinclude.EditorDraft(job, proposed, dir, cmd)
@@ -3279,7 +3326,8 @@ function gcinclude.EditorDraft(job, proposed, dir, cmd)
     local base = (type(cur) == 'string') and string.lower(string.match(cur, '[^\\/]+$') or '') or ''
     local lj = string.lower(job)
     local target, reload = dir .. job .. '.lua', '/lac load'
-    if (base == (lj .. '.lua')) or (string.sub(base, -(#lj + 5)) == ('_' .. lj .. '.lua')) then
+    if ((base == (lj .. '.lua')) or (string.sub(base, -(#lj + 5)) == ('_' .. lj .. '.lua')))
+        and not gcinclude.LoadedFromExamples() then
         target, reload = cur, '/lac reload'
     end
     if otherId ~= nil then
@@ -3334,6 +3382,7 @@ function gcinclude.InitStep(tries)
     gcdisplay.Initialize(gcinclude.settings, gcinclude)
     gcinclude.SetVariables()
     gcinclude.SetAlias()
+    GoomSwapReady = true -- gcfallback.lua waits on this to run the command it loaded the example for
     gcinclude.ApplyKeybinds()
     if (gcauto ~= nil) then
         gcauto.OnIncomingCast, gcauto.OnReceivedEnd = gcinclude.StartReceived, gcinclude.EndReceived
@@ -3344,7 +3393,7 @@ function gcinclude.InitStep(tries)
     gcinclude.FillPacker() -- what /lac gear gets on top of the sets
     if (gchud ~= nil) then gchud.Start() end
     if (gcgear ~= nil) then gcgear.Start() end
-    if (GcEditReopen == nil) and (gcinclude.UnchangedExample() ~= nil) then -- a new user's first load: say what to do
+    if (GcEditReopen == nil) and (GoomSwapFallback == nil) and (gcinclude.UnchangedExample() ~= nil) then -- a new user's first load: say what to do
         gcinclude.Say('This is GoomSwap\'s ' .. gcinclude.UnchangedExample()
             .. ' example, as is: its sets name gear you may not own. '
             .. '/gcedit, then "Keep only my gear" (or /gcbuild), to start from what you own.')

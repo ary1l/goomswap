@@ -95,6 +95,13 @@ To add a buff set by hand: open `Buffs`, type the buff's name as the game shows 
 `Dt_<mode>`, `Savage Blade_<mode>`...), **Add**. They start empty: fill only what differs. Save adds the mode to
 `gcinclude.MeleeModes`.
 
+### Mode order
+
+Every mode list in **GoomSwap settings**, Modes, reorders by right-click: **Earlier** / **Later** on a value (`/wm`,
+`/mset`, `/nukeset`, `/mw` `/subw` `/rw` `/ammoset` picks), written by Save. The built-in cycles (`/idleset`,
+`/wsset`, `/tankset`, `/weapon`, `/pupmode`) too: Save writes `gcinclude.CycleOrder = { IdleSet = {...} }`, and the job
+still loads on Default (None, Club, Tank). `/wm` also reorders from a `Weapon_` set's right-click, **/wm order**.
+
 ### Weapon picks (`/mw` `/subw` `/rw`)
 
 Every item in a `Weapon_` set is a pick already. Add others in **GoomSwap settings**, this job's options (`/mw`,

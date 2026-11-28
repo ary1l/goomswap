@@ -301,6 +301,29 @@ do
                 gcdisplay.CreateToggle('String', false)
                 gcdisplay.CreateToggle('SongLock', false)
             end
+            -- gcinclude.CycleOrder = { IdleSet = { 'Default', 'Regen', ... }, ... } (Settings, Modes: right-click a
+            -- built-in value): those cycles step in that order. Names it lacks keep their place after it; it still
+            -- starts on the value it always did (Default, None...).
+            if type(gcinclude.CycleOrder) == 'table' then
+                for _, cname in ipairs({ 'IdleSet', 'WsSet', 'TankSet', 'Weapon', 'PupMode' }) do
+                    local want, have = gcinclude.CycleOrder[cname], gcdisplay.GetCycleValues(cname)
+                    if (type(want) == 'table') and (have ~= nil) then
+                        local start, out, used = gcdisplay.GetCycle(cname), {}, {}
+                        for _, w in ipairs(want) do
+                            for i, v in ipairs(have) do
+                                if not used[i] and (string.lower(tostring(w)) == string.lower(tostring(v))) then
+                                    out[#out + 1], used[i] = v, true
+                                end
+                            end
+                        end
+                        for i, v in ipairs(have) do
+                            if not used[i] then out[#out + 1] = v end
+                        end
+                        gcdisplay.CreateCycle(cname, out)
+                        gcdisplay.SetCycle(cname, start)
+                    end
+                end
+            end
             gcdisplay.MarkDefaults()
         end
     end
