@@ -213,7 +213,7 @@ return function(imgui, palette, set_tip)
                 while (fixed ~= nil) and (to >= 1) and (to <= #list) and fixed(to) do to = to + mv[2] end
                 local ok = (to >= 1) and (to <= #list)
                 if not ok and (imgui.BeginDisabled ~= nil) then imgui.BeginDisabled() end
-                local clicked = imgui.Selectable(mv[1] .. '##' .. popup, false)
+                local clicked = imgui.Selectable(mv[1] .. '##move_item', false)
                 if not ok and (imgui.BeginDisabled ~= nil) then imgui.EndDisabled() end
                 if clicked and ok then
                     out = {}
