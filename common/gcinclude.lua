@@ -15,11 +15,18 @@ GoomSwapActive, GoomSwapReady = true, false
 ashita.events.register('command', 'goomswap_fallback', function (e)
     if GoomSwapActive then return end
     local word = string.lower(string.match(e.command or '', '^(/%S+)') or '')
-    if (word ~= '/gcbuild') and (word ~= '/gcimport') and (word ~= '/gcedit') then return end
+    -- /gcbuild /gcimport /gcedit run (the example loaded); GoomSwap's other /gc... commands say why they can't. Its
+    -- short commands (/wm /th /dt /lock...) are left alone: other addons may use those names.
+    local run = (word == '/gcbuild') or (word == '/gcimport') or (word == '/gcedit')
+    if not run and ((type(GoomSwapCommands) ~= 'table') or not GoomSwapCommands[word]) then return end
     e.blocked = true
     local ok, mod = pcall(gFunc.LoadFile, 'common\\gcfallback.lua')
     if ok and (type(mod) == 'table') then
-        mod.Run(e.command) -- not in a pcall: LAC's UnloadProfile sleeps (coroutine.sleep), as under its own /lac load
+        if run then
+            mod.Run(e.command) -- not in a pcall: LAC's UnloadProfile sleeps (coroutine.sleep), as under /lac load
+        else
+            mod.NotLoaded(word)
+        end
     else
         print(chat.header('GoomSwap'):append(chat.error(word .. ': common\\gcfallback.lua failed to load')))
     end
@@ -58,6 +65,10 @@ gcinclude.AliasList = T{'gcmessages','wsdistance','dt','mdt','th','kite','mset',
 gcinclude.ExitItems = { ontic = 'ontic extremity', shard = 'v. con. shard', }
 for k in pairs(gcinclude.ExitItems) do
     if not gcinclude.AliasList:contains(k) then table.insert(gcinclude.AliasList, k) end
+end
+GoomSwapCommands = {} -- the /gc... ones, for the fallback listener above
+for _, v in ipairs(gcinclude.AliasList) do
+    if (string.sub(v, 1, 2) == 'gc') then GoomSwapCommands['/' .. v] = true end
 end
 gcinclude.Towns = T{'Tavnazian Safehold','Aht Urhgan Whitegate','Nashmau','Southern San d\'Oria [S]',
     'Bastok Markets [S]','Windurst Waters [S]','San d\'Oria-Jeuno Airship','Bastok-Jeuno Airship',

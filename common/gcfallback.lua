@@ -26,6 +26,20 @@ local function gearswap_file(job)
     return nil
 end
 
+-- Another /gc... command (/gcbar, /gchud...) while no GoomSwap file is loaded: why, and what to do. Nothing loads.
+function fallback.NotLoaded(word)
+    local job = AshitaCore:GetResourceManager():GetString('jobs.names_abbr', gState.PlayerJob)
+    if (type(job) == 'string') then job = job:trimend('\x00') end
+    if (type(job) ~= 'string') or (job == '') then err(word .. ': GoomSwap isn\'t loaded (no job yet).'); return end
+    local gs = gearswap_file(job)
+    local mine = (gProfile ~= nil) and gProfile.FileName or nil
+    local what = (gs == job .. '.lua') and (gs .. ' is a GearSwap file (Ashita can\'t load those)')
+        or ((mine ~= nil) and (mine .. ' isn\'t a GoomSwap job file') or ('there is no ' .. job .. '.lua'))
+    err(word .. ': GoomSwap isn\'t loaded on ' .. job .. ': ' .. what .. '. /gcedit or /gcbuild loads GoomSwap\'s '
+        .. job .. ' example' .. ((gs ~= nil) and (', /gcimport ' .. gs .. ' brings your GearSwap sets in') or '')
+        .. '; or copy examples\\' .. job .. '.lua into your character folder and /lac load.')
+end
+
 function fallback.Run(command)
     local words = {}
     for w in string.gmatch(command or '', '%S+') do words[#words + 1] = w end
