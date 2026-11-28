@@ -3382,7 +3382,7 @@ function gcinclude.InitStep(tries)
     gcinclude.FillPacker() -- what /lac gear gets on top of the sets
     if (gchud ~= nil) then gchud.Start() end
     if (gcgear ~= nil) then gcgear.Start() end
-    if (GcEditReopen == nil) and (gcinclude.UnchangedExample() ~= nil) then -- a new user's first load: say what to do
+    if (GcEditReopen == nil) and (GoomSwapFallback == nil) and (gcinclude.UnchangedExample() ~= nil) then -- a new user's first load: say what to do
         gcinclude.Say('This is GoomSwap\'s ' .. gcinclude.UnchangedExample()
             .. ' example, as is: its sets name gear you may not own. '
             .. '/gcedit, then "Keep only my gear" (or /gcbuild), to start from what you own.')

@@ -16,25 +16,32 @@ function fallback.Run(command)
     local job = AshitaCore:GetResourceManager():GetString('jobs.names_abbr', gState.PlayerJob)
     if (type(job) == 'string') then job = job:trimend('\x00') end
     if (type(job) ~= 'string') or (job == '') then err('/' .. cmd .. ': no job yet'); return end
-    local mine = (gProfile ~= nil) and gProfile.FileName or ('no ' .. job .. '.lua')
+    local mine = (gProfile ~= nil) and gProfile.FileName or nil
     local example = AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\examples\\' .. job .. '.lua'
     if not ashita.fs.exists(example) then
-        err('/' .. cmd .. ': ' .. mine .. ' isn\'t a GoomSwap job file, and there is no luashitacast\\examples\\'
+        err('/' .. cmd .. ': ' .. ((mine ~= nil) and (mine .. ' isn\'t a GoomSwap job file') or ('no ' .. job .. '.lua'))
+            .. ', and there is no luashitacast\\examples\\'
             .. job .. '.lua to start from. Copy GoomSwap\'s examples folder there, or change to a job with a '
             .. 'GoomSwap file and run /gcbuild ' .. job .. ' (or /gcimport <file> ' .. job .. ').')
         return
     end
-    say(mine .. ' isn\'t a GoomSwap job file: loading GoomSwap\'s ' .. job .. ' example for /' .. cmd .. '. Your file '
-        .. 'stays as it is until you Save in the set editor (it is backed up then).')
-    GoomSwapReady = false
+    if (mine == nil) then
+        say('No ' .. job .. '.lua yet: loading GoomSwap\'s ' .. job .. ' example for /' .. cmd .. '. Save in the set '
+            .. 'editor makes it your ' .. job .. '.lua.')
+    else
+        say(mine .. ' isn\'t a GoomSwap job file: loading GoomSwap\'s ' .. job .. ' example for /' .. cmd .. '. Save '
+            .. 'in the set editor replaces your ' .. mine .. ' (the old one is backed up); until then it is unchanged.')
+    end
+    GoomSwapReady, GoomSwapFallback = false, cmd -- gcinclude skips its "this is the example" notice
     gState.LoadProfileEx(example)
-    if not GoomSwapActive then err('/' .. cmd .. ': the ' .. job .. ' example did not load GoomSwap.'); return end
+    if not GoomSwapActive then GoomSwapFallback = nil; err('/' .. cmd .. ': the ' .. job .. ' example did not load GoomSwap.'); return end
     local args = { cmd }
     for i = 2, #words do args[#args + 1] = words[i] end
     local tries = 0
     local function step() -- GoomSwap starts once the player data is in (gcinclude.InitStep, up to 30s)
-        if (GoomSwapReady == true) then gState.SafeCall('HandleCommand', args); return end
+        if (GoomSwapReady == true) then GoomSwapFallback = nil; gState.SafeCall('HandleCommand', args); return end
         if (GoomSwapActive ~= true) or (tries >= 160) then
+            GoomSwapFallback = nil
             err('/' .. cmd .. ': GoomSwap did not finish starting: run /' .. cmd .. ' again.')
             return
         end
