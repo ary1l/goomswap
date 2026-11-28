@@ -44,13 +44,14 @@ More pictures of the editor (in game, and mockups of some panels) are in [its do
 
 ## First use
 
-1. Copy `examples/<JOB>.lua` into your character's luashitacast folder and `/lac load` it. On a job file that isn't
-   GoomSwap (`/lac newlua`'s, your own), `/gcbuild`, `/gcimport` and `/gcedit` load that job's example first, then
-   run; Save in the editor writes your `<JOB>.lua` (backed up). That needs a GoomSwap file loaded once that game
-   session: logging straight onto such a job, nothing of GoomSwap is running yet. Coming
-   from GearSwap: put your job file in your character's luashitacast folder and, on a job with a GoomSwap file
-   loaded (an example is fine), run `/gcimport <file>`. A GearSwap file named `<JOB>.lua` doesn't load in LuAshitacast;
-   on that job `/gcimport` or `/gcedit` imports it (as above: once a GoomSwap file has loaded that game session).
+Ashita runs LuAshitacast job files, not GearSwap files: a GearSwap file is never loaded, only imported. GoomSwap's
+commands exist only while a GoomSwap job file is loaded.
+
+Character folder: `config/addons/luashitacast/<Name>_<ID>/`. LuAshitacast loads `<JOB>.lua` from it on a job change.
+
+1. Copy GoomSwap's `examples/<JOB>.lua` into your character folder and `/lac load`.
+   **From GearSwap:** also put your GearSwap file in the character folder as `<Name>_<JOB>.lua` (never `<JOB>.lua`:
+   that's the name LuAshitacast loads), then, with the example loaded, `/gcimport <Name>_<JOB>.lua`. Skip step 2.
 2. Run `/gcbuild` to create `<JOB>.proposed.lua` with gear you own, or open `/gcedit` and choose **Keep only my gear**.
 3. Use the editor's **To fill** tab to fill empty or missing slots: click one, pick the item, and it takes you back to
    the list for the next. **Use worn** copies your current gear into a set; **+ N to add** under a heading makes a set
