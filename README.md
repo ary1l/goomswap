@@ -91,8 +91,7 @@ into it.
    - The weapons you load in (`gcinclude.DefaultWeapons`): your file's starting weapon mode; `Unlocked` / `Locked`
      keeps the example's `None` (weapons left alone).
 
-   Some of your file's modes and set names change on the way in. Each change is listed at the top of the imported
-   file:
+   Some of your file's modes and set names change on the way in (the imported file's top lists each, but `DW`):
    - Not made into `/mset` modes: `SomeAcc` / `FullAcc` (their sets become your `_Acc` sets, `/mset acc`; one there
      already wins), `DW` (GoomSwap wears `Tp_DW` by itself while dual wielding), `AM` / `AM3` (Aftermath: GoomSwap
      wears `Buffs_Tp['Aftermath: Lv.3']` by the buff; rename the set you want in `/gcedit`), `Fodder` (left out).
