@@ -3337,6 +3337,11 @@ function gcinclude.EditorDraft(job, proposed, dir, cmd)
         return
     end
     gcinclude.Editor.Open(gcinclude, nil, nil, { src = proposed, target = target, reload = reload })
+    if (GoomSwapNextShown == nil) and (cmd ~= '/gcedit') then -- once a game session: what to do in the editor now
+        GoomSwapNextShown = true
+        gcinclude.Say('Next, in the set editor: the To fill tab lists empty slots (click one, pick an item), then '
+            .. 'Save + reload makes it your ' .. job .. '.lua.')
+    end
 end
 
 function gcinclude.PlayerReady()
@@ -3397,6 +3402,15 @@ function gcinclude.InitStep(tries)
         gcinclude.Say('This is GoomSwap\'s ' .. gcinclude.UnchangedExample()
             .. ' example, as is: its sets name gear you may not own. '
             .. '/gcedit, then "Keep only my gear" (or /gcbuild), to start from what you own.')
+    end
+    GoomSwapFallback = nil
+    -- A job with no <JOB>.lua: LuAshitacast loads its DefaultProfile (LAC state.lua AutoLoadProfile). Set once to
+    -- common\gcstart.lua (the job's example), in LAC's own settings file for this character, unless one is set.
+    if (type(gDefaultSettings) == 'table') and (gDefaultSettings.DefaultProfile == nil) then
+        gDefaultSettings.DefaultProfile = 'common\\gcstart.lua'
+        if type(gSettings) == 'table' then gSettings.DefaultProfile = gDefaultSettings.DefaultProfile end
+        local ok = pcall(function() require('settings').save() end)
+        if not ok then gcinclude.Err('Could not save LuAshitacast\'s DefaultProfile (common\\gcstart.lua).') end
     end
     if gProfile and gProfile.FilePath then
         local marker = gProfile.FilePath .. '.gcedit-reopen'

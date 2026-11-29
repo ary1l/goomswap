@@ -1967,7 +1967,9 @@ local function start_steps()
         { done = nf == 0, act = 'fill', text = (nf == 0) and 'Nothing left to fill'
             or (nf .. ' left to fill: empty slots, gear you lack or must move') },
         { done = weapons, act = 'wm', text = 'Your weapons: a /wm mode (or /mw /subw picks)' },
-        { done = editorState.preferences.start == 'saved', act = 'save',
+        -- saved this session, or a job file of your own already: not a draft (read from its own path), not examples\
+        { done = (editorState.preferences.start == 'saved') or ((doc.sourcePath == nil) and (doc.path ~= nil)
+            and not string.find(string.lower(doc.path), '\\examples\\', 1, true)), act = 'save',
             text = 'Saved once: Save + reload writes your file (the old one kept as a backup)' },
         { done = (type(settings) == 'table') and (settings.DisplayBar == true), act = 'bar',
             text = 'The status bar on (/gcbar)' },

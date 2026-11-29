@@ -488,9 +488,23 @@ function gcbuild.Run(args, say, err)
     if (out == nil) then err('/gcbuild: cannot write ' .. file); return end
     out:write(text)
     out:close()
-    say(string.format('%s written to your character folder: %d of %d set slots kept (%d as your own version of the item, %d by name only), %d left out, %d to move to a wardrobe%s.',
-        file, rep.kept, rep.slots, rep.family, rep.renamed, rep.dropped, rep.moved,
-        (#rep.modes > 0) and (', weapon modes with no weapon you own: ' .. table.concat(rep.modes, ' ')) or ''))
+    local own = {}
+    if rep.family > 0 then own[#own + 1] = rep.family .. ' your version of the item' end
+    if rep.renamed > 0 then own[#own + 1] = rep.renamed .. ' with other augments' end
+    say(string.format('%s made: %d of %d slots have gear you own%s. %s', file, rep.kept, rep.slots,
+        (#own > 0) and (' (' .. table.concat(own, ', ') .. ')') or '',
+        (rep.dropped > 0) and (rep.dropped .. ' are empty: fill them in the editor\'s To fill tab.')
+            or 'Nothing to fill.'))
+    if #rep.move > 0 then -- one line per item would flood chat: the first few
+        local names = {}
+        for i = 1, math.min(#rep.move, 4) do names[i] = rep.move[i][1] end
+        say(string.format('%d item%s in a bag gear can\'t be equipped from (safe, satchel, sack...): move %s to '
+            .. 'your inventory or a wardrobe: %s%s.', #rep.move, (#rep.move == 1) and ' is' or 's are', (#rep.move == 1) and 'it' or 'them',
+            table.concat(names, ', '), (#rep.move > 4) and (' and ' .. (#rep.move - 4) .. ' more (listed in the file)') or ''))
+    end
+    if #rep.modes > 0 then
+        say('Weapon modes with no weapon you own: ' .. table.concat(rep.modes, ' ') .. '.')
+    end
     return job, dir .. file, dir
 end
 

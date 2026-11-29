@@ -42,10 +42,15 @@ imported, never loaded (see [Coming from GearSwap](#coming-from-gearswap)).
        └── char.lua     optional: this character's settings (examples/char.lua)
    ```
 
-2. Copy `examples/<JOB>.lua` for the job you're on into your character folder. No character folder yet (or don't
-   know your ID)? Load LuAshitacast and run `/lac newlua`: it makes `<Name>_<ID>/` with an empty `<JOB>.lua`. Replace
-   that file with the example's.
-3. In game: `/addon load luashitacast`, `/addon load debuff`, then `/lac load`. Chat shows `Loaded profile: <JOB>.lua`.
+2. **Required, once per character:** copy `examples/<JOB>.lua` for the job you're on into your character folder.
+   Nothing of GoomSwap runs until a GoomSwap job file loads once on that character; after that, jobs with no
+   `<JOB>.lua` load their example by themselves. No character folder yet (or don't know your ID)? Load LuAshitacast
+   and run `/lac newlua`: it makes `<Name>_<ID>/` with an empty `<JOB>.lua`. Replace that file with the example's.
+3. In game: `/addon load luashitacast`, `/addon load debuff`, then `/lac load`.
+
+**Check it worked:** chat shows `Loaded profile: <JOB>.lua`, and on the example a `[GoomSwap] This is GoomSwap's
+<JOB> example` line. `/gchelp` lists GoomSwap's commands; if it does nothing, GoomSwap isn't running: see
+[Troubleshooting](#troubleshooting).
 
 LuAshitacast loads `<JOB>.lua` from your character folder on every job change. Only a GoomSwap job file (one
 that loads `common\gcinclude.lua`, as every example does) has GoomSwap's commands (`/gcedit`, `/gcbuild`, `/wm`...).
@@ -67,9 +72,36 @@ opens in the set editor.
 
 ### Coming from GearSwap
 
-Put your GearSwap file in your character folder as `<Name>_<JOB>.lua`, never `<JOB>.lua` (that is the name
-LuAshitacast loads, and a GearSwap file can't load). With the example loaded: `/gcimport <Name>_<JOB>.lua`. Its sets
-open in the set editor; its logic is not imported (add rules in `/gcedit`).
+Your GearSwap file is never loaded: Ashita can't run it. You load GoomSwap's example and import the GearSwap file
+into it.
+
+1. Copy GoomSwap's `examples/<JOB>.lua` into your character folder and `/lac load` (Install step 2). **This is the
+   file you load**, not your GearSwap file.
+2. Put your GearSwap file in the same folder as `<Name>_<JOB>.lua`, never `<JOB>.lua` (that name is the one
+   LuAshitacast loads).
+3. With the example loaded: `/gcimport <Name>_<JOB>.lua`. The set editor opens on a new file: **the example's file
+   (GoomSwap's logic, set names and settings) with your GearSwap file's gear in its sets**. Example sets your file
+   has no match for are left empty; your file's other sets are added at the end. Your GearSwap logic (its functions,
+   `if`s, includes) is not imported: add rules in `/gcedit`.
+   Three of the example's settings take your file's modes, so its sets get worn:
+   - `/wm` modes (`gcinclude.WeaponModes`): one per weapon set (`sets.weapons.X` becomes `Weapon_X`), in your file's
+     weapon order, added to the example's.
+   - `/mset` modes (`gcinclude.MeleeModes`): your file's `OffenseMode` / `HybridMode` options (`Normal` is
+     `Default`), or without them, the modes your `Tp_` sets are named for. Added to the example's.
+   - The weapons you load in (`gcinclude.DefaultWeapons`): your file's starting weapon mode; `Unlocked` / `Locked`
+     keeps the example's `None` (weapons left alone).
+
+   Some of your file's modes and set names change on the way in (the imported file's top lists each, but `DW`):
+   - Not made into `/mset` modes: `SomeAcc` / `FullAcc` (their sets become your `_Acc` sets, `/mset acc`; one there
+     already wins), `DW` (GoomSwap wears `Tp_DW` by itself while dual wielding), `AM` / `AM3` (Aftermath: GoomSwap
+     wears `Buffs_Tp['Aftermath: Lv.3']` by the buff; rename the set you want in `/gcedit`), `Fodder` (left out).
+   - Renamed to the example's name when the example has that set and your file doesn't: `Cure_Self` → `Self_Cure`,
+     `Refresh_Self` → `Self_Refresh`, `StatusRemoval` → `erase`, `PetAction` → `BloodPact`, and BLU's
+     `Blue Magic_Physical` / `_Magical` / `_MagicAccuracy` / `_Stun` / `_Buff` / `_SkillBasedBuff` / `_Healing` →
+     `BluPhysical` / `BluMagical` / `BluMagicAccuracy` / `BluStun` / `CMP` / `BluSkill` / `Cure` (and `BluCure` →
+     `Cure`, `BluEnmity` → `Enmity`).
+4. **Save + reload** writes that file **over the `<JOB>.lua` you loaded** (the example copy, kept as a backup). From
+   then on that is your job file. Your GearSwap file is only read, never changed, and is no longer used.
 
 ### Your own LuAshitacast file
 
@@ -142,9 +174,15 @@ See [all commands and keys](docs/commands.md).
 
 ## Troubleshooting
 
+- **`Profile not found matching: <Name>_<JOB>`:** there is no `<JOB>.lua` in your character folder, and GoomSwap has
+  never loaded on this character. Do Install step 2: copy `examples/<JOB>.lua` there, then `/lac load`.
+- **`Loaded profile`, but `/gchelp` does nothing:** the loaded file isn't a GoomSwap job file, or `common/` isn't in
+  `config/addons/luashitacast/` (a `File not found matching: common\gcinclude.lua` line says so).
 - **`/gcedit`, `/gcbuild`, `/wm`... do nothing:** the loaded `<JOB>.lua` isn't a GoomSwap job file (an empty
-  `/lac newlua` file, your own, or a GearSwap file). Replace it with `examples/<JOB>.lua` and `/lac load`. After a
-  GoomSwap file has loaded once that game session, `/gcbuild`, `/gcimport` and `/gcedit` load the example for you.
+  `/lac newlua` file, your own, or a GearSwap file). Replace it with `examples/<JOB>.lua` and `/lac load`. Once a
+  GoomSwap file has loaded that game session, `/gcbuild`, `/gcimport` and `/gcedit` load the example for you.
+- **A job with no `<JOB>.lua`:** after GoomSwap's first load on a character, it loads that job's example by itself
+  (GoomSwap sets LuAshitacast's `DefaultProfile` to `common\gcstart.lua`, unless you set one).
 - **The game crashes changing jobs or zoning:** GoomSwap sets its command aliases (`/alias`) on every job change.
   Turn off alias messages: `aliases.silent = 1` under `[ashita.misc]` in your boot file (`config/boot/<yours>.ini`).
 - **Changes do not apply:** `/lac reload`.
