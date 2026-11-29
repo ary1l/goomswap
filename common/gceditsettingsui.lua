@@ -1301,13 +1301,15 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 .. 'theme: Editor, in its top bar.')
         end
         -- Applies to: one switch, the names in it
-        imgui.TextColored(palette.dim, 'Applies to')
+        -- the same words as the colour tags below (where_label): a change for "all jobs" shows as "all jobs"
+        imgui.TextColored(palette.dim, 'Change for')
+        if imgui.IsItemHovered() then set_tip('Where a change you make here goes. Hover each for who it covers.') end
         local targets = {
-            { 'own', char_name() .. ' - all jobs', 'Only ' .. char_name() .. ', on every job (saved at once in '
+            { 'own', where_label('own'), 'Only ' .. char_name() .. ', on every job (saved at once in '
                 .. 'char.lua): ' .. tostring(files.Path('own')) },
-            { 'job', char_name() .. ' - ' .. job_abbr(), 'Only ' .. char_name() .. ' on ' .. job_abbr() .. ': in '
+            { 'job', where_label('job'), 'Only ' .. char_name() .. ' on ' .. job_abbr() .. ': in '
                 .. job_name() .. ', written by the editor\'s Save (like set edits).' },
-            { 'shared', 'Everyone', 'Every character on this PC, unless its char.lua or job file sets its own (saved '
+            { 'shared', where_label('shared'), 'Every character on this PC, unless its char.lua or job file sets its own (saved '
                 .. 'at once in goomswap-shared.lua): ' .. tostring(files.Path('shared')) },
         }
         for i, t in ipairs(targets) do
@@ -1324,8 +1326,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             .. char_name() .. "'s char.lua), " .. job_abbr() .. ' only (' .. job_name() .. '), unsaved (waits for '
             .. 'Save). ' .. job_name() .. ' wins over char.lua, char.lua over everyone. Hover a setting\'s name for '
             .. 'what it does and its key.'
-        fit_line(W.Width('From') + 8, true)
-        imgui.TextColored(palette.dim, 'From')
+        fit_line(W.Width('Set by') + 8, true)
+        imgui.TextColored(palette.dim, 'Set by')
         if imgui.IsItemHovered() then set_tip(legend) end
         for _, f in ipairs({ 'default', 'shared', 'own', 'job', 'staged' }) do
             fit_line(pill_w((f == 'staged') and 'unsaved' or where_label(f)), true)
