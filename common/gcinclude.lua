@@ -3398,6 +3398,15 @@ function gcinclude.InitStep(tries)
             .. ' example, as is: its sets name gear you may not own. '
             .. '/gcedit, then "Keep only my gear" (or /gcbuild), to start from what you own.')
     end
+    GoomSwapFallback = nil
+    -- A job with no <JOB>.lua: LuAshitacast loads its DefaultProfile (LAC state.lua AutoLoadProfile). Set once to
+    -- common\gcstart.lua (the job's example), in LAC's own settings file for this character, unless one is set.
+    if (type(gDefaultSettings) == 'table') and (gDefaultSettings.DefaultProfile == nil) then
+        gDefaultSettings.DefaultProfile = 'common\\gcstart.lua'
+        if type(gSettings) == 'table' then gSettings.DefaultProfile = gDefaultSettings.DefaultProfile end
+        local ok = pcall(function() require('settings').save() end)
+        if not ok then gcinclude.Err('Could not save LuAshitacast\'s DefaultProfile (common\\gcstart.lua).') end
+    end
     if gProfile and gProfile.FilePath then
         local marker = gProfile.FilePath .. '.gcedit-reopen'
         local f = io.open(marker, 'r')
