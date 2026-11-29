@@ -19,6 +19,8 @@ More pictures of the editor (in game, and mockups of some panels) are in [its do
 >   example's file ([Coming from GearSwap](#coming-from-gearswap)).
 > - **A plain LuAshitacast file or an empty `/lac newlua` file doesn't run GoomSwap either:** `/gcedit`, `/gcbuild`,
 >   `/wm`... exist only while a GoomSwap job file is loaded.
+> - **Not sure what's loaded?** `/lac` shows the loaded file (or `Not loaded.`); `/gchelp` with no GoomSwap lines
+>   means load an example ([Check it worked](#install)).
 
 ## Features
 
@@ -60,9 +62,13 @@ imported, never loaded**: don't load yours, load the example (step 2) and `/gcim
    and run `/lac newlua`: it makes `<Name>_<ID>/` with an empty `<JOB>.lua`. Replace that file with the example's.
 3. In game: `/addon load luashitacast`, `/addon load debuff`, then `/lac load`.
 
-**Check it worked:** chat shows `Loaded profile: <JOB>.lua`, and on the example a `[GoomSwap] This is GoomSwap's
-<JOB> example` line. `/gchelp` lists GoomSwap's commands; if it does nothing, GoomSwap isn't running: see
-[Troubleshooting](#troubleshooting).
+**Check it worked** (and the first thing to check whenever GoomSwap seems not to work):
+
+1. `/lac` opens LuAshitacast's window. Nothing opens: LuAshitacast isn't loaded (`/addon load luashitacast`). Under
+   **Profile** it shows the loaded job file's path, or `Not loaded.` (no file loaded, or one that can't load, like a
+   GearSwap file).
+2. `/gchelp` lists GoomSwap's commands. No GoomSwap lines: the loaded file isn't a GoomSwap job file. Copy
+   `examples/<JOB>.lua` into your character folder and `/lac load` it.
 
 LuAshitacast loads `<JOB>.lua` from your character folder on every job change. Only a GoomSwap job file (one
 that loads `common\gcinclude.lua`, as every example does) has GoomSwap's commands (`/gcedit`, `/gcbuild`, `/wm`...).
