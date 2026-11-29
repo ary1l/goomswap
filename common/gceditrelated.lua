@@ -1158,6 +1158,9 @@ local function draw_over(set)
                 end
             end
         end
+        -- numbered as shown, 1, 2, 3...: still the order they go on (the sets folded into Weapons and the /mset chips,
+        -- and the sets not made while hidden, would leave gaps)
+        for i, it in ipairs(V.items) do it.num = i .. '.' end
         if wb ~= nil then -- its columns: the loadout, no Dual Wield, then each /mset version shown
             if wb.hasCol.base then wb.cols[#wb.cols + 1] = { key = 'base', head = 'loadout' } end
             if wb.hasCol['1h'] then wb.cols[#wb.cols + 1] = { key = '1h', head = 'no Dual Wield' } end
@@ -1221,7 +1224,7 @@ local function draw_over(set)
     -- set column (at most 40% of the panel), when it goes on to the panel's edge: the hover has them whole.
     local C = V.cols
     if (C == nil) or (C.at ~= width) then
-        C = { at = width, num = tw(#list .. '.'), mk = tw('make') + 16, self = tw(' (this set)'),
+        C = { at = width, num = tw(math.max(#V.items, 1) .. '.'), mk = tw('make') + 16, self = tw(' (this set)'),
             ign = tw('ignored') + 16 }
         local nameW = tw('Set')
         for _, it in ipairs(V.items) do
@@ -1276,7 +1279,7 @@ local function draw_over(set)
         w.tip = text
         return w.tip
     end
-    local function row(w) -- one set: its place in the order, its name (click: open it) or make, when it goes on
+    local function row(w, num) -- one set: its place in the order, its name (click: open it) or make, when it goes on
         local x0 = imgui.GetCursorPosX()
         if w.self and (imgui.GetWindowDrawList ~= nil) and (imgui.GetCursorScreenPos ~= nil)
             and (imgui.GetColorU32 ~= nil) then -- this set: the title strip's fill and bar, under the row
@@ -1289,9 +1292,9 @@ local function draw_over(set)
                 dl:AddRectFilled({ sx - 4, sy - 1 }, { sx - 1, sy + lh + 1 }, imgui.GetColorU32(palette.sel))
             end
         end
-        w.num = w.num or (w.pos .. '.')
-        imgui.SetCursorPosX(x0 + C.num - tw(w.num))
-        imgui.TextColored(palette.dim, w.num)
+        num = num or (w.pos .. '.')
+        imgui.SetCursorPosX(x0 + C.num - tw(num))
+        imgui.TextColored(palette.dim, num)
         imgui.SameLine()
         imgui.SetCursorPosX(x0 + C.name)
         if w.cutAt ~= C then -- its name, fitted to the set column (redone when the panel's width changes)
@@ -1394,7 +1397,7 @@ local function draw_over(set)
     end
     local function weapons_entry(b)
         local x0 = imgui.GetCursorPosX()
-        local num = b.pos .. '.'
+        local num = b.num or (b.pos .. '.')
         imgui.SetCursorPosX(x0 + C.num - tw(num))
         imgui.TextColored(palette.dim, num)
         imgui.SameLine()
@@ -1489,7 +1492,7 @@ local function draw_over(set)
                 weapons_entry(it)
             else
                 local x0 = imgui.GetCursorPosX()
-                row(it.w)
+                row(it.w, it.num)
                 if it.chips ~= nil then chips_of(it, x0) end
             end
             clip_drawn(clip, it)

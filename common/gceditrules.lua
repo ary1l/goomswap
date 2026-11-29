@@ -506,20 +506,6 @@ return function(o)
         end
         if imgui.IsItemHovered() then set_tip(rules_tip(n, k)) end
     end
-    function M.TopLabel()
-        local n, k = summary()
-        return 'Rules' .. ((n > 0) and (' ' .. n) or '') .. ((k > 0) and ('  +' .. k .. ' to convert') or '')
-    end
-    -- The Rules button in the top bar: opens the page, or (open already) goes back to the set.
-    function M.TopButton()
-        local n, k = summary()
-        local sel = editorState.selection.rules == true
-        local label = M.TopLabel()
-        if button(label .. '##gcedit_rules_top', sel and 'primary' or 'accent', true) then
-            editorState.selection.rules = not sel
-        end
-        if imgui.IsItemHovered() then set_tip(rules_tip(n, k) .. (sel and '\n\nClick: back to the set.' or '')) end
-    end
 
     -- == The builder ==
     local function value_text(v)
@@ -1270,6 +1256,7 @@ return function(o)
     function M.Draw()
         local list, how = M.List()
         if list == nil then
+            if button('< Sets##rules_back0', 'ghost', true) then editorState.selection.rules = false end
             imgui.TextColored(palette.warn, 'gcinclude.Rules is ' .. tostring(how) .. ' in the file: edit it there.')
             return
         end
@@ -1280,7 +1267,7 @@ return function(o)
         imgui.SameLine()
         imgui.BeginChild('##rules_main', MAIN_W, 0)
         if button('< Sets##rules_back', 'ghost', true) then editorState.selection.rules = false end -- the set list
-        if imgui.IsItemHovered() then set_tip('Back to your sets (the Rules button in the top bar does the same).') end
+        if imgui.IsItemHovered() then set_tip('Back to your sets.') end
         imgui.SameLine(0, 6)
         if button('+ New rule##rules_add', 'primary', true) then
             M.Edit(nil)

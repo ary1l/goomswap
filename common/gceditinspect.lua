@@ -282,7 +282,18 @@ local function fb_pill(v)
     set_tip(fallback_words(v))
     return true
 end
-local function draw_cell(set, slot)
+-- A slot with nothing to show: empty in this set, not edited, no commented-out line, nothing from an earlier set and
+-- nothing a later one puts there. A grid row of only these is drawn short (draw_cell's compact).
+local function slot_blank(set, slot)
+    if current(set, slot) ~= nil then return false end
+    local ed = editorState.document.edits[set.name]
+    if (ed ~= nil) and (ed[slot] ~= nil) then return false end
+    local view = editorState.cache.view
+    if (view ~= nil) and (view.set == set.name) and (view.ver == editorState.document.revision)
+        and (editorState.cache.cover ~= nil) and (editorState.cache.cover[slot] ~= nil) then return false end
+    return (ghost_of(set, slot) == nil) and (inherited_of(set, slot) == nil)
+end
+local function draw_cell(set, slot, compact)
     local iconOnly = (ctx.CARD_NAMES == false) -- Compact: the slot, its bag and the icon; the rest on hover
     local v = current(set, slot)
     local selected = (editorState.selection.slot == slot)
@@ -317,7 +328,10 @@ local function draw_cell(set, slot)
     )
     local focusBorder = selected and ImGuiStyleVar_ChildBorderSize ~= nil and imgui.PushStyleVar ~= nil
     if focusBorder then imgui.PushStyleVar(ImGuiStyleVar_ChildBorderSize, 2) end
-    imgui.BeginChild('##gcedit_cell_' .. slot, { ctx.CELL_W, ctx.CELL_H }, CHILD_BORDERS, ImGuiWindowFlags_NoScrollbar)
+    local lineH = (imgui.GetTextLineHeight ~= nil) and imgui.GetTextLineHeight() or 16
+    -- compact: the slot's name (and Unchanged) on one line; a named card keeps a second for the hover's '...'
+    local cellH = compact and math.min(ctx.CELL_H, (iconOnly and 1 or 2) * lineH + 16) or ctx.CELL_H
+    imgui.BeginChild('##gcedit_cell_' .. slot, { ctx.CELL_W, cellH }, CHILD_BORDERS, ImGuiWindowFlags_NoScrollbar)
     local x0 = (imgui.GetCursorPosX ~= nil) and imgui.GetCursorPosX() or 8 -- where the slot's name starts
     imgui.TextColored(selected and palette.blue or (changed and palette.warn
         or ((rp and rp.unfinished) and palette.rp or ((cover ~= nil) and palette.override or palette.dim))), slot)
@@ -361,18 +375,27 @@ local function draw_cell(set, slot)
             is_slot_word(v) and palette.invBg
                 or (bag == nil and palette.badBg or (ok and palette.okBg or palette.warnBg))
         )
-        if is_slot_word(v) and imgui.IsItemHovered() then set_tip(SLOT_WORD[string.lower(v.name)][2]) end
+        if is_slot_word(v) and imgui.IsItemHovered() then set_tip(SLOT_WORD[string.lower(v.name)][2])
+        elseif imgui.IsItemHovered() then -- the bag: where the piece is, and whether it can go on from there
+            fbHover = true -- its own hover: not the card's item tooltip over it
+            set_tip((bag == nil) and 'Not owned: in no bag, storage or slip.'
+                or (bag .. (ok and ': you can equip it from here.'
+                    or ': not equippable from here. Move it to Inventory or a Wardrobe first.')))
+        end
     end
     local gh = (v == nil) and ghost_of(set, slot) or nil -- commented out in the file (/gcbuild)
     -- not in this set: the piece an earlier set puts here, faint, with that set's name below
     local inh = ((v == nil) and (gh == nil) and not changed) and inherited_of(set, slot) or nil
     local faded = ((gh ~= nil) or (inh ~= nil)) and (ImGuiStyleVar_Alpha ~= nil) -- not worn: its icon faint
     if faded then imgui.PushStyleVar(ImGuiStyleVar_Alpha, 0.4) end
-    if iconOnly and (imgui.SetCursorPosX ~= nil) then imgui.SetCursorPosX(math.max(4, (ctx.CELL_W - ctx.ICON) / 2)) end
-    draw_icon(
-        ((v ~= nil) and (v.kind == 'item') and item_id(v.name)) or ((gh ~= nil) and item_id(gh.name))
-            or ((inh ~= nil) and item_id(inh.name)) or nil, ctx.ICON
-    )
+    if compact then -- no icon: Unchanged goes on the slot's line
+    else
+        if iconOnly and (imgui.SetCursorPosX ~= nil) then imgui.SetCursorPosX(math.max(4, (ctx.CELL_W - ctx.ICON) / 2)) end
+        draw_icon(
+            ((v ~= nil) and (v.kind == 'item') and item_id(v.name)) or ((gh ~= nil) and item_id(gh.name))
+                or ((inh ~= nil) and item_id(inh.name)) or nil, ctx.ICON
+        )
+    end
     if faded then imgui.PopStyleVar() end
     if iconOnly and fb and (fbX == nil) and (imgui.SetCursorPosY ~= nil) then -- bottom-left, inside the padding
         imgui.SetCursorPosX(x0)
@@ -401,7 +424,7 @@ local function draw_cell(set, slot)
         -- Fixed footer rows keep every card aligned, regardless of the item's name or metadata; placed by the font's
         -- line height from the bottom, so a bigger font never stacks them on each other or on the border.
         local lh = (imgui.GetTextLineHeight ~= nil) and imgui.GetTextLineHeight() or 16
-        local statusY = ctx.CELL_H - lh - 6
+        local statusY = cellH - lh - 6
         imgui.SetCursorPosY(statusY - lh - 2)
         imgui.Dummy({ 0, 0 }) -- register the new extent even when this card has no footer text
         local rankShown = false -- R<rank>/<cap>, in the RP colour while unfinished: Needs RP below would repeat it
@@ -450,7 +473,7 @@ local function draw_cell(set, slot)
         if (editorState.ui.cardShown == slot) and (imgui.SetCursorPosX ~= nil) then
             local bw = text_w('...') + 10
             imgui.SetCursorPosX(ctx.CELL_W - bw - 6)
-            imgui.SetCursorPosY(ctx.CELL_H - lh - 8)
+            imgui.SetCursorPosY(cellH - lh - 8)
             imgui.PushStyleColor(ImGuiCol_Button, palette.btn)
             menuHit = imgui.SmallButton('...##gcedit_cellmenu_' .. slot)
             imgui.PopStyleColor()
@@ -804,7 +827,12 @@ local function draw_layers(set)
         editorState.cache.agoAt, editorState.cache.agoText = now, {}
     end -- the 'ago' texts, once a second
     local rows = #recs + ((exp ~= nil) and 1 or 0)
-    imgui.BeginChild('##gcedit_recs', { 0, 22 * math.min(rows, 4) + 8 }, CHILD_BORDERS)
+    -- whole rows only, by the font's line: a fixed 22 a row cut the 4th row in half at bigger fonts
+    local line = (imgui.GetTextLineHeightWithSpacing ~= nil) and imgui.GetTextLineHeightWithSpacing() or 22
+    local style = (imgui.GetStyle ~= nil) and imgui.GetStyle() or nil
+    local padY = (style and style.WindowPadding) and (style.WindowPadding.y or style.WindowPadding[2]) or 4
+    local gapY = (style and style.ItemSpacing) and (style.ItemSpacing.y or style.ItemSpacing[2]) or 4
+    imgui.BeginChild('##gcedit_recs', { 0, line * math.min(rows, 4) - gapY + 2 * padY }, CHILD_BORDERS)
     if exp ~= nil then
         local main, kind = ctx.actions.ActionParts(exp)
         if imgui.Selectable(main .. '##gcexp', exp == pick) then
@@ -1329,10 +1357,18 @@ local function draw_set(set)
     -- a Weapon_ set: its weapon row only (Main, Sub, Range, Ammo: all a weapon mode puts on), the rest while old
     -- armor in it still needs clearing
     local only = ((winfo ~= nil) and (#winfo.armor == 0)) and 4 or #SCREEN
+    local compact = false -- this grid row: every card in it blank (slot_blank), drawn short
     for i, slot in ipairs(SCREEN) do
         if i > only then break end
-        if (i - 1) % ctx.GRID_COLUMNS ~= 0 then imgui.SameLine() end
-        draw_cell(set, slot)
+        if (i - 1) % ctx.GRID_COLUMNS ~= 0 then
+            imgui.SameLine()
+        else
+            compact = true
+            for j = i, math.min(i + ctx.GRID_COLUMNS - 1, only) do
+                if not slot_blank(set, SCREEN[j]) then compact = false break end
+            end
+        end
+        draw_cell(set, slot, compact)
     end
     if only < #SCREEN then
         imgui.TextColored(palette.dim, 'Weapons only. Armor for fighting with /wm ' .. winfo.mode .. ': Tp_'

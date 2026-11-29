@@ -4,7 +4,7 @@
 
 A rule puts on a set (or single items) when its conditions hold: Fealty while Cover is up, a body piece under 40% MP
 on nukes, Self_Cure when a cure lands on you. Rules live in the job file (`gcinclude.Rules`) and are made in
-`/gcedit`: **Rules** in the top bar opens them. No code, no text editor.
+`/gcedit`: **RULES** at the top of the set list opens them. No code, no text editor.
 
 **Most swaps need no rule.** A set with an action's exact name goes on by itself (`Savage Blade`, `Sentinel`, `Cure`,
 or the spell's family), then its `/wm` and `/mset` versions (`Savage Blade_Naegling`, `Savage Blade_Acc`). Each

@@ -2109,8 +2109,8 @@ local function body()
     end
     local d = editorPanels.Density(ctx.spacing())
     local saveLabel = editorState.document.inactive and 'Save file' or 'Save + reload'
-    local need = text_w(ctx.rules.TopLabel()) + text_w('GoomSwap settings') + text_w('Editor') + text_w(saveLabel)
-        + 8 * d.padding[1] + 3 * d.spacing[1]
+    local need = text_w('GoomSwap settings') + text_w('Editor') + text_w(saveLabel)
+        + 6 * d.padding[1] + 2 * d.spacing[1]
     imgui.SameLine()
     local avail = imgui.GetContentRegionAvail()
     avail = (type(avail) == 'number') and avail or (avail.x or avail[1])
@@ -2119,8 +2119,7 @@ local function body()
     elseif (imgui.SetCursorPosX ~= nil) and (imgui.GetCursorPosX ~= nil) then
         imgui.SetCursorPosX(imgui.GetCursorPosX() + avail - need)
     end
-    ctx.rules.TopButton() -- the Rules page (and how many ifs Convert could take)
-    imgui.SameLine()
+    -- the Rules page: the RULES row at the top of the set list
     if imgui.Button('GoomSwap settings##gcsettings') then editorState.ui.settingsOpen = { true } end
     if imgui.IsItemHovered() then
         set_tip('How GoomSwap behaves in game, for every job file that loads it: what an include file\'s settings are '
