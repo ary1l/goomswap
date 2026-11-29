@@ -72,9 +72,15 @@ opens in the set editor.
 
 ### Coming from GearSwap
 
-Put your GearSwap file in your character folder as `<Name>_<JOB>.lua`, never `<JOB>.lua` (that is the name
-LuAshitacast loads, and a GearSwap file can't load). With the example loaded: `/gcimport <Name>_<JOB>.lua`. Its sets
-open in the set editor; its logic is not imported (add rules in `/gcedit`).
+Your GearSwap file is never loaded: Ashita can't run it. You load GoomSwap's example and import the GearSwap file
+into it.
+
+1. Copy GoomSwap's `examples/<JOB>.lua` into your character folder and `/lac load` (Install step 2). **This is the
+   file you load**, not your GearSwap file.
+2. Put your GearSwap file in the same folder as `<Name>_<JOB>.lua`, never `<JOB>.lua` (that name is the one
+   LuAshitacast loads).
+3. With the example loaded: `/gcimport <Name>_<JOB>.lua`. Its sets open in the set editor; its logic is not imported
+   (add rules in `/gcedit`). **Save + reload** writes them into your `<JOB>.lua`.
 
 ### Your own LuAshitacast file
 
