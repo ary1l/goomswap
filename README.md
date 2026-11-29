@@ -79,8 +79,12 @@ into it.
    file you load**, not your GearSwap file.
 2. Put your GearSwap file in the same folder as `<Name>_<JOB>.lua`, never `<JOB>.lua` (that name is the one
    LuAshitacast loads).
-3. With the example loaded: `/gcimport <Name>_<JOB>.lua`. Its sets open in the set editor; its logic is not imported
-   (add rules in `/gcedit`). **Save + reload** writes them into your `<JOB>.lua`.
+3. With the example loaded: `/gcimport <Name>_<JOB>.lua`. The set editor opens on a new file: **the example's file
+   (GoomSwap's logic, set names and settings) with your GearSwap file's gear in its sets**. Example sets your file
+   has no match for are left empty; your file's other sets are added at the end. Your GearSwap logic (its functions,
+   `if`s, includes) is not imported: add rules in `/gcedit`.
+4. **Save + reload** writes that file **over the `<JOB>.lua` you loaded** (the example copy, kept as a backup). From
+   then on that is your job file. Your GearSwap file is only read, never changed, and is no longer used.
 
 ### Your own LuAshitacast file
 
