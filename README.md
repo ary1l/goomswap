@@ -143,8 +143,10 @@ See [all commands and keys](docs/commands.md).
 ## Troubleshooting
 
 - **`/gcedit`, `/gcbuild`, `/wm`... do nothing:** the loaded `<JOB>.lua` isn't a GoomSwap job file (an empty
-  `/lac newlua` file, your own, or a GearSwap file). Replace it with `examples/<JOB>.lua` and `/lac load`. After a
-  GoomSwap file has loaded once that game session, `/gcbuild`, `/gcimport` and `/gcedit` load the example for you.
+  `/lac newlua` file, your own, or a GearSwap file). Replace it with `examples/<JOB>.lua` and `/lac load`. Once a
+  GoomSwap file has loaded that game session, `/gcbuild`, `/gcimport` and `/gcedit` load the example for you.
+- **A job with no `<JOB>.lua`:** after GoomSwap's first load on a character, it loads that job's example by itself
+  (GoomSwap sets LuAshitacast's `DefaultProfile` to `common\gcstart.lua`, unless you set one).
 - **The game crashes changing jobs or zoning:** GoomSwap sets its command aliases (`/alias`) on every job change.
   Turn off alias messages: `aliases.silent = 1` under `[ashita.misc]` in your boot file (`config/boot/<yours>.ini`).
 - **Changes do not apply:** `/lac reload`.

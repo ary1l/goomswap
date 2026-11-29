@@ -3337,6 +3337,11 @@ function gcinclude.EditorDraft(job, proposed, dir, cmd)
         return
     end
     gcinclude.Editor.Open(gcinclude, nil, nil, { src = proposed, target = target, reload = reload })
+    if (GoomSwapNextShown == nil) and (cmd ~= '/gcedit') then -- once a game session: what to do in the editor now
+        GoomSwapNextShown = true
+        gcinclude.Say('Next, in the set editor: the To fill tab lists empty slots (click one, pick an item), then '
+            .. 'Save + reload makes it your ' .. job .. '.lua.')
+    end
 end
 
 function gcinclude.PlayerReady()
