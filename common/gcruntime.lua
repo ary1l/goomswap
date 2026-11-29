@@ -1500,14 +1500,38 @@ do
             end
         end
 
+        -- An item by the game's name (Chr. Bul. Pouch) or its full one (Chrono Bullet Pouch, the resource's log
+        -- name), any case. The full one is looked for in your bags only.
+        local function full_name(r)
+            local log = (r ~= nil) and (r.LogNameSingular ~= nil) and r.LogNameSingular[1] or nil
+            return (type(log) == 'string') and (log ~= '') and log or nil
+        end
+        function gcinclude.ItemNamed(name)
+            local rm = AshitaCore:GetResourceManager()
+            local r = rm:GetItemByName(name, 0)
+            if r ~= nil then return r end
+            local want, hit = string.lower(name), nil
+            gcinclude.EachItem(nil, function(it)
+                local x = rm:GetItemById(it.Id)
+                if (x ~= nil) and (full_name(x) ~= nil) and (string.lower(full_name(x)) == want) then
+                    hit = x
+                    return true
+                end
+            end)
+            return hit
+        end
+
         function gcinclude.EnchantDelay(name, res)
+            local names = { string.lower(name) } -- EnchantDelays may use either name
+            if (res ~= nil) and (res.Name ~= nil) and (type(res.Name[1]) == 'string') then names[2] = string.lower(res.Name[1]) end
+            if full_name(res) ~= nil then names[#names + 1] = string.lower(full_name(res)) end
             local override = gcinclude.settings.EnchantDelays[name]
             if override == nil then
                 for key, value in pairs(gcinclude.settings.EnchantDelays) do
-                    if string.lower(key) == string.lower(name) then
-                        override = value
-                        break
+                    for _, n in ipairs(names) do
+                        if string.lower(key) == n then override = value end
                     end
+                    if override ~= nil then break end
                 end
             end
             if tonumber(override) ~= nil then return tonumber(override), 'setting' end
@@ -1517,11 +1541,14 @@ do
         end
 
         function gcinclude.UseEnchanted(name, slot, allowOwner)
-            local res = AshitaCore:GetResourceManager():GetItemByName(name, 0)
+            local res = gcinclude.ItemNamed(name)
             if res == nil then
-                gcinclude.Err('no such item: ' .. name)
+                gcinclude.Err('no such item: ' .. name .. ' (its name as the game shows it, or its full name with it in '
+                    .. 'your bags)')
                 return false
             end
+            local typed = name
+            name = res.Name[1] -- the game's spelling: what LuAshitacast equips by
             if slot == nil then
                 local slots = gcinclude.EnchantSlots
                     or T{
@@ -1550,7 +1577,7 @@ do
                 gcinclude.Err(name .. ' has no slot to wear')
                 return false
             end
-            local delay, source = gcinclude.EnchantDelay(name, res)
+            local delay, source = gcinclude.EnchantDelay(typed, res)
             local index = slotOf(slot)
             gcinclude.ReleaseEnchant(index) -- a new /gce on the same slot replaces the old one
             -- Already in the slot: using it swaps nothing, so another owner's lock doesn't matter. Else /hoxne use may
@@ -1576,8 +1603,16 @@ do
                 start = os.clock(),
                 tries = 0,
             }
+            local shown = name
+            if full_name(res) ~= nil then -- the log name's case varies: capitalised as an item name reads
+                shown = string.gsub(full_name(res), "(%a)([%w']*)", function(a, b)
+                    local w = a .. b
+                    if (w == 'of') or (w == 'the') or (w == 'a') then return w end
+                    return string.upper(a) .. b
+                end)
+            end
             gcinclude.Say(
-                name
+                shown
                     .. ' on '
                     .. string.lower(slot) .. ', using it ' .. tostring(delay) .. 's after it is on (' .. source .. ')'
             )
