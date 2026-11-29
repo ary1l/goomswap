@@ -9,6 +9,17 @@ For **Ashita v4** (LuAshitacast). Start from an example job file and the in-game
 
 More pictures of the editor (in game, and mockups of some panels) are in [its docs](docs/gcedit.md).
 
+> [!IMPORTANT]
+> **You must start from GoomSwap's example job file.** Copy `examples/<JOB>.lua` into your character folder and load
+> that. There is no other way in.
+>
+> - **A GearSwap file will never load.** GearSwap is a Windower addon; Ashita and LuAshitacast can't run its files,
+>   however you rename, move or edit them. That is LuAshitacast, not GoomSwap, and not a bug.
+> - **Your GearSwap gear is not lost:** load the example, then `/gcimport` your GearSwap file. Its sets go into the
+>   example's file ([Coming from GearSwap](#coming-from-gearswap)).
+> - **A plain LuAshitacast file or an empty `/lac newlua` file doesn't run GoomSwap either:** `/gcedit`, `/gcbuild`,
+>   `/wm`... exist only while a GoomSwap job file is loaded.
+
 ## Features
 
 - **Gear engine:** weapon modes, TP and Aftermath holds, defense modes, idle Regen/Refresh, status gear, precast and
@@ -26,8 +37,9 @@ More pictures of the editor (in game, and mockups of some panels) are in [its do
 
 ## Install
 
-GoomSwap runs on **Ashita v4** with the **LuAshitacast** addon. It does not run on Windower: GearSwap files are
-imported, never loaded (see [Coming from GearSwap](#coming-from-gearswap)).
+GoomSwap runs on **Ashita v4** with the **LuAshitacast** addon. It does not run on Windower. **GearSwap files are
+imported, never loaded**: don't load yours, load the example (step 2) and `/gcimport` it
+([Coming from GearSwap](#coming-from-gearswap)).
 
 1. Download this repository (**Code > Download ZIP**) and copy its `common` and `examples` folders into
    `<your Ashita folder>/config/addons/luashitacast/`. Note the **config**; make the `luashitacast` folder if it isn't
@@ -72,8 +84,8 @@ opens in the set editor.
 
 ### Coming from GearSwap
 
-Your GearSwap file is never loaded: Ashita can't run it. You load GoomSwap's example and import the GearSwap file
-into it.
+**Do not try to load your GearSwap file.** It can't load: Ashita can't run GearSwap files, renamed, moved or edited.
+You load GoomSwap's example and import the GearSwap file into it. This is the only way, and it keeps your gear.
 
 1. Copy GoomSwap's `examples/<JOB>.lua` into your character folder and `/lac load` (Install step 2). **This is the
    file you load**, not your GearSwap file.
