@@ -90,6 +90,17 @@ into it.
      `Default`), or without them, the modes your `Tp_` sets are named for. Added to the example's.
    - The weapons you load in (`gcinclude.DefaultWeapons`): your file's starting weapon mode; `Unlocked` / `Locked`
      keeps the example's `None` (weapons left alone).
+
+   Some of your file's modes and set names change on the way in. Each change is listed at the top of the imported
+   file:
+   - Not made into `/mset` modes: `SomeAcc` / `FullAcc` (their sets become your `_Acc` sets, `/mset acc`; one there
+     already wins), `DW` (GoomSwap wears `Tp_DW` by itself while dual wielding), `AM` / `AM3` (Aftermath: GoomSwap
+     wears `Buffs_Tp['Aftermath: Lv.3']` by the buff; rename the set you want in `/gcedit`), `Fodder` (left out).
+   - Renamed to the example's name when the example has that set and your file doesn't: `Cure_Self` → `Self_Cure`,
+     `Refresh_Self` → `Self_Refresh`, `StatusRemoval` → `erase`, `PetAction` → `BloodPact`, and BLU's
+     `Blue Magic_Physical` / `_Magical` / `_MagicAccuracy` / `_Stun` / `_Buff` / `_SkillBasedBuff` / `_Healing` →
+     `BluPhysical` / `BluMagical` / `BluMagicAccuracy` / `BluStun` / `CMP` / `BluSkill` / `Cure` (and `BluCure` →
+     `Cure`, `BluEnmity` → `Enmity`).
 4. **Save + reload** writes that file **over the `<JOB>.lua` you loaded** (the example copy, kept as a backup). From
    then on that is your job file. Your GearSwap file is only read, never changed, and is no longer used.
 
