@@ -83,6 +83,13 @@ into it.
    (GoomSwap's logic, set names and settings) with your GearSwap file's gear in its sets**. Example sets your file
    has no match for are left empty; your file's other sets are added at the end. Your GearSwap logic (its functions,
    `if`s, includes) is not imported: add rules in `/gcedit`.
+   Three of the example's settings take your file's modes, so its sets get worn:
+   - `/wm` modes (`gcinclude.WeaponModes`): one per weapon set (`sets.weapons.X` becomes `Weapon_X`), in your file's
+     weapon order, added to the example's.
+   - `/mset` modes (`gcinclude.MeleeModes`): your file's `OffenseMode` / `HybridMode` options (`Normal` is
+     `Default`), or without them, the modes your `Tp_` sets are named for. Added to the example's.
+   - The weapons you load in (`gcinclude.DefaultWeapons`): your file's starting weapon mode; `Unlocked` / `Locked`
+     keeps the example's `None` (weapons left alone).
 4. **Save + reload** writes that file **over the `<JOB>.lua` you loaded** (the example copy, kept as a backup). From
    then on that is your job file. Your GearSwap file is only read, never changed, and is no longer used.
 
