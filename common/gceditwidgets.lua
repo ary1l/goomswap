@@ -249,7 +249,7 @@ return function(imgui, palette, set_tip)
         end
         local moved = W.MoveMenu('##move_' .. id, out, listMove[id])
         if moved ~= nil then out, changed = moved, true end
-        if #(list or {}) == 0 then imgui.TextColored(palette.dim, '(none yet)') end
+        if #(list or {}) == 0 then imgui.TextColored(palette.dim, opts.empty or '(none yet)') end
         local b = box(id)
         imgui.PushItemWidth(opts.width or 200)
         local enter = imgui.InputTextWithHint('##add_' .. id, opts.hint or 'add...', b.a, 96)

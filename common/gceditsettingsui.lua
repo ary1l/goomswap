@@ -39,6 +39,15 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         BluMagPhysical = true, BluMagDebuff = true, BluMagStun = true, BluMagBuff = true, BluMagSkill = true,
         BluMagCure = true, BluMagEnmity = true, BluMagTH = true, AmmoModes = true, MeleeModes = true }
     LIST.BarHide = true
+    -- An empty list: what it does, so a new user knows whether to fill it (none of these is needed to start)
+    local PICKS = ' in a Weapon_ set is a pick already; add others here (type a name, + Add)'
+    local EMPTY = {
+        MainModes = '(none: every Main' .. PICKS .. ')', SubModes = '(none: every Sub' .. PICKS .. ')',
+        RangeModes = '(none: every Range' .. PICKS .. ')',
+        AmmoModes = '(none: add ammo names to switch with /ammoset; one or none needs nothing here)',
+        MeleeModes = '(none: /mset has Default, SubtleBlow and Acc; add a name for one more)',
+        NukeModes = '(none: /nukeset has its built-in modes; add a name for one more)',
+    }
     local MAP = { HUDAbbr = true, WeaponClass = true, ElementalWS = true, ReceivedSets = true, WeaponRoles = true,
         RangeAmmo = true, XIRollSet = true }
     -- Settings with a few fixed values: a picker, not a text box (Theme: goomui's, GoomSwap's or a preset)
@@ -263,7 +272,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 return out
             end })
         end
-        if kind == 'list' then return W.List(id, v) end
+        if kind == 'list' then return W.List(id, v, { empty = EMPTY[key] }) end
         if kind == 'keep' then -- spells only: SmartSwap acts on casts
             return W.KeepList(id, v, { suggest = starts_with(function() return { spellNames or {} } end) })
         end
@@ -1137,7 +1146,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             table.sort(names)
             if #names == 0 then
                 imgui.SetCursorPosX(LABEL_W)
-                imgui.TextColored(palette.dim, '(none yet)')
+                imgui.TextColored(palette.dim, '(none yet, and none needed: type a word, pick its mode, + Add)')
             end
             for i, r in ipairs(names) do
                 -- its word, renamed in place (Set), then its mode, then x
