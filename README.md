@@ -5,22 +5,14 @@ abilities, weapon skills, combat modes, defense and utility gear.
 
 For **Ashita v4** (LuAshitacast). Start from an example job file and the in-game set editor (`/gcedit`).
 
-![The set editor in game (Comfortable spacing): the set list with a + N to add under each heading, a weapon skill's set with its named slot cards (Ammo from Ws_Default), and To fill with nothing left (character name pixelated)](docs/gcedit_editor.png)
+![The set editor in game: the set list, a weapon skill's set with its slot cards, and To fill (character name pixelated)](docs/gcedit_editor.png)
 
 More pictures of the editor (in game, and mockups of some panels) are in [its docs](docs/gcedit.md).
 
 > [!IMPORTANT]
-> **You must start from GoomSwap's example job file.** Copy `examples/<JOB>.lua` into your character folder and load
-> that. There is no other way in.
->
-> - **A GearSwap file will never load.** GearSwap is a Windower addon; Ashita and LuAshitacast can't run its files,
->   however you rename, move or edit them. That is LuAshitacast, not GoomSwap, and not a bug.
-> - **Your GearSwap gear is not lost:** load the example, then `/gcimport` your GearSwap file. Its sets go into the
->   example's file ([Coming from GearSwap](#coming-from-gearswap)).
-> - **A plain LuAshitacast file or an empty `/lac newlua` file doesn't run GoomSwap either:** `/gcedit`, `/gcbuild`,
->   `/wm`... exist only while a GoomSwap job file is loaded.
-> - **Not sure what's loaded?** `/lac` shows the loaded file (or `Not loaded.`); `/gchelp` with no GoomSwap lines
->   means load an example ([Check it worked](#install)).
+> **Start from GoomSwap's example job file:** copy `examples/<JOB>.lua` into your character folder and load that.
+> A GearSwap file never loads (Ashita can't run them): load the example, then `/gcimport` your GearSwap file
+> ([From GearSwap](docs/gcimport.md)). A plain LuAshitacast file doesn't run GoomSwap either.
 
 ## Features
 
@@ -39,9 +31,7 @@ More pictures of the editor (in game, and mockups of some panels) are in [its do
 
 ## Install
 
-GoomSwap runs on **Ashita v4** with the **LuAshitacast** addon. It does not run on Windower. **GearSwap files are
-imported, never loaded**: don't load yours, load the example (step 2) and `/gcimport` it
-([Coming from GearSwap](#coming-from-gearswap)).
+GoomSwap runs on **Ashita v4** with the **LuAshitacast** addon. It does not run on Windower.
 
 1. Download this repository (**Code > Download ZIP**) and copy its `common` and `examples` folders into
    `<your Ashita folder>/config/addons/luashitacast/`. Note the **config**; make the `luashitacast` folder if it isn't
@@ -70,9 +60,6 @@ imported, never loaded**: don't load yours, load the example (step 2) and `/gcim
 2. `/gchelp` lists GoomSwap's commands. No GoomSwap lines: the loaded file isn't a GoomSwap job file. Copy
    `examples/<JOB>.lua` into your character folder and `/lac load` it.
 
-LuAshitacast loads `<JOB>.lua` from your character folder on every job change. Only a GoomSwap job file (one
-that loads `common\gcinclude.lua`, as every example does) has GoomSwap's commands (`/gcedit`, `/gcbuild`, `/wm`...).
-
 **Required:** LuAshitacast; `debuff` (its `/cancel` drops Sneak or Stoneskin before a recast).
 **Optional:** the Packer plugin (`/load packer`) for `/lac gear`, which fetches your sets' gear;
 [Sequencer](https://github.com/ThornyFFXI/Sequencer) and [PacketFlow](https://github.com/ThornyFFXI/PacketFlow) for
@@ -90,36 +77,9 @@ opens in the set editor.
 
 ### Coming from GearSwap
 
-**Do not try to load your GearSwap file.** It can't load: Ashita can't run GearSwap files, renamed, moved or edited.
-You load GoomSwap's example and import the GearSwap file into it. This is the only way, and it keeps your gear.
-
-1. Copy GoomSwap's `examples/<JOB>.lua` into your character folder and `/lac load` (Install step 2). **This is the
-   file you load**, not your GearSwap file.
-2. Put your GearSwap file in the same folder as `<Name>_<JOB>.lua`, never `<JOB>.lua` (that name is the one
-   LuAshitacast loads).
-3. With the example loaded: `/gcimport <Name>_<JOB>.lua`. The set editor opens on a new file: **the example's file
-   (GoomSwap's logic, set names and settings) with your GearSwap file's gear in its sets**. Example sets your file
-   has no match for are left empty; your file's other sets are added at the end. Your GearSwap logic (its functions,
-   `if`s, includes) is not imported: add rules in `/gcedit`.
-   Three of the example's settings take your file's modes, so its sets get worn:
-   - `/wm` modes (`gcinclude.WeaponModes`): one per weapon set (`sets.weapons.X` becomes `Weapon_X`), in your file's
-     weapon order, added to the example's.
-   - `/mset` modes (`gcinclude.MeleeModes`): your file's `OffenseMode` / `HybridMode` options (`Normal` is
-     `Default`), or without them, the modes your `Tp_` sets are named for. Added to the example's.
-   - The weapons you load in (`gcinclude.DefaultWeapons`): your file's starting weapon mode; `Unlocked` / `Locked`
-     keeps the example's `None` (weapons left alone).
-
-   Some of your file's modes and set names change on the way in (the imported file's top lists each, but `DW`):
-   - Not made into `/mset` modes: `SomeAcc` / `FullAcc` (their sets become your `_Acc` sets, `/mset acc`; one there
-     already wins), `DW` (GoomSwap wears `Tp_DW` by itself while dual wielding), `AM` / `AM3` (Aftermath: GoomSwap
-     wears `Buffs_Tp['Aftermath: Lv.3']` by the buff; rename the set you want in `/gcedit`), `Fodder` (left out).
-   - Renamed to the example's name when the example has that set and your file doesn't: `Cure_Self` → `Self_Cure`,
-     `Refresh_Self` → `Self_Refresh`, `StatusRemoval` → `erase`, `PetAction` → `BloodPact`, and BLU's
-     `Blue Magic_Physical` / `_Magical` / `_MagicAccuracy` / `_Stun` / `_Buff` / `_SkillBasedBuff` / `_Healing` →
-     `BluPhysical` / `BluMagical` / `BluMagicAccuracy` / `BluStun` / `CMP` / `BluSkill` / `Cure` (and `BluCure` →
-     `Cure`, `BluEnmity` → `Enmity`).
-4. **Save + reload** writes that file **over the `<JOB>.lua` you loaded** (the example copy, kept as a backup). From
-   then on that is your job file. Your GearSwap file is only read, never changed, and is no longer used.
+Load the example (Install step 2), then `/gcimport <Name>_<JOB>.lua` with your GearSwap file beside it under that
+name. Your gear goes into the example's sets; **Save + reload** makes it your `<JOB>.lua`. Steps, modes and renames:
+[From GearSwap](docs/gcimport.md).
 
 ### Your own LuAshitacast file
 
@@ -138,26 +98,9 @@ new, the editor shows a **Getting started** list of these steps.
 
 ## Weapon modes
 
-A weapon mode is a `Weapon_<Name>` set (Main, Sub, Range, Ammo). `/wm <name>` picks it (F7 cycles). While it is on,
-its own sets go over their base: `Tp_<Name>` over `Tp_Default`, `Ws_<Name>`, `Savage Blade_<Name>`... The engine
-wears `Weapon_<Name>_1h` when you can't dual wield, and `Weapon_<Name>Acc` with `/mset acc`.
-
-**Add one** (example: Mpu Gandring as `/wm mpu`):
-
-1. Hold the weapons, open `/gcedit`, and press **+ /wm mode** on the WEAPONS heading (or the bar's weapon menu,
-   **+ new mode...**).
-2. Type `Mpu`. Keep **Start from the weapons you hold** ticked. **Create**.
-3. **Weapon sets for /wm Mpu** opens. Tick the sets that should differ with Mpu (`Tp_Mpu`, `Ws_Mpu`...) and **Make**.
-   They start empty: fill only what differs.
-4. **Save + reload**. The mode is in `/wm`, F7 and the bar. Your job's first mode also becomes the one you load in.
-
-**Remove one:** right-click its `Weapon_` set, **Delete set...**. The box offers to delete the sets worn only with
-that mode, and flags settings that still name it. Confirm, then **Save + reload**.
-
-**Swap the weapon:** **Rename set...** (`Weapon_Malignance` to `Weapon_<New>`) renames the mode everywhere the file
-names it.
-
-More: [Set editor](docs/gcedit.md#weapon-modes-wm).
+A weapon mode is a `Weapon_<Name>` set (Main, Sub, Range, Ammo). `/wm <name>` picks it (F7 cycles), and its own sets
+go over their base (`Tp_<Name>` over `Tp_Default`, `Ws_<Name>`...). Add one: hold the weapons, **+ /wm mode** on the
+editor's WEAPONS heading. More: [Set editor](docs/gcedit.md#weapon-modes-wm).
 
 ## Common commands
 
@@ -187,6 +130,7 @@ See [all commands and keys](docs/commands.md).
 - [Engine behavior](docs/features.md)
 - [Status bar and HUD](docs/bar.md)
 - [Building a job file](docs/gcbuild.md)
+- [From GearSwap](docs/gcimport.md)
 - [Set editor](docs/gcedit.md)
 - [Rules, Convert, Adopt](docs/rules.md)
 

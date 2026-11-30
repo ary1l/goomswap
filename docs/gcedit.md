@@ -85,6 +85,8 @@ To add a buff set by hand: open `Buffs`, type the buff's name as the game shows 
 - The engine also wears `Weapon_Mpu_1h` when you can't dual wield, and `Weapon_MpuAcc` (or `Weapon_Mpu_Acc`) with
   `/mset acc`.
 - **Delete set...** on `Weapon_Mpu` takes the mode out on Save, and offers to delete the sets worn only with it.
+- Swap the weapon: **Rename set...** (`Weapon_Malignance` to `Weapon_<New>`) renames the mode everywhere the file
+  names it.
 - To start from a set you have, right-click `Tp_Default` (or `Dt`, `Idle`, a WS's set): **Copy as a weapon set**.
 - A Hoxne set for one weapon skill: right-click `Hoxne_Ws`, **Add a set for one WS** (`Hoxne_Ruthless Stroke`, a copy
   of `Hoxne_Ws`, worn over it on that WS).
