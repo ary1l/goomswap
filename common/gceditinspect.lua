@@ -342,11 +342,14 @@ local function draw_cell(set, slot, compact)
         badge = (word ~= nil) and word[1] or cardText.Bag(bag)
         badgeX = ctx.CELL_W - text_w(badge) - 14
     end
+    -- a Compact card too narrow for the slot's name and the badge on one line ('Ring1 W3'): the badge goes to the
+    -- card's bottom-right corner, over the icon's, so the name stays whole (Ear1 / Ear2, Ring1 / Ring2 told apart)
+    local badgeLow = iconOnly and (badgeX ~= nil) and (badgeX - 5 < x0 + text_w(slot) + 4)
     -- a fallback (When / Else): an 'if' pill left of the bag badge when the slot's name leaves room (a pill's fill
     -- reaches 5 past its text: 2 between them), else in the card's bottom-left corner (Compact cards)
     local fb = (v ~= nil) and (v.kind == 'item') and (v.when ~= nil) and (v.els ~= nil)
     local fbX = (fb and (badgeX ~= nil)) and (badgeX - 12 - text_w('if')) or nil
-    if (fbX ~= nil) and (fbX - 5 < x0 + text_w(slot) + 4) then fbX = nil end
+    if (fbX ~= nil) and (badgeLow or (fbX - 5 < x0 + text_w(slot) + 4)) then fbX = nil end
     local fbHover = false
     local res = (v ~= nil) and (v.kind == 'item') and not is_slot_word(v) and resist_of(v, owned)
     if res and not iconOnly then -- its resistances, as the game's element icons: one value when they all match
@@ -362,12 +365,7 @@ local function draw_cell(set, slot, compact)
             end
         end
     end
-    if badge ~= nil then
-        if fbX ~= nil then
-            imgui.SameLine(fbX)
-            fbHover = fb_pill(v)
-        end
-        imgui.SameLine(badgeX)
+    local function draw_badge()
         pill(
             badge,
             is_slot_word(v) and palette.blue
@@ -382,6 +380,14 @@ local function draw_cell(set, slot, compact)
                 or (bag .. (ok and ': you can equip it from here.'
                     or ': not equippable from here. Move it to Inventory or a Wardrobe first.')))
         end
+    end
+    if (badge ~= nil) and not badgeLow then
+        if fbX ~= nil then
+            imgui.SameLine(fbX)
+            fbHover = fb_pill(v)
+        end
+        imgui.SameLine(badgeX)
+        draw_badge()
     end
     local gh = (v == nil) and ghost_of(set, slot) or nil -- commented out in the file (/gcbuild)
     -- not in this set: the piece an earlier set puts here, faint, with that set's name below
@@ -401,6 +407,11 @@ local function draw_cell(set, slot, compact)
         imgui.SetCursorPosX(x0)
         imgui.SetCursorPosY(ctx.CELL_H - x0 - ((imgui.GetTextLineHeight ~= nil) and imgui.GetTextLineHeight() or 16))
         fbHover = fb_pill(v)
+    end
+    if (badge ~= nil) and badgeLow and (imgui.SetCursorPosY ~= nil) then -- bottom-right, over the icon's corner
+        imgui.SetCursorPosX(badgeX)
+        imgui.SetCursorPosY(ctx.CELL_H - x0 - ((imgui.GetTextLineHeight ~= nil) and imgui.GetTextLineHeight() or 16))
+        draw_badge()
     end
     local menuHit = false
     if not iconOnly then -- the named card: its piece's name, then the footer rows and the hover's '...'
