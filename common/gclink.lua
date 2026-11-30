@@ -59,6 +59,7 @@ local state = {
     db = nil, -- the resource cache being written: { file, phase, id }
     dbWant = false,
     told = {}, -- the app's requests that failed, told once each
+    icons = {}, -- item ids the app asked icons for, written a few a frame
 }
 
 local bagPrint = {} -- bag -> its fingerprint when last sent (ids, counts, flags, extra data: cheap to make)
@@ -68,7 +69,7 @@ local function invalid(s) return (s == nil) or (tonumber(ffi.cast('uintptr_t', s
 local function close_sock()
     if state.sock ~= nil then pcall(ws2.closesocket, state.sock) end
     state.sock, state.pending, state.connected, state.greeted = nil, false, false, false
-    state.rx, state.tx, state.sent = '', '', {}
+    state.rx, state.tx, state.sent, state.icons = '', '', {}, {}
     bagPrint = {}
 end
 
@@ -326,6 +327,14 @@ local function moves_part()
     part('moves', { pending = gcmove.Pending(), kept = gcmove.Kept() })
 end
 
+-- Work spread over frames so the game never hitches: a fine clock (gcinclude's performance counter, else os.clock in
+-- ~1 ms steps) and how much of a frame each kind of work may take.
+local function hires()
+    if (inc ~= nil) and (inc.PerfNow ~= nil) then return inc.PerfNow() end
+    return os.clock()
+end
+local DB_SECS, ICON_SECS = 0.003, 0.002
+
 -- == The resource cache: items, abilities, spells, strings, a line each (the app reads it line by line) ==
 -- a resource's field, or nil: an Ashita object may refuse a name it doesn't have
 local function field(r, k)
@@ -342,7 +351,7 @@ local function db_step()
     local d = state.db
     local res = AshitaCore:GetResourceManager()
     local function line(kind, v) d.file:write(kind, ' ', serial.Value(v), '\n') end
-    local budget = 1500
+    local budget, stop = 1500, hires() + DB_SECS -- ~3 ms a frame: about 4 s for a whole game's items, once
     while budget > 0 do
         if d.phase == 'items' then
             local r = res:GetItemById(d.id)
@@ -391,6 +400,7 @@ local function db_step()
             return
         end
         budget = budget - 1
+        if (budget % 25 == 0) and (hires() >= stop) then return end
     end
 end
 
@@ -452,35 +462,33 @@ local function bmp_of(r) -- the .bmp file's bytes, or nil and why
 end
 
 local iconTold = false -- a failure is told once (game chat and the app)
-local function write_icons(ids)
+local function write_icon(dir, id) -- true when its file is there; else nil and why (no why: not an item)
+    local path = dir .. tostring(id) .. '.bmp'
+    if ashita.fs.exists(path) then return true end
+    local r = AshitaCore:GetResourceManager():GetItemById(id)
+    if r == nil then return nil end
+    local data, why = bmp_of(r)
+    if data == nil then
+        return nil, string.format('item %d: %s (ImageSize %s)', id, tostring(why), tostring(field(r, 'ImageSize')))
+    end
+    local f = io.open(path, 'wb')
+    if f == nil then return nil, 'cannot write ' .. path end
+    f:write(data)
+    f:close()
+    return true
+end
+
+-- the icons asked for, ~2 ms of them a frame (a file each: hundreds at once would hitch the game)
+local function icons_step()
     local dir, done, bad = icon_dir(), {}, nil
     if not ashita.fs.exists(dir) then ashita.fs.create_directory(dir) end
-    for n, id in ipairs(ids) do
-        if n > 64 then break end
-        id = tonumber(id)
-        if id ~= nil then
-            local path = dir .. tostring(id) .. '.bmp'
-            if ashita.fs.exists(path) then
-                done[#done + 1] = id
-            else
-                local r = AshitaCore:GetResourceManager():GetItemById(id)
-                local data, why = nil, 'no item ' .. id
-                if r ~= nil then data, why = bmp_of(r) end
-                if data ~= nil then
-                    local f = io.open(path, 'wb')
-                    if f ~= nil then
-                        f:write(data)
-                        f:close()
-                        done[#done + 1] = id
-                    else
-                        bad = bad or ('cannot write ' .. path)
-                    end
-                elseif r ~= nil then
-                    bad = bad or string.format('item %d: %s (ImageSize %s)', id, tostring(why),
-                        tostring(field(r, 'ImageSize')))
-                end
-            end
-        end
+    local stop = hires() + ICON_SECS
+    while (#state.icons > 0) and (#done < 64) do
+        local id = table.remove(state.icons, 1)
+        local ok, why = write_icon(dir, id)
+        if ok then done[#done + 1] = id end
+        if why ~= nil then bad = bad or why end
+        if hires() >= stop then break end
     end
     if (bad ~= nil) and not iconTold then
         iconTold = true
@@ -488,7 +496,7 @@ local function write_icons(ids)
     else
         bad = nil
     end
-    send({ t = 'icons', ids = done, bad = bad })
+    if (#done > 0) or (bad ~= nil) then send({ t = 'icons', ids = done, bad = bad }) end
 end
 
 -- == What the app asks ==
@@ -499,7 +507,10 @@ local function handle(m)
     elseif m.t == 'resources' then
         if state.db == nil then db_start(m.fresh == true) end
     elseif m.t == 'icons' and (type(m.ids) == 'table') then
-        write_icons(m.ids)
+        for _, id in ipairs(m.ids) do
+            id = tonumber(id)
+            if (id ~= nil) and (#state.icons < 4096) then state.icons[#state.icons + 1] = id end
+        end
     elseif m.t == 'resync' then
         state.sent, state.bagsDirty = {}, true
     elseif m.t == 'getgear' and (inc ~= nil) and (inc.GetGear ~= nil) then
@@ -578,18 +589,30 @@ local function pump()
         end
     end
     if #state.rx > 1048576 then state.rx = '' end -- a runaway line: drop it
-    if state.db ~= nil then db_step() end
+    -- the big work, one a frame at most (at connect it is all due at once): item data, player, engine, bags; icons
+    -- in the frames left (a long queue of them never holds the bags back)
+    local heavy = false
+    if state.db ~= nil then db_step(); heavy = true end
     if due('moves', 0.25) then moves_part() end
     if due('equipment', 0.3) then equipment_part() end
     if due('modes', 0.5) then modes_part() end
     if due('records', 0.5) then records_part() end
-    if due('player', 5) then player_part() end
-    if due('engine', 60) or (due('enginecheck', 10) and engine_changed()) then engine_part() end
+    if (not heavy) and due('player', 5) then player_part(); heavy = true end
+    if not heavy then
+        if due('engine', 60) then
+            engine_part(); heavy = true
+        elseif due('enginecheck', 10) then
+            heavy = true
+            if engine_changed() then engine_part() end
+        end
+    end
     if due('bagcheck', 5) then state.bagsDirty = true end -- a change no packet told of
-    if state.bagsDirty and (t - state.bagsAt > 0.4) then
+    if (not heavy) and state.bagsDirty and (t - state.bagsAt > 0.4) then
         state.bagsDirty, state.bagsAt = false, t
         for c = 0, 16 do bag_part(c) end
+        heavy = true
     end
+    if (not heavy) and (#state.icons > 0) then icons_step() end
     if not flush() then close_sock(); backoff() end
 end
 
@@ -597,7 +620,9 @@ function M.Start()
     if state.on then return end
     state.on, state.retry, state.nextTry = true, RETRY_MIN, 0
     ashita.events.register('d3d_present', 'gclink_pump', function()
+        local t0 = ((inc ~= nil) and (inc.Perf ~= nil)) and inc.PerfNow() or nil -- /gcperf: 'app link'
         local ok, e = pcall(pump)
+        if t0 ~= nil then inc.PerfAdd('link', t0) end
         if not ok then
             close_sock(); backoff()
             if inc ~= nil then inc.Err('Companion link: ' .. tostring(e)) end

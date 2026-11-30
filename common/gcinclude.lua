@@ -582,7 +582,7 @@ function gcinclude.PerfAdd(name, t0)
     if (ms > e.max) then e.max = ms end
 end
 local PERF_ORDER = { { 'default', 'idle/engaged handler' }, { 'rules', 'rules' }, { 'bar', 'bar' },
-    { 'gear', 'gear grid' }, { 'tick', 'engine tick' } }
+    { 'gear', 'gear grid' }, { 'tick', 'engine tick' }, { 'link', 'app link' } }
 function gcinclude.PerfReport(force)
     local p = gcinclude.Perf
     if (p == nil) then return end
