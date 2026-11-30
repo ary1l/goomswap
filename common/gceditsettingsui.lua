@@ -169,7 +169,9 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         -- the Zodiac Ring: on by itself when one is in your equip bags (Ring unset); off is Ring = false
         local ring = { cur.Ring ~= false }
         if imgui.Checkbox("Zodiac Ring on its element's day##eg_" .. id .. 'ring', ring) then
-            set('Ring', (not ring[1]) and false or nil)
+            -- off is Ring = false; on is no Ring (your Zodiac Ring when you have one). Not `(not x) and false or nil`:
+            -- `false or nil` is nil, so unticking wrote nil and the box came back on
+            if ring[1] then set('Ring', nil) else set('Ring', false) end
         end
         if imgui.IsItemHovered() then
             set_tip('Worn when one is in your equip bags: nothing to type. Never on Light / Dark days or cures.')
