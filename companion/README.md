@@ -8,10 +8,10 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
 
 ## Set up (once)
 
-1. Download `GoomSwap-Companion-win64.zip` from the
-   [latest release](https://github.com/ary1l/goomswap/releases/latest) and unzip it anywhere.
-2. Copy its `GoomSwap files\common` over `<Ashita>\config\addons\luashitacast\common`, then in game:
-   `/lac reload` (or log in).
+1. Download [GoomSwap-Companion-win64.zip](https://github.com/ary1l/goomswap/raw/main/companion/GoomSwap-Companion-win64.zip)
+   and unzip it anywhere.
+2. Update GoomSwap's `common\` folder from this repository (as in [Install](../README.md#install)): the app needs
+   the newest files, which hold the game's side of its link. Then in game: `/lac reload` (or log in).
 3. Run `GoomSwap Companion.exe` (keep the DLLs beside it). Start the game and the app in either order: they find
    each other by themselves within a few seconds. `/gcapp off` stops the link for that game session (`/gcapp on`
    starts it again); `/gcapp` alone says whether it is connected.

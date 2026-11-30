@@ -6,9 +6,9 @@ The whole set editor (/gcedit) in its own window, outside the game. Nothing to i
 
 SET UP (once)
 -------------
-1. Copy the "GoomSwap files\common" folder over your
+1. Update GoomSwap: its common folder from https://github.com/ary1l/goomswap over your
    <Ashita>\config\addons\luashitacast\common   (replace the files when asked).
-   This is GoomSwap as it is now, plus the game's side of the app's link.
+   The app needs GoomSwap's newest files: the game's side of the app's link is in them.
 2. In game: /lac reload (or log in).
 3. Run "GoomSwap Companion.exe" from this folder (keep the DLLs beside it).
    Start it before or after the game: they find each other by themselves within a few seconds.
