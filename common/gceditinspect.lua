@@ -898,8 +898,37 @@ end
 -- The moment a rule wearing a set most likely means, by the set's heading (the builder lets you change it).
 local RULE_MOMENT = { ['Weapon skills'] = 'Weaponskill', ['Named weapon skills'] = 'Weaponskill',
     ['Job abilities'] = 'Ability', Casting = 'Midcast', ['Spells (by name)'] = 'Midcast' }
+-- The pieces a set names that sit in a bag you can't equip from (Satchel, Safe...): the copies it names, once each.
+local function gear_away(set)
+    local out, seen = {}, {}
+    for _, slot in ipairs(SCREEN) do
+        local g = owned_for(set, slot)
+        if (g ~= nil) and (g.container ~= nil) and not g.equippable and not seen[g.container * 1000 + g.index] then
+            seen[g.container * 1000 + g.index] = true
+            out[#out + 1] = g
+        end
+    end
+    return out
+end
 local function set_action_entries(set, part)
     local item, doc = ctx.menu_item, editorState.document
+    if (part ~= 'drop') and (gcmove ~= nil) then -- its pieces in bags you can't equip from, into one you can
+        local away = gear_away(set)
+        if item('Get its gear (' .. #away .. ' away)##gcedit_getgear', #away > 0) then
+            local to = gcmove.EquipTarget(#away) -- a reachable Wardrobe with room for all of them, else Inventory
+            if to == nil then
+                feedback('No Wardrobe you can reach, nor Inventory, has room for ' .. #away .. ' pieces.')
+            else
+                ctx.move_pieces(away, to, 'Getting ' .. set.name .. '\'s gear')
+            end
+        end
+        if imgui.IsItemHovered() then
+            local names = {}
+            for _, g in ipairs(away) do names[#names + 1] = g.name .. ' (' .. tostring(g.bag) .. ')' end
+            set_tip((#away > 0) and ('Moves into a Wardrobe with room (else Inventory):\n' .. table.concat(names, '\n'))
+                or 'Every piece of it is in a bag you can equip from.')
+        end
+    end
     if (part ~= 'drop') and (ctx.rules ~= nil) and item('Wear this when...##gcedit_rule') then
         -- the Rules page's builder, Wear set to this set: pick the moment and the conditions
         ctx.rules.Edit(nil, nil, { on = RULE_MOMENT[set.group or ''] or 'Default', wear = set.name, exact = true })

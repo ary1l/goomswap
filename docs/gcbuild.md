@@ -9,7 +9,7 @@ that work instead of someone else's gear list.
 
 1. The examples must be installed in `luashitacast/examples/` ([Install](../README.md#install), step 1).
 2. `/gcbuild` needs a GoomSwap job file loaded (its commands come with one): load the example first
-   ([First steps](../README.md#first-steps), step 1).
+   ([Install](../README.md#install), step 2).
 3. Type `/gcbuild` (your current job) or `/gcbuild RDM` (any job). It writes `<JOB>.proposed.lua` in the character's
    folder (`luashitacast/<Name>_<id>/`); the top of the file says what is
    missing and what to move.

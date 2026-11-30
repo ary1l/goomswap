@@ -1,0 +1,46 @@
+# From GearSwap: `/gcimport`
+
+[← Back to the README](../README.md)
+
+GearSwap is a Windower addon. Ashita and LuAshitacast can't run its files, however you rename, move or edit them.
+`/gcimport` reads a GearSwap job file's sets into GoomSwap's example file instead. Your gear is kept; your GearSwap
+logic (its functions, `if`s, includes) is not: add rules in `/gcedit` ([Rules](rules.md)).
+
+## Steps
+
+1. Copy GoomSwap's `examples/<JOB>.lua` into your character folder and `/lac load` ([Install](../README.md#install),
+   step 2). **This is the file you load**, not your GearSwap file.
+2. Put your GearSwap file in the same folder as `<Name>_<JOB>.lua`, never `<JOB>.lua` (that name is the one
+   LuAshitacast loads).
+3. With the example loaded: `/gcimport <Name>_<JOB>.lua`. The set editor opens on a new file: **the example's file
+   (GoomSwap's logic, set names and settings) with your GearSwap file's gear in its sets**. Example sets your file
+   has no match for are left empty; your file's other sets are added at the end.
+4. **Save + reload** writes that file **over the `<JOB>.lua` you loaded** (the example copy, kept as a backup). From
+   then on that is your job file. Your GearSwap file is only read, never changed, and is no longer used.
+
+## Your modes
+
+Three of the example's settings take your file's modes, so its sets get worn:
+
+- `/wm` modes (`gcinclude.WeaponModes`): one per weapon set (`sets.weapons.X` becomes `Weapon_X`), in your file's
+  weapon order, added to the example's.
+- `/mset` modes (`gcinclude.MeleeModes`): your file's `OffenseMode` / `HybridMode` options (`Normal` is `Default`),
+  or without them, the modes your `Tp_` sets are named for. Added to the example's.
+- The weapons you load in (`gcinclude.DefaultWeapons`): your file's starting weapon mode; `Unlocked` / `Locked` keeps
+  the example's `None` (weapons left alone).
+
+## What changes on the way in
+
+The imported file's top lists each change, but `DW`.
+
+- Not made into `/mset` modes: `SomeAcc` / `FullAcc` (their sets become your `_Acc` sets, `/mset acc`; one there
+  already wins), `DW` (GoomSwap wears `Tp_DW` by itself while dual wielding), `AM` / `AM3` (Aftermath: GoomSwap wears
+  `Buffs_Tp['Aftermath: Lv.3']` by the buff; rename the set you want in `/gcedit`), `Fodder` (left out).
+- Renamed to the example's name when the example has that set and your file doesn't: `Cure_Self` → `Self_Cure`,
+  `Refresh_Self` → `Self_Refresh`, `StatusRemoval` → `erase`, `PetAction` → `BloodPact`, and BLU's
+  `Blue Magic_Physical` / `_Magical` / `_MagicAccuracy` / `_Stun` / `_Buff` / `_SkillBasedBuff` / `_Healing` →
+  `BluPhysical` / `BluMagical` / `BluMagicAccuracy` / `BluStun` / `CMP` / `BluSkill` / `Cure` (and `BluCure` →
+  `Cure`, `BluEnmity` → `Enmity`).
+
+Mote's, Selindrile's and Mirdain's layouts, misspelled item names and more: `/gcimport` in
+[Commands and keys](commands.md).
