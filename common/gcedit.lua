@@ -1406,8 +1406,11 @@ ctx.bag_buttons = function(label, list, opts, bags, idPrefix) -- a row of bag bu
     for _, b in ipairs(bags) do
         if gcmove.Available(b) then
             local free = gcmove.Free(b)
-            imgui.SameLine()
-            if imgui.SmallButton(gcmove.BAG_NAMES[b] .. ' (' .. free .. ' free)##' .. idPrefix .. b)
+            local label = gcmove.BAG_NAMES[b] .. ' (' .. free .. ' free)'
+            imgui.SameLine() -- on this line when it fits, else the next (a small button's padding: about 12)
+            local room = (imgui.GetContentRegionAvail ~= nil) and xy(imgui.GetContentRegionAvail()) or nil
+            if (room ~= nil) and (room < text_w(label) + 12) then imgui.NewLine() end
+            if imgui.SmallButton(label .. '##' .. idPrefix .. b)
                 and (free > 0) and (#list > 0) then
                 local some = {}
                 for i = 1, math.min(free, #list) do some[i] = list[i] end
