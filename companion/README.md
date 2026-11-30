@@ -8,9 +8,10 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
 
 ## Set up (once)
 
-1. Copy `common\` (this repository's, or the zip's `GoomSwap files\common`) over
-   `<Ashita>\config\addons\luashitacast\common`.
-2. In game: `/lac reload` (or log in).
+1. Download `GoomSwap-Companion-win64.zip` from the
+   [latest release](https://github.com/ary1l/goomswap/releases/latest) and unzip it anywhere.
+2. Copy its `GoomSwap files\common` over `<Ashita>\config\addons\luashitacast\common`, then in game:
+   `/lac reload` (or log in).
 3. Run `GoomSwap Companion.exe` (keep the DLLs beside it). Start the game and the app in either order: they find
    each other by themselves within a few seconds. `/gcapp off` stops the link for that game session (`/gcapp on`
    starts it again); `/gcapp` alone says whether it is connected.
@@ -39,12 +40,3 @@ The app listens on `127.0.0.1:24250` only (this PC). Nothing is sent anywhere el
   `link.lua` keeps each character's world (and saves it, for no-game editing); `shim\` stands in for Ashita,
   LuAshitacast and GoomSwap over that world, with an Ashita-style imgui on cimgui; `main.lua` loads
   `common\gcedit.lua` from the game's folder and draws it.
-
-## Build the zip
-
-`companion/build/build.sh` (bash, curl, python3 and Node.js; Linux or WSL) downloads LÖVE and cimgui-love (pinned by
-SHA-256), makes the exe with Goomy as its icon, and zips it with `README.txt` and `common\` into
-`companion/build/out/`.
-
-To run from source instead: put cimgui-love's `cimgui` folder and `cimgui.dll` in `companion\`, then
-`love companion`.
