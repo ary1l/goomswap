@@ -14,10 +14,11 @@ Edits your loaded job file. Nothing is written until you save. `/gcedit Savage B
   the file's tools on GoomSwap settings' Home).
 - **Three panes** of fixed width: your sets, the open set, and the tabs **What goes on**, **Gear**, **Stats**,
   **Compare** (while comparing), **Related**, **To fill** and **Bags** (moving gear between bags, unused gear). The Rules page uses the whole width.
-- **Window:** opens at about 65% of the screen's width and 63% of its height. Drag the corner to resize it (smallest
+- **Window:** opens at about 43% of the screen's width (so the game stays in view) and 63% of its height. Drag the corner to resize it (smallest
   900 × 500). Keep it off other addons' buttons: some, like tHotBar, also react to a click under it.
 - **Spacing** (one setting for every job, `EditorSpacing`):
-  - **Compact:** icon cards. Each shows the slot, its bag and the icon; hover for the name and stats.
+  - **Compact:** icon cards. Each shows the slot, its bag and the icon; hover for the name and stats. A card too
+    narrow for both on one line shows the bag in its bottom-right corner.
   - **Comfortable:** named cards, with each piece's name and what is under it.
 - **Theme** (Editor menu): the bar's colours (default), **Match goomui**, GoomSwap's own, or one of 30 presets.
 

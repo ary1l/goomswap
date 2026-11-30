@@ -273,9 +273,10 @@ end
 -- The smallest it opens at or can be dragged to: two slot cards a row and a right pane still wide enough to read.
 panels.MIN_SIZE = { 900, 500 }
 
--- Where each window opens (EditorKeepSize off: every time): measured on 2560 x 1080 (the editor 1600 x 660 at 131, 47;
--- GoomSwap settings 1172 x 472 at 1075, 349), scaled to the screen, no smaller than its least size, on the screen.
-local RECTS = { editor = { 131, 47, 1600, 660 }, settings = { 1075, 349, 1172, 472 } }
+-- Where each window opens (EditorKeepSize off: every time): measured on 2560 x 1080 (the editor 1100 x 660 at 131, 47:
+-- under half the width, so the game stays in view while you trade or move gear; GoomSwap settings 1172 x 472 at 1075,
+-- 349), scaled to the screen, no smaller than its least size, on the screen.
+local RECTS = { editor = { 131, 47, 1100, 660 }, settings = { 1075, 349, 1172, 472 } }
 local LEAST = { editor = panels.MIN_SIZE, settings = { 640, 320 } }
 function panels.DefaultRect(which, width, height)
     local r, least = RECTS[which] or RECTS.editor, LEAST[which] or LEAST.editor
