@@ -503,6 +503,7 @@ return function(o)
         end
         if button(label .. '##gcedit_rules_row', sel and 'primary' or 'accent', true, false, LIST_W) then
             editorState.selection.rules = true
+            if (n == 0) and (k > 0) then editorState.ui.rulesView = 'code' end -- no rules yet: start at Convert
         end
         if imgui.IsItemHovered() then set_tip(rules_tip(n, k)) end
     end
@@ -1320,6 +1321,24 @@ return function(o)
         for _, line in ipairs(p.problems) do imgui.TextColored(palette.bad, 'Left out on load: ' .. line) end
         imgui.Spacing()
         draw_staged()
+        if (view ~= 'code') and (view ~= 'stays') then -- code Convert could take: said up top, one click to it
+            local ok = code_counts()
+            if ok > 0 then
+                local c = card_start()
+                imgui.TextColored(palette.blue, ok .. ((ok == 1) and ' if' or ' ifs')
+                    .. ' in your job file can become rules, with the same gear.')
+                imgui.SameLine(0, 10)
+                if button('Review and convert##rules_conv_banner', 'primary', true) then
+                    editorState.ui.rulesView = 'code'
+                    view = 'code'
+                end
+                if imgui.IsItemHovered() then
+                    set_tip('Shows each one and the rule it becomes. Nothing changes until you press Convert, then Save.')
+                end
+                card_end(c, palette.blue)
+                imgui.Spacing()
+            end
+        end
         if (view == 'code') or (view == 'stays') then
             draw_code(view == 'stays')
         else
