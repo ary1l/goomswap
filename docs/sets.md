@@ -62,9 +62,11 @@ and its toggle wears it. Until then it falls back as the table says (`Aminon` â†
 - **Moonshade:** added below `MoonshadeTP` (not `MoonshadeSkip`) in `MoonshadeSlot`: Ear1 (left ear) by default; Ear2
   when the WS set's Ear1 is a "Left ear:" item (Sortie earrings are right ear: put them in Ear2). So in a WS set, Ear1 is
   the earring Moonshade replaces and Ear2 the one kept. A WS set that has Moonshade in an ear itself keeps it there
-  (imported GearSwap sets: `ear1="Moonshade Earring"`).
+  (imported GearSwap sets: `ear1="Moonshade Earring"`). `MoonshadeSkip`'s default: Wildfire, Coronach, Decimation and
+  Shijin Spiral (their TP changes enmity, Aftermath, accuracy, Plague chance: no damage), Victory Smite and Jishnu's
+  Radiance (crit rate, which Moonshade raises a little: take them out to keep it).
 - **Grips:** a Sub that can't go with the Main is dropped.
-- **Element gear** (`ElementSkills`, ninjutsu, Quick Draw, cures, `ElementalWS`):
+- **Element gear** (spell skills in `ElementSkills`, ninjutsu, Quick Draw, cures; weapon skills in `ElementalWS`):
   ```lua
   ElementGear = T{ Obis = T{ Dark = 'Anrin Obi' }, AnyObi = 'Hachirin-no-Obi', Distance = "Orpheus's Sash",
       Keep = T{'Oneiros Rope'} };

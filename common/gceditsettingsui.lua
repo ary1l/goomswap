@@ -1337,24 +1337,26 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         imgui.Separator()
         local find = string.lower(ui.settingsFind[1] or '')
         local target = ui.settingsTarget
-        -- categories on the left (hidden while searching: a search looks through all of them)
+        -- categories on the left, always (Home included): while searching none is lit, and a click on one ends the
+        -- search and goes there (hiding them left no way back but emptying the find box)
         local jobCat = 'This job (' .. job_abbr() .. ')'
-        if find == '' then
-            imgui.BeginChild('##set_cats', CAT_W, 0)
-            local cats = { 'Home' }
-            for _, c in ipairs(CATEGORIES) do cats[#cats + 1] = c[1] end
-            cats[#cats + 1] = 'Modes'
-            cats[#cats + 1] = jobCat
-            cats[#cats + 1] = 'All (advanced)'
-            for _, c in ipairs(cats) do
-                local on = (ui.settingsCat == c) or ((c == jobCat) and (ui.settingsCat == 'job options'))
-                if on then imgui.PushStyleColor(ImGuiCol_Text, palette.blue) end
-                if imgui.Selectable(c .. '##set_cat_' .. c, on) then ui.settingsCat = (c == jobCat) and 'job options' or c end
-                if on then imgui.PopStyleColor() end
+        imgui.BeginChild('##set_cats', CAT_W, 0)
+        local cats = { 'Home' }
+        for _, c in ipairs(CATEGORIES) do cats[#cats + 1] = c[1] end
+        cats[#cats + 1] = 'Modes'
+        cats[#cats + 1] = jobCat
+        cats[#cats + 1] = 'All (advanced)'
+        for _, c in ipairs(cats) do
+            local on = (find == '') and ((ui.settingsCat == c) or ((c == jobCat) and (ui.settingsCat == 'job options')))
+            if on then imgui.PushStyleColor(ImGuiCol_Text, palette.blue) end
+            if imgui.Selectable(c .. '##set_cat_' .. c, on) then
+                ui.settingsCat = (c == jobCat) and 'job options' or c
+                ui.settingsFind[1] = ''
             end
-            imgui.EndChild()
-            imgui.SameLine()
+            if on then imgui.PopStyleColor() end
         end
+        imgui.EndChild()
+        imgui.SameLine()
         imgui.BeginChild('##set_rows', { 0, 0 }, 0)
         local known = {}
         for _, k in ipairs(keys()) do known[k] = true end
