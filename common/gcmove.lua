@@ -136,8 +136,11 @@ local function take_off(slot)
         end
     end
     if inc.HeldSlots[slot] ~= nil then return false, slot_name(slot) .. ' is held for your TP' end
-    inc.LockSlots({ slot }, 'move')
+    -- LuAshitacast skips a disabled slot even for a force equip and 'remove' (equip.lua CheckEquipTable,
+    -- PrepareEquip): free it, take the piece off, then lock it
+    gState.Disabled[slot] = false
     gFunc.ForceEquipSet({ [slot_name(slot)] = 'remove' })
+    inc.LockSlots({ slot }, 'move')
     return true
 end
 
