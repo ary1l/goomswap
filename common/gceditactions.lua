@@ -101,7 +101,9 @@ function actionModel.New(context)
         Midshot = 'ranged attack, as it fires',
         Item = 'item',
     }
-    local STATUS = { Idle = 'standing idle', Engaged = 'fighting (engaged)', Resting = 'resting' }
+    -- LuAshitacast's player Status (constants.EntityStatus): Idle, Engaged, Dead, Zoning, Resting; any other is Unknown
+    local STATUS = { Idle = 'standing idle', Engaged = 'fighting (engaged)', Resting = 'resting', Dead = 'dead',
+        Zoning = 'zoning', Unknown = 'other status (not idle, engaged, resting, dead or zoning)' }
 
     -- what it was, and its kind ('weapon skill'; nil for idle/engaged/resting)
     local function action_parts(r)

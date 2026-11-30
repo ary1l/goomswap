@@ -23,7 +23,7 @@ Edits your loaded job file. Nothing is written until you save. `/gcedit Savage B
 
 ## Add a set or mode
 
-1. **+ New set** (top of the set list) lists every set you could add, by heading. **+ N to add** under a heading
+1. **+ New set** (top of the set list) lists every set you could add, by heading. **+N** at the right of a heading
    lists that heading's. Pick one and **Make** it.
 2. Click a slot and pick gear on the **Gear** tab, or press **Use worn**.
 3. **Save + reload**, check the review, confirm. A new set still empty is flagged there: **Drop empty** leaves those
@@ -109,7 +109,7 @@ Every item in a `Weapon_` set is a pick already. Add others in **GoomSwap settin
 
 ## Rules
 
-**Rules** (top bar) is "when this, wear that" without code, plus **Convert** for your job file's own `if`s.
+**RULES** (top of the set list) is "when this, wear that" without code, plus **Convert** for your job file's own `if`s.
 
 Most swaps need no rule: a set with an action's exact name goes on by itself. Rules are the extras. In a set's
 **More...**, **Wear this when...** opens the rule builder with that set. See [Rules](rules.md).

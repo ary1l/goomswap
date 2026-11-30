@@ -1077,27 +1077,49 @@ local function draw_sets()
                 imgui.SameLine(x0 + arrowW + text_w(grp.head) + 12)
                 pill(grp.n, palette.dim, palette.chipBg)
             end
-            if (grp.hint ~= nil) then -- MELEE / WEAPONS: + /mset mode, + /wm mode at the heading's right end
-                local pad = editorPanels.Density(ctx.spacing()).padding[1]
-                local label = (grp.hint.mset ~= nil) and '+ /mset mode' or '+ /wm mode'
-                local bw = text_w(label) + 2 * pad
+            -- at the heading's right end: + N (the sets it usually has, not made yet; WEAPONS has + /wm mode for that),
+            -- then MELEE's + /mset mode, WEAPONS' + /wm mode
+            local add = ((find == '') and (grp.g ~= 'Weapons')) and (addable()[grp.g] or NONE) or nil
+            local addLabel = (add ~= nil) and (((add.main or 0) > 0) and ('+' .. add.main) or '+') or nil
+            local modeLabel = (grp.hint ~= nil) and ((grp.hint.mset ~= nil) and '+ /mset mode' or '+ /wm mode') or nil
+            if (addLabel ~= nil) or (modeLabel ~= nil) then
+                local d = editorPanels.Density(ctx.spacing())
+                local pad, gap = d.padding[1], d.spacing[1]
+                local bw = ((addLabel ~= nil) and (text_w(addLabel) + 2 * pad) or 0)
+                    + ((modeLabel ~= nil) and (text_w(modeLabel) + 2 * pad) or 0)
+                    + (((addLabel ~= nil) and (modeLabel ~= nil)) and gap or 0)
                 imgui.SameLine()
                 local avail = (imgui.GetContentRegionAvail ~= nil) and ctx.xy(imgui.GetContentRegionAvail()) or nil
                 if (avail ~= nil) and (avail > bw) and (imgui.SetCursorPosX ~= nil)
                     and (imgui.GetCursorPosX ~= nil) then
                     imgui.SetCursorPosX(imgui.GetCursorPosX() + avail - bw)
                 end
-                if imgui.SmallButton(label .. '##gch_' .. grp.g) then
-                    if (grp.hint.mset ~= nil) then editorState.ui.requestNewMset = true
-                    else editorState.ui.requestNewWm = true end
+                if addLabel ~= nil then
+                    if imgui.SmallButton(addLabel .. '##gcadd_' .. grp.g) then
+                        editorState.ui.addTo, editorState.ui.addCustom[1] = { g = grp.g, head = grp.head, open = true }, ''
+                    end
+                    if imgui.IsItemHovered() then
+                        local names = {}
+                        for i, a in ipairs(add) do if i <= 6 then names[#names + 1] = a.name end end
+                        set_tip(((#add > 0) and ('Sets ' .. grp.head .. ' usually has that your file doesn\'t: '
+                            .. table.concat(names, ', ') .. ((#add > 6) and ', ...' or '') .. '. ') or '')
+                            .. 'Click to make one, or one of your own name.')
+                    end
+                    if modeLabel ~= nil then imgui.SameLine(0, gap) end
                 end
-                if imgui.IsItemHovered() then
-                    set_tip((grp.hint.mset ~= nil)
-                        and ('A /mset mode of your own (Hybrid, MidAcc...): /mset <name> then wears <set>_<name> '
-                            .. "(Tp_, Ws_, a weapon skill's) over its base. Name it, tick the sets to make, Add; "
-                            .. 'Save writes it.')
-                        or ('A /wm mode: New set Weapon_<Name> with Main and Sub. /wm <name> puts them on, and its '
-                            .. 'items become /mw /subw picks too. Save adds it to gcinclude.WeaponModes.'))
+                if modeLabel ~= nil then
+                    if imgui.SmallButton(modeLabel .. '##gch_' .. grp.g) then
+                        if (grp.hint.mset ~= nil) then editorState.ui.requestNewMset = true
+                        else editorState.ui.requestNewWm = true end
+                    end
+                    if imgui.IsItemHovered() then
+                        set_tip((grp.hint.mset ~= nil)
+                            and ('A /mset mode of your own (Hybrid, MidAcc...): /mset <name> then wears <set>_<name> '
+                                .. "(Tp_, Ws_, a weapon skill's) over its base. Name it, tick the sets to make, Add; "
+                                .. 'Save writes it.')
+                            or ('A /wm mode: New set Weapon_<Name> with Main and Sub. /wm <name> puts them on, and its '
+                                .. 'items become /mw /subw picks too. Save adds it to gcinclude.WeaponModes.'))
+                    end
                 end
             end
             if (grp.hint ~= nil) and not folded then -- MELEE: its modes; WEAPONS: what is wrong, the picks with no set
@@ -1247,23 +1269,6 @@ local function draw_sets()
                     clip_drawn(clip, set)
                 end
             end
-        end
-        -- the sets a job file usually has, not made yet, under the heading they would go, and a name of your own: one
-        -- framed button (like the headings' + /wm mode) a click lists them from. WEAPONS has + /wm mode for that.
-        local add = ((not folded) and (find == '') and (grp.g ~= 'Weapons')) and (addable()[grp.g] or NONE) or nil
-        grp.addRow = grp.addRow or {}
-        if (add ~= nil) and not clip_skip(clip, grp.addRow) then
-            local main = add.main or 0 -- the button counts the ones worth a look; More's are inside
-            if imgui.SmallButton(((main > 0) and ('+ ' .. main .. ' to add') or '+ add') .. '##gcadd_' .. grp.g) then
-                editorState.ui.addTo, editorState.ui.addCustom[1] = { g = grp.g, head = grp.head, open = true }, ''
-            end
-            if imgui.IsItemHovered() then
-                local names = {}
-                for i, a in ipairs(add) do if i <= 6 then names[#names + 1] = a.name end end
-                set_tip(((#add > 0) and ('Sets this heading usually has that your file doesn\'t: ' .. table.concat(names, ', ')
-                    .. ((#add > 6) and ', ...' or '') .. '. ') or '') .. 'Click to make one, or one of your own name.')
-            end
-            clip_drawn(clip, grp.addRow)
         end
     end
     clip_end(clip)
