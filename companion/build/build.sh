@@ -1,11 +1,11 @@
 #!/bin/bash
-# Builds GoomSwap-Companion-win64.zip in companion/build/out/: LÖVE 11.5 (64-bit) fused with the app (an exe with
-# Goomy as its icon), its DLLs and cimgui-love's, the licences, README.txt, and this repository's common folder.
+# Builds companion/GoomSwap-Companion-win64.zip (the download, kept in the repository): LÖVE 11.5 (64-bit) fused
+# with the app (an exe with Goomy as its icon), its DLLs and cimgui-love's, the licences and README.txt. GoomSwap's
+# own files are not in it: players get common\ from the repository, so the zip only changes when the app does.
 # Needs bash, curl, sha256sum, python3 and Node.js (Linux or WSL). Downloads are pinned by SHA-256.
 set -euo pipefail
 B="$(cd "$(dirname "$0")" && pwd)"
 C="$(dirname "$B")"
-R="$(dirname "$C")"
 D="$B/downloads"
 W="$B/work"
 O="$B/out"
@@ -23,7 +23,7 @@ fetch() { # url sha256 file: downloaded once, checked every time
 }
 mkdir -p "$D"
 rm -rf "$W" "$O"
-mkdir -p "$W/game/shim" "$O/$APP/GoomSwap files"
+mkdir -p "$W/game/shim" "$O/$APP"
 fetch "$LOVE_URL" "$LOVE_SHA" "$D/love-win64.zip"
 fetch "$CIMGUI_URL" "$CIMGUI_SHA" "$D/cimgui-love-win64.zip"
 [ -d "$B/node_modules" ] || (cd "$B" && npm ci --silent)
@@ -65,7 +65,6 @@ EOF
 node "$B/seticon.mjs" "$W/love.exe" "$B/goomy.ico" "$W/love-goomy.exe" >/dev/null
 cat "$W/love-goomy.exe" "$W/game.love" > "$O/$APP/$APP.exe"
 cp "$C/README.txt" "$O/$APP/"
-cp -r "$R/common" "$O/$APP/GoomSwap files/common"
 
 python3 -I - "$O" "$APP" <<'EOF'
 import os, sys, zipfile
@@ -79,4 +78,5 @@ for root, dirs, files in os.walk(os.path.join(out, app)):
 z.close()
 EOF
 rm -rf "$W"
-echo "Built $O/GoomSwap-Companion-win64.zip"
+cp "$O/GoomSwap-Companion-win64.zip" "$C/GoomSwap-Companion-win64.zip"
+echo "Built $C/GoomSwap-Companion-win64.zip (commit it)"

@@ -22,7 +22,8 @@ local fs = require('shim.fs')
 
 local STRIP = 30 -- the character strip's height; the editor fills the rest
 local app = {
-    status = 'Waiting for the game: it connects by itself while a GoomSwap job file is loaded.', bad = false,
+    status = 'Waiting for the game: it connects by itself while a GoomSwap job file is loaded'
+        .. ' (with GoomSwap\'s newest common folder).', bad = false,
     editor = nil, -- GoomSwap's gcedit module, from the game's luashitacast folder
     openFor = nil, -- the character whose file is open
     active = nil, -- that character
