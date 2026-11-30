@@ -92,7 +92,7 @@ A rule the engine can't use is left out on load, with one line in chat. `/gcperf
 
 ## Convert: your code into rules
 
-**Your code** on the Rules page lists every `if` in your job file's handlers. **Convert N into rules** stages the ones
+**Your code** on the Rules page lists every `if` in your job file's handlers. While some can convert, the Rules page says how many at the top, with **Review and convert**; with no rules yet, **RULES** opens straight there. **Convert N into rules** stages the ones
 that can become rules, for Save (a backup comes first; **Undo convert** takes it back).
 
 **It is checked first.** The editor runs your handlers and the converted ones side by side over 400 random game states

@@ -2111,6 +2111,19 @@ local function body()
     local saveLabel = editorState.document.inactive and 'Save file' or 'Save + reload'
     local need = text_w('GoomSwap settings') + text_w('Editor') + text_w(saveLabel)
         + 6 * d.padding[1] + 2 * d.spacing[1]
+    -- the last edit's message (a few seconds) between saved and the buttons, when it has room; else its own line below
+    local message = editorState.ui.feedback and editorState.ui.feedback.text
+    local messageShown = false
+    if message then
+        imgui.SameLine(0, 14)
+        local room = imgui.GetContentRegionAvail()
+        room = ((type(room) == 'number') and room or (room.x or room[1])) - need - 20
+        if room >= 160 then
+            imgui.TextColored(palette.ok, cardText.Fit(message, room, text_w))
+            if imgui.IsItemHovered() then set_tip(message) end
+            messageShown = true
+        end
+    end
     imgui.SameLine()
     local avail = imgui.GetContentRegionAvail()
     avail = (type(avail) == 'number') and avail or (avail.x or avail[1])
@@ -2295,12 +2308,9 @@ local function body()
         imgui.TextColored(editorState.ui.noticeBad and palette.bad or palette.dim, editorState.ui.notice)
         imgui.PopTextWrapPos()
     end
-    local message = editorState.ui.feedback and editorState.ui.feedback.text
-    if message then
+    if message and not messageShown then -- no room on the top bar
         imgui.TextColored(palette.ok, cardText.Fit(message, imgui.GetWindowWidth() - 40, text_w))
         if imgui.IsItemHovered() then set_tip(message) end
-    else
-        imgui.TextUnformatted(' ')
     end
     imgui.Separator()
 
