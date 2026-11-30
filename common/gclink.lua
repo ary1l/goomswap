@@ -1,0 +1,641 @@
+-- GoomSwap's link to its companion app (the set editor in its own window, outside the game). Off until /gcapp on.
+--
+-- The app listens on 127.0.0.1:PORT; this side connects to it without ever blocking the game: a non-blocking
+-- winsock socket over LuaJIT FFI, connect completion polled with getpeername, reads only what FIONREAD says is
+-- waiting, a one-byte peek once a second to notice an app that closed, retries 3 s doubling to 30 s while it is
+-- closed. The same way as AlexandriaAshita's link to its desktop app, whose lessons these follow.
+--
+-- The app runs GoomSwap's own editor files; this side tells it what the editor reads from the game, each part when
+-- it changes, as one line of Lua text (gcserial): who (hello), player, each bag, equipment, modes, the action
+-- records, the engine (gcinclude's data), moves; the game's resources go to a cache file once (resources), icons to
+-- goomswap-icons\ on request. The app asks back: a chat command (Save's /lac reload...), bag moves, /lac gear.
+local M = {}
+
+M.PORT = 24250
+M.VERSION = 2
+local LOADED_AT = os.time() -- when the job file loaded (this file loads with it): the app compares its save time
+
+local ffi = require('ffi')
+local serial = gFunc.LoadFile('common\\gcserial.lua')
+
+-- Declared once per Lua state: a /lac reload runs this file again in the same state (a redefinition errors).
+pcall(ffi.cdef, [[
+    typedef uintptr_t GCL_SOCKET;
+    int        WSAStartup(uint16_t wVersionRequested, void* lpWSAData);
+    GCL_SOCKET socket(int af, int type, int protocol);
+    int        connect(GCL_SOCKET s, const void* name, int namelen);
+    int        send(GCL_SOCKET s, const char* buf, int len, int flags);
+    int        recv(GCL_SOCKET s, char* buf, int len, int flags);
+    int        closesocket(GCL_SOCKET s);
+    int        ioctlsocket(GCL_SOCKET s, unsigned long cmd, unsigned long* argp);
+    int        getpeername(GCL_SOCKET s, void* addr, int* addrlen);
+    int        WSAGetLastError(void);
+]])
+
+local AF_INET, SOCK_STREAM, IPPROTO_TCP = 2, 1, 6
+local FIONBIO, FIONREAD = 0x8004667E, 0x4004667F
+local WOULDBLOCK, ALREADY, INPROGRESS, ISCONN = 10035, 10037, 10036, 10056
+local MSG_PEEK = 2
+local CONNECT_WAIT = 2 -- s a connect may stay pending before it counts as refused
+local RETRY_MIN, RETRY_MAX = 3, 30
+local TX_MAX = 16 * 1048576 -- an app that stopped reading: drop it rather than grow without end
+
+local ws2 = nil
+local rxbuf = ffi.new('char[16384]')
+local avail = ffi.new('unsigned long[1]')
+local peer, peerLen = ffi.new('uint8_t[16]'), ffi.new('int[1]')
+local peekByte = ffi.new('char[1]')
+local inc = nil
+
+local state = {
+    on = false,
+    sock = nil, pending = false, connected = false, pendingSince = 0, greeted = false, peekAt = 0,
+    retry = RETRY_MIN, nextTry = 0,
+    rx = '', tx = '',
+    sent = {}, -- part -> what it last sent (its text), so a part goes again only when it changed
+    at = {}, -- part -> when it was last checked
+    bagsDirty = true, bagsAt = 0,
+    db = nil, -- the resource cache being written: { file, phase, id }
+    dbWant = false,
+    told = {}, -- the app's requests that failed, told once each
+}
+
+local bagPrint = {} -- bag -> its fingerprint when last sent (ids, counts, flags, extra data: cheap to make)
+local function now() return os.clock() end
+local function invalid(s) return (s == nil) or (tonumber(ffi.cast('uintptr_t', s)) == tonumber(ffi.cast('uintptr_t', -1))) end
+
+local function close_sock()
+    if state.sock ~= nil then pcall(ws2.closesocket, state.sock) end
+    state.sock, state.pending, state.connected, state.greeted = nil, false, false, false
+    state.rx, state.tx, state.sent = '', '', {}
+    bagPrint = {}
+end
+
+local function backoff()
+    state.nextTry = now() + state.retry
+    state.retry = math.min(state.retry * 2, RETRY_MAX)
+end
+
+-- 127.0.0.1:PORT as a sockaddr_in: family 2 (little-endian), port (big-endian), the address, 8 zero bytes
+local function sockaddr()
+    local a = ffi.new('uint8_t[16]')
+    a[0], a[1] = AF_INET, 0
+    a[2], a[3] = math.floor(M.PORT / 256), M.PORT % 256
+    a[4], a[5], a[6], a[7] = 127, 0, 0, 1
+    return a
+end
+
+local function try_connect()
+    if ws2 == nil then
+        local ok, lib = pcall(ffi.load, 'ws2_32')
+        if not ok then return end
+        ws2 = lib
+        local wsa = ffi.new('char[512]')
+        ws2.WSAStartup(0x0202, wsa)
+    end
+    local s = ws2.socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
+    if invalid(s) then backoff(); return end
+    -- non-blocking or nothing: a blocking connect would stall the game's frame (the render thread)
+    local one = ffi.new('unsigned long[1]', 1)
+    if ws2.ioctlsocket(s, FIONBIO, one) ~= 0 then ws2.closesocket(s); backoff(); return end
+    state.sock = s
+    if ws2.connect(s, sockaddr(), 16) == 0 then
+        state.connected = true
+        return
+    end
+    local e = ws2.WSAGetLastError()
+    if (e == WOULDBLOCK) or (e == ALREADY) or (e == INPROGRESS) then
+        state.pending, state.pendingSince = true, now()
+    elseif e == ISCONN then
+        state.connected = true
+    else
+        close_sock(); backoff()
+    end
+end
+
+local function send(t)
+    local ok, s = pcall(serial.Value, t)
+    if ok then state.tx = state.tx .. s .. '\n' end
+end
+
+local function flush()
+    while #state.tx > 0 do
+        local n = ws2.send(state.sock, state.tx, #state.tx, 0)
+        if n < 0 then
+            if ws2.WSAGetLastError() == WOULDBLOCK then return #state.tx < TX_MAX end
+            return false
+        end
+        state.tx = state.tx:sub(n + 1)
+    end
+    return true
+end
+
+local function pull() -- false: the app hung up
+    while true do
+        avail[0] = 0
+        if ws2.ioctlsocket(state.sock, FIONREAD, avail) ~= 0 then return false end
+        local a = tonumber(avail[0])
+        if a <= 0 then
+            -- nothing waiting; a closed app sends nothing either: once a second, peek one byte (0: closed; an error
+            -- other than 'would block': gone), so a reopened app gets a fresh hello
+            local t = now()
+            if t - state.peekAt >= 1 then
+                state.peekAt = t
+                local n = ws2.recv(state.sock, peekByte, 1, MSG_PEEK)
+                if n == 0 then return false end
+                if (n < 0) and (ws2.WSAGetLastError() ~= WOULDBLOCK) then return false end
+            end
+            return true
+        end
+        local n = ws2.recv(state.sock, rxbuf, math.min(a, 16384), 0)
+        if n == 0 then return false end
+        if n < 0 then return ws2.WSAGetLastError() == WOULDBLOCK end
+        state.rx = state.rx .. ffi.string(rxbuf, n)
+    end
+end
+
+-- == What the editor reads from the game ==
+local function lac_dir() return AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\' end
+local function icon_dir() return lac_dir() .. 'goomswap-icons\\' end
+local function cache_path() return lac_dir() .. 'goomswap-cache\\resources.txt' end
+local EQUIP_BAGS = { 0, 8, 10, 11, 12, 13, 14, 15, 16 } -- LAC's default gSettings.EquipBags
+
+-- a part sent when its text differs from what was sent last
+local function part(name, value, extra)
+    local ok, text = pcall(serial.Value, value)
+    if not ok or (text == state.sent[name]) then return end
+    state.sent[name] = text
+    local msg = { t = 'part', name = name, value = value }
+    for k, v in pairs(extra or {}) do msg[k] = v end
+    send(msg)
+end
+
+local function hello()
+    local h = {
+        v = M.VERSION, char = gState and gState.PlayerName, id = gState and gState.PlayerId,
+        install = AshitaCore:GetInstallPath(), profile = gProfile and gProfile.FilePath,
+        equipBags = ((gSettings ~= nil) and (type(gSettings.EquipBags) == 'table')) and gSettings.EquipBags or EQUIP_BAGS,
+        icons = icon_dir(), cache = cache_path(), loadedAt = LOADED_AT,
+    }
+    send({ t = 'hello', value = h })
+end
+
+local function player_part()
+    local p = AshitaCore:GetMemoryManager():GetPlayer()
+    local levels, abilities, spells = {}, {}, {}
+    for job = 1, 22 do levels[job] = p:GetJobLevel(job) end
+    for id = 1, 0x600 do if p:HasAbility(id) then abilities[id] = true end end
+    for i = 1, 0x400 do if p:HasSpell(i) then spells[i] = true end end
+    local ok, gp = pcall(gData.GetPlayer)
+    part('player', { main = p:GetMainJob(), mainLevel = p:GetMainJobLevel(), sub = p:GetSubJob(),
+        subLevel = p:GetSubJobLevel(), levels = levels, abilities = abilities, spells = spells,
+        status = ok and gp and gp.Status or nil })
+end
+
+-- a bag: its size, whether it is in reach here, and each item with its extra data and decoded augments (the editor's
+-- gData.GetAugment in the app returns these: LuaAshitacast decodes them here)
+local augCache = {} -- Extra -> decoded
+local function bag_part(c)
+    local inv = AshitaCore:GetMemoryManager():GetInventory()
+    local max = gData.GetContainerMax(c) or 0
+    local reach = (c ~= 3) and (gData.GetContainerAvailable(c) == true)
+    local fp = { max, tostring(reach) }
+    for i = 1, max do
+        local it = inv:GetContainerItem(c, i)
+        if (it ~= nil) and (it.Id ~= 0) then
+            fp[#fp + 1] = i .. ':' .. it.Id .. ':' .. (it.Count or 0) .. ':' .. (it.Flags or 0) .. ':'
+                .. ((type(it.Extra) == 'string') and it.Extra or '')
+        end
+    end
+    fp = table.concat(fp, '|')
+    if (bagPrint[c] == fp) and (state.sent['bag' .. c] ~= nil) then return end
+    bagPrint[c] = fp
+    local items = {}
+    for i = 1, max do
+        local it = inv:GetContainerItem(c, i)
+        if (it ~= nil) and (it.Id ~= 0) and (it.Id ~= 65535) and ((it.Count or 0) > 0) then
+            local extra = (type(it.Extra) == 'string') and it.Extra or ''
+            local aug = augCache[extra]
+            if aug == nil then
+                local r = AshitaCore:GetResourceManager():GetItemById(it.Id)
+                aug = false
+                if (r ~= nil) and (r.Slots ~= 0) then
+                    local ok, d = pcall(gData.GetAugment, it)
+                    if ok and (type(d) == 'table') then
+                        local augs = {}
+                        for _, v in pairs(d.Augs or {}) do
+                            local text = (type(v) == 'table') and v.String or v
+                            if type(text) == 'string' then augs[#augs + 1] = text end
+                        end
+                        aug = { Path = d.Path, Rank = d.Rank, Type = d.Type, Augs = augs }
+                    end
+                end
+                if extra ~= '' then augCache[extra] = aug end
+            end
+            items[i] = { Id = it.Id, Count = it.Count, Flags = it.Flags, Extra = extra, Index = i, aug = aug or nil }
+        end
+    end
+    part('bag' .. c, { max = max, reach = reach, items = items }, { bag = c })
+end
+
+local function equipment_part()
+    local inv = AshitaCore:GetMemoryManager():GetInventory()
+    local out = {}
+    for s = 0, 15 do
+        local e = inv:GetEquippedItem(s)
+        if (e ~= nil) and ((e.Index or 0) ~= 0) then
+            out[s + 1] = { c = math.floor(bit.band(e.Index, 0xFF00) / 256), i = bit.band(e.Index, 0xFF) }
+        end
+    end
+    part('equipment', out)
+end
+
+local function modes_part()
+    if gcdisplay == nil then return end
+    local cycles = {}
+    for name, value in pairs(gcdisplay.GetCycles()) do
+        local values = gcdisplay.GetCycleValues(name)
+        local copy = {}
+        for i, v in ipairs(values or {}) do copy[i] = v end
+        cycles[name] = { value = value, values = copy }
+    end
+    part('modes', { cycles = cycles, toggles = gcdisplay.GetToggles(), version = gcdisplay.Version(),
+        theme = gcdisplay.Theme })
+end
+
+-- the action records: the ones new since the last send, and the order (the app keeps the rest)
+local recSeq = 0
+local function records_part()
+    local R = GcRecords
+    if type(R) ~= 'table' then return end
+    if (state.sent.recordsN == R.n) and (state.sent.records ~= nil) then return end
+    local upd = {}
+    for key, r in pairs(R.byKey or {}) do
+        if (state.sent.records == nil) or ((r.seq or 0) > recSeq) then upd[key] = r end
+    end
+    for _, r in pairs(R.byKey or {}) do recSeq = math.max(recSeq, r.seq or 0) end
+    state.sent.recordsN, state.sent.records = R.n, true
+    send({ t = 'records', n = R.n, order = R.order, upd = upd, wornBy = GcWornBy })
+end
+
+-- gcinclude's data (not its functions): settings, defaults, sets, lists, rules... and its answers about now. All
+-- of it on connect and once a minute; between, a quick look at what changes in play (QUICK) sends it again sooner.
+local BIG = {} -- fields too big to send (a cache), found once
+local QUICK = { 'settings', 'WeaponModes', 'MeleeModes', 'Rules', 'sets' }
+local quickText = nil
+local function engine_changed()
+    local parts = {}
+    for _, k in ipairs(QUICK) do
+        local ok, text = pcall(serial.Value, (inc or {})[k])
+        parts[#parts + 1] = ok and text or ''
+    end
+    local t = table.concat(parts, '\0')
+    if t == quickText then return false end
+    quickText = t
+    return true
+end
+local function engine_part()
+    engine_changed() -- the quick look's baseline: what is sent now
+    local data, tKeys = {}, {}
+    for k, v in pairs(inc or {}) do
+        local t = type(v)
+        if not BIG[k] and ((t == 'table') or (t == 'string') or (t == 'number') or (t == 'boolean')) then
+            local ok, text = pcall(serial.Value, v)
+            if ok and (#text < 200000) then data[k] = v else BIG[k] = true end
+        end
+    end
+    for k, v in pairs((inc or {}).DefaultSettings or {}) do
+        if (type(v) == 'table') and (getmetatable(v) ~= nil) then tKeys[k] = true end
+    end
+    local function ask(fn) -- an answer about now, or nil
+        if type(fn) ~= 'function' then return nil end
+        local ok, v = pcall(fn)
+        if ok then return v end
+        return nil
+    end
+    local values = { CanDualWield = ask(inc and inc.CanDualWield), DualWielding = ask(inc and inc.DualWielding),
+        MainHands = ask(inc and inc.MainHands), UnchangedExample = ask(inc and inc.UnchangedExample) }
+    local pm = AshitaCore:GetPluginManager()
+    local plugins = { packer = (pm ~= nil) and (pm:IsLoaded('Packer') == true) or false }
+    part('engine', { data = data, tKeys = tKeys, values = values, plugins = plugins })
+end
+
+local function moves_part()
+    if gcmove == nil then return end
+    part('moves', { pending = gcmove.Pending(), kept = gcmove.Kept() })
+end
+
+-- == The resource cache: items, abilities, spells, strings, a line each (the app reads it line by line) ==
+-- a resource's field, or nil: an Ashita object may refuse a name it doesn't have
+local function field(r, k)
+    local ok, v = pcall(function() return r[k] end)
+    if ok then return v end
+    return nil
+end
+local function first(t) -- r.Name / r.Description: their English text
+    local ok, v = pcall(function() return t[1] end)
+    return ok and v or nil
+end
+
+local function db_step()
+    local d = state.db
+    local res = AshitaCore:GetResourceManager()
+    local function line(kind, v) d.file:write(kind, ' ', serial.Value(v), '\n') end
+    local budget = 1500
+    while budget > 0 do
+        if d.phase == 'items' then
+            local r = res:GetItemById(d.id)
+            local name = (r ~= nil) and first(field(r, 'Name')) or nil
+            if (type(name) == 'string') and (name ~= '') then
+                line('I', { Id = d.id, Name = { name }, Description = { first(field(r, 'Description')) or '' },
+                    Level = field(r, 'Level'), Jobs = field(r, 'Jobs'), Slots = field(r, 'Slots'),
+                    Races = field(r, 'Races'), Skill = field(r, 'Skill'), Flags = field(r, 'Flags'),
+                    Type = field(r, 'Type'), StackSize = field(r, 'StackSize'), ItemLevel = field(r, 'ItemLevel') })
+            end
+            d.id = d.id + 1
+            if d.id > 0xFFFE then d.phase, d.id = 'abilities', 1 end
+        elseif d.phase == 'abilities' then
+            local r = res:GetAbilityById(d.id)
+            local name = (r ~= nil) and first(field(r, 'Name')) or nil
+            if (type(name) == 'string') and (name ~= '') then
+                line('A', { Id = field(r, 'Id') or d.id, Name = { name }, Type = field(r, 'Type') })
+            end
+            d.id = d.id + 1
+            if d.id > 0x800 then d.phase, d.id = 'spells', 1 end
+        elseif d.phase == 'spells' then
+            local r = res:GetSpellById(d.id)
+            local name = (r ~= nil) and first(field(r, 'Name')) or nil
+            if (type(name) == 'string') and (name ~= '') then
+                local lr, req = {}, field(r, 'LevelRequired')
+                if req ~= nil then
+                    for j = 1, 24 do
+                        local ok, v = pcall(function() return req[j] end)
+                        if ok then lr[j] = v end
+                    end
+                end
+                line('S', { Id = field(r, 'Id') or d.id, Index = field(r, 'Index'), Name = { name },
+                    Skill = field(r, 'Skill'), Element = field(r, 'Element'), LevelRequired = lr })
+            end
+            d.id = d.id + 1
+            if d.id > 0x400 then d.phase = 'strings' end
+        else
+            for _, tbl in ipairs({ { 'jobs.names_abbr', 0, 23 }, { 'buffs.names', 0, 1023 } }) do
+                local list = {}
+                for i = tbl[2], tbl[3] do list[i] = res:GetString(tbl[1], i) end
+                line('T', { name = tbl[1], list = list })
+            end
+            d.file:close()
+            state.db = nil
+            send({ t = 'resources', path = cache_path() })
+            return
+        end
+        budget = budget - 1
+    end
+end
+
+local function db_start(fresh)
+    if (not fresh) and ashita.fs.exists(cache_path()) then
+        send({ t = 'resources', path = cache_path() })
+        return
+    end
+    local dir = lac_dir() .. 'goomswap-cache\\'
+    if not ashita.fs.exists(dir) then ashita.fs.create_directory(dir) end
+    local f = io.open(cache_path(), 'w')
+    if f == nil then return end
+    f:write('H ', serial.Value({ v = 1, made = os.time() }), '\n')
+    state.db = { file = f, phase = 'items', id = 1 }
+end
+
+-- Icons: the game's own picture of each item, written once each to goomswap-icons\ as a .bmp. Ashita's item.Bitmap
+-- is what its equipmon hands D3DXCreateTextureFromFileInMemoryEx (with item.ImageSize): either a whole .bmp ('BM'
+-- first) or a bare bitmap (its info header first, 40 bytes or more), which gets the 14-byte file header here.
+local function u32(p, o) return p[o] + p[o + 1] * 256 + p[o + 2] * 65536 + p[o + 3] * 16777216 end
+local function le32(n)
+    return string.char(n % 256, math.floor(n / 256) % 256, math.floor(n / 65536) % 256, math.floor(n / 16777216) % 256)
+end
+local function bmp_of(r) -- the .bmp file's bytes, or nil and why
+    local raw = field(r, 'Bitmap')
+    if raw == nil then return nil, 'no Bitmap' end
+    local ok, p = pcall(ffi.cast, 'const uint8_t*', raw)
+    if not ok or (p == nil) then return nil, 'Bitmap is a ' .. type(raw) end
+    local have = (type(raw) == 'string') and #raw or nil -- its length, when Ashita gives a string
+    local limit = math.min(have or 16384, 65536) -- an icon is ~2 KB: past 16 KB is not one
+    if (have ~= nil) and (have < 16) then return nil, 'Bitmap is ' .. have .. ' bytes' end
+    if (p[0] == 0x42) and (p[1] == 0x4D) then
+        local size = u32(p, 2)
+        if (size <= 54) or (size > limit) then return nil, 'BMP size ' .. size end
+        return ffi.string(p, size)
+    end
+    local hsz = u32(p, 0)
+    if (hsz == 40) or (hsz == 52) or (hsz == 56) or (hsz == 108) or (hsz == 124) then
+        local w, h = u32(p, 4), u32(p, 8)
+        if h >= 2147483648 then h = 4294967296 - h end -- top-down: a negative height
+        local planes, bpp, comp = p[12] + p[13] * 256, p[14] + p[15] * 256, u32(p, 16)
+        if (w < 1) or (w > 256) or (h < 1) or (h > 256) or (planes ~= 1) then
+            return nil, string.format('bitmap %dx%d, %d planes', w, h, planes)
+        end
+        local colors = u32(p, 32)
+        if (colors == 0) and (bpp <= 8) then colors = 2 ^ bpp end
+        local masks = ((hsz == 40) and (comp == 3)) and 12 or 0
+        local pixels = u32(p, 20) -- compressed (RLE): its own size
+        if (comp == 0) or (comp == 3) then pixels = math.floor((w * bpp + 31) / 32) * 4 * h end
+        local total = hsz + masks + colors * 4 + pixels
+        if (colors > 256) or (pixels < 1) or (total > limit) then
+            return nil, string.format('bitmap %dx%d %d bpp, compression %d, %d bytes', w, h, bpp, comp, total)
+        end
+        return 'BM' .. le32(14 + total) .. '\0\0\0\0' .. le32(14 + hsz + masks + colors * 4) .. ffi.string(p, total)
+    end
+    local head = {}
+    for i = 0, 7 do head[#head + 1] = string.format('%02X', p[i]) end
+    return nil, 'unknown image, starts ' .. table.concat(head, ' ')
+end
+
+local iconTold = false -- a failure is told once (game chat and the app)
+local function write_icons(ids)
+    local dir, done, bad = icon_dir(), {}, nil
+    if not ashita.fs.exists(dir) then ashita.fs.create_directory(dir) end
+    for n, id in ipairs(ids) do
+        if n > 64 then break end
+        id = tonumber(id)
+        if id ~= nil then
+            local path = dir .. tostring(id) .. '.bmp'
+            if ashita.fs.exists(path) then
+                done[#done + 1] = id
+            else
+                local r = AshitaCore:GetResourceManager():GetItemById(id)
+                local data, why = nil, 'no item ' .. id
+                if r ~= nil then data, why = bmp_of(r) end
+                if data ~= nil then
+                    local f = io.open(path, 'wb')
+                    if f ~= nil then
+                        f:write(data)
+                        f:close()
+                        done[#done + 1] = id
+                    else
+                        bad = bad or ('cannot write ' .. path)
+                    end
+                elseif r ~= nil then
+                    bad = bad or string.format('item %d: %s (ImageSize %s)', id, tostring(why),
+                        tostring(field(r, 'ImageSize')))
+                end
+            end
+        end
+    end
+    if (bad ~= nil) and not iconTold then
+        iconTold = true
+        if inc ~= nil then inc.Err('Companion: an item icon failed: ' .. bad) end
+    else
+        bad = nil
+    end
+    send({ t = 'icons', ids = done, bad = bad })
+end
+
+-- == What the app asks ==
+local function handle(m)
+    if type(m) ~= 'table' then return end
+    if m.t == 'cmd' and (type(m.text) == 'string') then
+        AshitaCore:GetChatManager():QueueCommand(-1, m.text)
+    elseif m.t == 'resources' then
+        if state.db == nil then db_start(m.fresh == true) end
+    elseif m.t == 'icons' and (type(m.ids) == 'table') then
+        write_icons(m.ids)
+    elseif m.t == 'resync' then
+        state.sent, state.bagsDirty = {}, true
+    elseif m.t == 'getgear' and (inc ~= nil) and (inc.GetGear ~= nil) then
+        inc.GetGear()
+    elseif m.t == 'fillpacker' and (inc ~= nil) and (inc.FillPacker ~= nil) then
+        inc.FillPacker(m.again == true)
+    elseif m.t == 'cancel' and (gcmove ~= nil) then
+        gcmove.Cancel()
+    elseif m.t == 'release' and (gcmove ~= nil) then
+        gcmove.Release()
+    elseif m.t == 'move' and (gcmove ~= nil) and (type(m.pieces) == 'table') and (tonumber(m.to) ~= nil) then
+        local pieces = {}
+        for _, p in ipairs(m.pieces) do
+            local id = tonumber(p.id)
+            local r = (id ~= nil) and AshitaCore:GetResourceManager():GetItemById(id) or nil
+            if (r ~= nil) and (tonumber(p.b) ~= nil) and (tonumber(p.i) ~= nil) then
+                pieces[#pieces + 1] = { bag = tonumber(p.b), index = tonumber(p.i), id = id, name = r.Name[1],
+                    extra = p.x }
+            end
+        end
+        gcmove.Move(pieces, tonumber(m.to), { takeOff = m.takeOff == true })
+    end
+end
+
+local function on_packet(e) -- the bags changed (XiPackets: 0x01E item count, 0x01F item in a bag, 0x020 item data)
+    if (e.id == 0x01E) or (e.id == 0x01F) or (e.id == 0x020) then state.bagsDirty = true end
+end
+
+local function due(name, every)
+    local t = now()
+    if t - (state.at[name] or -1e9) >= every then
+        state.at[name] = t
+        return true
+    end
+    return false
+end
+
+local function pump()
+    local t = now()
+    if state.sock == nil then
+        if t >= state.nextTry then try_connect() end
+        return
+    end
+    if state.pending then
+        peerLen[0] = 16
+        if ws2.getpeername(state.sock, peer, peerLen) == 0 then
+            state.pending, state.connected = false, true
+        elseif t - state.pendingSince > CONNECT_WAIT then
+            close_sock(); backoff()
+            return
+        else
+            return
+        end
+    end
+    if not state.greeted then -- connected: who this is, then everything once
+        state.greeted, state.retry, state.at, state.bagsDirty = true, RETRY_MIN, {}, true
+        hello()
+    end
+    if not pull() then close_sock(); backoff(); return end
+    while true do
+        local nl = state.rx:find('\n', 1, true)
+        if nl == nil then break end
+        local line = state.rx:sub(1, nl - 1)
+        state.rx = state.rx:sub(nl + 1)
+        local msg = serial.Read(line)
+        if msg ~= nil then
+            local ok, e = pcall(handle, msg)
+            if not ok then
+                local why = tostring((type(msg) == 'table') and msg.t or '?') .. ': ' .. tostring(e)
+                if not state.told[why] then
+                    state.told[why] = true
+                    if inc ~= nil then inc.Err('Companion: ' .. why) end
+                    send({ t = 'report', text = 'In game, ' .. why, bad = true })
+                end
+            end
+        end
+    end
+    if #state.rx > 1048576 then state.rx = '' end -- a runaway line: drop it
+    if state.db ~= nil then db_step() end
+    if due('moves', 0.25) then moves_part() end
+    if due('equipment', 0.3) then equipment_part() end
+    if due('modes', 0.5) then modes_part() end
+    if due('records', 0.5) then records_part() end
+    if due('player', 5) then player_part() end
+    if due('engine', 60) or (due('enginecheck', 10) and engine_changed()) then engine_part() end
+    if due('bagcheck', 5) then state.bagsDirty = true end -- a change no packet told of
+    if state.bagsDirty and (t - state.bagsAt > 0.4) then
+        state.bagsDirty, state.bagsAt = false, t
+        for c = 0, 16 do bag_part(c) end
+    end
+    if not flush() then close_sock(); backoff() end
+end
+
+function M.Start()
+    if state.on then return end
+    state.on, state.retry, state.nextTry = true, RETRY_MIN, 0
+    ashita.events.register('d3d_present', 'gclink_pump', function()
+        local ok, e = pcall(pump)
+        if not ok then
+            close_sock(); backoff()
+            if inc ~= nil then inc.Err('Companion link: ' .. tostring(e)) end
+        end
+    end)
+    ashita.events.register('packet_in', 'gclink_packet', function(e) pcall(on_packet, e) end)
+    if gcmove ~= nil then
+        gcmove.OnReport = function(text, bad) send({ t = 'report', text = text, bad = bad == true }) end
+    end
+end
+
+function M.Stop()
+    if not state.on then return end
+    state.on = false
+    ashita.events.unregister('d3d_present', 'gclink_pump')
+    ashita.events.unregister('packet_in', 'gclink_packet')
+    if gcmove ~= nil then gcmove.OnReport = nil end
+    if state.db ~= nil then pcall(state.db.file.close, state.db.file); state.db = nil end
+    close_sock()
+end
+
+function M.SetEngine(include) inc = include end
+function M.Connected() return state.on and state.connected and not state.pending end
+
+-- /gcapp [on|off]
+function M.Command(args)
+    local say = (inc ~= nil) and inc.Say or print
+    if args[2] == 'on' then
+        GcAppOn = true -- a global: on again after a /lac reload (Save's) or a job change
+        M.Start()
+        say('Companion: on. Start GoomSwap Companion; it connects by itself (127.0.0.1:' .. M.PORT .. ').')
+    elseif args[2] == 'off' then
+        GcAppOn = false
+        M.Stop()
+        say('Companion: off.')
+    else
+        say('Companion: ' .. (not state.on and 'off (/gcapp on)' or (M.Connected() and 'connected'
+            or 'waiting for the app')) .. '.')
+    end
+end
+
+return M

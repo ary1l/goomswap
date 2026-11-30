@@ -32,6 +32,7 @@ local registered = false -- the d3d_present pump
 local homes = {} -- slot kept empty -> { id, name, extra, bag }: the piece taken off there and the bag it came from
 local releaseAfter = false -- unlock the kept slots once the put-back moves are done
 M.OnChange = nil -- fn(): the bags changed (the editor rescans)
+M.OnReport = nil -- fn(text, bad): how a run of moves went (the companion link)
 
 function M.SetEngine(include) inc = include end
 
@@ -211,6 +212,7 @@ local function finish()
     if #r.failed > 0 then t = t .. '. Not moved: ' .. table.concat(r.failed, '; ') end
     if r.cancelled then t = t .. ' (stopped)' end
     if (#r.failed > 0) or r.cancelled then err(t) else say(t) end
+    if M.OnReport ~= nil then pcall(M.OnReport, t, (#r.failed > 0) or r.cancelled) end -- the companion app (gclink)
     if releaseAfter and (inc ~= nil) then unlock_kept() end
     if M.OnChange ~= nil then pcall(M.OnChange) end
 end
