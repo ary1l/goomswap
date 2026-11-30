@@ -169,7 +169,9 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         -- the Zodiac Ring: on by itself when one is in your equip bags (Ring unset); off is Ring = false
         local ring = { cur.Ring ~= false }
         if imgui.Checkbox("Zodiac Ring on its element's day##eg_" .. id .. 'ring', ring) then
-            set('Ring', (not ring[1]) and false or nil)
+            -- off is Ring = false; on is no Ring (your Zodiac Ring when you have one). Not `(not x) and false or nil`:
+            -- `false or nil` is nil, so unticking wrote nil and the box came back on
+            if ring[1] then set('Ring', nil) else set('Ring', false) end
         end
         if imgui.IsItemHovered() then
             set_tip('Worn when one is in your equip bags: nothing to type. Never on Light / Dark days or cures.')
@@ -1337,24 +1339,26 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         imgui.Separator()
         local find = string.lower(ui.settingsFind[1] or '')
         local target = ui.settingsTarget
-        -- categories on the left (hidden while searching: a search looks through all of them)
+        -- categories on the left, always (Home included): while searching none is lit, and a click on one ends the
+        -- search and goes there (hiding them left no way back but emptying the find box)
         local jobCat = 'This job (' .. job_abbr() .. ')'
-        if find == '' then
-            imgui.BeginChild('##set_cats', CAT_W, 0)
-            local cats = { 'Home' }
-            for _, c in ipairs(CATEGORIES) do cats[#cats + 1] = c[1] end
-            cats[#cats + 1] = 'Modes'
-            cats[#cats + 1] = jobCat
-            cats[#cats + 1] = 'All (advanced)'
-            for _, c in ipairs(cats) do
-                local on = (ui.settingsCat == c) or ((c == jobCat) and (ui.settingsCat == 'job options'))
-                if on then imgui.PushStyleColor(ImGuiCol_Text, palette.blue) end
-                if imgui.Selectable(c .. '##set_cat_' .. c, on) then ui.settingsCat = (c == jobCat) and 'job options' or c end
-                if on then imgui.PopStyleColor() end
+        imgui.BeginChild('##set_cats', CAT_W, 0)
+        local cats = { 'Home' }
+        for _, c in ipairs(CATEGORIES) do cats[#cats + 1] = c[1] end
+        cats[#cats + 1] = 'Modes'
+        cats[#cats + 1] = jobCat
+        cats[#cats + 1] = 'All (advanced)'
+        for _, c in ipairs(cats) do
+            local on = (find == '') and ((ui.settingsCat == c) or ((c == jobCat) and (ui.settingsCat == 'job options')))
+            if on then imgui.PushStyleColor(ImGuiCol_Text, palette.blue) end
+            if imgui.Selectable(c .. '##set_cat_' .. c, on) then
+                ui.settingsCat = (c == jobCat) and 'job options' or c
+                ui.settingsFind[1] = ''
             end
-            imgui.EndChild()
-            imgui.SameLine()
+            if on then imgui.PopStyleColor() end
         end
+        imgui.EndChild()
+        imgui.SameLine()
         imgui.BeginChild('##set_rows', { 0, 0 }, 0)
         local known = {}
         for _, k in ipairs(keys()) do known[k] = true end

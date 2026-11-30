@@ -1,0 +1,8 @@
+{
+  "name": "goomswap-companion-build",
+  "private": true,
+  "description": "Sets the companion exe's icon and description (build.sh)",
+  "dependencies": {
+    "resedit": "2.0.3"
+  }
+}

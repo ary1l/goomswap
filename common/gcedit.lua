@@ -76,6 +76,7 @@ end -- LAC slot numbers (constants.EquipSlotNames)
 
 local gearEngine = nil -- gcinclude: Say / Err
 local ctx = {} -- for code in other files: ctx.gearEngine and ctx.actions, kept current here
+ctx.unusedLib = gFunc.LoadFile('common\\gcunused.lua') -- gear nothing names (Bags tab; the companion link too)
 ctx.setFile = setFile -- the job file's reader (gcsetfile)
 -- The open editor's state. One table for the module's life, emptied and refilled in place, so code split into
 -- other files keeps a working reference. editorState.open: an editor is open.
@@ -232,6 +233,7 @@ ctx.GRID_COLUMNS, ctx.CELL_W, ctx.CELL_H, ctx.ICON, ctx.ROW_ICON, ctx.iconBudget
     GRID_COLUMNS, CELL_W, CELL_H, ICON, ROW_ICON, iconBudget
 local function icon(id) -- the item's icon as an ImGui texture id, or nil
     if (id == nil) or (id == 0) or (id == 65535) then return nil end
+    if GcIconSource ~= nil then return GcIconSource(id) end -- the companion app's own (never set in game)
     local t = textures[id]
     if t ~= nil then return t or nil end
     if iconBudget <= 0 then
@@ -510,6 +512,7 @@ local HERE = string.match(
 ) or ''
 local pngs = {}
 local function png(name)
+    if GcPngSource ~= nil then return GcPngSource(HERE .. name) end -- the companion app's own (never set in game)
     local t = pngs[name]
     if t ~= nil then return t or nil end
     pngs[name] = false
@@ -1352,50 +1355,14 @@ ctx.cleanup_scan = function(C)
         local t = read_file(path)
         if type(t) == 'string' then texts[#texts + 1] = t end
     end
-    -- every string in them, once (an escaped quote kept), then a plain search for what that missed
-    local blob = string.lower(table.concat(texts, '\n'))
-    local named, esc = {}, string.gsub(string.gsub(blob, "\\'", '\1'), '\\"', '\2')
-    for q in string.gmatch(esc, "'([^'\n]*)'") do named[(string.gsub(q, '\1', "'"))] = true end
-    for q in string.gmatch(esc, '"([^"\n]*)"') do named[(string.gsub(q, '\2', '"'))] = true end
-    for _, e in pairs(editorState.document.edits) do
+    local names = ctx.unusedLib.SetNames((ctx.gearEngine ~= nil) and ctx.gearEngine.sets or nil)
+    for _, e in pairs(editorState.document.edits) do -- unsaved edits name gear too
         for _, v in pairs(e) do
-            if type(v.name) == 'string' then named[string.lower(v.name)] = true end
+            if type(v.name) == 'string' then names[#names + 1] = v.name end
         end
     end
-    for _, set in pairs((ctx.gearEngine ~= nil) and ctx.gearEngine.sets or {}) do
-        for _, v in pairs((type(set) == 'table') and set or {}) do
-            local n = (type(v) == 'table') and v.Name or v
-            if type(n) == 'string' then named[string.lower(n)] = true end
-        end
-    end
-    local function is_named(l)
-        if named[l] == nil then
-            named[l] = (string.find(blob, "'" .. string.gsub(l, "'", "\\'") .. "'", 1, true) ~= nil)
-                or (string.find(blob, '"' .. l .. '"', 1, true) ~= nil)
-        end
-        return named[l]
-    end
-    local rows, byKey = {}, {}
-    C.perBag = {}
-    for _, g in ipairs(editorState.inventory.items or {}) do
-        if g.equippable and not is_named(g.lname) then
-            local key = g.lname .. '|' .. g.bag
-            local r = byKey[key]
-            if r == nil then
-                r = { id = g.id, name = g.name, lname = g.lname, bag = g.bag, level = g.level, count = 0,
-                    at = math.floor((g.order or 0) / 1000), items = {} }
-                byKey[key], rows[#rows + 1] = r, r
-            end
-            r.count = r.count + 1
-            r.items[#r.items + 1] = g
-            C.perBag[g.bag] = (C.perBag[g.bag] or 0) + 1
-            C.n = (C.n or 0) + 1
-        end
-    end
-    table.sort(rows, function(a, b)
-        if a.at ~= b.at then return a.at < b.at end
-        return a.lname < b.lname
-    end)
+    local rows
+    rows, C.perBag, C.n = ctx.unusedLib.Rows(editorState.inventory.items or {}, ctx.unusedLib.Namer(texts, names))
     C.rows, C.nFiles = rows, #files
 end
 -- The Bags tab: the open set's pieces in bags you can't equip from (Get its gear), and Unused gear, ticked to put
@@ -1406,8 +1373,11 @@ ctx.bag_buttons = function(label, list, opts, bags, idPrefix) -- a row of bag bu
     for _, b in ipairs(bags) do
         if gcmove.Available(b) then
             local free = gcmove.Free(b)
-            imgui.SameLine()
-            if imgui.SmallButton(gcmove.BAG_NAMES[b] .. ' (' .. free .. ' free)##' .. idPrefix .. b)
+            local label = gcmove.BAG_NAMES[b] .. ' (' .. free .. ' free)'
+            imgui.SameLine() -- on this line when it fits, else the next (a small button's padding: about 12)
+            local room = (imgui.GetContentRegionAvail ~= nil) and xy(imgui.GetContentRegionAvail()) or nil
+            if (room ~= nil) and (room < text_w(label) + 12) then imgui.NewLine() end
+            if imgui.SmallButton(label .. '##' .. idPrefix .. b)
                 and (free > 0) and (#list > 0) then
                 local some = {}
                 for i = 1, math.min(free, #list) do some[i] = list[i] end
@@ -2968,6 +2938,10 @@ end
 function gcedit.Close()
     ashita.events.unregister('d3d_present', 'gcedit_render')
     set_state(nil)
+end
+
+function gcedit.Where() -- the open set and slot (the companion app reopens there after a reload)
+    return editorState.selection and editorState.selection.setName, editorState.selection and editorState.selection.slot
 end
 
 function gcedit.IsOpen()

@@ -56,6 +56,14 @@ else
     gcmove = nil
     gcinclude.Err('Bag moves disabled: gcmove.lua failed to load: ' .. tostring(moveModule))
 end
+local linkOk, linkModule = pcall(gFunc.LoadFile, 'common\\gclink.lua') -- /gcapp: the companion app's link
+if (linkOk == true) and (type(linkModule) == 'table') then
+    gclink = linkModule
+    gclink.SetEngine(gcinclude)
+else
+    gclink = nil
+    gcinclude.Err('Companion link disabled: gclink.lua failed to load: ' .. tostring(linkModule))
+end
 local gearOk, gearModule = pcall(gFunc.LoadFile, 'common\\gcgear.lua') -- /gcgear, the worn-gear grid
 if (gearOk == true) and (type(gearModule) == 'table') then
     gcgear = gearModule
@@ -68,7 +76,7 @@ gcinclude.AliasList = T{'gcmessages','wsdistance','dt','mdt','th','kite','mset',
     'death','sir','tankset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','gchud','lock','unlock',
     'hoxne','gchelp','gckey','def','gce','checksets','gcperf','smartswap','autogear','gcbar','forcestring','songlock',
     'siphon','warpring','mea','holla','dem','capacity','jubilee','abyproc','dw','dynamisrp','gcbuild','gcimport','gcedit',
-    'gcconfig','idleset','gcgear','gcmove'}
+    'gcconfig','idleset','gcgear','gcmove','gcapp'}
 -- Exit/use-on-self items: key = /command, value = exact /item name. Add a line, /lac reload.
 gcinclude.ExitItems = { ontic = 'ontic extremity', shard = 'v. con. shard', }
 for k in pairs(gcinclude.ExitItems) do
@@ -2334,6 +2342,7 @@ function gcinclude.Help()
         'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name]',
         'grid   : /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off] (worn gear 4x4: locks, holds, RP)',
         'moves  : /gcmove [release|cancel] (bag moves from /gcedit: put taken-off pieces back and let their slots swap, or stop moving)',
+        'app    : /gcapp [on|off] (the companion app\'s link, on by itself: off for this game session or on again; no word: its state)',
         'on/off : every toggle takes on|off (no arg flips it, but /wsdistance shows); /def off|dt|mdt|aminon',
         'nuke   : Burst set is automatic on a nuke landing in a live skillchain; /burst = Burst set on every nuke (HUD: * on the nuke cell)',
         'keys   : F7 wm, Shift+F7 wm default, F9 mset, Ctrl+F9 tankset, Alt+F9 wsset, F10 def, Alt+F10 kite,',
@@ -3135,6 +3144,7 @@ function gcinclude.Unload()
     if (gchud ~= nil) then gchud.Stop() end
     if (gcgear ~= nil) then gcgear.Stop() end
     if (gcmove ~= nil) then gcmove.Cancel(); ashita.events.unregister('d3d_present', 'gcmove_pump') end
+    if (gclink ~= nil) then gclink.Stop() end
     gcinclude.UnlockSlots(nil)
     gcinclude.UnlockWeapons()
     if (gFunc.GcRawEquipSet ~= nil) then
@@ -3409,6 +3419,7 @@ function gcinclude.InitStep(tries)
     gcinclude.FillPacker() -- what /lac gear gets on top of the sets
     if (gchud ~= nil) then gchud.Start() end
     if (gcgear ~= nil) then gcgear.Start() end
+    if (gclink ~= nil) and (GcAppOn ~= false) then gclink.Start() end -- the app link: on unless /gcapp off
     if (GcEditReopen == nil) and (GoomSwapFallback == nil) and (gcinclude.UnchangedExample() ~= nil) then -- a new user's first load: say what to do
         gcinclude.Say('This is GoomSwap\'s ' .. gcinclude.UnchangedExample()
             .. ' example, as is: its sets name gear you may not own. '

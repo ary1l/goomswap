@@ -1,0 +1,19 @@
+-- The GoomSwap companion's window (LÖVE 11.5).
+function love.conf(t)
+    t.identity = 'goomswap-companion' -- its save folder (imgui.ini: where things were left)
+    t.version = '11.5'
+    t.console = false
+    t.window.title = 'GoomSwap'
+    t.window.width = 1280
+    t.window.height = 760
+    t.window.minwidth = 900
+    t.window.minheight = 500
+    t.window.resizable = true
+    t.window.vsync = 1
+    -- what it doesn't use
+    t.modules.audio = false
+    t.modules.sound = false
+    t.modules.joystick = false
+    t.modules.physics = false
+    t.modules.video = false
+end

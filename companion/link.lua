@@ -1,0 +1,243 @@
+-- The app's end of the link: every boxed character's game connects here (common\gclink.lua, by itself). Each
+-- character gets a world: what its game sent of itself (hello, player, bags, equipment, modes, records, engine,
+-- moves), as GoomSwap's editor reads the game (shim\ashita.lua). Lines of Lua text (serial) both ways.
+local socket = require('socket')
+local serial = require('serial')
+
+local L = {}
+L.PORT = 24250 -- gclink.lua's M.PORT
+L.chars = {} -- key (name#id) -> char
+L.order = {} -- keys, as they first connected
+L.server, L.err = nil, nil
+L.On = {} -- handlers: hello(char, first), ready(char), part(char, name), records(char), resources(char, path),
+-- icons(char, ids, bad), report(char, text, bad), drop(char)
+L.SAVES = 'characters' -- in the app's save folder: each character's last whole world, to edit without its game
+
+local pending = {} -- clients that have not said hello yet: { s, rx }
+
+function L.Start()
+    local s, err = socket.bind('127.0.0.1', L.PORT)
+    if s == nil then
+        L.err = err
+        return false
+    end
+    s:settimeout(0)
+    L.server = s
+    return true
+end
+
+local function blank_world(hello)
+    return { hello = hello, bags = {}, records = { byKey = {}, order = {}, n = 0 }, wornBy = {},
+        moves = { pending = 0, kept = {} }, plugins = {} }
+end
+
+-- c.world: the last whole world (in use); c.incoming: the one a new connection is sending, until it is whole
+local function new_char(key)
+    local c = { key = key, online = false, client = nil, rx = '', tx = '', world = blank_world(nil), incoming = nil,
+        changed = false, savedAt = nil }
+    c.Send = function(m) -- false: no game to send it to
+        if c.client == nil then return false end
+        c.tx = c.tx .. serial.Value(m) .. '\n'
+        return true
+    end
+    return c
+end
+
+-- a whole world: hello, player, equipment, modes, engine and all 17 bags have come
+local function complete(w)
+    if not (w and w.hello and w.player and w.equipment and w.modes and w.engine and w.bags) then return false end
+    for b = 0, 16 do if w.bags[b] == nil then return false end end
+    return true
+end
+function L.Ready(c) return complete(c.world) end
+
+local function fire(name, ...)
+    local f = L.On[name]
+    if f ~= nil then
+        local ok, err = pcall(f, ...)
+        if not ok then print('link ' .. name .. ': ' .. tostring(err)) end
+    end
+end
+
+local function handle(conn, m)
+    if m.t == 'hello' and type(m.value) == 'table' then
+        local h = m.value
+        local key = tostring(h.char) .. '#' .. tostring(h.id)
+        local c = L.chars[key]
+        local first = (c == nil)
+        if first then
+            c = new_char(key)
+            L.chars[key] = c
+            L.order[#L.order + 1] = key
+        elseif (c.client ~= nil) and (c.client ~= conn.s) then
+            pcall(c.client.close, c.client) -- the game came back (a reload): its old line is gone
+        end
+        c.client, c.rx, c.tx, c.online = conn.s, conn.rx, '', true
+        conn.char = c
+        -- a fresh start: what the game sends now makes a new world; the editor keeps the last one until it is whole
+        c.incoming = blank_world(h)
+        fire('hello', c, first)
+        return
+    end
+    local c = conn.char
+    if c == nil then return end
+    local w = c.incoming or c.world
+    c.changed = true
+    if m.t == 'part' then
+        local name, v = m.name, m.value
+        if m.bag ~= nil then
+            w.bags[tonumber(m.bag)] = v
+        elseif name == 'engine' then
+            w.engine = v
+            w.plugins = (type(v) == 'table') and v.plugins or {}
+        elseif (name == 'player') or (name == 'equipment') or (name == 'modes') or (name == 'moves') then
+            w[name] = v
+        end
+        if c.incoming == nil then fire('part', c, name) end
+    elseif m.t == 'records' then
+        local R = w.records
+        for key, r in pairs(m.upd or {}) do R.byKey[key] = r end
+        R.order = m.order or R.order
+        local keep = {}
+        for _, key in ipairs(R.order) do keep[key] = true end
+        for key in pairs(R.byKey) do if not keep[key] then R.byKey[key] = nil end end
+        R.n = m.n or R.n
+        w.wornBy = m.wornBy or w.wornBy
+        if c.incoming == nil then fire('records', c) end
+    elseif m.t == 'resources' then
+        fire('resources', c, m.path)
+    elseif m.t == 'icons' then
+        fire('icons', c, m.ids, m.bad)
+    elseif m.t == 'report' then
+        fire('report', c, m.text, m.bad)
+    end
+    if (c.incoming ~= nil) and complete(c.incoming) then
+        c.world, c.incoming = c.incoming, nil
+        fire('ready', c)
+    end
+end
+
+local function read(conn)
+    local data, err, partial = conn.s:receive('*a')
+    local got = data or partial
+    if (got ~= nil) and (#got > 0) then conn.rx = conn.rx .. got end
+    while true do
+        local nl = conn.rx:find('\n', 1, true)
+        if nl == nil then break end
+        local line = conn.rx:sub(1, nl - 1)
+        conn.rx = conn.rx:sub(nl + 1)
+        local m = serial.Read(line)
+        if type(m) == 'table' then handle(conn, m) end
+    end
+    return err ~= 'closed'
+end
+
+local conns = {} -- every open line: { s, rx, char }
+
+function L.Pump()
+    if L.server == nil then return end
+    while true do
+        local s = L.server:accept()
+        if s == nil then break end
+        s:settimeout(0)
+        conns[#conns + 1] = { s = s, rx = '' }
+    end
+    local alive = {}
+    for _, conn in ipairs(conns) do
+        local ok = read(conn)
+        local c = conn.char
+        if ok and (c ~= nil) and (c.client == conn.s) and (#c.tx > 0) then
+            local i, e, last = conn.s:send(c.tx)
+            if i ~= nil then c.tx = c.tx:sub(i + 1)
+            elseif e == 'timeout' then c.tx = c.tx:sub((last or 0) + 1)
+            else ok = false end
+        end
+        if ok then
+            alive[#alive + 1] = conn
+        else
+            pcall(conn.s.close, conn.s)
+            if (c ~= nil) and (c.client == conn.s) then
+                c.client, c.online, c.incoming = nil, false, nil -- a half-sent world goes; the last whole one stays
+                fire('drop', c)
+            end
+        end
+    end
+    conns = alive
+end
+
+-- == Each character's last whole world, in the app's save folder: open without the game (offline) ==
+-- A line each: who and when, then its parts and bags (each as the link carries it).
+local PARTS = { 'hello', 'player', 'equipment', 'modes', 'records', 'wornBy', 'engine', 'moves', 'plugins' }
+local function file_of(key) return L.SAVES .. '/' .. string.gsub(key, '[^%w#_%-]', '_') .. '.txt' end
+
+function L.Save(c)
+    if not complete(c.world) then return false end
+    local ok, text = pcall(function()
+        local out = { serial.Value({ v = 1, key = c.key, saved = os.time() }) }
+        for _, k in ipairs(PARTS) do out[#out + 1] = serial.Value({ k = k, v = c.world[k] }) end
+        for b = 0, 16 do out[#out + 1] = serial.Value({ k = 'bag', n = b, v = c.world.bags[b] }) end
+        return table.concat(out, '\n') .. '\n'
+    end)
+    if not ok then return false end
+    love.filesystem.createDirectory(L.SAVES)
+    if not love.filesystem.write(file_of(c.key), text) then return false end
+    c.changed, c.savedAt = false, os.time()
+    return true
+end
+
+-- every saved character not connected yet, newest first (each added to L.chars and L.order, offline)
+function L.LoadSaved()
+    local list = {}
+    for _, name in ipairs(love.filesystem.getDirectoryItems(L.SAVES)) do
+        local text = love.filesystem.read(L.SAVES .. '/' .. name) or ''
+        local head, world = nil, blank_world(nil)
+        for line in string.gmatch(text, '[^\n]+') do
+            local t = serial.Read(line)
+            if type(t) == 'table' then
+                if head == nil then head = t
+                elseif t.k == 'bag' then world.bags[tonumber(t.n) or -1] = t.v
+                elseif type(t.k) == 'string' then world[t.k] = t.v end
+            end
+        end
+        if (type(head) == 'table') and (type(head.key) == 'string') and (L.chars[head.key] == nil) and complete(world) then
+            local c = new_char(head.key)
+            c.world, c.savedAt = world, tonumber(head.saved) or 0
+            L.chars[c.key] = c
+            list[#list + 1] = c
+        end
+    end
+    table.sort(list, function(a, b) return a.savedAt > b.savedAt end)
+    for _, c in ipairs(list) do L.order[#L.order + 1] = c.key end
+    return list
+end
+
+-- The game's resources, from its cache file: one item, ability, spell or string list a line. Read a slice a frame
+-- (a coroutine), so the window keeps drawing; done(db) at the end.
+function L.ReadResources(path, done)
+    return coroutine.wrap(function()
+        local db = { items = {}, abilities = {}, spells = {}, strings = {} }
+        local f = io.open((string.gsub(path, '\\', '/')), 'rb')
+        if f == nil then
+            done(nil, 'cannot read ' .. tostring(path))
+            return true
+        end
+        local n = 0
+        for line in f:lines() do
+            local kind, text = string.match(line, '^(%u) (.*)$')
+            local v = (text ~= nil) and serial.Read(text) or nil
+            if type(v) == 'table' then
+                if kind == 'I' then db.items[v.Id] = v
+                elseif kind == 'A' then db.abilities[v.Id] = v
+                elseif kind == 'S' then db.spells[v.Id] = v
+                elseif kind == 'T' then db.strings[v.name] = v.list end
+            end
+            n = n + 1
+            if n % 2000 == 0 then coroutine.yield(false) end
+        end
+        f:close()
+        done(db)
+        return true
+    end)
+end
+
+return L

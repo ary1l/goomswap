@@ -41,7 +41,12 @@ do
             -- that works in that ear only (a "Left ear:" item; Sortie earrings are right ear). A WS set naming
             -- Moonshade keeps it in its ear.
             MoonshadeSlot = 'Ear1',
-            MoonshadeSkip = T{}, -- WS names the engine never gives Moonshade, e.g. T{'Myrkr'}
+            -- WS names the engine never gives Moonshade (e.g. Myrkr too). These ones' TP changes something other than
+            -- damage (BG-Wiki): Wildfire enmity, Coronach Aftermath (TP Bonus doesn't count for it), Decimation
+            -- accuracy, Shijin Spiral Plague chance; Victory Smite and Jishnu's Radiance crit rate, which Moonshade's
+            -- TP Bonus does raise a little: take them out to keep it there
+            MoonshadeSkip = T{ 'Wildfire', 'Coronach', 'Decimation', 'Shijin Spiral', 'Victory Smite',
+                "Jishnu's Radiance" },
             -- the status bar (job, atk/def, modes and toggles as pills), /gcbar to toggle; the HUD drops under it
             DisplayBar = false,
             -- DisplayBarX unset: the bar sits centred at the top, or flush right with the HUD on; dragged, it stays
@@ -543,6 +548,8 @@ do
                 gcinclude.AutoGearCommand(args)
             elseif args[1] == 'gcbar' then
                 gcdisplay.BarCommand(args)
+            elseif args[1] == 'gcapp' then
+                if gclink ~= nil then gclink.Command(args) else gcinclude.Err('The companion link is not loaded.') end
             elseif args[1] == 'gcmove' then
                 if gcmove == nil then
                     gcinclude.Err('Bag moves are not loaded.')
