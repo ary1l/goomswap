@@ -910,9 +910,11 @@ local function gear_away(set)
     end
     return out
 end
-local function set_action_entries(set, part)
-    local item, doc = ctx.menu_item, editorState.document
-    if (part ~= 'drop') and (gcmove ~= nil) then -- its pieces in bags you can't equip from, into one you can
+ctx.gear_away = gear_away
+-- Get its gear: the set's pieces in bags you can't equip from, into one you can (the set menus)
+ctx.get_gear_item = function(set)
+    local item = ctx.menu_item
+    if gcmove ~= nil then
         local away = gear_away(set)
         if item('Get its gear (' .. #away .. ' away)##gcedit_getgear', #away > 0) then
             local to = gcmove.EquipTarget(#away) -- a reachable Wardrobe with room for all of them, else Inventory
@@ -929,6 +931,10 @@ local function set_action_entries(set, part)
                 or 'Every piece of it is in a bag you can equip from.')
         end
     end
+end
+local function set_action_entries(set, part)
+    local item, doc = ctx.menu_item, editorState.document
+    if part ~= 'drop' then ctx.get_gear_item(set) end
     if (part ~= 'drop') and (ctx.rules ~= nil) and item('Wear this when...##gcedit_rule') then
         -- the Rules page's builder, Wear set to this set: pick the moment and the conditions
         ctx.rules.Edit(nil, nil, { on = RULE_MOMENT[set.group or ''] or 'Default', wear = set.name, exact = true })
