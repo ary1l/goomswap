@@ -2355,6 +2355,34 @@ local function draw_context_menu()
                     at = (mx ~= nil) and (my ~= nil) and { mx, my } or nil }
                 imgui.CloseCurrentPopup()
             end
+            -- the piece itself (the copy this slot names, augments and all) to another bag: to Inventory to trade it,
+            -- or to a Wardrobe; a worn one is taken off first and its slot kept empty (/gcmove release)
+            local mv = ((context.kind == 'slot') and (gcmove ~= nil) and (here ~= nil) and (here.kind == 'item'))
+                and owned_for(set, slot) or nil
+            if (mv ~= nil) and (mv.container ~= nil) then
+                imgui.Separator()
+                imgui.TextColored(palette.dim, 'In ' .. tostring(mv.bag) .. '. Move it to:')
+                local reach = gcmove.Available(mv.container)
+                local tip = reach and ('Moves this copy of ' .. mv.name .. '. Worn now? GoomSwap takes it off first and '
+                    .. 'keeps the slot empty until /gcmove release, so a set doesn\'t put it back on.')
+                    or (tostring(mv.bag) .. ' is out of reach here (Mog House or Nomad Moogle).')
+                if (mv.container ~= 0) and menu_button('Inventory (to trade it)##ctx_mv0', reach) then
+                    ctx.move_pieces({ mv }, 0, nil, { takeOff = true })
+                    imgui.CloseCurrentPopup()
+                end
+                if (mv.container ~= 0) and imgui.IsItemHovered() then set_tip(tip) end
+                for _, b in ipairs(gcmove.WARDROBES) do
+                    if (b ~= mv.container) and gcmove.Available(b) then
+                        local free = gcmove.Free(b)
+                        if menu_button(gcmove.BAG_NAMES[b] .. ' (' .. free .. ' free)##ctx_mv' .. b,
+                            reach and (free > 0)) then
+                            ctx.move_pieces({ mv }, b, nil, { takeOff = true })
+                            imgui.CloseCurrentPopup()
+                        end
+                        if imgui.IsItemHovered() then set_tip(tip) end
+                    end
+                end
+            end
             if (context.kind == 'slot') and editable and (here ~= nil) and (here.kind == 'item') and (here.name ~= nil)
                 and (ctx.set_fallback ~= nil) then
                 imgui.Separator()

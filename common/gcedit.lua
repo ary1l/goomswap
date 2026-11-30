@@ -307,6 +307,23 @@ local function rescan()
     profiler.Finish('Bag scan', timing)
 end
 
+-- Bag moves (common\gcmove.lua): pieces from the bag scan ({ container, index, id, name, extra }) to bag `to`; the
+-- bags are scanned again once they have moved. what: the feedback's start ('Getting Idle's gear'); opts: gcmove.Move's.
+ctx.move_pieces = function(list, to, what, opts)
+    if gcmove == nil then feedback('Bag moves are not loaded (gcmove.lua).'); return end
+    local pieces = {}
+    for _, g in ipairs(list) do
+        if g.container ~= nil then -- not one on a Storage Slip
+            pieces[#pieces + 1] = { bag = g.container, index = g.index, id = g.id, name = g.name, extra = g.extra }
+        end
+    end
+    gcmove.OnChange = function() if editorState.document ~= nil then rescan() end end
+    local n, skipped = gcmove.Move(pieces, to, opts)
+    local t = (what or 'Moving') .. ': ' .. n .. ((n == 1) and ' piece' or ' pieces') .. ' to ' .. gcmove.BAG_NAMES[to]
+    if #skipped > 0 then t = t .. ' (' .. table.concat(skipped, '; ') .. ')' end
+    feedback(t .. '.')
+end
+
 -- == Editor state ==
 
 local GROUPS = editorData.GROUPS
@@ -1363,10 +1380,11 @@ ctx.cleanup_scan = function(C)
             local r = byKey[key]
             if r == nil then
                 r = { id = g.id, name = g.name, lname = g.lname, bag = g.bag, level = g.level, count = 0,
-                    at = math.floor((g.order or 0) / 1000) }
+                    at = math.floor((g.order or 0) / 1000), items = {} }
                 byKey[key], rows[#rows + 1] = r, r
             end
             r.count = r.count + 1
+            r.items[#r.items + 1] = g
             C.perBag[g.bag] = (C.perBag[g.bag] or 0) + 1
             C.n = (C.n or 0) + 1
         end
@@ -1394,7 +1412,7 @@ ctx.draw_cleanup = function()
         .. ' in your equip bags nothing names')
     imgui.PushTextWrapPos(460)
     imgui.TextColored(palette.dim, 'Checked: ' .. C.nFiles .. ' job files, char.lua, the shared settings, GoomSwap\'s '
-        .. 'own sets and code (a name in code counts). To store or move off a wardrobe. Read only: moves nothing.')
+        .. 'own sets and code (a name in code counts). Put them away below, or move them yourself.')
     imgui.PopTextWrapPos()
     imgui.BeginChild('##gcedit_cleanup_list', { 460, math.min(360, 60 + #C.rows * 28) }, CHILD_BORDERS)
     if n == 0 then imgui.TextColored(palette.ok, 'Every piece in your equip bags is named somewhere.') end
@@ -1411,6 +1429,35 @@ ctx.draw_cleanup = function()
         imgui.TextColored(palette.dim, 'Lv' .. tostring(r.level or '?'))
     end
     imgui.EndChild()
+    if (gcmove ~= nil) and (n > 0) then -- put them away: every piece listed, into one storage bag you can reach
+        imgui.TextColored(palette.dim, 'Put them away in:')
+        local any = false
+        for _, b in ipairs(gcmove.STORE_BAGS) do
+            if gcmove.Available(b) then
+                local free = gcmove.Free(b)
+                imgui.SameLine()
+                if imgui.SmallButton(gcmove.BAG_NAMES[b] .. ' (' .. free .. ')##gccl_put' .. b) and (free > 0) then
+                    local list = {}
+                    for _, r in ipairs(C.rows) do
+                        for _, g in ipairs(r.items) do if #list < free then list[#list + 1] = g end end
+                    end
+                    ctx.move_pieces(list, b, 'Putting away' .. ((#list < n) and (' (room for ' .. #list .. ' of '
+                        .. n .. ')') or ''))
+                    editorState.ui.cleanup = nil
+                    imgui.CloseCurrentPopup()
+                end
+                if imgui.IsItemHovered() then
+                    set_tip(free .. ' free in ' .. gcmove.BAG_NAMES[b] .. '. Moves every piece listed there (through '
+                        .. 'Inventory), as many as fit. A piece you are wearing stays.')
+                end
+                any = true
+            end
+        end
+        if not any then
+            imgui.SameLine()
+            imgui.TextColored(palette.warn, 'no storage bag in reach')
+        end
+    end
     if imgui.Button('Close##gcedit_cleanup') then
         editorState.ui.cleanup = nil
         imgui.CloseCurrentPopup()
@@ -2307,6 +2354,26 @@ local function body()
         imgui.PushTextWrapPos(0)
         imgui.TextColored(editorState.ui.noticeBad and palette.bad or palette.dim, editorState.ui.notice)
         imgui.PopTextWrapPos()
+    end
+    if gcmove ~= nil then -- bag moves under way, and slots kept empty for one
+        local pending, kept = gcmove.Pending(), gcmove.Kept()
+        if pending > 0 then
+            imgui.TextColored(palette.blue, 'Moving gear: ' .. pending .. ((pending == 1) and ' step' or ' steps')
+                .. ' left')
+            imgui.SameLine()
+            if imgui.SmallButton('Stop##gcmv_stop') then gcmove.Cancel() end
+            if imgui.IsItemHovered() then set_tip('Stop after the move in flight (/gcmove cancel).') end
+        end
+        if #kept > 0 then
+            if pending > 0 then imgui.SameLine(0, 16) end
+            imgui.TextColored(palette.warn, table.concat(kept, ', ') .. ' kept empty for a move')
+            imgui.SameLine()
+            if imgui.SmallButton('Release##gcmv_rel') then gcmove.Release() end
+            if imgui.IsItemHovered() then
+                set_tip('Sets swap ' .. table.concat(kept, ', ') .. ' again (/gcmove release). Kept empty so the '
+                    .. 'piece you moved (to trade it) isn\'t put back on.')
+            end
+        end
     end
     if message and not messageShown then -- no room on the top bar
         imgui.TextColored(palette.ok, cardText.Fit(message, imgui.GetWindowWidth() - 40, text_w))

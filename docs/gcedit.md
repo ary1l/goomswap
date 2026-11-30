@@ -214,6 +214,23 @@ On Compact's icon cards the words are left out; hover a card for the rest.
 
 ![Related: modes, the weapon loadouts in one entry, a buff set and its Hoxne version (mockup)](gcedit_related.png)
 
+## Moving gear between bags
+
+- **A slot's piece** (right-click the slot): **Move it to** Inventory (to trade it, say to augment it) or a Wardrobe
+  with room. The exact copy the slot names moves, augments and all. A piece you are wearing is taken off first and
+  its slot kept empty, so a set doesn't put it back on; **Release** (under the top bar) or `/gcmove release` lets it
+  swap again.
+- **Get its gear** (a set's **More...** or right-click): its pieces in bags you can't equip from (Satchel, Safe...)
+  go into a Wardrobe with room for all of them, else Inventory.
+- **Put them away in** (Unused gear): see above.
+
+How: one move at a time, each checked landed before the next. A move between two bags that aren't Inventory goes
+through Inventory, so it needs one free Inventory slot. With [Bellhop](https://github.com/ThornyFFXI/Bellhop) loaded
+(`/load bellhop`), a piece whose item is the only one of it in its bag moves with `/bh get` / `/bh put`; otherwise
+(two copies of one item, or no Bellhop) GoomSwap sends the game's item-move packet for that exact slot. What is in reach is
+LuAshitacast's: Safe, Safe 2 and Locker in your Mog House or by a Nomad Moogle; Storage in your Mog House. **Stop** (under the top bar) or
+`/gcmove cancel` stops after the move in flight.
+
 ## Across job files
 
 - **The file name** opens your other job files. They are edited without changing your active job, and saved with
@@ -225,6 +242,7 @@ On Compact's icon cards the words are left out; hover a card for the rest.
 - **Unused** (filter): sets nothing seems to look for. **Delete these** stages them. Check first: a set your code
   builds a name for can look unused.
 - **Unused gear** (Editor menu): gear in your Inventory and Wardrobes that nothing of this character names.
+  **Put them away in:** a storage bag you can reach moves them there (worn pieces stay).
 
 ![Backups, Unused gear, and the Replace-in-all offer (mockup)](gcedit_tools.png)
 

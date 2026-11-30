@@ -543,6 +543,19 @@ do
                 gcinclude.AutoGearCommand(args)
             elseif args[1] == 'gcbar' then
                 gcdisplay.BarCommand(args)
+            elseif args[1] == 'gcmove' then
+                if gcmove == nil then
+                    gcinclude.Err('Bag moves are not loaded.')
+                elseif args[2] == 'release' then
+                    gcmove.Release()
+                elseif args[2] == 'cancel' then
+                    gcmove.Cancel()
+                else
+                    local kept = gcmove.Kept()
+                    gcinclude.Say('Moves: ' .. gcmove.Pending() .. ' waiting' .. ((#kept > 0)
+                        and ('; kept off: ' .. table.concat(kept, ', ') .. ' (/gcmove release)') or '')
+                        .. '. Move gear from /gcedit (a slot\'s menu, More..., Unused gear).')
+                end
             elseif args[1] == 'gcgear' then
                 if gcgear ~= nil then
                     gcgear.HandleCommand(args)

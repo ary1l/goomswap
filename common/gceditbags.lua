@@ -71,6 +71,7 @@ local function scan_owned()
                     local a = augments_of(it)
                     list[#list + 1] = {
                         order = c * 1000 + i, -- bag, then slot: the order the copies were found in
+                        container = c, index = i, extra = it.Extra, -- where it is, for a move (gcmove)
                         id = it.Id,
                         name = r.Name[1],
                         lname = string.lower(r.Name[1]),

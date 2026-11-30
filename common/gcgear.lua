@@ -175,7 +175,7 @@ local function holder(slot)
     if (inc.HeldSlots[slot] ~= nil) then return 'hold' end
     return nil
 end
-local OWNER_TEXT = { user = '/lock', aminon = 'Aminon', hoxne = 'Hoxne', proc = '/proc', enchant = 'item use, /gce' }
+local OWNER_TEXT = { user = '/lock', aminon = 'Aminon', hoxne = 'Hoxne', proc = '/proc', enchant = 'item use, /gce', move = 'a bag move' }
 local OWNER_OFF = { enchant = '/gce cancel' } -- else gcinclude.LockOwnerFix
 local function owner_text(o)
     local key = string.match(o, '^hold:(.+)$')
