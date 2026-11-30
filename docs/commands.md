@@ -38,7 +38,7 @@
 | `/gcbar scale <0.5-3>` | Bar size, saved per character |
 | `/gcgear [on\|off]` | Worn-gear grid: icons, ammo, encumbrance, locks, holds, RP, missed swaps; right-click a slot: edit its set; ctrl+click: lock, alt+click: take off, shift+click: pick gear ([gear grid](bar.md#gear-grid-gcgear)) |
 | `/gcgear scale <0.5-3>` `alpha <0.2-1>` `bg [on\|off]` `reset` | Its size, icon opacity, panel, first spot; saved per character |
-| `/gcmove [release\|cancel]` | Bag moves started in `/gcedit` ([Moving gear between bags](gcedit.md#moving-gear-between-bags)): what is left, `release` lets slots kept empty for a move swap again, `cancel` stops |
+| `/gcmove [release\|cancel]` | Bag moves started in `/gcedit` ([Moving gear between bags](gcedit.md#moving-gear-between-bags)): what is left, `release` puts pieces taken off for a move back in their bags and lets those slots swap again, `cancel` stops |
 | `/gcperf` | Timings in chat every 10s: idle/engaged handler, bar, gear grid, engine tick; `/gcperf off` stops |
 | `/checksets [all]` | Empty sets, bad names, wrong ear/ring (Sortie/"Right ear:" → Ear2); gear you don't own, wrong bag, other augments |
 | `/gcbuild [JOB]` | A draft job file: the job's example with only the gear you own → `<JOB>.proposed.lua`; on your job it opens in `/gcedit` to fill and save as `<JOB>.lua` ([/gcbuild](gcbuild.md)) |

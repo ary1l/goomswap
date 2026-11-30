@@ -2364,7 +2364,7 @@ local function draw_context_menu()
                 imgui.TextColored(palette.dim, 'In ' .. tostring(mv.bag) .. '. Move it to:')
                 local reach = gcmove.Available(mv.container)
                 local tip = reach and ('Moves this copy of ' .. mv.name .. '. Worn now? GoomSwap takes it off first and '
-                    .. 'keeps the slot empty until /gcmove release, so a set doesn\'t put it back on.')
+                    .. 'keeps the slot empty; Put back (under the top bar) returns it to its bag and lets the slot swap.')
                     or (tostring(mv.bag) .. ' is out of reach here (Mog House or Nomad Moogle).')
                 if (mv.container ~= 0) and menu_button('Inventory (to trade it)##ctx_mv0', reach) then
                     ctx.move_pieces({ mv }, 0, nil, { takeOff = true })

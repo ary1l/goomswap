@@ -2368,10 +2368,11 @@ local function body()
             if pending > 0 then imgui.SameLine(0, 16) end
             imgui.TextColored(palette.warn, table.concat(kept, ', ') .. ' kept empty for a move')
             imgui.SameLine()
-            if imgui.SmallButton('Release##gcmv_rel') then gcmove.Release() end
+            if imgui.SmallButton('Put back##gcmv_rel') then gcmove.Release() end
             if imgui.IsItemHovered() then
-                set_tip('Sets swap ' .. table.concat(kept, ', ') .. ' again (/gcmove release). Kept empty so the '
-                    .. 'piece you moved (to trade it) isn\'t put back on.')
+                set_tip('The piece goes back to the bag it came from (augmented since or not), then sets swap '
+                    .. table.concat(kept, ', ') .. ' again (/gcmove release). Kept empty till then so a set doesn\'t '
+                    .. 'put it back on while you trade it.')
             end
         end
     end

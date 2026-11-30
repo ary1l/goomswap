@@ -218,8 +218,8 @@ On Compact's icon cards the words are left out; hover a card for the rest.
 
 - **A slot's piece** (right-click the slot): **Move it to** Inventory (to trade it, say to augment it) or a Wardrobe
   with room. The exact copy the slot names moves, augments and all. A piece you are wearing is taken off first and
-  its slot kept empty, so a set doesn't put it back on; **Release** (under the top bar) or `/gcmove release` lets it
-  swap again.
+  its slot kept empty, so a set doesn't put it back on while you trade it. **Put back** (under the top bar) or
+  `/gcmove release` returns it to the bag it came from (augmented since or not), then lets the slot swap again.
 - **Get its gear** (a set's **More...** or right-click): its pieces in bags you can't equip from (Satchel, Safe...)
   go into a Wardrobe with room for all of them, else Inventory.
 - **Put them away in** (Unused gear): see above.

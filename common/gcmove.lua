@@ -29,6 +29,8 @@ local STUCK = { [5] = 'equipped', [19] = 'in your bazaar', [25] = 'an equipped l
 local inc = nil -- gcinclude: Say / Err and the slot locks (M.SetEngine)
 local legs, active, nextAt, report = {}, nil, 0, nil
 local registered = false -- the d3d_present pump
+local homes = {} -- slot kept empty -> { id, name, extra, bag }: the piece taken off there and the bag it came from
+local releaseAfter = false -- unlock the kept slots once the put-back moves are done
 M.OnChange = nil -- fn(): the bags changed (the editor rescans)
 
 function M.SetEngine(include) inc = include end
@@ -127,7 +129,7 @@ end
 local function slot_name(s) return (inc ~= nil) and inc.SlotName(s) or tostring(s) end
 
 -- Take a worn piece off and keep its slot empty (lock owner 'move') until M.Release. False: someone else holds it.
-local function take_off(slot)
+local function take_off(slot, leg)
     if inc == nil then return false, 'GoomSwap is not loaded' end
     local owners = inc.LockedSlots[slot] or {}
     for o in pairs(owners) do
@@ -141,6 +143,7 @@ local function take_off(slot)
     gState.Disabled[slot] = false
     gFunc.ForceEquipSet({ [slot_name(slot)] = 'remove' })
     inc.LockSlots({ slot }, 'move')
+    homes[slot] = { id = leg.id, name = leg.name, extra = leg.extra, bag = leg.from } -- Release puts it back
     return true
 end
 
@@ -154,11 +157,41 @@ function M.Kept()
     return out
 end
 
--- Let the slots kept empty for moves swap again.
-function M.Release()
-    if inc == nil then return end
+local function unlock_kept()
+    releaseAfter = false
+    homes = {}
     local freed = inc.UnlockSlots(nil, 'move')
     if #freed > 0 then say('Moves: ' .. #freed .. ' slot' .. ((#freed == 1) and '' or 's') .. ' swap again.') end
+end
+
+-- Put each piece taken off for a move back in the bag it came from (found in Inventory by its data, or, augmented
+-- since, as the only copy of its id there), then let the kept slots swap again. Left where it is when it isn't in
+-- Inventory (moved by hand) or two copies could be it.
+function M.Release()
+    if inc == nil then return end
+    local back, unsure = {}, {}
+    for _, h in pairs(homes) do
+        if h.bag ~= 0 then
+            local it, index = find(0, nil, h.id, h.extra)
+            if (it == nil) and (copies_in(0, h.id) == 1) then it, index = find(0, nil, h.id, nil) end
+            if it ~= nil then
+                back[h.bag] = back[h.bag] or {}
+                table.insert(back[h.bag], { bag = 0, index = index, id = h.id, name = h.name, extra = it.Extra })
+            elseif copies_in(0, h.id) > 1 then
+                unsure[#unsure + 1] = h.name
+            end
+        end
+    end
+    if #unsure > 0 then err('Moves: not put back, two copies in Inventory: ' .. table.concat(unsure, ', ')) end
+    local queued = 0
+    for bag, pieces in pairs(back) do queued = queued + (M.Move(pieces, bag)) end
+    if queued > 0 then
+        releaseAfter = true -- after they land: unlocked now, a set could wear one from Inventory and pin it there
+        say('Moves: putting ' .. queued .. ((queued == 1) and ' piece' or ' pieces') .. ' back, then the slots swap '
+            .. 'again.')
+    else
+        unlock_kept()
+    end
 end
 
 function M.Busy() return (active ~= nil) or (#legs > 0) end
@@ -178,6 +211,7 @@ local function finish()
     if #r.failed > 0 then t = t .. '. Not moved: ' .. table.concat(r.failed, '; ') end
     if r.cancelled then t = t .. ' (stopped)' end
     if (#r.failed > 0) or r.cancelled then err(t) else say(t) end
+    if releaseAfter and (inc ~= nil) then unlock_kept() end
     if M.OnChange ~= nil then pcall(M.OnChange) end
 end
 
@@ -220,7 +254,7 @@ pump = function()
         local slot = worn_slot(leg.from, index)
         if leg.offSince == nil then
             local ok, why = false, 'worn, but not found in an equip slot'
-            if slot ~= nil then ok, why = take_off(slot) end
+            if slot ~= nil then ok, why = take_off(slot, leg) end
             if not ok then fail(leg, why or 'worn'); return end
             leg.offSince = now
         elseif now > leg.offSince + OFF_WAIT then
