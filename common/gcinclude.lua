@@ -2342,7 +2342,7 @@ function gcinclude.Help()
         'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name]',
         'grid   : /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off] (worn gear 4x4: locks, holds, RP)',
         'moves  : /gcmove [release|cancel] (bag moves from /gcedit: put taken-off pieces back and let their slots swap, or stop moving)',
-        'app    : /gcapp [on|off] (the companion app, a window outside the game: link on or off; no word: its state)',
+        'app    : /gcapp [on|off] (the companion app\'s link, on by itself: off for this game session or on again; no word: its state)',
         'on/off : every toggle takes on|off (no arg flips it, but /wsdistance shows); /def off|dt|mdt|aminon',
         'nuke   : Burst set is automatic on a nuke landing in a live skillchain; /burst = Burst set on every nuke (HUD: * on the nuke cell)',
         'keys   : F7 wm, Shift+F7 wm default, F9 mset, Ctrl+F9 tankset, Alt+F9 wsset, F10 def, Alt+F10 kite,',
@@ -3419,7 +3419,7 @@ function gcinclude.InitStep(tries)
     gcinclude.FillPacker() -- what /lac gear gets on top of the sets
     if (gchud ~= nil) then gchud.Start() end
     if (gcgear ~= nil) then gcgear.Start() end
-    if (gclink ~= nil) and (GcAppOn == true) then gclink.Start() end -- /gcapp on outlives a reload (a global)
+    if (gclink ~= nil) and (GcAppOn ~= false) then gclink.Start() end -- the app link: on unless /gcapp off
     if (GcEditReopen == nil) and (GoomSwapFallback == nil) and (gcinclude.UnchangedExample() ~= nil) then -- a new user's first load: say what to do
         gcinclude.Say('This is GoomSwap\'s ' .. gcinclude.UnchangedExample()
             .. ' example, as is: its sets name gear you may not own. '

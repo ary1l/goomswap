@@ -10,14 +10,14 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
 
 1. Copy `common\` (this repository's, or the zip's `GoomSwap files\common`) over
    `<Ashita>\config\addons\luashitacast\common`.
-2. In game: `/lac reload`, then `/gcapp on`. It stays on through reloads and job changes, until `/gcapp off` or
-   the game closes. `/gcapp` alone says whether it is connected.
+2. In game: `/lac reload` (or log in).
 3. Run `GoomSwap Companion.exe` (keep the DLLs beside it). Start the game and the app in either order: they find
-   each other within a few seconds.
+   each other by themselves within a few seconds. `/gcapp off` stops the link for that game session (`/gcapp on`
+   starts it again); `/gcapp` alone says whether it is connected.
 
 ## Use
 
-- Each character with `/gcapp on` gets a button on the top strip; click one to edit its job file. Several boxed
+- Each character with a GoomSwap job file loaded gets a button on the top strip; click one to edit it. Several boxed
   characters can be connected at once.
 - Sets, rules, Bags, settings: everything works as in `/gcedit`. **Save** writes the file; the game reloads it and
   the app reopens where you were.
@@ -32,7 +32,7 @@ The app listens on `127.0.0.1:24250` only (this PC). Nothing is sent anywhere el
 
 ## How it works
 
-- In game, `common\gclink.lua` (on with `/gcapp on`) connects to the app without ever blocking the game
+- In game, `common\gclink.lua` connects to the app by itself, without ever blocking the game
   (non-blocking winsock over LuaJIT FFI). It sends what the editor reads from the game, each part when it changes,
   as a line of Lua data (`common\gcserial.lua`), and does what the app asks: Save's reload, bag moves, `/lac gear`.
 - The app ([LÖVE](https://love2d.org) 11.5 with [cimgui-love](https://codeberg.org/apicici/cimgui-love)):

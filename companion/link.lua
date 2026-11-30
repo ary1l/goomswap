@@ -1,4 +1,4 @@
--- The app's end of the link: every boxed character's game connects here (common\gclink.lua, /gcapp on). Each
+-- The app's end of the link: every boxed character's game connects here (common\gclink.lua, by itself). Each
 -- character gets a world: what its game sent of itself (hello, player, bags, equipment, modes, records, engine,
 -- moves), as GoomSwap's editor reads the game (shim\ashita.lua). Lines of Lua text (serial) both ways.
 local socket = require('socket')

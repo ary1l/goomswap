@@ -9,15 +9,15 @@ SET UP (once)
 1. Copy the "GoomSwap files\common" folder over your
    <Ashita>\config\addons\luashitacast\common   (replace the files when asked).
    This is GoomSwap as it is now, plus the game's side of the app's link.
-2. In game: /lac reload, then /gcapp on
-   It stays on through Save's reloads and job changes, until /gcapp off or the game closes.
+2. In game: /lac reload (or log in).
 3. Run "GoomSwap Companion.exe" from this folder (keep the DLLs beside it).
-   Start it before or after the game: they find each other within a few seconds.
+   Start it before or after the game: they find each other by themselves within a few seconds.
+   (/gcapp off in game stops the link until /gcapp on or the next game session.)
 
 
 USE
 ---
-- Every character with /gcapp on gets a button on the top strip; click one to edit its job file.
+- Every character with a GoomSwap job file loaded gets a button on the top strip; click one to edit its job file.
 - It is the in-game editor itself: sets, rules, Bags, GoomSwap settings... all work the same.
 - Save + reload saves the file; the game reloads it and the app reopens where you were.
 - The first time, the game writes its item data to luashitacast\goomswap-cache (a few seconds),

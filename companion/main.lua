@@ -1,7 +1,7 @@
 -- GoomSwap Companion: the set editor (/gcedit) in its own window, outside the game.
 -- It runs GoomSwap's own editor files (luashitacast\common\gcedit*.lua, from the game's folder) through stand-ins
 -- for the game (shim\): an Ashita-style imgui on cimgui-love, and Ashita / LuaAshitacast / GoomSwap read from what
--- each character's game sends over the link (link.lua; in game, /gcapp on). Bag moves, Save's reload and other
+-- each character's game sends over the link (link.lua; the game connects by itself). Bag moves, Save's reload and other
 -- commands go back to that game. Every boxed character connects; the strip on top picks whose file is open.
 -- Each character's last game data is kept (link.lua's L.Save), so its files open and save with no game running
 -- (offline); when its game comes back, a file saved meanwhile gets a 'Reload in game' button.
@@ -22,7 +22,7 @@ local fs = require('shim.fs')
 
 local STRIP = 30 -- the character strip's height; the editor fills the rest
 local app = {
-    status = 'Waiting for the game. In game: /gcapp on', bad = false,
+    status = 'Waiting for the game: it connects by itself while a GoomSwap job file is loaded.', bad = false,
     editor = nil, -- GoomSwap's gcedit module, from the game's luashitacast folder
     openFor = nil, -- the character whose file is open
     active = nil, -- that character
@@ -74,7 +74,7 @@ local function activate(c)
         if c.Send(m) then return true end
         local reload = (m.t == 'cmd') and string.match(tostring(m.text), '^/lac re?load') ~= nil
         if (m.t ~= 'icons') and not reload then
-            E.Note(name_of(c) .. ' is offline: that needs the game (in game: /gcapp on).', true)
+            E.Note(name_of(c) .. ' is offline: that needs its game running.', true)
         end
         return false
     end
@@ -142,7 +142,7 @@ local function load_db(path)
     app.dbState = 'Reading the game\'s item data...'
     app.dbLoad = L.ReadResources(path, function(db, err)
         if db == nil then
-            app.dbState = (app.db == nil) and 'No item data yet: start the game once with /gcapp on.' or nil
+            app.dbState = (app.db == nil) and 'No item data yet: start the game once with this app open.' or nil
             print('item data: ' .. tostring(err))
             return
         end

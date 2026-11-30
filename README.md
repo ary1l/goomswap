@@ -20,7 +20,7 @@ More pictures of the editor (in game, and mockups of some panels) are in [its do
   midcast layers, TH, elemental gear, magic burst, Moonshade, and safety checks before actions.
 - **Set editor** (`/gcedit`): sets, rules, modes, settings and new job files, all without a text editor. It shows
   what each action wore and why, stat totals with caps, what is left to fill, and the sets you could add.
-- **Companion app** (`/gcapp on`): the set editor in its own window outside the game, for every boxed character,
+- **Companion app:** the set editor in its own window outside the game (it links by itself), for every boxed character,
   and with no game running too ([Companion](companion/README.md)).
 - **Rules:** "when this, wear that" (a buff up, low MP, a spell on you, a mode...). **Convert** turns your job file's
   own `if`s into rules with the same result ([Rules](docs/rules.md)).
@@ -118,7 +118,7 @@ editor's WEAPONS heading. More: [Set editor](docs/gcedit.md#weapon-modes-wm).
 | `/gcbar` `/gchud` `/gcgear` | Status bar, multibox HUD, worn-gear grid |
 | `/checksets` | Validate sets |
 | `/gcbuild` `/gcedit [set]` | Build or edit job sets |
-| `/gcapp on` `/gcapp off` | Link to the companion app (the set editor outside the game) |
+| `/gcapp [on\|off]` | The companion app's link (on by itself): off for this game session, or on again |
 | `/gcimport <file> [JOB]` | A GearSwap job file's sets as a draft to edit and save |
 | `/lac gear` | Fetch every set's gear and your Packer items (Packer plugin) |
 | `/gchelp` | In-game command help |

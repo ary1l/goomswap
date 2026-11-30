@@ -1,4 +1,5 @@
--- GoomSwap's link to its companion app (the set editor in its own window, outside the game). Off until /gcapp on.
+-- GoomSwap's link to its companion app (the set editor in its own window, outside the game). On by itself: it
+-- connects whenever the app is open; /gcapp off stops it for this game session.
 --
 -- The app listens on 127.0.0.1:PORT; this side connects to it without ever blocking the game: a non-blocking
 -- winsock socket over LuaJIT FFI, connect completion polled with getpeername, reads only what FIONREAD says is
@@ -37,7 +38,7 @@ local FIONBIO, FIONREAD = 0x8004667E, 0x4004667F
 local WOULDBLOCK, ALREADY, INPROGRESS, ISCONN = 10035, 10037, 10036, 10056
 local MSG_PEEK = 2
 local CONNECT_WAIT = 2 -- s a connect may stay pending before it counts as refused
-local RETRY_MIN, RETRY_MAX = 3, 30
+local RETRY_MIN, RETRY_MAX = 3, 10 -- s between tries while the app is closed: one quiet local connect each
 local TX_MAX = 16 * 1048576 -- an app that stopped reading: drop it rather than grow without end
 
 local ws2 = nil
@@ -621,20 +622,20 @@ end
 function M.SetEngine(include) inc = include end
 function M.Connected() return state.on and state.connected and not state.pending end
 
--- /gcapp [on|off]
+-- /gcapp [on|off]: off for this game session (GcAppOn, a global: it outlives reloads and job changes), on again
 function M.Command(args)
     local say = (inc ~= nil) and inc.Say or print
     if args[2] == 'on' then
-        GcAppOn = true -- a global: on again after a /lac reload (Save's) or a job change
+        GcAppOn = nil
         M.Start()
-        say('Companion: on. Start GoomSwap Companion; it connects by itself (127.0.0.1:' .. M.PORT .. ').')
+        say('Companion: on. It connects whenever GoomSwap Companion is open (127.0.0.1:' .. M.PORT .. ').')
     elseif args[2] == 'off' then
         GcAppOn = false
         M.Stop()
-        say('Companion: off.')
+        say('Companion: off until /gcapp on or the next game session.')
     else
         say('Companion: ' .. (not state.on and 'off (/gcapp on)' or (M.Connected() and 'connected'
-            or 'waiting for the app')) .. '.')
+            or 'on, the app is not open')) .. '.')
     end
 end
 
