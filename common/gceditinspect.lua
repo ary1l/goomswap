@@ -678,11 +678,13 @@ local function draw_layer_view(set, V)
             end
             imgui.TableNextColumn()
             pill(row.src, palette[row.sourceRole] or palette.dim, palette.chipBg)
-            if row.replacedName ~= nil then
+            if row.replacedName ~= nil then -- after the tag when it fits (no gap in the row), else under it, wrapped
+                local t = 'replaced ' .. row.replacedName .. (row.locked and ' (locked)' or '')
+                imgui.SameLine(0, 8)
+                local room = (imgui.GetContentRegionAvail ~= nil) and xy(imgui.GetContentRegionAvail()) or nil
+                if (room == nil) or (text_w(t) > room) then imgui.NewLine() end
                 imgui.PushTextWrapPos(0) -- wraps at the column's edge
-                imgui.TextColored(
-                    palette.override, 'Replaced ' .. row.replacedName .. (row.locked and ' (locked)' or '')
-                )
+                imgui.TextColored(palette.override, t)
                 imgui.PopTextWrapPos()
             end
         end
