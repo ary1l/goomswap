@@ -317,7 +317,10 @@ ctx.move_pieces = function(list, to, what, opts)
             pieces[#pieces + 1] = { bag = g.container, index = g.index, id = g.id, name = g.name, extra = g.extra }
         end
     end
-    gcmove.OnChange = function() if editorState.document ~= nil then rescan() end end
+    gcmove.OnChange = function()
+        if editorState.document ~= nil then rescan() end
+        editorState.ui.bagsC = nil -- the Bags tab's Unused gear: scanned again
+    end
     local n, skipped = gcmove.Move(pieces, to, opts)
     local t = (what or 'Moving') .. ': ' .. n .. ((n == 1) and ' piece' or ' pieces') .. ' to ' .. gcmove.BAG_NAMES[to]
     if #skipped > 0 then t = t .. ' (' .. table.concat(skipped, '; ') .. ')' end
@@ -1395,76 +1398,119 @@ ctx.cleanup_scan = function(C)
     end)
     C.rows, C.nFiles = rows, #files
 end
-ctx.draw_cleanup = function()
-    local C = editorState.ui.cleanup
-    if C == nil then return end
-    if C.open then
-        C.open = nil
-        ctx.cleanup_scan(C)
-        imgui.OpenPopup('##gcedit_cleanup')
+-- The Bags tab: the open set's pieces in bags you can't equip from (Get its gear), and Unused gear, ticked to put
+-- away (a piece no set names may still be used: by hand, a macro), each into a storage bag you can reach.
+ctx.bag_buttons = function(label, list, opts, bags, idPrefix) -- a row of bag buttons: move list into one
+    local any = false
+    imgui.TextColored(palette.dim, label)
+    for _, b in ipairs(bags) do
+        if gcmove.Available(b) then
+            local free = gcmove.Free(b)
+            imgui.SameLine()
+            if imgui.SmallButton(gcmove.BAG_NAMES[b] .. ' (' .. free .. ' free)##' .. idPrefix .. b)
+                and (free > 0) and (#list > 0) then
+                local some = {}
+                for i = 1, math.min(free, #list) do some[i] = list[i] end
+                ctx.move_pieces(some, b, opts.what .. ((#some < #list) and (' (room for ' .. #some .. ' of '
+                    .. #list .. ')') or ''), opts.move)
+            end
+            if imgui.IsItemHovered() then
+                set_tip(free .. ' free in ' .. gcmove.BAG_NAMES[b] .. '. ' .. opts.tip)
+            end
+            any = true
+        end
     end
-    if not imgui.BeginPopup('##gcedit_cleanup') then
-        editorState.ui.cleanup = nil -- closed (a click outside it)
+    if not any then
+        imgui.SameLine()
+        imgui.TextColored(palette.warn, 'none in reach here')
+    end
+end
+ctx.draw_bags = function(set)
+    if gcmove == nil then
+        imgui.TextColored(palette.warn, 'Bag moves are not loaded (gcmove.lua).')
         return
     end
-    local n = C.n or 0
-    imgui.TextUnformatted((gState.PlayerName or 'You') .. ': ' .. n .. ' piece' .. ((n == 1) and '' or 's')
-        .. ' in your equip bags nothing names')
-    imgui.PushTextWrapPos(460)
-    imgui.TextColored(palette.dim, 'Checked: ' .. C.nFiles .. ' job files, char.lua, the shared settings, GoomSwap\'s '
-        .. 'own sets and code (a name in code counts). Put them away below, or move them yourself.')
-    imgui.PopTextWrapPos()
-    imgui.BeginChild('##gcedit_cleanup_list', { 460, math.min(360, 60 + #C.rows * 28) }, CHILD_BORDERS)
-    if n == 0 then imgui.TextColored(palette.ok, 'Every piece in your equip bags is named somewhere.') end
-    local bag = nil
-    for i, r in ipairs(C.rows) do
-        if r.bag ~= bag then
-            bag = r.bag
-            imgui.TextColored(palette.section, bag .. ' (' .. C.perBag[bag] .. ')')
-        end
-        draw_icon(r.id, 24)
-        imgui.SameLine()
-        imgui.TextUnformatted(r.name .. ((r.count > 1) and (' x' .. r.count) or ''))
-        imgui.SameLine()
-        imgui.TextColored(palette.dim, 'Lv' .. tostring(r.level or '?'))
+    imgui.PushTextWrapPos(0)
+    imgui.TextColored(palette.dim, 'One piece of a set: right-click its slot, Move it to. Safe, Storage and Locker are '
+        .. 'in reach in your Mog House.')
+    if imgui.SmallButton('Rescan bags##gcb_rescan') then
+        rescan()
+        editorState.ui.bagsC = nil
     end
-    imgui.EndChild()
-    if (gcmove ~= nil) and (n > 0) then -- put them away: every piece listed, into one storage bag you can reach
-        imgui.TextColored(palette.dim, 'Put them away in:')
-        local any = false
-        for _, b in ipairs(gcmove.STORE_BAGS) do
-            if gcmove.Available(b) then
-                local free = gcmove.Free(b)
+    if imgui.IsItemHovered() then set_tip('Read your bags again (after moving gear by hand).') end
+    if gcmove.Busy() then
+        imgui.SameLine()
+        if imgui.SmallButton('Stop moving (' .. gcmove.Pending() .. ' left)##gcb_stop') then gcmove.Cancel() end
+    end
+    -- the open set's gear away
+    if set ~= nil then
+        imgui.Spacing()
+        local away = ctx.gear_away(set)
+        imgui.TextColored(palette.section, string.upper(set.name) .. ': ' .. #away .. ' away')
+        if #away == 0 then
+            imgui.TextColored(palette.ok, 'Every piece of it is in a bag you can equip from.')
+        else
+            for _, g in ipairs(away) do
+                draw_icon(g.id, 20)
                 imgui.SameLine()
-                if imgui.SmallButton(gcmove.BAG_NAMES[b] .. ' (' .. free .. ')##gccl_put' .. b) and (free > 0) then
-                    local list = {}
-                    for _, r in ipairs(C.rows) do
-                        for _, g in ipairs(r.items) do if #list < free then list[#list + 1] = g end end
-                    end
-                    ctx.move_pieces(list, b, 'Putting away' .. ((#list < n) and (' (room for ' .. #list .. ' of '
-                        .. n .. ')') or ''))
-                    editorState.ui.cleanup = nil
-                    imgui.CloseCurrentPopup()
-                end
-                if imgui.IsItemHovered() then
-                    set_tip(free .. ' free in ' .. gcmove.BAG_NAMES[b] .. '. Moves every piece listed there (through '
-                        .. 'Inventory), as many as fit. A piece you are wearing stays.')
-                end
-                any = true
+                imgui.TextUnformatted(g.name)
+                imgui.SameLine()
+                imgui.TextColored(palette.dim, tostring(g.bag))
             end
+            ctx.bag_buttons('Get it into:', away, { what = 'Getting ' .. set.name .. '\'s gear',
+                tip = 'Moves these there (through Inventory).' }, { 0, 8, 10, 11, 12, 13, 14, 15, 16 }, 'gcb_get')
         end
-        if not any then
+    end
+    -- Unused gear, ticked to put away
+    imgui.Spacing()
+    local C = editorState.ui.bagsC
+    if C == nil then
+        C = { picked = {} }
+        ctx.cleanup_scan(C)
+        editorState.ui.bagsC = C
+    end
+    local n = C.n or 0
+    imgui.TextColored(palette.section, 'UNUSED GEAR: ' .. n .. ' in your equip bags nothing names')
+    if imgui.IsItemHovered() then
+        set_tip('Checked: ' .. C.nFiles .. ' job files, char.lua, the shared settings, GoomSwap\'s own sets and code '
+            .. '(a name in code counts). A piece here may still be used by hand or a macro: tick only what to store.')
+    end
+    if n == 0 then
+        imgui.TextColored(palette.ok, 'Every piece in your equip bags is named somewhere.')
+    else
+        if imgui.SmallButton('Tick all##gcb_all') then for _, r in ipairs(C.rows) do C.picked[r] = true end end
+        imgui.SameLine()
+        if imgui.SmallButton('None##gcb_none') then C.picked = {} end
+        local bag = nil
+        for i, r in ipairs(C.rows) do
+            if r.bag ~= bag then
+                bag = r.bag
+                imgui.TextColored(palette.dim, bag .. ' (' .. C.perBag[bag] .. ')')
+            end
+            local box = { C.picked[r] == true }
+            if imgui.Checkbox('##gcb_pick' .. i, box) then C.picked[r] = box[1] or nil end
             imgui.SameLine()
-            imgui.TextColored(palette.warn, 'no storage bag in reach')
+            draw_icon(r.id, 20)
+            imgui.SameLine()
+            imgui.TextUnformatted(r.name .. ((r.count > 1) and (' x' .. r.count) or ''))
+            imgui.SameLine()
+            imgui.TextColored(palette.dim, 'Lv' .. tostring(r.level or '?'))
+        end
+        local list = {}
+        for _, r in ipairs(C.rows) do
+            if C.picked[r] then for _, g in ipairs(r.items) do list[#list + 1] = g end end
+        end
+        imgui.Spacing()
+        if #list == 0 then
+            imgui.TextColored(palette.dim, 'Tick what to put away.')
+        else
+            ctx.bag_buttons('Put ' .. #list .. ' away in:', list, { what = 'Putting away',
+                tip = 'Moves the ticked pieces there (through Inventory), as many as fit. A piece you are wearing '
+                .. 'stays.' }, gcmove.STORE_BAGS, 'gcb_put')
         end
     end
-    if imgui.Button('Close##gcedit_cleanup') then
-        editorState.ui.cleanup = nil
-        imgui.CloseCurrentPopup()
-    end
-    imgui.EndPopup()
+    imgui.PopTextWrapPos()
 end
-
 -- Backups (top bar): this file's editor backups (<file>.<date-time>.gcedit.bak, made by every Save), newest first,
 -- each with the sets that differ from the file as it is now (Compare: slot by slot, then -> now). Restore puts one
 -- back: the file is backed up first, then replaced and reloaded (/lac reload for the job loaded). Not while there
@@ -2190,8 +2236,8 @@ local function body()
     local tools = { backups = false, cleanup = false, rescan = false, reload = false }
     if imgui.Button('Editor##gcedit_more') then imgui.OpenPopup('##gcedit_tools') end
     if imgui.IsItemHovered() then
-        set_tip('This editor itself: its spacing, theme and Diagnostics. (This file\'s tools, Unused gear, Rescan '
-            .. 'bags, Backups, and how GoomSwap behaves in game: GoomSwap settings.)')
+        set_tip('This editor itself: its spacing, theme and Diagnostics. (Unused gear and moves: the Bags tab. '
+            .. 'This file\'s tools, Rescan bags, Backups, and how GoomSwap behaves in game: GoomSwap settings.)')
     end
     if imgui.BeginPopup('##gcedit_tools') then
         -- either/or choices as switches, each with what the one on does
@@ -2214,8 +2260,11 @@ local function body()
         imgui.Spacing()
         theme_menu()
         imgui.Separator()
-        -- Unused gear, Rescan bags, Backups, Reload file: GoomSwap settings' Home (one place)
-        if imgui.Selectable('Unused gear, Rescan bags, Backups...##gct_home', false) then
+        if imgui.Selectable('Bags: unused gear, moves (the Bags tab)##gct_bags', false) then
+            editorState.selection.tab, editorState.ui.bagsC = 'bags', nil
+        end
+        -- Backups, Reload file, Rescan bags: GoomSwap settings' Home (one place)
+        if imgui.Selectable('Backups, Reload file...##gct_home', false) then
             editorState.ui.settingsOpen, editorState.ui.settingsCat = { true }, 'Home'
         end
         if imgui.IsItemHovered() then set_tip("This file's tools: GoomSwap settings, Home.") end
@@ -2262,8 +2311,7 @@ local function body()
     end
     if tools.backups then editorState.ui.backups = { open = true } end
     ctx.draw_backups()
-    if tools.cleanup then editorState.ui.cleanup = { open = true } end
-    ctx.draw_cleanup()
+    if tools.cleanup then editorState.selection.tab, editorState.ui.bagsC = 'bags', nil end -- the Bags tab
     if tools.rescan then
         rescan()
         feedback('Bags rescanned: ' .. #editorState.inventory.items .. ' items. Unsaved edits kept.')
@@ -2429,6 +2477,7 @@ local function body()
     if set and cmp_of(set) then tabs[#tabs + 1] = { 'Compare', 'compare' } end
     tabs[#tabs + 1] = { 'Related', 'over' }
     tabs[#tabs + 1] = { nf > 0 and ('To fill (' .. nf .. ')') or 'To fill', 'fill' }
+    tabs[#tabs + 1] = { 'Bags', 'bags' }
     local tab = editorPanels.Tabs(imgui, palette, editorState.selection.tab, tabs)
     if tab ~= editorState.selection.tab then editorState.ui.fromFill = nil end -- a tab of your own choosing
     editorState.selection.tab = tab
@@ -2472,6 +2521,8 @@ local function body()
         end
     elseif editorState.selection.tab == 'fill' then
         draw_fill()
+    elseif editorState.selection.tab == 'bags' then
+        ctx.draw_bags(set)
     elseif set ~= nil then
         if editorState.selection.tab == 'summary' then
             editorUI.Stats.Controls(imgui, palette, editorState)

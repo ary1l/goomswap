@@ -9,11 +9,11 @@ Edits your loaded job file. Nothing is written until you save. `/gcedit Savage B
 ## Layout
 
 - **Top bar:** your character and job, the job file (click it for your other job files and **New job file**), the
-  save state, then **Rules**, **GoomSwap settings**, **Editor** and **Save + reload**.
-- **Editor** menu: Spacing, theme, **Backups**, **Unused gear**, **Rescan bags**, **Reload file**, **Remove /gcbuild
-  notes** and Diagnostics.
+  save state, then **GoomSwap settings**, **Editor** and **Save + reload**.
+- **Editor** menu: Spacing, theme, **Backups**, **Reload file**, **Remove /gcbuild notes** and Diagnostics (and
+  the file's tools on GoomSwap settings' Home).
 - **Three panes** of fixed width: your sets, the open set, and the tabs **What goes on**, **Gear**, **Stats**,
-  **Compare** (while comparing), **Related** and **To fill**. The Rules page uses the whole width.
+  **Compare** (while comparing), **Related**, **To fill** and **Bags** (moving gear between bags, unused gear). The Rules page uses the whole width.
 - **Window:** opens at about 65% of the screen's width and 63% of its height. Drag the corner to resize it (smallest
   900 × 500). Keep it off other addons' buttons: some, like tHotBar, also react to a click under it.
 - **Spacing** (one setting for every job, `EditorSpacing`):
@@ -220,7 +220,7 @@ On Compact's icon cards the words are left out; hover a card for the rest.
   with room. The exact copy the slot names moves, augments and all. A piece you are wearing is taken off first and
   its slot kept empty, so a set doesn't put it back on while you trade it. **Put back** (under the top bar) or
   `/gcmove release` returns it to the bag it came from (augmented since or not), then lets the slot swap again.
-- **Get its gear** (a set's **More...** or right-click): its pieces in bags you can't equip from (Satchel, Safe...)
+- **Get its gear** (the **Bags** tab, or a set's **More...** or right-click): its pieces in bags you can't equip from (Satchel, Safe...)
   go into a Wardrobe with room for all of them, else Inventory.
 - **Put them away in** (Unused gear): see above.
 
@@ -241,8 +241,9 @@ LuAshitacast's: Safe, Safe 2 and Locker in your Mog House or by a Nomad Moogle; 
 - **/wm order** (right-click a `Weapon_` set): its place in the `/wm` cycle.
 - **Unused** (filter): sets nothing seems to look for. **Delete these** stages them. Check first: a set your code
   builds a name for can look unused.
-- **Unused gear** (Editor menu): gear in your Inventory and Wardrobes that nothing of this character names.
-  **Put them away in:** a storage bag you can reach moves them there (worn pieces stay).
+- **Unused gear** (the **Bags** tab): gear in your Inventory and Wardrobes that nothing of this character names.
+  Tick what to store (a piece may still be used by hand or a macro), then **Put N away in** a storage bag you can
+  reach (worn pieces stay).
 
 ![Backups, Unused gear, and the Replace-in-all offer (mockup)](gcedit_tools.png)
 

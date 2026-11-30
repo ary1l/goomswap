@@ -932,8 +932,8 @@ local function draw_sets()
                 Missing = 'Sets naming gear you do not own.',
                 ['Needs RP'] = 'Sets using gear below its decoded rank cap.',
                 ['Unused sets'] = 'Sets nothing seems to look for: no built-in trigger by name, not named in your job '
-                    .. 'file, not a variant of another set. Check before you delete. (Gear nothing names: GoomSwap '
-                    .. 'settings, Home, Unused gear.)',
+                    .. 'file, not a variant of another set. Check before you delete. (Gear nothing names: the Bags '
+                    .. 'tab, on the right.)',
             }
             set_tip(descriptions[filter[1]])
         end
