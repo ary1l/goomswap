@@ -34,6 +34,14 @@ local app = {
     saveAt = 0, -- when the characters' changed worlds were last saved
 }
 
+local OWN = { bg = { 0.067, 0.082, 0.110, 1 }, panel = { 0.082, 0.102, 0.137, 1 }, btn = { 0.176, 0.200, 0.251, 1 },
+    save = { 0.184, 0.435, 0.839, 1 }, okBg = { 0.125, 0.227, 0.169, 1 }, ok = { 0.435, 0.812, 0.557, 1 },
+    text = { 0.902, 0.910, 0.925, 1 }, dim = { 0.604, 0.639, 0.698, 1 }, bad = { 0.937, 0.490, 0.490, 1 } }
+local function pal() -- the editor's palette (follows its theme), else these
+    local p = (app.editor ~= nil) and (app.editor.Palette ~= nil) and app.editor.Palette() or nil
+    return p or OWN
+end
+local function v4(c, a) return cimgui.ImVec4_Float(c[1], c[2], c[3], a or c[4] or 1) end
 local function name_of(c) return tostring((c.world.hello or {}).char or c.key) end
 local function job_of(c) -- its main job's abbreviation (GEO), from the item data's job names
     local names = (app.db ~= nil) and app.db.strings['jobs.names_abbr'] or nil
@@ -252,14 +260,17 @@ local function draw_strip()
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_FramePadding, cimgui.ImVec2_Float(8, 3))
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_ItemSpacing, cimgui.ImVec2_Float(6, 4))
     cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_FrameRounding, 6)
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(pal().bg)) -- the theme's, as the editor's
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(pal().text))
     cimgui.Begin('##strip', nil, bit.bor(cimgui.ImGuiWindowFlags_NoTitleBar, cimgui.ImGuiWindowFlags_NoResize,
         cimgui.ImGuiWindowFlags_NoMove, cimgui.ImGuiWindowFlags_NoScrollbar, cimgui.ImGuiWindowFlags_NoSavedSettings))
     for i, key in ipairs(L.order) do
         local c = L.chars[key]
         if i > 1 then cimgui.SameLine() end
         local on = (app.active == c)
-        local col = c.online and (on and { 0.29, 0.53, 0.91, 1 } or { 0.13, 0.30, 0.20, 1 }) or { 0.18, 0.20, 0.25, 1 }
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, cimgui.ImVec4_Float(col[1], col[2], col[3], col[4]))
+        local P = pal() -- the theme's: selected, connected, not connected
+        local col = c.online and (on and P.save or P.okBg) or P.btn
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, v4(col))
         local job = job_of(c)
         if cimgui.SmallButton(name_of(c) .. (job and (' ' .. job) or '') .. '##ch' .. i) and not on then
             if app.editor and app.editor.IsOpen() and app.editor.Dirty() then
@@ -307,11 +318,12 @@ local function draw_strip()
     end
     if #L.order > 0 then cimgui.SameLine(0, 16) end
     local text = app.dbState or app.status
-    if app.bad then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, cimgui.ImVec4_Float(0.94, 0.49, 0.49, 1)) end
-    if not app.bad then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, cimgui.ImVec4_Float(0.60, 0.64, 0.70, 1)) end
+    if app.bad then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(pal().bad)) end
+    if not app.bad then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(pal().dim)) end
     cimgui.TextUnformatted(text) -- (a note in grey; a problem in red)
     cimgui.PopStyleColor(1)
     cimgui.End()
+    cimgui.PopStyleColor(2)
     cimgui.PopStyleVar(4)
 end
 
@@ -370,7 +382,59 @@ local function keep_min_size()
 end
 
 -- == LÖVE ==
-local FONT = nil -- the TTF's bytes: Dear ImGui reads them as long as it runs
+-- Fonts: Windows' own; the face and size picked in the Editor menu (GcAppMenu), kept in font.txt. A face loads
+-- once (its bytes kept: Dear ImGui reads them as long as it runs); the size is Dear ImGui's base size (1.92).
+local FONTS = { { 'Segoe UI', 'C:/Windows/Fonts/segoeui.ttf' }, { 'Bahnschrift', 'C:/Windows/Fonts/bahnschrift.ttf' },
+    { 'Calibri', 'C:/Windows/Fonts/calibri.ttf' }, { 'Verdana', 'C:/Windows/Fonts/verdana.ttf' },
+    { 'Tahoma', 'C:/Windows/Fonts/tahoma.ttf' }, { 'Consolas', 'C:/Windows/Fonts/consola.ttf' },
+    { 'DejaVu Sans', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf' } } -- (the last: Linux tests)
+local fontBytes, fontLoaded = {}, {}
+local fontNow = { face = nil, size = 17, want = nil, wantSize = nil }
+local function font_there(path)
+    if fontBytes[path] ~= nil then return true end
+    local f = io.open(path, 'rb')
+    if f == nil then return false end
+    fontBytes[path] = f:read('*a')
+    f:close()
+    return true
+end
+local function font_apply(path, size) -- between frames
+    if (path ~= nil) and font_there(path) then
+        if fontLoaded[path] == nil then
+            local config = cimgui.ImFontConfig()
+            config.FontDataOwnedByAtlas = false
+            local data = fontBytes[path]
+            fontLoaded[path] = cimgui.GetIO().Fonts:AddFontFromMemoryTTF(ffi.cast('void*', data), #data, size, config)
+        end
+        if fontLoaded[path] ~= nil then
+            cimgui.GetIO().FontDefault = fontLoaded[path]
+            fontNow.face = path
+        end
+    end
+    fontNow.size = math.max(13, math.min(22, size))
+    cimgui.GetStyle().FontSizeBase = fontNow.size
+    love.filesystem.write('font.txt', tostring(fontNow.face) .. '\n' .. fontNow.size)
+end
+GcAppMenu = function(palette) -- the Editor menu's app lines: font and size
+    imgui.Separator()
+    imgui.TextColored(palette.dim, 'Font')
+    for _, f in ipairs(FONTS) do
+        if font_there(f[2]) then
+            imgui.SameLine()
+            local on = (fontNow.face == f[2])
+            if on then imgui.PushStyleColor(ImGuiCol_Button, palette.selBg) end
+            if imgui.SmallButton(f[1] .. '##appfont_' .. f[1]) then fontNow.want = f[2] end
+            if on then imgui.PopStyleColor() end
+        end
+    end
+    imgui.TextColored(palette.dim, 'Size')
+    imgui.SameLine()
+    if imgui.SmallButton('-##appfs') then fontNow.wantSize = fontNow.size - 1 end
+    imgui.SameLine()
+    imgui.Text(tostring(fontNow.size))
+    imgui.SameLine()
+    if imgui.SmallButton('+##appfs') then fontNow.wantSize = fontNow.size + 1 end
+end
 local focused = true
 local inputAt = 0 -- when the mouse or keyboard last did something here (love.timer.getTime)
 local IDLE_AFTER = 1.5 -- s without input: drawn about 20 times a second, as behind the game
@@ -415,17 +479,13 @@ function love.load(args)
         local w, h = love.graphics.getDimensions()
         return 0, STRIP, w, h - STRIP
     end
-    local f = io.open('C:/Windows/Fonts/segoeui.ttf', 'rb')
-        or io.open('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'rb') -- (Linux tests)
-    if f ~= nil then
-        FONT = f:read('*a')
-        f:close()
-        local imio = cimgui.GetIO()
-        local config = cimgui.ImFontConfig()
-        config.FontDataOwnedByAtlas = false
-        local font = imio.Fonts:AddFontFromMemoryTTF(ffi.cast('void*', FONT), #FONT, 17, config)
-        if font ~= nil then imio.FontDefault = font end
+    local saved = love.filesystem.read('font.txt') or ''
+    local face, size = string.match(saved, '^([^\n]*)\n(%d+)')
+    face = ((face ~= nil) and font_there(face)) and face or nil
+    for _, f in ipairs(FONTS) do -- else the first there (Segoe UI on Windows)
+        if (face == nil) and font_there(f[2]) then face = f[2] end
     end
+    font_apply(face, tonumber(size) or 17)
     for i, a in ipairs(args or {}) do
         if a == '--world' and args[i + 1] then
             load_test(args[i + 1])
@@ -491,11 +551,16 @@ function love.update(dt)
         save_changed(false)
     end
     cimgui.love.Update(dt)
+    if (fontNow.want ~= nil) or (fontNow.wantSize ~= nil) then -- a font picked in the Editor menu: between frames
+        font_apply(fontNow.want or fontNow.face, fontNow.wantSize or fontNow.size)
+        fontNow.want, fontNow.wantSize = nil, nil
+    end
     cimgui.NewFrame()
 end
 
 function love.draw()
-    love.graphics.clear(0.067, 0.082, 0.110, 1)
+    local bg = pal().bg
+    love.graphics.clear(bg[1], bg[2], bg[3], 1)
     draw_strip()
     local ok, err = pcall(E.Fire, 'd3d_present')
     if not ok and (err ~= app.lastErr) then
