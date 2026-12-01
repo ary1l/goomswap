@@ -9,7 +9,7 @@ next to it, and each one here is needed at start.
 | `love.dll` | the LÖVE game framework | [LÖVE 11.5](https://github.com/love2d/love/releases/tag/11.5), win64, unchanged |
 | `lua51.dll` | LuaJIT, the Lua the app runs on | LÖVE 11.5, unchanged |
 | `SDL2.dll` | window, keyboard and mouse | LÖVE 11.5, unchanged |
-| `OpenAL32.dll`, `mpg123.dll` | sound (the app plays none; LÖVE loads them at start) | LÖVE 11.5, unchanged |
+| `OpenAL32.dll`, `mpg123.dll` | sound libraries LÖVE is built with: Windows won't start it without them (the app itself plays no sound) | LÖVE 11.5, unchanged |
 | `msvcp120.dll`, `msvcr120.dll` | Microsoft Visual C++ 2013 runtime | LÖVE 11.5, unchanged |
 | `cimgui.dll` | Dear ImGui, which draws the editor | [cimgui-love 1.92.0-1](https://codeberg.org/apicici/cimgui-love/releases), Windows x64, unchanged |
 | `LOVE-license.txt`, `cimgui-love-LICENSE.md` | their licences (zlib, MIT) | the same downloads |
