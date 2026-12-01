@@ -8,8 +8,8 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
 
 ## Set up (once)
 
-1. It comes with GoomSwap: `companion\GoomSwap.exe` in this repository, the DLLs it needs beside it. Run
-   it from there, or copy the files of this folder (the exe and the DLLs) anywhere.
+1. It comes with GoomSwap: `companion\app\GoomSwap.exe` in this repository, with the DLLs it needs beside it
+   ([what each file is](app/README.md)). Run it from there, or copy the `app` folder anywhere.
 2. Have GoomSwap's newest `common\` in your game (as in [Install](../README.md#install)): the game's side of the
    app's link is in it. Then in game: `/lac reload` (or log in).
 3. Start the game and the app in either order: they find each other by themselves within a few seconds.
@@ -36,8 +36,8 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
   is blocked: save or undo first.
 - A rule's "conditions hold now" says "checked in game" here: the app can't test them live.
 - Behind the game it draws about 20 frames a second, to stay light.
-- Built with [LÖVE](https://love2d.org) 11.5 (zlib licence: `LOVE-license.txt`) and
-  [cimgui-love](https://codeberg.org/apicici/cimgui-love) (MIT: `cimgui-love-LICENSE.md`).
+- Built with [LÖVE](https://love2d.org) 11.5 (zlib licence: `app\LOVE-license.txt`) and
+  [cimgui-love](https://codeberg.org/apicici/cimgui-love) (MIT: `app\cimgui-love-LICENSE.md`).
 
 ## How it works
 
