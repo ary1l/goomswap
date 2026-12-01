@@ -18,12 +18,16 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
 
 ## Use
 
-- Each character with a GoomSwap job file loaded gets a button on the top strip; click one to edit it. Several boxed
-  characters can be connected at once.
+- Each character with a GoomSwap job file loaded gets a button on the top strip (a green dot: connected; its job in
+  the job's colour); click one to edit it, or Ctrl+Tab to the next. Several boxed characters can be connected at
+  once. Before any has connected, a card with Goomy says what the app is waiting for.
+- Unsaved edits show at the strip's right (and a `*` in the title): click it or press Ctrl+S for Save's review.
+  What the app says pops up at the bottom right for a few seconds; **Log** keeps the last 30 (red: a problem not
+  seen yet). **On top** keeps the window over the game (a windowed or borderless game).
 - Sets, rules, Bags, settings: everything works as in `/gcedit`. **Save** writes the file; the game reloads it and
   the app reopens where you were.
 - **No game running:** the app keeps each character's last game data, and with no game it opens the job file from
-  that (grey strip buttons: not connected). Edit and Save as usual; the game uses the file from its next
+  that (grey strip buttons: not connected; an amber bar says so). Edit and Save as usual; the game uses the file from its next
   `/lac reload` or login. When the game connects and its files changed since it loaded them, the orange
   **Reload in game** button reloads them there. Moving gear and other things only the game can do say so.
 - The game writes its item data to `luashitacast\goomswap-cache` (again by itself when newer items show up) and

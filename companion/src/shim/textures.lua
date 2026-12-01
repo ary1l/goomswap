@@ -63,6 +63,16 @@ function T.Png(path)
     return byPath[path] or nil
 end
 
+-- a picture inside the app itself (beside main.lua, in the exe): { id, w, h }, made once; nil if it isn't there
+function T.Own(name)
+    local key = 'app:' .. name
+    local t = byPath[key]
+    if t ~= nil then return t or nil end
+    local ok, img = pcall(love.graphics.newImage, name)
+    byPath[key] = (ok and (img ~= nil)) and { id = add(img), w = img:getWidth(), h = img:getHeight() } or false
+    return byPath[key] or nil
+end
+
 -- GcIconSource: an item's icon; nil until the game has written it (asked once, in a batch at the frame's end)
 T.Dir = nil -- where the game writes them (its hello)
 function T.Icon(itemId)

@@ -3026,6 +3026,13 @@ end
 function gcedit.Dirty()
     return editorState.open and (dirty_count() > 0)
 end
+-- The companion app's strip and Ctrl+S: how many unsaved edits; Save + reload's review, as its button opens it
+function gcedit.Changes()
+    return (editorState.open and dirty_count()) or 0
+end
+function gcedit.AskSave()
+    if editorState.open and (editorState.ui ~= nil) and not editorState.ui.saving then editorState.ui.openSave = true end
+end
 
 -- Compatibility hooks for existing editor tests.
 gcedit._test = {
