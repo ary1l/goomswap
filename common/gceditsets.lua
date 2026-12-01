@@ -441,10 +441,8 @@ local function save()
     local cleanupError
     local keep = fileWriter.Backups.Keep((ctx.gearEngine.settings or {}).EditorBackupKeep)
     if backup and keep > 0 then
-        local folder = editorState.document.path:match('^(.*[\\/])') or ''
-        local ok, files = pcall(function() return ashita.fs.get_directory(folder, '.*') end)
-        local _, pruneErr = fileWriter.Backups.Prune(editorState.document.path, keep, ok and files or nil,
-            os.remove, backup)
+        local _, pruneErr = fileWriter.Backups.Prune(editorState.document.path, keep,
+            fileWriter.Backups.Files(editorState.document.path, ashita.fs.get_directory), os.remove, backup)
         cleanupError = pruneErr
         if pruneErr then ctx.gearEngine.Err('Saved, but backup cleanup failed: ' .. tostring(pruneErr)) end
     end

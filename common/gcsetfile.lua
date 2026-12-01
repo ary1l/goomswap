@@ -1364,14 +1364,29 @@ local function job_files(folder, activePath, activeJob, exists)
     table.sort(files, function(a, b) return a.name:lower() < b.name:lower() end)
     return files
 end
+-- Editor backups: <name>.<date-time>[.<n>].gcedit.bak in a backups folder beside the file (<its folder>\backups\);
+-- older ones were beside the file itself, and are still found there (Files, List) until Tidy moves them in.
 local backups = {}
+backups.MakeDir = nil -- fn(dir) -> true when it is there (made if need be): set by the editor (ashita.fs)
+function backups.Dir(path)
+    local folder = path:match('^(.*[\\/])') or ''
+    return folder .. 'backups' .. (folder:match('([\\/])$') or '\\')
+end
+local function make_dir(dir)
+    if backups.MakeDir == nil then return false end
+    local ok, made = pcall(backups.MakeDir, dir)
+    return ok and (made == true)
+end
 function backups.Keep(value)
     value = tonumber(value)
     if not value or value ~= value or value < 0 or value == math.huge then return 3 end
     return math.min(1000, math.floor(value)) -- zero explicitly keeps every backup
 end
-function backups.Path(path, exists, stamp)
-    local stem = path:gsub('%.[Ll][Uu][Aa]$', '') .. '.' .. (stamp or os.date('%Y%m%d-%H%M%S'))
+function backups.Path(path, exists, stamp) -- in the backups folder (made now); beside the file if it can't be
+    local dir = backups.Dir(path)
+    if not make_dir(dir) then dir = path:match('^(.*[\\/])') or '' end
+    local name = path:match('[^\\/]+$') or path
+    local stem = dir .. name:gsub('%.[Ll][Uu][Aa]$', '') .. '.' .. (stamp or os.date('%Y%m%d-%H%M%S'))
     for index = 0, 10000 do
         local candidate = stem .. (index == 0 and '' or ('.' .. index)) .. '.gcedit.bak'
         if not exists(candidate) then return candidate end
@@ -1384,6 +1399,7 @@ local function backup_list(path, files, protected)
     if type(files) ~= 'table' then return nil end
     local folder, name = path:match('^(.*[\\/])([^\\/]+)$')
     folder, name = folder or '', name or path
+    local homes = { [file_key(folder)] = true, [file_key(backups.Dir(path))] = true } -- where its backups are
     local prefix = name:gsub('%.[Ll][Uu][Aa]$', ''):lower() .. '.'
     local candidates, seen = {}, {}
     for _, entry in pairs(files) do
@@ -1393,10 +1409,10 @@ local function backup_list(path, files, protected)
             local suffix = leaf:lower():sub(#prefix + 1)
             local stamp, sequence = suffix:match('^(%d%d%d%d%d%d%d%d%-%d%d%d%d%d%d)%.(%d+)%.gcedit%.bak$')
             if not stamp then stamp = suffix:match('^(%d%d%d%d%d%d%d%d%-%d%d%d%d%d%d)%.gcedit%.bak$') end
-            local full = folder .. leaf
+            local home = parent or folder -- a bare name: in the file's own folder
+            local full = home .. leaf
             local key = file_key(full)
-            if leaf:lower():sub(1, #prefix) == prefix and stamp
-                and (not parent or file_key(parent) == file_key(folder)) and not seen[key] then
+            if leaf:lower():sub(1, #prefix) == prefix and stamp and homes[file_key(home)] and not seen[key] then
                 seen[key] = true
                 candidates[#candidates + 1] = { path = full, stamp = stamp, sequence = tonumber(sequence) or 0,
                     protected = (protected ~= nil) and (key == file_key(protected)) }
@@ -1411,6 +1427,39 @@ local function backup_list(path, files, protected)
     return candidates
 end
 backups.List = backup_list
+-- What to look through for path's backups (full paths): its backups folder's files, then its own folder's.
+-- listdir: ashita.fs.get_directory (dir, pattern) -> names
+function backups.Files(path, listdir)
+    local out = {}
+    for _, dir in ipairs({ backups.Dir(path), path:match('^(.*[\\/])') or '' }) do
+        local ok, names = pcall(listdir, dir, '.*')
+        if ok and (type(names) == 'table') then
+            for _, n in pairs(names) do if type(n) == 'string' then out[#out + 1] = dir .. n end end
+        end
+    end
+    return out
+end
+-- The editor backups still beside their files in folder (from before the backups folder) moved into it, once:
+-- only <name>.<date-time>[.<n>].gcedit.bak files, never one whose name is taken there. How many moved.
+function backups.Tidy(folder, listdir, rename, exists)
+    local ok, names = pcall(listdir, folder, '.*')
+    if not ok or (type(names) ~= 'table') then return 0 end
+    local dir, moved = nil, 0
+    for _, n in pairs(names) do
+        if (type(n) == 'string') and n:lower():match('^[^\\/]+%.%d%d%d%d%d%d%d%d%-%d%d%d%d%d%d[%.%d]*%.gcedit%.bak$') then
+            if dir == nil then
+                dir = backups.Dir(folder .. n)
+                if not make_dir(dir) then return 0 end
+            end
+            local okE, there = pcall(exists, dir .. n)
+            if okE and not there then
+                local okR, done = pcall(rename, folder .. n, dir .. n)
+                if okR and done then moved = moved + 1 end
+            end
+        end
+    end
+    return moved
+end
 function backups.Prune(path, keep, files, remove, protected)
     keep = backups.Keep(keep)
     if keep == 0 then return 0 end

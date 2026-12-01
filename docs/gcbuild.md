@@ -17,7 +17,7 @@ that work instead of someone else's gear list.
 **Then, on your current job:** the draft opens in the set editor ([/gcedit](gcedit.md)). Its `To fill`
 tab lists the slots left out; an empty slot shows the example's piece and why. Pick gear you own for them, then
 `Save + reload`: the draft becomes your `<JOB>.lua` (the file LuAshitacast has loaded for this job, else
-`<Name>_<id>/<JOB>.lua`), the old one kept as `<JOB>.<date>-<time>.gcedit.bak`, and it loads. Close the editor
+`<Name>_<id>/<JOB>.lua`), the old one kept as `backups/<JOB>.<date>-<time>.gcedit.bak`, and it loads. Close the editor
 instead and nothing but the `.proposed.lua` is written. With unsaved changes in the editor, `/gcbuild` writes the
 file and leaves the editor alone.
 
