@@ -1,7 +1,8 @@
 #!/bin/bash
-# Builds the companion app into companion/: "GoomSwap.exe" (LÖVE 11.5, 64-bit, fused with the app in
+# Builds the companion app into companion/app/: "GoomSwap.exe" (LÖVE 11.5, 64-bit, fused with the app in
 # companion/src/, Goomy as its icon) and the DLLs and licences it runs with, beside it. The build is reproducible:
-# with src/ unchanged the exe comes out the same, so commit whatever git shows changed.
+# with src/ unchanged the exe comes out the same, so commit whatever git shows changed. (app/README.md is not
+# built: it says what each file there is.)
 # Needs bash, curl, sha256sum, python3 and Node.js (Linux or WSL). Downloads are pinned by SHA-256.
 set -euo pipefail
 B="$(cd "$(dirname "$0")" && pwd)"
@@ -66,9 +67,10 @@ for n in z.namelist():
         open(os.path.join(app, name), 'wb').write(z.read(n))
 EOF
 
-# the exe: Goomy as its icon, then the app inside it (a fused LÖVE game); all of it into companion/
+# the exe: Goomy as its icon, then the app inside it (a fused LÖVE game); all of it into companion/app/
 node "$B/seticon.mjs" "$W/love.exe" "$B/goomy.ico" "$W/love-goomy.exe" >/dev/null
 cat "$W/love-goomy.exe" "$W/game.love" > "$W/app/$APP.exe"
-cp "$W/app/"* "$C/"
+mkdir -p "$C/app"
+cp "$W/app/"* "$C/app/"
 rm -rf "$W"
-echo "Built $C/$APP.exe (with its DLLs beside it)"
+echo "Built $C/app/$APP.exe (with its DLLs beside it)"

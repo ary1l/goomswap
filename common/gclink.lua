@@ -653,7 +653,7 @@ function M.Command(args)
     if args[2] == 'on' then
         GcAppOn = nil
         M.Start()
-        say('Companion: on. It connects whenever the app (companion\\GoomSwap.exe) is open (127.0.0.1:' .. M.PORT .. ').')
+        say('Companion: on. It connects whenever the app (companion\\app\\GoomSwap.exe) is open (127.0.0.1:' .. M.PORT .. ').')
     elseif args[2] == 'off' then
         GcAppOn = false
         M.Stop()
