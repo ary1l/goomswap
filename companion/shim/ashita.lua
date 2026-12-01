@@ -309,6 +309,7 @@ gcmove = {
     BAG_NAMES = BAG_NAMES,
     WARDROBES = { 8, 10, 11, 12, 13, 14, 15, 16 },
     STORE_BAGS = { 5, 6, 7, 1, 9, 4, 2 },
+    TO_BAGS = { 5, 6, 7, 1, 9, 4, 2, 0, 8, 10, 11, 12, 13, 14, 15, 16 },
     OnChange = nil,
     Available = function(b) return gData.GetContainerAvailable(b) end,
     Free = function(b)

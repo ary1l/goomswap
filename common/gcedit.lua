@@ -1365,24 +1365,25 @@ ctx.cleanup_scan = function(C)
     rows, C.perBag, C.n = ctx.unusedLib.Rows(editorState.inventory.items or {}, ctx.unusedLib.Namer(texts, names))
     C.rows, C.nFiles = rows, #files
 end
--- The Bags tab: the open set's pieces in bags you can't equip from (Get its gear), and Unused gear, ticked to put
--- away (a piece no set names may still be used: by hand, a macro), each into a storage bag you can reach.
+-- The Bags tab: the open set's pieces in bags you can't equip from (Get its gear), and Unused gear, ticked to move
+-- (a piece no set names may still be used: by hand, a macro) into any bag you can reach.
 ctx.bag_buttons = function(label, list, opts, bags, idPrefix) -- a row of bag buttons: move list into one
     local any = false
     imgui.TextColored(palette.dim, label)
     for _, b in ipairs(bags) do
-        if gcmove.Available(b) then
+        local movable = {} -- the pieces not in that bag already
+        for _, g in ipairs(list) do if g.container ~= b then movable[#movable + 1] = g end end
+        if gcmove.Available(b) and (#movable > 0) then
             local free = gcmove.Free(b)
             local label = gcmove.BAG_NAMES[b] .. ' (' .. free .. ' free)'
             imgui.SameLine() -- on this line when it fits, else the next (a small button's padding: about 12)
             local room = (imgui.GetContentRegionAvail ~= nil) and xy(imgui.GetContentRegionAvail()) or nil
             if (room ~= nil) and (room < text_w(label) + 12) then imgui.NewLine() end
-            if imgui.SmallButton(label .. '##' .. idPrefix .. b)
-                and (free > 0) and (#list > 0) then
+            if imgui.SmallButton(label .. '##' .. idPrefix .. b) and (free > 0) then
                 local some = {}
-                for i = 1, math.min(free, #list) do some[i] = list[i] end
-                ctx.move_pieces(some, b, opts.what .. ((#some < #list) and (' (room for ' .. #some .. ' of '
-                    .. #list .. ')') or ''), opts.move)
+                for i = 1, math.min(free, #movable) do some[i] = movable[i] end
+                ctx.move_pieces(some, b, opts.what .. ((#some < #movable) and (' (room for ' .. #some .. ' of '
+                    .. #movable .. ')') or ''), opts.move)
             end
             if imgui.IsItemHovered() then
                 set_tip(free .. ' free in ' .. gcmove.BAG_NAMES[b] .. '. ' .. opts.tip)
@@ -1448,9 +1449,24 @@ ctx.draw_bags = function(set)
     if n == 0 then
         imgui.TextColored(palette.ok, 'Every piece in your equip bags is named somewhere.')
     else
+        local list = {}
+        for _, r in ipairs(C.rows) do
+            if C.picked[r] then for _, g in ipairs(r.items) do list[#list + 1] = g end end
+        end
         if imgui.SmallButton('Tick all##gcb_all') then for _, r in ipairs(C.rows) do C.picked[r] = true end end
         imgui.SameLine()
         if imgui.SmallButton('None##gcb_none') then C.picked = {} end
+        imgui.SameLine()
+        if #list == 0 then
+            imgui.TextColored(palette.dim, 'Tick pieces, then pick a bag here.')
+        else
+            ctx.bag_buttons('Move ' .. #list .. ' to:', list, { what = 'Moving',
+                tip = 'Moves the ticked pieces there (through Inventory), as many as fit. A piece you are wearing '
+                .. 'stays.' }, gcmove.TO_BAGS, 'gcb_put')
+        end
+        -- the list scrolls under that row, which stays in reach
+        local _, roomH = xy(imgui.GetContentRegionAvail())
+        imgui.BeginChild('##gcb_unused', { 0, math.max(160, (roomH or 0) - 6) }, 0) -- (-6: no outer scrollbar)
         local bag = nil
         for i, r in ipairs(C.rows) do
             if r.bag ~= bag then
@@ -1466,18 +1482,7 @@ ctx.draw_bags = function(set)
             imgui.SameLine()
             imgui.TextColored(palette.dim, 'Lv' .. tostring(r.level or '?'))
         end
-        local list = {}
-        for _, r in ipairs(C.rows) do
-            if C.picked[r] then for _, g in ipairs(r.items) do list[#list + 1] = g end end
-        end
-        imgui.Spacing()
-        if #list == 0 then
-            imgui.TextColored(palette.dim, 'Tick what to put away.')
-        else
-            ctx.bag_buttons('Put ' .. #list .. ' away in:', list, { what = 'Putting away',
-                tip = 'Moves the ticked pieces there (through Inventory), as many as fit. A piece you are wearing '
-                .. 'stays.' }, gcmove.STORE_BAGS, 'gcb_put')
-        end
+        imgui.EndChild()
     end
     imgui.PopTextWrapPos()
 end

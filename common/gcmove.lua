@@ -19,6 +19,8 @@ local BH_NAMES = { [0] = 'inventory', 'safe', 'storage', 'temporary', 'locker', 
     'safe2', 'wardrobe2', 'wardrobe3', 'wardrobe4', 'wardrobe5', 'wardrobe6', 'wardrobe7', 'wardrobe8' }
 M.WARDROBES = { 8, 10, 11, 12, 13, 14, 15, 16 }
 M.STORE_BAGS = { 5, 6, 7, 1, 9, 4, 2 } -- Satchel, Sack, Case, Safe, Safe 2, Locker, Storage: where unused gear goes
+M.TO_BAGS = { 5, 6, 7, 1, 9, 4, 2, 0, 8, 10, 11, 12, 13, 14, 15, 16 } -- every bag a piece can go to: those, then
+-- Inventory and the Wardrobes (not Temporary); the ones in reach here are offered (M.Available)
 
 local MOVE_GAP = 0.25 -- s between legs
 local LEG_WAIT = 6 -- s for a sent leg to land before it counts as refused
