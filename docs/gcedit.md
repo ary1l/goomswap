@@ -20,7 +20,10 @@ Edits your loaded job file. Nothing is written until you save. `/gcedit Savage B
   - **Compact:** icon cards. Each shows the slot, its bag and the icon; hover for the name and stats. A card too
     narrow for both on one line shows the bag in its bottom-right corner.
   - **Comfortable:** named cards, with each piece's name and what is under it.
-- **Theme** (Editor menu): the bar's colours (default), **Match goomui**, GoomSwap's own, or one of 30 presets.
+- **Theme** (Editor menu): the bar's colours (default), **Match goomui**, GoomSwap's own, or one of 30 presets. A preset
+  themes the whole editor (backgrounds, panels, cards, edges, headings) unless **Backgrounds take the theme's colour**
+  is off (then only its accents); **Base**: Dark (GoomSwap's own) or Darker. Kept per character
+  (`gcedit-theme.txt`).
 
 ## Add a set or mode
 

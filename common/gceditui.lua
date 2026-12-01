@@ -246,9 +246,28 @@ local densities = {
     Comfortable = { spacing = { 4, 2 }, padding = { 5, 2 }, cardHeight = 108, card = 176, icon = 32, rowIcon = 20, names = true },
 }
 
+-- GcEditLook.scale (the companion app's Scale): room, card sizes and corners scaled; icons stay their size
+local SCALED = { 'cardHeight', 'card', 'windowRounding', 'childRounding', 'frameRounding', 'scrollbarSize',
+    'scrollbarRounding' }
+local scaledCache = {}
 function panels.Density(name) -- GcEditLook: the companion app's own look for a spacing (in game: nil)
     local look = (GcEditLook ~= nil) and GcEditLook[name] or nil
-    return look or densities[name] or densities.Compact
+    local d = look or densities[name] or densities.Compact
+    local s = (GcEditLook ~= nil) and tonumber(GcEditLook.scale) or nil
+    if (s == nil) or (s == 1) then return d end
+    local key = tostring(name) .. '@' .. s
+    local hit = scaledCache[key]
+    if (hit ~= nil) and (hit.from == d) then return hit end
+    hit = { from = d }
+    for k, v in pairs(d) do hit[k] = v end
+    for _, k in ipairs({ 'spacing', 'padding' }) do
+        if type(d[k]) == 'table' then hit[k] = { math.floor(d[k][1] * s + 0.5), math.floor(d[k][2] * s + 0.5) } end
+    end
+    for _, k in ipairs(SCALED) do
+        if type(d[k]) == 'number' then hit[k] = math.floor(d[k] * s + 0.5) end
+    end
+    scaledCache[key] = hit
+    return hit
 end
 
 -- Literal colored text also handles stat strings containing percent signs.

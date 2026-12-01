@@ -41,7 +41,8 @@ local OWN = { bg = { 0.067, 0.082, 0.110, 1 }, panel = { 0.082, 0.102, 0.137, 1 
     -- (as common\gcedit.lua's palette: the welcome card and notes before the editor has loaded)
     edge = { 0.208, 0.239, 0.294, 1 }, sel = { 0.365, 0.647, 1.0, 1 }, warn = { 0.941, 0.659, 0.376, 1 },
     warnBg = { 0.259, 0.184, 0.110, 1 }, badBg = { 0.271, 0.133, 0.165, 1 }, saveHi = { 0.290, 0.525, 0.910, 1 },
-    btnHi = { 0.231, 0.267, 0.333, 1 } }
+    btnHi = { 0.231, 0.267, 0.333, 1 }, selBg = { 0.129, 0.204, 0.329, 1 }, cell = { 0.114, 0.137, 0.173, 1 },
+    chipBg = { 0.122, 0.137, 0.169, 1 } }
 -- each job's colour on the strip, as the bar's (common\gcdisplay.lua JOB_COL)
 local JOB_COL = {
     WAR = { 1.00, 0.45, 0.40, 1.0 }, MNK = { 0.96, 0.70, 0.04, 1.0 }, WHM = { 1.00, 0.82, 0.75, 1.0 },
@@ -138,6 +139,8 @@ local function open_editor(c, setName, slot, draft)
             return
         end
         app.editor = mod
+        local own = (mod.Palette ~= nil) and mod.Palette() or nil
+        if (own ~= nil) and (own.bg ~= nil) then own.bg[4] = 0.88 end -- (the backdrop a little through it)
     end
     if app.editor.IsOpen() then app.editor.Close() end
     local ok, err = pcall(app.editor.Open, c.eng, setName, slot, draft)
@@ -446,17 +449,83 @@ local function log_popup()
     cimgui.EndPopup()
 end
 
--- a button in one of the theme's colours: lighter under the mouse, lighter still pressed (not Dear ImGui's blue)
+-- == Motion: short eases (a button's hover colour, a card fading in, a note sliding up). While one runs, the app
+-- draws at full speed (love.update skips its idle rate). ==
+local function ease_to(cur, target, speed) -- toward target, the same speed at any frame rate
+    local dt = math.min(0.1, love.timer.getDelta())
+    local nxt = cur + (target - cur) * (1 - math.exp(-dt * speed))
+    if math.abs(target - nxt) < 0.01 then nxt = target end
+    if nxt ~= target then app.animating = true end
+    return nxt
+end
+
+-- a button in one of the theme's colours: lighter under the mouse (eased in and out), lighter still pressed
 local function lighten(c, k) return { c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k, c[3] + (1 - c[3]) * k, c[4] or 1 } end
+local function mixc(a, b, t) return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, a[4] or 1 } end
+local hov = {} -- button label -> how lit it is now (0..1)
 local function button(label, col, textCol, full) -- full: a full-size button (a card's choices), else a small one
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, v4(col))
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ButtonHovered, v4(lighten(col, 0.12)))
+    local face = mixc(col, lighten(col, 0.12), hov[label] or 0)
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, v4(face))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ButtonHovered, v4(face))
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ButtonActive, v4(lighten(col, 0.24)))
     if textCol ~= nil then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(textCol)) end
     local hit
     if full then hit = cimgui.Button(label, cimgui.ImVec2_Float(0, 0)) else hit = cimgui.SmallButton(label) end
     cimgui.PopStyleColor((textCol ~= nil) and 4 or 3)
+    hov[label] = ease_to(hov[label] or 0, cimgui.IsItemHovered(0) and 1 or 0, 18)
     return hit
+end
+
+-- A strip icon, drawn in the room the label's leading spaces leave (no icon font, no files): 14 px.
+local function icon(dl, kind, P)
+    local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
+    local x, y = mn.x + 8, (mn.y + mx.y) / 2 - 7
+    local function V(a, b) return cimgui.ImVec2_Float(x + a, y + b) end
+    local col, soft = u32(P.text), u32(P.text, 0.72)
+    if kind == 'chars' then -- two people
+        dl:AddCircleFilled(V(10.6, 5.2), 2.0, soft, 12)
+        dl:AddRectFilled(V(8.6, 8.6), V(13.6, 12.6), soft, 3, 0)
+        dl:AddCircleFilled(V(5, 4.6), 2.4, col, 12)
+        dl:AddRectFilled(V(1.4, 8.2), V(8.6, 12.8), col, 3, 0)
+    elseif kind == 'log' then -- lines of text
+        dl:AddLine(V(2, 3.5), V(12, 3.5), col, 1.6)
+        dl:AddLine(V(2, 7), V(12, 7), col, 1.6)
+        dl:AddLine(V(2, 10.5), V(9, 10.5), col, 1.6)
+    elseif kind == 'pin' then
+        dl:AddCircleFilled(V(7, 4.6), 3, col, 12)
+        dl:AddLine(V(7, 7.6), V(7, 13.2), col, 1.6)
+    elseif kind == 'theme' then -- the theme's own accents
+        dl:AddCircleFilled(V(2.6, 7), 2.6, u32(P.sel), 12)
+        dl:AddCircleFilled(V(7.6, 7), 2.6, u32(P.ok), 12)
+        dl:AddCircleFilled(V(12.6, 7), 2.6, u32(P.warn), 12)
+    end
+end
+
+-- The theme button's list: the editor menu's own (gcedit.ThemeList), in this popup, in the theme's colours; when it
+-- closes, a hovered preview goes back to the chosen theme.
+local function theme_popup(P)
+    local cols = { { cimgui.ImGuiCol_PopupBg, P.panel }, { cimgui.ImGuiCol_Border, P.edge },
+        { cimgui.ImGuiCol_Button, P.btn }, { cimgui.ImGuiCol_ButtonHovered, P.btnHi },
+        { cimgui.ImGuiCol_ButtonActive, P.selBg }, { cimgui.ImGuiCol_FrameBg, P.cell },
+        { cimgui.ImGuiCol_CheckMark, P.sel }, { cimgui.ImGuiCol_Header, P.selBg },
+        { cimgui.ImGuiCol_HeaderHovered, P.btnHi }, { cimgui.ImGuiCol_HeaderActive, P.selBg } }
+    for _, kc in ipairs(cols) do cimgui.PushStyleColor_Vec4(kc[1], v4(kc[2], 1)) end
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_PopupRounding, 8)
+    local open = cimgui.BeginPopup('##gcapp_theme', 0)
+    if open then
+        local ok, err = pcall(app.editor.ThemeList, app.themeOpening == true)
+        app.themeOpening = false
+        if (not ok) and not app.themeErr then
+            app.themeErr = true
+            E.Note('Theme list: ' .. tostring(err), true)
+        end
+        cimgui.EndPopup()
+    end
+    cimgui.PopStyleVar(2)
+    cimgui.PopStyleColor(#cols)
+    if (not open) and app.themeOpen and (app.editor.ThemeRestore ~= nil) then pcall(app.editor.ThemeRestore) end
+    app.themeOpen = open
 end
 local function tip(t) if cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', t) end end
 
@@ -522,8 +591,10 @@ local function draw_strip()
     -- the right end: unsaved edits (a click: Save's review), Characters, the Log (problems not seen yet: red), the pin
     local n = changes()
     local unsaved = (n > 0) and string.format('    %d unsaved##unsaved', n) or nil
-    local logLabel = (notes.unseen > 0) and string.format('Log (%d)##log', notes.unseen) or 'Log##log'
-    local labels = { 'Characters##chars', logLabel, 'On top##pin' }
+    local logLabel = (notes.unseen > 0) and string.format('    Log (%d)##log', notes.unseen) or '    Log##log'
+    local themes = editing() and (app.editor.ThemeList ~= nil) -- (the theme list is the editor's)
+    local labels = { '    Characters##chars', logLabel, '    On top##pin' }
+    if themes then table.insert(labels, 1, '    Theme##theme') end
     if unsaved then table.insert(labels, 1, unsaved) end
     local right = 0
     for _, label in ipairs(labels) do right = right + text_w((string.gsub(label, '##.*$', ''))) + 16 + 6 end
@@ -544,17 +615,30 @@ local function draw_strip()
         tip('Unsaved edits. Click or Ctrl+S: review and save.')
         cimgui.SameLine()
     end
-    if button('Characters##chars', app.showChars and P.save or P.btn) then app.showChars = not app.showChars end
+    if themes then
+        if button('    Theme##theme', app.themeOpen and P.save or P.btn) then
+            app.themeOpening = true
+            cimgui.OpenPopup_Str('##gcapp_theme', 0)
+        end
+        icon(dl, 'theme', P)
+        tip('Editor colours: a theme, its base, and whether backgrounds take its colour.')
+        theme_popup(P)
+        cimgui.SameLine()
+    end
+    if button('    Characters##chars', app.showChars and P.save or P.btn) then app.showChars = not app.showChars end
+    icon(dl, 'chars', P)
     tip('Every character: its game, its file, what needs doing.')
     cimgui.SameLine()
     if button(logLabel, P.btn, (notes.unseen > 0) and P.bad or nil) then
         notes.unseen = 0
         cimgui.OpenPopup_Str('##gcapp_log', 0)
     end
+    icon(dl, 'log', P)
     tip('What the app said lately.')
     log_popup()
     cimgui.SameLine()
-    if button('On top##pin', pinned and P.save or P.btn) then pin(not pinned) end
+    if button('    On top##pin', pinned and P.save or P.btn) then pin(not pinned) end
+    icon(dl, 'pin', P)
     tip(pinned and 'On top of other windows. Click to let it go.'
         or 'Keep this window on top of the game (a windowed or borderless game).')
     cimgui.End()
@@ -588,11 +672,20 @@ end
 -- colour); at (x, y) by pivot (px, py), w wide, as tall as it needs. body(P) draws it; an error there is told once and
 -- the card still ends (its Begin, End and colours always paired).
 local CARD_PAD = 22
-local cardErr = {}
+local cardErr, cardSeen = {}, {} -- cardSeen: id -> { at = when it showed, frame = the last frame it was drawn }
 local function card(id, x, y, px, py, w, edge, body)
-    local P = pal()
+    local P, t = pal(), love.timer.getTime()
+    local seen = cardSeen[id]
+    if (seen == nil) or (seen.frame < (app.frame or 0) - 1) then -- (shown anew: it fades in)
+        seen = { at = t }
+        cardSeen[id] = seen
+    end
+    seen.frame = app.frame or 0
+    local alpha = math.min(1, (t - seen.at) / 0.14)
+    if alpha < 1 then app.animating = true end
     cimgui.SetNextWindowPos(cimgui.ImVec2_Float(x, y), cimgui.ImGuiCond_Always, cimgui.ImVec2_Float(px, py))
     cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, 0), cimgui.ImGuiCond_Always)
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_Alpha, alpha)
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(CARD_PAD, 18))
     cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowRounding, 10)
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(P.panel))
@@ -608,7 +701,7 @@ local function card(id, x, y, px, py, w, edge, body)
     end
     cimgui.End()
     cimgui.PopStyleColor(3)
-    cimgui.PopStyleVar(2)
+    cimgui.PopStyleVar(3)
 end
 -- a card's title in the theme's accent, and Close at its right (closeId; true when clicked)
 local function card_title(P, title, closeId)
@@ -857,12 +950,15 @@ local function draw_notes()
     local y = h - 14
     for i, n in ipairs(notes.shown) do
         local alpha = math.max(0, math.min(1, (n.till - t) / NOTE_FADE, (t - n.born) / 0.15))
+        local rise = math.max(0, 1 - (t - n.born) / 0.22) -- sliding up into place (eased out)
+        if (rise > 0) or (alpha < 1) then app.animating = true end
         cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_Alpha, alpha)
         cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(18, 9))
         cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowRounding, 8)
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(n.bad and P.badBg or P.panel))
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(n.bad and P.bad or P.edge))
-        cimgui.SetNextWindowPos(cimgui.ImVec2_Float(w - 14, y), cimgui.ImGuiCond_Always, cimgui.ImVec2_Float(1, 1))
+        cimgui.SetNextWindowPos(cimgui.ImVec2_Float(w - 14, y + rise * rise * 14), cimgui.ImGuiCond_Always,
+            cimgui.ImVec2_Float(1, 1))
         if cimgui.Begin('##gcapp_note' .. i, nil, flags(cimgui.ImGuiWindowFlags_NoDecoration,
             cimgui.ImGuiWindowFlags_AlwaysAutoResize, cimgui.ImGuiWindowFlags_NoFocusOnAppearing,
             cimgui.ImGuiWindowFlags_NoNav, cimgui.ImGuiWindowFlags_NoMove)) then
@@ -994,6 +1090,21 @@ GcAppMenu = function(palette) -- the Editor menu's app lines: font and size
     imgui.Text(tostring(fontNow.size))
     imgui.SameLine()
     if imgui.SmallButton('+##appfs') then fontNow.wantSize = fontNow.size + 1 end
+    -- Scale: the editor's room, card sizes and corners (GcEditLook.scale; common\gceditui.lua's Density)
+    local sc = tonumber((GcEditLook or {}).scale) or 1
+    local function set_scale(v)
+        v = math.max(0.8, math.min(1.5, math.floor(v * 20 + 0.5) / 20))
+        if GcEditLook ~= nil then GcEditLook.scale = v end
+        love.filesystem.write('scale.txt', tostring(v))
+        if (app.editor ~= nil) and (app.editor.Relayout ~= nil) then app.editor.Relayout() end
+    end
+    imgui.TextColored(palette.dim, 'Scale')
+    imgui.SameLine()
+    if imgui.SmallButton('-##appsc') then set_scale(sc - 0.1) end
+    imgui.SameLine()
+    imgui.Text(math.floor(sc * 100 + 0.5) .. '%')
+    imgui.SameLine()
+    if imgui.SmallButton('+##appsc') then set_scale(sc + 0.1) end
     imgui.TextColored(palette.dim, 'Keys: Ctrl+S save (its review first), Ctrl+F find a set, Ctrl+Tab the next character')
 end
 local focused = true
@@ -1031,6 +1142,7 @@ function love.load(args)
         love.filesystem.write('spacing.txt', v)
     end
     GcEditLook = { keep4 = true, -- the slot grid stays four cards wide (common\gceditui.lua's Layout)
+        scale = math.max(0.8, math.min(1.5, tonumber(love.filesystem.read('scale.txt') or '') or 1)), -- (Scale)
         rects = { settings = { 0.08, 0.1, 0.84, 0.84 } }, -- GoomSwap settings opens big enough to read
         Comfortable = { spacing = { 6, 5 }, padding = { 8, 4 }, cardHeight = 116, card = 172, icon = 32,
             rowIcon = 20, names = true, windowRounding = 8, childRounding = 8, frameRounding = 6, scrollbarSize = 10,
@@ -1083,7 +1195,7 @@ end
 
 function love.update(dt)
     -- behind the game, or left alone in front: about 20 frames a second is plenty (input wakes it at once)
-    if (not focused) or (love.timer.getTime() - inputAt > IDLE_AFTER) then love.timer.sleep(0.04) end
+    if ((not focused) or (love.timer.getTime() - inputAt > IDLE_AFTER)) and not app.animating then love.timer.sleep(0.04) end
     -- a close warned of unsaved edits: once they are saved or undone, the next close with new ones warns again
     if app.quitWarned and not ((app.editor ~= nil) and app.editor.IsOpen() and app.editor.Dirty()) then
         app.quitWarned = false
@@ -1126,9 +1238,41 @@ function love.update(dt)
     cimgui.NewFrame()
 end
 
+-- Behind everything: a soft gradient from the theme (its accent a little at the top, deeper at the bottom) and a
+-- faint Goomy at the bottom right. Seen around the cards, and a little through the editor (its background 88%).
+local backdrop = { key = nil, mesh = nil, goomy = nil }
+local function draw_backdrop(P)
+    local w, h = love.graphics.getDimensions()
+    local top = { P.bg[1] + (P.sel[1] - P.bg[1]) * 0.10, P.bg[2] + (P.sel[2] - P.bg[2]) * 0.10,
+        P.bg[3] + (P.sel[3] - P.bg[3]) * 0.10 }
+    local bot = { P.bg[1] * 0.80, P.bg[2] * 0.80, P.bg[3] * 0.80 }
+    local key = string.format('%d %d %.3f %.3f %.3f %.3f %.3f %.3f', w, h, top[1], top[2], top[3], bot[1], bot[2], bot[3])
+    if key ~= backdrop.key then
+        backdrop.mesh = love.graphics.newMesh({ { 0, 0, 0, 0, top[1], top[2], top[3], 1 },
+            { w, 0, 1, 0, top[1], top[2], top[3], 1 }, { w, h, 1, 1, bot[1], bot[2], bot[3], 1 },
+            { 0, h, 0, 1, bot[1], bot[2], bot[3], 1 } }, 'fan', 'static')
+        backdrop.key = key
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.draw(backdrop.mesh)
+    if backdrop.goomy == nil then
+        local ok, img = pcall(love.graphics.newImage, 'goomy.png')
+        backdrop.goomy = (ok and (img ~= nil)) and img or false
+        if backdrop.goomy then backdrop.goomy:setFilter('nearest', 'nearest') end
+    end
+    if backdrop.goomy then
+        local g = backdrop.goomy
+        love.graphics.setColor(1, 1, 1, 0.08)
+        love.graphics.draw(g, w - 3 * g:getWidth() - 26, h - 3 * g:getHeight() - 24, 0, 3, 3)
+        love.graphics.setColor(1, 1, 1, 1)
+    end
+end
+
 function love.draw()
-    local bg = pal().bg
-    love.graphics.clear(bg[1], bg[2], bg[3], 1)
+    app.frame, app.animating = (app.frame or 0) + 1, false
+    local P = pal()
+    love.graphics.clear(P.bg[1], P.bg[2], P.bg[3], 1)
+    pcall(draw_backdrop, P)
     draw_strip()
     draw_banner()
     local ok, err = pcall(E.Fire, 'd3d_present')
