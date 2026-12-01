@@ -1,4 +1,4 @@
-# GoomSwap Companion
+# GoomSwap companion app
 
 [← Back to the README](../README.md)
 
@@ -8,7 +8,7 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
 
 ## Set up (once)
 
-1. It comes with GoomSwap: `companion\GoomSwap Companion.exe` in this repository, the DLLs it needs beside it. Run
+1. It comes with GoomSwap: `companion\GoomSwap.exe` in this repository, the DLLs it needs beside it. Run
    it from there, or copy the files of this folder (the exe and the DLLs) anywhere.
 2. Have GoomSwap's newest `common\` in your game (as in [Install](../README.md#install)): the game's side of the
    app's link is in it. Then in game: `/lac reload` (or log in).

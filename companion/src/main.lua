@@ -1,4 +1,4 @@
--- GoomSwap Companion: the set editor (/gcedit) in its own window, outside the game.
+-- GoomSwap's companion app (GoomSwap.exe): the set editor (/gcedit) in its own window, outside the game.
 -- It runs GoomSwap's own editor files (luashitacast\common\gcedit*.lua, from the game's folder) through stand-ins
 -- for the game (shim\): an Ashita-style imgui on cimgui-love, and Ashita / LuaAshitacast / GoomSwap read from what
 -- each character's game sends over the link (link.lua; the game connects by itself). Bag moves, Save's reload and other
@@ -359,7 +359,7 @@ function love.load(args)
         end
     end
     if not L.Start() then
-        E.Note('Port ' .. L.PORT .. ' is taken (' .. tostring(L.err) .. '): is GoomSwap Companion already open?', true)
+        E.Note('Port ' .. L.PORT .. ' is taken (' .. tostring(L.err) .. '): is GoomSwap.exe already open?', true)
     end
     -- the characters seen before: their files open now, offline, until their games connect
     local saved = L.LoadSaved()

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the companion app into companion/: "GoomSwap Companion.exe" (LÖVE 11.5, 64-bit, fused with the app in
+# Builds the companion app into companion/: "GoomSwap.exe" (LÖVE 11.5, 64-bit, fused with the app in
 # companion/src/, Goomy as its icon) and the DLLs and licences it runs with, beside it. The build is reproducible:
 # with src/ unchanged the exe comes out the same, so commit whatever git shows changed.
 # Needs bash, curl, sha256sum, python3 and Node.js (Linux or WSL). Downloads are pinned by SHA-256.
@@ -8,7 +8,7 @@ B="$(cd "$(dirname "$0")" && pwd)"
 C="$(dirname "$B")"
 D="$B/downloads"
 W="$B/work"
-APP="GoomSwap Companion"
+APP="GoomSwap"
 LOVE_URL=https://github.com/love2d/love/releases/download/11.5/love-11.5-win64.zip
 LOVE_SHA=ba6e56be2685e53c817749c4a5007f51137136fe5a3ab64920508babc2e74369
 CIMGUI_URL=https://codeberg.org/apicici/cimgui-love/releases/download/1.92-0-1/cimgui-love-windows-x64-1.92.0-1.zip
