@@ -27,8 +27,30 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
 - **Characters** (on the strip): every character, its game (an amber dot: connected but quiet for 15 s, as a
   minimized or frozen game), its job file and what it needs (unsaved edits, a reload in game); Open, Reload in game,
   Forget. Esc closes it. Ctrl+F: the set list's find box.
-- Drop a GearSwap job file on the window: it is copied into the open character's folder as `<Name>_<JOB>.lua` (the
-  job from its name, else the character's) and `/gcimport` runs in its game ([From GearSwap](../docs/gcimport.md)).
+- Drop a GearSwap job file on the window: the app asks where its draft opens, **In the app** or **In game**; then it
+  is copied into the open character's folder as `<Name>_<JOB>.lua` (the job from its name, else the character's) and
+  `/gcimport` runs in its game ([From GearSwap](../docs/gcimport.md)). Either way Save makes it the job's file.
+
+## Profiles: sets shared with friends
+
+**Profiles** (on the strip) is a folder of job files you and your friends share through a cloud app each of you
+already syncs: no server, no accounts beyond that app's.
+
+1. **Pick the folder.** The app lists the cloud folders it finds on this PC (OneDrive first: it comes with Windows;
+   then Dropbox, Google Drive), or type any folder. It makes `GoomSwap Profiles` there, one folder per job, and starts
+   it with GoomSwap's example for every job.
+2. **Share it** with your friends from your cloud app (its Share). Once it syncs on their PC, they pick the same
+   folder in their app.
+3. **Open as draft** on any profile: it opens in the editor as a draft for the open character. To fill shows the gear
+   you lack; Save makes it your `<JOB>.lua` (the old one kept as a backup). Another job's profile is written as that
+   job's file (no reload).
+4. **Share** yours: the open character's job file, as saved, under a title and a nickname. Character names never leave:
+   yours becomes `Me`, your other characters' and any in its `HUDOwners` or `MyBoxes` settings `Box1`, `Box2`...: in
+   comments, in a setting or string that is just a name, and in chat commands (`/ms sendto ...`). Gear, spells and
+   code stay as they are. The panel lists the names it leaves out before you share.
+
+Each profile is a plain file (`<JOB>\<By> - <Title>.lua`, a short header, then the job file), so a friend without
+the app can use one too: drop the header lines and save it as their `<JOB>.lua`.
 - Sets, rules, Bags, settings: everything works as in `/gcedit`. **Save** writes the file; the game reloads it and
   the app reopens where you were.
 - **No game running:** the app keeps each character's last game data, and with no game it opens the job file from

@@ -18,6 +18,10 @@ logic (its functions, `if`s, includes) is not: add rules in `/gcedit` ([Rules](r
 4. **Save + reload** writes that file **over the `<JOB>.lua` you loaded** (the example copy, kept as a backup). From
    then on that is your job file. Your GearSwap file is only read, never changed, and is no longer used.
 
+In the companion app, drop the GearSwap file on its window instead: it asks whether the draft opens in the app or in
+game, copies the file into your character's folder under that name and runs `/gcimport` for you
+([Companion](../companion/README.md)).
+
 ## Your modes
 
 Three of the example's settings take your file's modes, so its sets get worn:

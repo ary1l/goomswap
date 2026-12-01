@@ -510,8 +510,17 @@ do
                 else
                     local rest = {}
                     for i = 2, #args do rest[#rest + 1] = args[i] end
-                    local job, proposed, dir = mod.Run(rest, gcinclude.Say, gcinclude.Err, setFile)
-                    if (job ~= nil) then gcinclude.EditorDraft(job, proposed, dir, '/gcimport') end
+                    -- '@app' first (the companion app's drop, "In the app"): what the import says, and its draft,
+                    -- go to the app too
+                    local toApp = (rest[1] == '@app')
+                    if toApp then table.remove(rest, 1) end
+                    local say, err = gcinclude.Say, gcinclude.Err
+                    if toApp and (gclink ~= nil) and (gclink.Report ~= nil) then
+                        say = function(t) gcinclude.Say(t); gclink.Report(t, false) end
+                        err = function(t) gcinclude.Err(t); gclink.Report(t, true) end
+                    end
+                    local job, proposed, dir = mod.Run(rest, say, err, setFile)
+                    if (job ~= nil) then gcinclude.EditorDraft(job, proposed, dir, '/gcimport', toApp) end
                 end
             elseif args[1] == 'gcedit' then -- the set editor window (common/gcedit.lua, Ashita, loaded on use)
                 local words = {}

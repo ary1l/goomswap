@@ -10,7 +10,7 @@ L.chars = {} -- key (name#id) -> char
 L.order = {} -- keys, as they first connected
 L.server, L.err = nil, nil
 L.On = {} -- handlers: hello(char, first), ready(char), part(char, name), records(char), resources(char, path),
--- icons(char, ids, bad), report(char, text, bad), drop(char)
+-- icons(char, ids, bad), report(char, text, bad), draft(char, draft), drop(char)
 L.SAVES = 'characters' -- in the app's save folder: each character's last whole world, to edit without its game
 
 local pending = {} -- clients that have not said hello yet: { s, rx }
@@ -117,6 +117,8 @@ local function handle(conn, m)
         fire('icons', c, m.ids, m.bad)
     elseif m.t == 'report' then
         fire('report', c, m.text, m.bad)
+    elseif m.t == 'draft' then -- a draft its game made for the app's editor (/gcimport @app)
+        fire('draft', c, m.value)
     end
     if (c.incoming ~= nil) and complete(c.incoming) then
         c.world, c.incoming = c.incoming, nil

@@ -3314,8 +3314,14 @@ end
 
 -- After /gcbuild: the draft opens in the set editor; its Save writes it as this job's file (the old one
 -- backed up) and reloads. Another job's draft is only written: LAC loads that job's file on the job change.
-function gcinclude.EditorDraft(job, proposed, dir, cmd)
+function gcinclude.EditorDraft(job, proposed, dir, cmd, toApp)
     cmd = cmd or '/gcbuild'
+    -- toApp (the companion app's drop, "In the app"): the app opens the draft, and hears what is said here
+    toApp = (toApp == true) and (gclink ~= nil) and (gclink.Draft ~= nil) and gclink.Connected()
+    local function say(t)
+        gcinclude.Say(t)
+        if toApp then gclink.Report(t, false) end
+    end
     local now = gcinclude.JobName(AshitaCore:GetMemoryManager():GetPlayer():GetMainJob())
     local file = job .. '.proposed.lua'
     -- /gcimport for another job: opened now as that job's file (Save file writes <JOB>.lua; nothing is loaded).
@@ -3328,17 +3334,9 @@ function gcinclude.EditorDraft(job, proposed, dir, cmd)
         end
     end
     if (now ~= job) and (otherId == nil) then
-        gcinclude.Say('Next: change to ' .. job .. ' and run ' .. cmd .. ' there: ' .. file
+        say('Next: change to ' .. job .. ' and run ' .. cmd .. ' there: ' .. file
             .. ' opens in the set editor, and its Save makes it your ' .. job .. '.lua.')
         return
-    end
-    if not loadEditor() then return end
-    if gcinclude.Editor.IsOpen() then
-        if gcinclude.Editor.Dirty() then
-            gcinclude.Err(cmd .. ': the set editor has unsaved changes: save or close it, then ' .. cmd .. ' again.')
-            return
-        end
-        gcinclude.Editor.Close()
     end
     -- Where Save writes: the file LAC has loaded when it is this job's (<JOB>.lua, <Name>_<JOB>.lua), so /lac reload
     -- takes it; else <Name>_<id>\<JOB>.lua, the first place LAC's /lac load looks (LuAshitacast state.lua
@@ -3350,6 +3348,23 @@ function gcinclude.EditorDraft(job, proposed, dir, cmd)
     if ((base == (lj .. '.lua')) or (string.sub(base, -(#lj + 5)) == ('_' .. lj .. '.lua')))
         and not gcinclude.LoadedFromExamples() then
         target, reload = cur, '/lac reload'
+    end
+    if toApp then
+        if otherId ~= nil then
+            gclink.Draft({ src = proposed, target = target, inactive = true, job = otherId })
+        else
+            gclink.Draft({ src = proposed, target = target, reload = reload })
+        end
+        say(file .. ': it opens in the companion app.')
+        return
+    end
+    if not loadEditor() then return end
+    if gcinclude.Editor.IsOpen() then
+        if gcinclude.Editor.Dirty() then
+            gcinclude.Err(cmd .. ': the set editor has unsaved changes: save or close it, then ' .. cmd .. ' again.')
+            return
+        end
+        gcinclude.Editor.Close()
     end
     if otherId ~= nil then
         gcinclude.Say(file .. ' opened as your ' .. job .. '.lua (you are on ' .. tostring(now) .. '): Save file writes '

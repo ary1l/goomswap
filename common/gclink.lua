@@ -699,6 +699,8 @@ function M.Stop()
 end
 
 function M.SetEngine(include) inc = include end
+function M.Report(text, bad) send({ t = 'report', text = tostring(text), bad = bad == true }) end -- (to the app)
+function M.Draft(d) send({ t = 'draft', value = d }) end -- a draft for the app's editor: { src, target, reload... }
 function M.Connected() return state.on and state.connected and not state.pending end
 
 -- /gcapp [on|off]: off for this game session (GcAppOn, a global: it outlives reloads and job changes), on again
