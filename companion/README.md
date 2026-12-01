@@ -4,17 +4,17 @@
 
 The set editor (`/gcedit`) in its own window, outside the game, so it doesn't cover the game while you trade or
 sort. It is the in-game editor itself: the app runs GoomSwap's own editor files from your game's folder. Windows,
-64-bit; nothing to install: unzip and run.
+64-bit; nothing to install.
 
 ## Set up (once)
 
-1. Download [GoomSwap-Companion-win64.zip](https://github.com/ary1l/goomswap/raw/main/companion/GoomSwap-Companion-win64.zip)
-   and unzip it anywhere.
-2. Update GoomSwap's `common\` folder from this repository (as in [Install](../README.md#install)): the app needs
-   the newest files, which hold the game's side of its link. Then in game: `/lac reload` (or log in).
-3. Run `GoomSwap Companion.exe` (keep the DLLs beside it). Start the game and the app in either order: they find
-   each other by themselves within a few seconds. `/gcapp off` stops the link for that game session (`/gcapp on`
-   starts it again); `/gcapp` alone says whether it is connected.
+1. It comes with GoomSwap: `companion\GoomSwap Companion.exe` in this repository, the DLLs it needs beside it. Run
+   it from there, or copy the files of this folder (the exe and the DLLs) anywhere.
+2. Have GoomSwap's newest `common\` in your game (as in [Install](../README.md#install)): the game's side of the
+   app's link is in it. Then in game: `/lac reload` (or log in).
+3. Start the game and the app in either order: they find each other by themselves within a few seconds.
+   `/gcapp off` stops the link for that game session (`/gcapp on` starts it again); `/gcapp` alone says whether it
+   is connected.
 
 ## Use
 
@@ -29,14 +29,23 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
 - The game writes its item data to `luashitacast\goomswap-cache` (again by itself when newer items show up) and
   item icons to `luashitacast\goomswap-icons`, as the app needs them.
 
-The app listens on `127.0.0.1:24250` only (this PC). Nothing is sent anywhere else.
+## Good to know
+
+- The app listens on `127.0.0.1:24250` only (this PC). Nothing is sent anywhere else.
+- Closing with unsaved edits warns once; close again to quit without them. Switching character with unsaved edits
+  is blocked: save or undo first.
+- A rule's "conditions hold now" says "checked in game" here: the app can't test them live.
+- Behind the game it draws about 20 frames a second, to stay light.
+- Built with [LÖVE](https://love2d.org) 11.5 (zlib licence: `LOVE-license.txt`) and
+  [cimgui-love](https://codeberg.org/apicici/cimgui-love) (MIT: `cimgui-love-LICENSE.md`).
 
 ## How it works
 
 - In game, `common\gclink.lua` connects to the app by itself, without ever blocking the game
-  (non-blocking winsock over LuaJIT FFI). It sends what the editor reads from the game, each part when it changes,
-  as a line of Lua data (`common\gcserial.lua`), and does what the app asks: Save's reload, bag moves, `/lac gear`.
-- The app ([LÖVE](https://love2d.org) 11.5 with [cimgui-love](https://codeberg.org/apicici/cimgui-love)):
-  `link.lua` keeps each character's world (and saves it, for no-game editing); `shim\` stands in for Ashita,
-  LuAshitacast and GoomSwap over that world, with an Ashita-style imgui on cimgui; `main.lua` loads
-  `common\gcedit.lua` from the game's folder and draws it.
+  (non-blocking winsock over LuaJIT FFI; its work is spread over frames). It sends what the editor reads from the
+  game, each part when it changes, as a line of Lua data (`common\gcserial.lua`), and does what the app asks:
+  Save's reload, bag moves, `/lac gear`.
+- The app's source is in `src\`: `link.lua` keeps each character's world (and saves it, for no-game editing);
+  `shim\` stands in for Ashita, LuAshitacast and GoomSwap over that world, with an Ashita-style imgui on cimgui;
+  `main.lua` loads `common\gcedit.lua` from the game's folder and draws it. `build\` makes the exe
+  ([maintainers](build/README.md)).

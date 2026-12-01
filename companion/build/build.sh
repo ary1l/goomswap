@@ -1,14 +1,13 @@
 #!/bin/bash
-# Builds companion/GoomSwap-Companion-win64.zip (the download, kept in the repository): LÖVE 11.5 (64-bit) fused
-# with the app (an exe with Goomy as its icon), its DLLs and cimgui-love's, the licences and README.txt. GoomSwap's
-# own files are not in it: players get common\ from the repository, so the zip only changes when the app does.
+# Builds the companion app into companion/: "GoomSwap Companion.exe" (LÖVE 11.5, 64-bit, fused with the app in
+# companion/src/, Goomy as its icon) and the DLLs and licences it runs with, beside it. The build is reproducible:
+# with src/ unchanged the exe comes out the same, so commit whatever git shows changed.
 # Needs bash, curl, sha256sum, python3 and Node.js (Linux or WSL). Downloads are pinned by SHA-256.
 set -euo pipefail
 B="$(cd "$(dirname "$0")" && pwd)"
 C="$(dirname "$B")"
 D="$B/downloads"
 W="$B/work"
-O="$B/out"
 APP="GoomSwap Companion"
 LOVE_URL=https://github.com/love2d/love/releases/download/11.5/love-11.5-win64.zip
 LOVE_SHA=ba6e56be2685e53c817749c4a5007f51137136fe5a3ab64920508babc2e74369
@@ -22,34 +21,38 @@ fetch() { # url sha256 file: downloaded once, checked every time
     fi
 }
 mkdir -p "$D"
-rm -rf "$W" "$O"
-mkdir -p "$W/game/shim" "$O/$APP"
+rm -rf "$W"
+mkdir -p "$W/game/shim" "$W/app"
 fetch "$LOVE_URL" "$LOVE_SHA" "$D/love-win64.zip"
 fetch "$CIMGUI_URL" "$CIMGUI_SHA" "$D/cimgui-love-win64.zip"
 [ -d "$B/node_modules" ] || (cd "$B" && npm ci --silent)
 
-# the app (game.love): companion's files and cimgui-love's Lua side
-cp "$C"/main.lua "$C"/conf.lua "$C"/link.lua "$C"/serial.lua "$C"/goomy.png "$W/game/"
-cp "$C"/shim/*.lua "$W/game/shim/"
-python3 -I - "$D/cimgui-love-win64.zip" "$W" "$O/$APP" "$D/love-win64.zip" <<'EOF'
+# the app (game.love): src/ and cimgui-love's Lua side; LÖVE's DLLs and licence and cimgui-love's beside the exe
+cp "$C"/src/main.lua "$C"/src/conf.lua "$C"/src/link.lua "$C"/src/serial.lua "$C"/src/goomy.png "$W/game/"
+cp "$C"/src/shim/*.lua "$W/game/shim/"
+python3 -I - "$D/cimgui-love-win64.zip" "$W" "$D/love-win64.zip" <<'EOF'
 import os, sys, zipfile
-cimgui, work, out, love = sys.argv[1:5]
+cimgui, work, love = sys.argv[1:4]
+app = os.path.join(work, 'app')
 z = zipfile.ZipFile(cimgui)
 for n in z.namelist():
     if n.startswith('cimgui/') and not n.endswith('/') and not n.endswith('.txt'):
         p = os.path.join(work, 'game', n)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, 'wb').write(z.read(n))
-open(os.path.join(out, 'cimgui.dll'), 'wb').write(z.read('cimgui.dll'))
-open(os.path.join(out, 'cimgui-love-LICENSE.md'), 'wb').write(z.read('LICENSE.md'))
+open(os.path.join(app, 'cimgui.dll'), 'wb').write(z.read('cimgui.dll'))
+open(os.path.join(app, 'cimgui-love-LICENSE.md'), 'wb').write(z.read('LICENSE.md'))
+# game.love with fixed dates and order: the same sources make the same exe
 g = zipfile.ZipFile(os.path.join(work, 'game.love'), 'w', zipfile.ZIP_DEFLATED)
-for root, dirs, files in os.walk(os.path.join(work, 'game')):
+base = os.path.join(work, 'game')
+for root, dirs, files in os.walk(base):
     dirs.sort()
     for f in sorted(files):
         p = os.path.join(root, f)
-        g.write(p, os.path.relpath(p, os.path.join(work, 'game')))
+        info = zipfile.ZipInfo(os.path.relpath(p, base).replace(os.sep, '/'), date_time=(2026, 1, 1, 0, 0, 0))
+        info.compress_type, info.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+        g.writestr(info, open(p, 'rb').read())
 g.close()
-# LÖVE's DLLs and licence (not its exes, icons or notes)
 z = zipfile.ZipFile(love)
 for n in z.namelist():
     name = n.split('/', 1)[1] if '/' in n else n
@@ -57,26 +60,15 @@ for n in z.namelist():
         continue
     if name == 'love.exe':
         open(os.path.join(work, 'love.exe'), 'wb').write(z.read(n))
-    elif name not in ('lovec.exe', 'love.ico', 'game.ico', 'changes.txt', 'readme.txt'):
-        open(os.path.join(out, name), 'wb').write(z.read(n))
+    elif name == 'license.txt':
+        open(os.path.join(app, 'LOVE-license.txt'), 'wb').write(z.read(n))
+    elif name.endswith('.dll'):
+        open(os.path.join(app, name), 'wb').write(z.read(n))
 EOF
 
-# the exe: Goomy as its icon, then the app inside it (a fused LÖVE game)
+# the exe: Goomy as its icon, then the app inside it (a fused LÖVE game); all of it into companion/
 node "$B/seticon.mjs" "$W/love.exe" "$B/goomy.ico" "$W/love-goomy.exe" >/dev/null
-cat "$W/love-goomy.exe" "$W/game.love" > "$O/$APP/$APP.exe"
-cp "$C/README.txt" "$O/$APP/"
-
-python3 -I - "$O" "$APP" <<'EOF'
-import os, sys, zipfile
-out, app = sys.argv[1:3]
-z = zipfile.ZipFile(os.path.join(out, 'GoomSwap-Companion-win64.zip'), 'w', zipfile.ZIP_DEFLATED)
-for root, dirs, files in os.walk(os.path.join(out, app)):
-    dirs.sort()
-    for f in sorted(files):
-        p = os.path.join(root, f)
-        z.write(p, os.path.relpath(p, out))
-z.close()
-EOF
+cat "$W/love-goomy.exe" "$W/game.love" > "$W/app/$APP.exe"
+cp "$W/app/"* "$C/"
 rm -rf "$W"
-cp "$O/GoomSwap-Companion-win64.zip" "$C/GoomSwap-Companion-win64.zip"
-echo "Built $C/GoomSwap-Companion-win64.zip (commit it)"
+echo "Built $C/$APP.exe (with its DLLs beside it)"
