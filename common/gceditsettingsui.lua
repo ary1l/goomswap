@@ -312,7 +312,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local function char_name() return ((gState ~= nil) and gState.PlayerName) or 'this character' end
     local function job_abbr() return string.match(job_name(), '^(%u%u%u)') or 'this job' end
     local function tag_colors(from)
-        if (from == 'own') or (from == 'job') then return palette.ok, palette.okBg end
+        if from == 'own' then return palette.ok, palette.okBg end -- all jobs (this character's char.lua): green
+        if from == 'job' then return palette.aug, palette.rpBg end -- this job only (its job file): purple
         if from == 'shared' then return palette.blue, palette.selBg end
         if from == 'staged' then return palette.warn, palette.warnBg end
         return palette.dim, palette.chipBg
