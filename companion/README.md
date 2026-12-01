@@ -31,11 +31,13 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
 
 ## Good to know
 
-- The app listens on `127.0.0.1:24250` only (this PC). Nothing is sent anywhere else.
+- The app listens on `127.0.0.1:24250` only (this PC). Nothing is sent anywhere else. A connection that doesn't
+  start like a game's (a web page's request, say) is closed at once, and the game runs only LuaAshitacast's own
+  commands (`/lac ...`) from the app.
 - Closing with unsaved edits warns once; close again to quit without them. Switching character with unsaved edits
   is blocked: save or undo first.
 - A rule's "conditions hold now" says "checked in game" here: the app can't test them live.
-- Behind the game it draws about 20 frames a second, to stay light.
+- Behind the game, or left alone for a moment, it draws about 20 frames a second, to stay light.
 - Built with [LÖVE](https://love2d.org) 11.5 (zlib licence: `app\LOVE-license.txt`) and
   [cimgui-love](https://codeberg.org/apicici/cimgui-love) (MIT: `app\cimgui-love-LICENSE.md`).
 

@@ -13,50 +13,65 @@ serial.RESERVED = {}
 for w in string.gmatch('and break do else elseif end false for function goto if in local nil not or repeat return '
     .. 'then true until while', '%a+') do serial.RESERVED[w] = true end
 
-local function encode(v, out, seen, depth)
+-- serial.Raw(text): text already made by serial.Value, put in as it is (gclink's engine part: each field is made
+-- once for its size check, not again for the message).
+local RAW = {}
+function serial.Raw(text) return setmetatable({ text }, RAW) end
+
+-- One output buffer and count for the whole value (key_text's own serial.Value keeps the caller's).
+local find, format, gsub = string.find, string.format, string.gsub
+local out, n = nil, 0
+local function encode(v, seen, depth)
     local t = type(v)
     if t == 'string' then
+        local q = format('%q', v)
         -- %q writes a newline as a backslash and a real newline: a line of text must have none
-        out[#out + 1] = (string.gsub(string.format('%q', v), '\\\n', '\\n'))
+        if find(v, '\n', 1, true) then q = gsub(q, '\\\n', '\\n') end
+        n = n + 1; out[n] = q
     elseif t == 'number' then
-        if v ~= v then out[#out + 1] = '0/0'
-        elseif v == math.huge then out[#out + 1] = '1/0'
-        elseif v == -math.huge then out[#out + 1] = '-1/0'
-        elseif (v % 1 == 0) and (v > -2^53) and (v < 2^53) then out[#out + 1] = string.format('%d', v)
-        else out[#out + 1] = string.format('%.17g', v) end
+        n = n + 1
+        if v ~= v then out[n] = '0/0'
+        elseif v == math.huge then out[n] = '1/0'
+        elseif v == -math.huge then out[n] = '-1/0'
+        elseif (v % 1 == 0) and (v > -2^53) and (v < 2^53) then out[n] = format('%d', v)
+        else out[n] = format('%.17g', v) end
     elseif t == 'boolean' then
-        out[#out + 1] = v and 'true' or 'false'
+        n = n + 1; out[n] = v and 'true' or 'false'
     elseif t == 'table' then
-        if seen[v] or (depth > 40) then out[#out + 1] = 'nil'; return end
+        if getmetatable(v) == RAW then n = n + 1; out[n] = v[1]; return end
+        if seen[v] or (depth > 40) then n = n + 1; out[n] = 'nil'; return end
         seen[v] = true
-        out[#out + 1] = '{'
-        local n = #v
-        for i = 1, n do
-            encode(v[i], out, seen, depth + 1)
-            out[#out + 1] = ','
+        n = n + 1; out[n] = '{'
+        local len = #v
+        for i = 1, len do
+            encode(v[i], seen, depth + 1)
+            n = n + 1; out[n] = ','
         end
         for k, x in pairs(v) do
             local tk, tx = type(k), type(x)
-            local inArray = (tk == 'number') and (k >= 1) and (k <= n) and (k % 1 == 0)
+            local inArray = (tk == 'number') and (k >= 1) and (k <= len) and (k % 1 == 0)
             if not inArray and ((tk == 'string') or (tk == 'number') or (tk == 'boolean'))
                 and (tx ~= 'function') and (tx ~= 'userdata') and (tx ~= 'thread') and (tx ~= 'cdata') then
-                out[#out + 1] = key_text(k)
-                out[#out + 1] = '='
-                encode(x, out, seen, depth + 1)
-                out[#out + 1] = ','
+                n = n + 1; out[n] = key_text(k)
+                n = n + 1; out[n] = '='
+                encode(x, seen, depth + 1)
+                n = n + 1; out[n] = ','
             end
         end
-        out[#out + 1] = '}'
+        n = n + 1; out[n] = '}'
         seen[v] = nil
     else
-        out[#out + 1] = 'nil'
+        n = n + 1; out[n] = 'nil'
     end
 end
 
 function serial.Value(v)
-    local out = {}
-    encode(v, out, {}, 0)
-    return table.concat(out)
+    local outerOut, outerN = out, n
+    out, n = {}, 0
+    encode(v, {}, 0)
+    local text = table.concat(out, '', 1, n)
+    out, n = outerOut, outerN
+    return text
 end
 
 -- A value from its text, or nil and why.

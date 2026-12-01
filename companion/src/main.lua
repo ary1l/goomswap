@@ -372,6 +372,9 @@ end
 -- == LÖVE ==
 local FONT = nil -- the TTF's bytes: Dear ImGui reads them as long as it runs
 local focused = true
+local inputAt = 0 -- when the mouse or keyboard last did something here (love.timer.getTime)
+local IDLE_AFTER = 1.5 -- s without input: drawn about 20 times a second, as behind the game
+local function input() inputAt = love.timer.getTime() end
 
 -- where and how big the window was left (the app's save folder), restored at start
 local function save_window()
@@ -456,7 +459,12 @@ local function save_changed(all)
 end
 
 function love.update(dt)
-    if not focused then love.timer.sleep(0.04) end -- behind the game: about 20 frames a second is plenty
+    -- behind the game, or left alone in front: about 20 frames a second is plenty (input wakes it at once)
+    if (not focused) or (love.timer.getTime() - inputAt > IDLE_AFTER) then love.timer.sleep(0.04) end
+    -- a close warned of unsaved edits: once they are saved or undone, the next close with new ones warns again
+    if app.quitWarned and not ((app.editor ~= nil) and app.editor.IsOpen() and app.editor.Dirty()) then
+        app.quitWarned = false
+    end
     if not app.test then
         L.Pump()
         if app.dbLoad ~= nil then
@@ -500,15 +508,17 @@ function love.draw()
     textures.Flush()
 end
 
-love.mousemoved = function(x, y) cimgui.love.MouseMoved(x, y) end
-love.mousepressed = function(_, _, button) cimgui.love.MousePressed(button) end
-love.mousereleased = function(_, _, button) cimgui.love.MouseReleased(button) end
-love.wheelmoved = function(x, y) cimgui.love.WheelMoved(x, y) end
-love.keypressed = function(key) cimgui.love.KeyPressed(key) end
-love.keyreleased = function(key) cimgui.love.KeyReleased(key) end
-love.textinput = function(t) cimgui.love.TextInput(t) end
+love.mousemoved = function(x, y) input(); cimgui.love.MouseMoved(x, y) end
+love.mousepressed = function(_, _, button) input(); cimgui.love.MousePressed(button) end
+love.mousereleased = function(_, _, button) input(); cimgui.love.MouseReleased(button) end
+love.wheelmoved = function(x, y) input(); cimgui.love.WheelMoved(x, y) end
+love.keypressed = function(key) input(); cimgui.love.KeyPressed(key) end
+love.keyreleased = function(key) input(); cimgui.love.KeyReleased(key) end
+love.textinput = function(t) input(); cimgui.love.TextInput(t) end
+love.resize = function() input() end
 love.focus = function(f)
     focused = f
+    input()
     cimgui.love.Focus(f)
 end
 love.quit = function()

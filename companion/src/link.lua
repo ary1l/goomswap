@@ -33,7 +33,7 @@ end
 
 -- c.world: the last whole world (in use); c.incoming: the one a new connection is sending, until it is whole
 local function new_char(key)
-    local c = { key = key, online = false, client = nil, rx = '', tx = '', world = blank_world(nil), incoming = nil,
+    local c = { key = key, online = false, client = nil, tx = '', world = blank_world(nil), incoming = nil,
         changed = false, savedAt = nil }
     c.Send = function(m) -- false: no game to send it to
         if c.client == nil then return false end
@@ -72,7 +72,7 @@ local function handle(conn, m)
         elseif (c.client ~= nil) and (c.client ~= conn.s) then
             pcall(c.client.close, c.client) -- the game came back (a reload): its old line is gone
         end
-        c.client, c.rx, c.tx, c.online = conn.s, conn.rx, '', true
+        c.client, c.tx, c.online = conn.s, '', true
         conn.char = c
         -- a fresh start: what the game sends now makes a new world; the editor keeps the last one until it is whole
         c.incoming = blank_world(h)
@@ -117,18 +117,31 @@ local function handle(conn, m)
     end
 end
 
+local RX_MAX = 64 * 1048576 -- a line this long without its end is not the game's: drop that connection
+
+-- false: the line is gone (closed), or isn't a game's (see below)
 local function read(conn)
     local data, err, partial = conn.s:receive('*a')
     local got = data or partial
     if (got ~= nil) and (#got > 0) then conn.rx = conn.rx .. got end
+    -- every whole line, then what is left kept once (not the rest copied again after each line)
+    local rx, at = conn.rx, 1
     while true do
-        local nl = conn.rx:find('\n', 1, true)
+        local nl = string.find(rx, '\n', at, true)
         if nl == nil then break end
-        local line = conn.rx:sub(1, nl - 1)
-        conn.rx = conn.rx:sub(nl + 1)
-        local m = serial.Read(line)
-        if type(m) == 'table' then handle(conn, m) end
+        local m = serial.Read(string.sub(rx, at, nl - 1))
+        at = nl + 1
+        if type(m) == 'table' then
+            handle(conn, m)
+        elseif conn.char == nil then
+            -- before its hello, a line that isn't data: not a game (a web page's request to 127.0.0.1 starts
+            -- "GET / HTTP/1.1"): closed before anything it sends can count
+            conn.rx = ''
+            return false
+        end
     end
+    conn.rx = (at > 1) and string.sub(rx, at) or rx
+    if #conn.rx > RX_MAX then return false end
     return err ~= 'closed'
 end
 
