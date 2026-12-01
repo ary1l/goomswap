@@ -246,8 +246,9 @@ local densities = {
     Comfortable = { spacing = { 4, 2 }, padding = { 5, 2 }, cardHeight = 108, card = 176, icon = 32, rowIcon = 20, names = true },
 }
 
-function panels.Density(name)
-    return densities[name] or densities.Compact
+function panels.Density(name) -- GcEditLook: the companion app's own look for a spacing (in game: nil)
+    local look = (GcEditLook ~= nil) and GcEditLook[name] or nil
+    return look or densities[name] or densities.Compact
 end
 
 -- Literal colored text also handles stat strings containing percent signs.

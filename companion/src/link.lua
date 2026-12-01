@@ -185,6 +185,15 @@ function L.Save(c)
     return true
 end
 
+-- a character no longer wanted: its saved world goes, and it leaves the strip (its game connecting brings it back)
+function L.Forget(c)
+    love.filesystem.remove(file_of(c.key))
+    L.chars[c.key] = nil
+    for i, key in ipairs(L.order) do
+        if key == c.key then table.remove(L.order, i) break end
+    end
+end
+
 -- every saved character not connected yet, newest first (each added to L.chars and L.order, offline)
 function L.LoadSaved()
     local list = {}

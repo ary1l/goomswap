@@ -2226,7 +2226,9 @@ local function body()
             { 'Compact', 'Compact', 'Icon cards: each slot as its icon (its name and stats on hover). More fits.' },
             { 'Comfortable', 'Comfortable', 'Named cards: each slot names its piece and what is under it.' },
         }, dens)
-        if pickD ~= nil then -- GoomSwap settings' EditorSpacing, in char.lua: every job, every session
+        if (pickD ~= nil) and (GcSpacingPick ~= nil) then -- the companion app keeps its own (in game: nil)
+            GcSpacingPick(pickD)
+        elseif pickD ~= nil then -- GoomSwap settings' EditorSpacing, in char.lua: every job, every session
             local ok, err = settingsFiles.Write('own', { EditorSpacing = pickD })
             GcEditSpacing = (not ok) and pickD or nil
             if not ok then feedback('Spacing for this session only (not saved to char.lua: ' .. tostring(err) .. ').') end
@@ -2671,11 +2673,11 @@ local function render()
     end
     local nv = 0 -- rounded corners: window, panels and cells, buttons and boxes
     for _, sv in ipairs({
-        { ImGuiStyleVar_WindowRounding, 6 },
-        { ImGuiStyleVar_ChildRounding, 5 },
-        { ImGuiStyleVar_FrameRounding, 4 },
-        { ImGuiStyleVar_PopupRounding, 4 },
-        { ImGuiStyleVar_GrabRounding, 4 },
+        { ImGuiStyleVar_WindowRounding, density.windowRounding or 6 },
+        { ImGuiStyleVar_ChildRounding, density.childRounding or 5 },
+        { ImGuiStyleVar_FrameRounding, density.frameRounding or 4 },
+        { ImGuiStyleVar_PopupRounding, density.frameRounding or 4 },
+        { ImGuiStyleVar_GrabRounding, density.frameRounding or 4 },
         { ImGuiStyleVar_ItemSpacing, density.spacing },
         { ImGuiStyleVar_FramePadding, density.padding },
     }) do

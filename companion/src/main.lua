@@ -35,6 +35,11 @@ local app = {
 }
 
 local function name_of(c) return tostring((c.world.hello or {}).char or c.key) end
+local function job_of(c) -- its main job's abbreviation (GEO), from the item data's job names
+    local names = (app.db ~= nil) and app.db.strings['jobs.names_abbr'] or nil
+    local id = (c.world.player or {}).main
+    return (names ~= nil) and (id ~= nil) and names[id] or nil
+end
 local function when(t) return t and os.date('%b %d %H:%M', t) or '?' end
 
 function E.Note(text, bad)
@@ -103,6 +108,7 @@ local function open_editor(c, setName, slot)
         return
     end
     app.openFor, c.openPath = c.key, gProfile.FilePath
+    love.window.setTitle('GoomSwap: ' .. name_of(c) .. ' ' .. (string.match(tostring(gProfile.FilePath), '[^\\/]+$') or ''))
     app.status, app.bad = name_of(c) .. ': ' .. (string.match(tostring(gProfile.FilePath), '[^\\/]+$') or '?')
         .. (c.online and '' or ('  (offline: game data from ' .. when(c.savedAt) .. ')')), false
 end
@@ -249,7 +255,8 @@ local function draw_strip()
         local on = (app.active == c)
         local col = c.online and (on and { 0.29, 0.53, 0.91, 1 } or { 0.13, 0.30, 0.20, 1 }) or { 0.18, 0.20, 0.25, 1 }
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, cimgui.ImVec4_Float(col[1], col[2], col[3], col[4]))
-        if cimgui.SmallButton(name_of(c) .. '##ch' .. i) and not on then
+        local job = job_of(c)
+        if cimgui.SmallButton(name_of(c) .. (job and (' ' .. job) or '') .. '##ch' .. i) and not on then
             if app.editor and app.editor.IsOpen() and app.editor.Dirty() then
                 E.Note('Save or undo your edits first, then switch character.', true)
             elseif L.Ready(c) and (app.db ~= nil) then
@@ -259,6 +266,20 @@ local function draw_strip()
             end
         end
         cimgui.PopStyleColor(1)
+        if cimgui.BeginPopupContextItem('##chmenu' .. i, 1) then -- right-click: forget a character not connected
+            if c.online then
+                cimgui.TextDisabled('Connected: its game is on.')
+            elseif cimgui.Selectable_Bool('Forget ' .. name_of(c), false, 0, cimgui.ImVec2_Float(0, 0)) then
+                if app.openFor == c.key then
+                    if app.editor ~= nil then app.editor.Close() end
+                    app.openFor, app.active = nil, nil
+                    love.window.setTitle('GoomSwap')
+                end
+                L.Forget(c)
+                E.Note(name_of(c) .. ' forgotten (its game connecting brings it back).', false)
+            end
+            cimgui.EndPopup()
+        end
         if cimgui.IsItemHovered(0) then
             cimgui.SetTooltip(c.online and 'Connected to its game.'
                 or ('Offline: its game data from ' .. when(c.savedAt) .. '. Edit and save; the game uses it at its'
@@ -337,19 +358,30 @@ function love.load(args)
     textures.Init(cimgui)
     GcIconSource = textures.Icon -- the editor's icon() and png() ask these (common\gcedit.lua)
     GcPngSource = textures.Png
+    -- the app's own spacing (Comfortable, unless its Editor menu picks another; in game: your EditorSpacing) and its
+    -- own look for Comfortable: roomier, rounder (common\gceditui.lua's Comfortable, with more space)
+    local picked = love.filesystem.read('spacing.txt')
+    GcEditSpacing = ((picked == 'Compact') or (picked == 'Comfortable')) and picked or 'Comfortable'
+    GcSpacingPick = function(v)
+        GcEditSpacing = v
+        love.filesystem.write('spacing.txt', v)
+    end
+    GcEditLook = { Comfortable = { spacing = { 6, 5 }, padding = { 8, 4 }, cardHeight = 116, card = 172, icon = 32,
+        rowIcon = 20, names = true, windowRounding = 8, childRounding = 8, frameRounding = 6 } }
     imgui.FillTitle = 'GoomSwap set editor' -- the editor's window fills the app's, under the strip
     imgui.FillRect = function()
         local w, h = love.graphics.getDimensions()
         return 0, STRIP, w, h - STRIP
     end
     local f = io.open('C:/Windows/Fonts/segoeui.ttf', 'rb')
+        or io.open('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'rb') -- (Linux tests)
     if f ~= nil then
         FONT = f:read('*a')
         f:close()
         local imio = cimgui.GetIO()
         local config = cimgui.ImFontConfig()
         config.FontDataOwnedByAtlas = false
-        local font = imio.Fonts:AddFontFromMemoryTTF(ffi.cast('void*', FONT), #FONT, 16, config)
+        local font = imio.Fonts:AddFontFromMemoryTTF(ffi.cast('void*', FONT), #FONT, 17, config)
         if font ~= nil then imio.FontDefault = font end
     end
     for i, a in ipairs(args or {}) do
