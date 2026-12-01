@@ -439,6 +439,7 @@ local function bar_path()
     return string.format('%sconfig\\addons\\luashitacast\\gcbar\\', AshitaCore:GetInstallPath()), p.Name .. '.txt'
 end
 
+local keysSaved = nil -- 'on' / 'off' once /gcbar keys saved this character's choice (it wins over settings.BarKeys)
 local function bar_save()
     local dir, file = bar_path()
     if (dir == nil) then return end
@@ -446,8 +447,8 @@ local function bar_save()
     local f = io.open(dir .. file, 'w')
     if (f == nil) then return end
     local x = (tonumber(cfg.DisplayBarX) ~= nil) and string.format('%d', cfg.DisplayBarX) or 'auto'
-    f:write(string.format('%s,%d,%s,%s', x, cfg.DisplayBarY or 0, (cfg.DisplayBar == true) and 'on' or 'off',
-        tostring(tonumber(cfg.DisplayBarScale) or 1)))
+    f:write(string.format('%s,%d,%s,%s%s', x, cfg.DisplayBarY or 0, (cfg.DisplayBar == true) and 'on' or 'off',
+        tostring(tonumber(cfg.DisplayBarScale) or 1), (keysSaved ~= nil) and (',' .. keysSaved) or ''))
     f:close()
 end
 
@@ -458,8 +459,9 @@ local function bar_load()
     if (f == nil) then return end
     local text = f:read('*a') or ''
     f:close()
-    local x, y, on, scale = string.match(text, '^(%-?%w+),(%-?%d+),(%a+),?([%d%.]*)')
+    local x, y, on, scale, keys = string.match(text, '^(%-?%w+),(%-?%d+),(%a+),?([%d%.]*),?(%a*)')
     if (x == nil) then return end
+    if (keys == 'on') or (keys == 'off') then keysSaved, cfg.BarKeys = keys, (keys == 'on') end -- older files: none
     cfg.DisplayBarScale = tonumber(scale) -- nil (an older file): 1
     if (x == '300') and (y == '0') then x = 'auto' end -- the old default, never dragged
     cfg.DisplayBarX, cfg.DisplayBarY = tonumber(x), tonumber(y) -- 'auto': nil
@@ -636,6 +638,7 @@ local function textw(t)
 end
 
 local colW, colUnit = {}, nil -- each column's widest text so far (px), until the text size changes
+local KEY_GAP = 6 -- px at scale 1: between a pill's widest value and its key
 local leadW = {} -- px from the window's left to the end of each line's name/job part, by line ('' = this box)
 -- This box's columns first, in bar order, then (after a divider) what only the other boxes have: your own pills sit
 -- where they are whether the drop is open or shut, and the shut bar is only as wide as your line.
@@ -661,7 +664,9 @@ local function columns(lines)
         end
         colW[id] = w
         local lead = ((id == 'wpn') or MODE_PLAIN[id]) and gcdisplay.PILL_PLAIN_LEAD or gcdisplay.PILL_LEAD
-        cols[#cols + 1] = { id = id, lead = lead, pw = math.floor((lead + gcdisplay.PILL_TAIL) * B.s + w + 0.5) }
+        local mine = lines[1][id] -- this box's key (layout), after the widest value
+        local kw = ((mine ~= nil) and (mine.kw ~= nil)) and (mine.kw + KEY_GAP * B.s) or 0
+        cols[#cols + 1] = { id = id, lead = lead, pw = math.floor((lead + gcdisplay.PILL_TAIL) * B.s + w + kw + 0.5) }
     end
     local own = lines[1]
     for _, id in ipairs(LINE_COLS) do
@@ -740,8 +745,9 @@ end
 -- Hovered pill: what it is, its full value and what each click does (built with the line, shown only on hover).
 local TIP_PAD = { 8, 5 }
 -- == Keys on the modes: settings.Keybinds ({ key, command }) by the command each pill runs (F7 'wm': the weapon pill),
--- named as you press them (Ashita's ^ Ctrl, ! Alt, + Shift, @ Win, # Apps). In each pill's hover, and under the
--- pills while the bar is hovered (or dropped). B.keys: { src = the list read, by = cmd -> { { key, what } } } ==
+-- named as you press them (Ashita's ^ Ctrl, ! Alt, + Shift, @ Win, # Apps). Each pill's hover lists them; the first
+-- (a plain one if bound) sits in the pill (settings.BarKeys, /gcbar keys). B.keys: { src = the list read,
+-- by = cmd -> { { key, what } } } ==
 local KEY_MODS = { ['^'] = 'Ctrl+', ['!'] = 'Alt+', ['+'] = 'Shift+', ['@'] = 'Win+', ['#'] = 'Apps+' }
 local function keys_for(cmd)
     local binds = (cfg ~= nil) and cfg.Keybinds or nil
@@ -818,6 +824,9 @@ local function cells(line, cols, name, id)
                     gcdisplay.Pill(dl, x, y + 1, x + c.pw, y + lh - 1, e.kind, e.col)
                     dl:AddText(va(x + c.lead * B.s, y),
                         imgui.GetColorU32((e.kind == 'def') and COL_PILL_DIM or COL_PILL_TEXT), e.text)
+                    if (name == nil) and (e.key ~= nil) then -- this box's key, at the pill's right end
+                        dl:AddText(va(x + c.pw - gcdisplay.PILL_TAIL * B.s - e.kw, y), imgui.GetColorU32(COL_KEY), e.key)
+                    end
                 end
             end
         end
@@ -842,26 +851,6 @@ local function own_row(L)
     put('Def ', COL_KEY, 8); put(tostring(Def), COL_HEAD, 0); hold(tostring(Def), '0000')
     leadW[''] = lead_end()
     cells(L.lines[1], L.cols, nil, 'me')
-    if B.showKeys then -- each pill's key (its first: a plain one if bound), small and dim, under it
-        local any, line = false, L.lines[1]
-        for _, c in ipairs(L.cols) do
-            local e = (c.id ~= '|') and line[c.id] or nil
-            if (e ~= nil) and (keys_for(e.cmd) ~= nil) then any = true end
-        end
-        if any then
-            local _, y = xy(imgui.GetCursorScreenPos())
-            imgui.Dummy(va(1, B.lh))
-            for _, c in ipairs(L.cols) do
-                local e = (c.id ~= '|') and line[c.id] or nil
-                local keys = (e ~= nil) and keys_for(e.cmd) or nil
-                if (keys ~= nil) and (B.wx ~= nil) and (y ~= nil) then
-                    local t = keys[1].key .. ((#keys > 1) and ' +' or '')
-                    local tw = textw(t)
-                    B.dl:AddText(va(B.wx + c.x + math.max(0, (c.pw - tw) / 2), y), imgui.GetColorU32(COL_KEY), t)
-                end
-            end
-        end
-    end
 end
 local function alt_row(L, drop, i)
     local r = drop[i]
@@ -883,13 +872,20 @@ local function alt_row(L, drop, i)
 end
 
 -- Lines and columns: rebuilt only when this box's modes, the dropped boxes or the text size change.
-local L = { ver = -1, drop = false, unit = nil, lines = nil, names = nil, cols = nil }
+local L = { ver = -1, drop = false, unit = nil, keys = nil, lines = nil, names = nil, cols = nil }
 local function layout(drop)
     local unit = textw('M')
-    if (L.ver ~= version) or (L.drop ~= (drop or false)) or (L.unit ~= unit) or (L.cols == nil) then
+    local keysOn = (cfg ~= nil) and (cfg.BarKeys ~= false)
+    if (L.ver ~= version) or (L.drop ~= (drop or false)) or (L.unit ~= unit) or (L.keys ~= keysOn)
+        or (L.cols == nil) then
         local lines, names = { own_line() }, { '' }
         for _, r in ipairs(drop or {}) do lines[#lines + 1] = alt_line(r); names[#names + 1] = r.Name end
-        L.ver, L.drop, L.unit, L.lines, L.names = version, drop or false, unit, lines, names
+        for _, e in pairs(lines[1]) do -- this box's key in each of its pills: the first (a plain one if bound)
+            local ks = keysOn and keys_for(e.cmd) or nil
+            e.key = (ks ~= nil) and ks[1].key or nil
+            e.kw = (e.key ~= nil) and textw(e.key) or nil
+        end
+        L.ver, L.drop, L.unit, L.keys, L.lines, L.names = version, drop or false, unit, keysOn, lines, names
         L.cols = columns(lines)
     end
     return L
@@ -1122,7 +1118,6 @@ end
 
 -- Hovered with /gchud on: the other boxes drop in; in the screen's bottom half they rise above the bar instead.
 local hoverUntil, closedFrames, dropUp, barW = 0, 0, false, nil
-local keysUntil = 0 -- the keys under the pills: shown until then (the bar hovered, or dropped)
 local function viewport_h() return imgui.GetMainViewport().Size.y end
 local function viewport_w() return imgui.GetMainViewport().Size.x end
 local function screen_h()
@@ -1241,8 +1236,6 @@ local function render_bar()
             if (not pushed) and (imgui.SetWindowFontScale == nil) then B.s = 1 end
         end
         -- an error here must not skip End/PopStyleVar, or ImGui asserts every frame after (as in gchud)
-        if ((imgui.IsWindowHovered ~= nil) and imgui.IsWindowHovered()) or open then keysUntil = now + 0.6 end
-        B.showKeys = (now < keysUntil)
         ok, why = pcall(bar_body, drop, open, up)
         -- a menu open: the drop stays
         if ((imgui.IsWindowHovered ~= nil) and imgui.IsWindowHovered()) or B.menu then hoverUntil = now + 0.6 end
@@ -1302,11 +1295,19 @@ function gcdisplay.BarCommand(args)
         gcdisplay.ApplyTheme(name)
         say('Theme: ' .. (name or 'goomswap'))
         return
+    elseif (arg == 'keys') then -- /gcbar keys [on|off]: each mode's key in its pill; saved per character (it wins)
+        local v = (args[3] ~= nil) and string.lower(args[3]) or nil
+        if (v ~= nil) and (v ~= 'on') and (v ~= 'off') then err('usage: /gcbar keys [on|off]'); return end
+        local on = (v == 'on') or ((v == nil) and (cfg.BarKeys == false))
+        cfg.BarKeys, keysSaved = on, on and 'on' or 'off'
+        bar_save()
+        say('Keys in the bar: ' .. (on and 'On' or 'Off'))
+        return
     elseif (arg == 'on') then cfg.DisplayBar = true
     elseif (arg == 'off') then cfg.DisplayBar = false
     elseif (arg == nil) then cfg.DisplayBar = (cfg.DisplayBar ~= true)
     else
-        err('usage: /gcbar [on|off|pos x y|reset|scale N|theme name]')
+        err('usage: /gcbar [on|off|pos x y|reset|scale N|theme name|keys on|off]')
         return
     end
     gcdisplay.Update()

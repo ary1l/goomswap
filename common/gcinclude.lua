@@ -2339,7 +2339,7 @@ function gcinclude.Help()
         'items  : /gce <item> | cancel, /warpring /mea /holla /dem',
         'checks : failing actions cancel, reason in chat',
         'gear   : /autogear [on|off|regen N|refresh N|dt N|petdt N], /gcbuild [JOB] (the example with your gear, as <JOB>.proposed.lua), /gcimport <file> [JOB] (a GearSwap file\'s sets, the same way), /gcedit [set|last [slot]] (set editor window, Ashita; last: the set your last action used)',
-        'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name]',
+        'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
         'grid   : /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off] (worn gear 4x4: locks, holds, RP)',
         'moves  : /gcmove [release|cancel] (bag moves from /gcedit: put taken-off pieces back and let their slots swap, or stop moving)',
         'app    : /gcapp [on|off] (the companion app\'s link, on by itself: off for this game session or on again; no word: its state)',

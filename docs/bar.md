@@ -10,6 +10,7 @@ HUD). Click a line to drive that box.
 - **Place:** centred at the top; with the drop on, at the right with room for the open drop (clear of status timers). Drag it
   anywhere (saved per character; within 8px of the top it snaps flush); `/gcbar reset` puts it back.
 - **Size:** `/gcbar scale 0.5`–`3` (text and pills; saved per character).
+- **Keys:** `/gcbar keys [on|off]` (or `BarKeys`): each mode's key in its pill; on unless turned off (saved per character).
 - **Sync:** each box shares its modes when they change (checked 4x/s); the box with the drop reads them twice a
   second (`luashitacast/hud/`).
 
@@ -36,8 +37,9 @@ HUD). Click a line to drive that box.
   that box's weapon modes and Main/Sub/Range/Ammo picks, side by side; any other mode pill: its values. Click one and
   that box takes it. The drop stays open while a menu is. **Hover** a pill: its full value and what each click does,
   and its keys (`Keys  F7: next, Shift+F7: default`).
-- **Keys:** while the bar is hovered, each pill's key shows under it (from `Keybinds`: F7 under the weapon, F9 under
-  melee...; a `+` when it has more than one, listed in its hover). Nothing shows until you hover it.
+- **Keys:** each pill shows its key at its right end, dimmed (from `Keybinds`: `F7` in the weapon, `F9` in melee...;
+  the first, a plain one if bound; its hover lists them all). `/gcbar keys off` (or `BarKeys = false`) leaves them
+  out; `/gcbar keys on` brings them back. `/gcbar keys` is saved per character and wins over the setting.
 - **Hide a pill** you don't use: `BarHide = { 'harp', 'lock' }` (the words on the pills; GoomSwap settings, Modes or
   Bar & HUD). Its command still works.
 - **Your own line's menus** also add things in `/gcedit`:
@@ -46,7 +48,8 @@ HUD). Click a line to drive that box.
     is a pick already);
   - **ctrl+click** a mode: opens its `Weapon_` set;
   - melee menu, **+ new mode...**: a new `/mset` mode.
-- **Fixed width:** each column as wide as its widest value, `Atk`/`Def` as 4 digits; cycling never moves anything.
+- **Fixed width:** each column as wide as its widest value (plus its key), `Atk`/`Def` as 4 digits; cycling never
+  moves anything.
 - **Your columns first:** the bar is only as wide as your line; columns only the other boxes have (a mage's `nuke`, a
   BRD's `harp`) sit after a divider and show with the drop. Opening it never moves your pills.
 - A job without weapon modes (WHM...) shows `melee` `ws` `hoxne` only once changed.
