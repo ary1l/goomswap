@@ -26,9 +26,17 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         end
     end
     local function pill_w(text) return (W.Width(text) or 60) + 16 end
-    local function name_cell(text)
+    -- each category's colour: its name in the list and the heading over its settings
+    local CAT_COLOR = { Common = { 0.612, 0.776, 1.0, 1.0 }, ['Idle & defense'] = { 0.431, 0.784, 0.784, 1.0 },
+        Weapons = { 0.941, 0.659, 0.376, 1.0 }, Casting = { 0.773, 0.702, 1.0, 1.0 },
+        ['Weapon skills'] = { 0.867, 0.784, 0.478, 1.0 }, ['Items & Packer'] = { 0.435, 0.812, 0.557, 1.0 },
+        Keys = { 0.937, 0.604, 0.773, 1.0 }, ['Bar & HUD'] = { 0.459, 0.839, 0.949, 1.0 },
+        Editor = { 0.525, 0.635, 0.796, 1.0 } }
+    local function name_cell(text, color) -- color: a setting set somewhere shows in its source's colour
         if imgui.PushTextWrapPos ~= nil then imgui.PushTextWrapPos(LABEL_W - 14) end
+        if color ~= nil then imgui.PushStyleColor(ImGuiCol_Text, color) end
         imgui.TextUnformatted(text)
+        if color ~= nil then imgui.PopStyleColor() end
         if imgui.PopTextWrapPos ~= nil then imgui.PopTextWrapPos() end
     end
     -- Settings drawn as controls, not Lua text: names as chips, name -> value rows, keybinds. Anything else (or a
@@ -588,7 +596,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             if ed.editable and (widget_kind(key, v) ~= nil) then kind = 'widget' end
             ed.tip = tip_of(key, kind, default)
         end
-        name_cell(nice(key))
+        name_cell(nice(key), ((from ~= nil) and (from ~= 'default')) and tag_colors(from) or nil)
         if imgui.IsItemHovered() then set_tip(ed.tip) end
         imgui.SameLine(LABEL_W)
         -- a T{} default: this job's line is written T{...} (its methods: HoldExempt:contains)
@@ -1350,12 +1358,13 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         cats[#cats + 1] = 'All (advanced)'
         for _, c in ipairs(cats) do
             local on = (find == '') and ((ui.settingsCat == c) or ((c == jobCat) and (ui.settingsCat == 'job options')))
-            if on then imgui.PushStyleColor(ImGuiCol_Text, palette.blue) end
+            local col = CAT_COLOR[c] or (on and palette.blue) or nil
+            if col ~= nil then imgui.PushStyleColor(ImGuiCol_Text, col) end
             if imgui.Selectable(c .. '##set_cat_' .. c, on) then
                 ui.settingsCat = (c == jobCat) and 'job options' or c
                 ui.settingsFind[1] = ''
             end
-            if on then imgui.PopStyleColor() end
+            if col ~= nil then imgui.PopStyleColor() end
         end
         imgui.EndChild()
         imgui.SameLine()
@@ -1396,6 +1405,14 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         else
             for _, c in ipairs(CATEGORIES) do
                 if c[1] == ui.settingsCat then
+                    imgui.TextColored(CAT_COLOR[c[1]] or palette.blue, string.upper(c[1])) -- its heading
+                    if CAT_ABOUT[c[1]] ~= nil then
+                        imgui.SameLine()
+                        if imgui.PushTextWrapPos ~= nil then imgui.PushTextWrapPos(0) end
+                        imgui.TextColored(palette.dim, CAT_ABOUT[c[1]])
+                        if imgui.PopTextWrapPos ~= nil then imgui.PopTextWrapPos() end
+                    end
+                    imgui.Separator()
                     for _, key in ipairs(c[2]) do
                         if (key == 'Packer') or known[key] then line(key, target) end
                     end
