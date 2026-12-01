@@ -40,9 +40,20 @@ return function(C, textures)
     -- A Begin whose title matches A.FillTitle (the set editor) fills the app's window: no title bar, no moving.
     A.FillTitle = nil
     A.FillRect = nil -- function() -> x, y, w, h
+    -- Another window the editor opens (GoomSwap settings) stays inside the app's: in game it floats over the game,
+    -- here nothing past the app's edges shows it. Moved back in, and made to fit, every frame.
+    local function keep_inside()
+        local x, y, w, h = A.FillRect()
+        local p, s = C.GetWindowPos(), C.GetWindowSize()
+        local sw, sh = math.min(s.x, w), math.min(s.y, h)
+        if (sw < s.x) or (sh < s.y) then C.SetWindowSize_Vec2(vec2(sw, sh), 0) end
+        local nx, ny = math.max(x, math.min(p.x, x + w - sw)), math.max(y, math.min(p.y, y + h - sh))
+        if (nx ~= p.x) or (ny ~= p.y) then C.SetWindowPos_Vec2(vec2(nx, ny), 0) end
+    end
     function A.Begin(name, open, flags)
         flags = flags or 0
-        if (A.FillTitle ~= nil) and (string.find(name, A.FillTitle, 1, true) ~= nil) and (A.FillRect ~= nil) then
+        local fill = (A.FillTitle ~= nil) and (string.find(name, A.FillTitle, 1, true) ~= nil) and (A.FillRect ~= nil)
+        if fill then
             local x, y, w, h = A.FillRect()
             C.SetNextWindowPos(vec2(x, y), ImGuiCond_Always)
             C.SetNextWindowSize(vec2(w, h), ImGuiCond_Always)
@@ -57,6 +68,7 @@ return function(C, textures)
         end
         local shown = C.Begin(name, p, flags)
         if p ~= nil then open[1] = boolBox[0] end
+        if not fill and (A.FillRect ~= nil) then keep_inside() end
         return shown
     end
     function A.End() C.End() end
