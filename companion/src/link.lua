@@ -59,6 +59,8 @@ local function fire(name, ...)
     end
 end
 
+local function clock() return (love ~= nil) and love.timer.getTime() or os.clock() end
+
 local function handle(conn, m)
     if m.t == 'hello' and type(m.value) == 'table' then
         local h = m.value
@@ -72,7 +74,7 @@ local function handle(conn, m)
         elseif (c.client ~= nil) and (c.client ~= conn.s) then
             pcall(c.client.close, c.client) -- the game came back (a reload): its old line is gone
         end
-        c.client, c.tx, c.online = conn.s, '', true
+        c.client, c.tx, c.online, c.heardAt = conn.s, '', true, clock()
         conn.char = c
         -- a fresh start: what the game sends now makes a new world; the editor keeps the last one until it is whole
         c.incoming = blank_world(h)
@@ -81,6 +83,11 @@ local function handle(conn, m)
     end
     local c = conn.char
     if c == nil then return end
+    c.heardAt = clock() -- (its last word: the app's dot turns amber when a game that beats goes quiet)
+    if m.t == 'beat' then
+        c.beats = true
+        return
+    end
     local w = c.incoming or c.world
     c.changed = true
     if m.t == 'part' then

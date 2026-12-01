@@ -641,6 +641,7 @@ local function pump()
     -- in the frames left (a long queue of them never holds the bags back)
     local heavy = false
     if state.db ~= nil then db_step(); heavy = true end
+    if due('beat', 5) then send({ t = 'beat' }) end -- (the app's dot: a game that stops answering)
     if due('moves', 0.25) then moves_part() end
     if due('equipment', 0.3) then equipment_part() end
     if due('modes', 0.5) then modes_part() end

@@ -909,6 +909,10 @@ local function draw_sets()
     end
     imgui.SameLine()
     imgui.PushItemWidth(-1)
+    if editorState.ui.focusFind and (imgui.SetKeyboardFocusHere ~= nil) then -- (the companion app's Ctrl+F)
+        editorState.ui.focusFind = nil
+        imgui.SetKeyboardFocusHere(0)
+    end
     imgui.InputTextWithHint('##gcedit_find', 'Idle, Nyame...', editorState.ui.find, 48)
     imgui.PopItemWidth()
     if imgui.IsItemHovered() then set_tip('A set\'s name, or an item: every set that wears it (as edited).') end

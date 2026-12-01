@@ -191,6 +191,9 @@ On Compact's icon cards the words are left out; hover a card for the rest.
 ### Gear tab (the picker)
 
 - Search by name or stat (`nyame damage`). Three or more letters also list items you don't own, to plan a set.
+- **Stat** (`Fast Cast`, or short: `FC`, `DT`, `MAB`, `WSD`...): only the gear with that stat (its description and
+  augments), best first, its value before its name (`+12%`). A stat where less is better (`DT`)
+  lists the lowest first. Several stats fit what you typed: pick one.
 - Filters: **Any job / level**, **Can equip now**, **Needs RP**, **Augmented**.
 - Each row shows what it changes against the piece in the slot (`DT -3%  HP +8`): green better, red worse.
 - Drag a row onto a card to put it there.

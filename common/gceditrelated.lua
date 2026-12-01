@@ -1643,6 +1643,35 @@ local function draw_picker(set)
         set_tip('3+ letters also finds items you do not own (after yours, marked not owned), to plan a set.')
     end
     imgui.PopItemWidth()
+    -- by a stat: only gear that has it (its description and augments, as Stats reads them), best first
+    editorState.ui.statFind = editorState.ui.statFind or { '' }
+    imgui.PushItemWidth(-1)
+    imgui.InputTextWithHint('##gcedit_statfind', 'Stat: Fast Cast, DT, MAB, WSD...', editorState.ui.statFind, 48)
+    if imgui.IsItemHovered() then
+        set_tip('Only gear with this stat (its description and augments), best first, its value before its name. '
+            .. 'Short names work: FC, DT, PDT, MDT, MAB, DA, TA, WSD, STP, Crit, SIRD, PDL...')
+    end
+    imgui.PopItemWidth()
+    local SM = ctx.statModel
+    local statDef, statList = nil, {}
+    if (SM ~= nil) and (SM.Find ~= nil) then statDef, statList = SM.Find(editorState.ui.statFind[1]) end
+    if (editorState.ui.statFind[1] ~= '') and (statDef == nil) then
+        if #statList == 0 then
+            imgui.TextColored(palette.warn, 'No stat by that name.')
+        else -- more than one fits: pick it
+            imgui.TextColored(palette.dim, 'Which one?')
+            for i = 1, math.min(8, #statList) do
+                editorPanels.SameLineIfFits(imgui, text_w(statList[i].name) + 24)
+                if imgui.SmallButton(statList[i].name .. '##statpick' .. i) then
+                    editorState.ui.statFind[1] = statList[i].name
+                end
+            end
+            if #statList > 8 then
+                editorPanels.SameLineIfFits(imgui, 120)
+                imgui.TextColored(palette.dim, '+' .. (#statList - 8) .. ' more')
+            end
+        end
+    end
     if editorState.ui.search[1] ~= '' then
         if imgui.SmallButton('Clear search##gear') then editorState.ui.search[1] = '' end
         imgui.SameLine()
@@ -1662,12 +1691,12 @@ local function draw_picker(set)
             math.floor(allItems.nextId * 100 / 65535)))
     end
     if editorState.ui.anyJob[1] or editorState.ui.wardOnly[1] or editorState.ui.rpOnly[1] or editorState.ui.augOnly[1]
-        or editorState.ui.search[1] ~= '' then
+        or editorState.ui.search[1] ~= '' or editorState.ui.statFind[1] ~= '' then
         editorPanels.SameLineIfFits(imgui, text_w('Reset filters') + 24)
         if imgui.SmallButton('Reset filters##picker') then
             editorState.ui.anyJob[1], editorState.ui.wardOnly[1], editorState.ui.rpOnly[1], editorState.ui.augOnly[1],
-                editorState.ui.search[1] =
-                false, false, false, false, ''
+                editorState.ui.search[1], editorState.ui.statFind[1] =
+                false, false, false, false, '', ''
         end
     end
     -- the rows that fit, rebuilt only when the slot, the filters or the bags change; copies alike in every way
@@ -1681,6 +1710,7 @@ local function draw_picker(set)
         tostring(editorState.ui.augOnly[1]),
         tostring(allReady),
         editorState.document.revision,
+        statDef and statDef.name or '',
     }, '\0')
     if editorState.cache.picksKey ~= pkey then
         local rows, byKey = {}, {}
@@ -1709,7 +1739,39 @@ local function draw_picker(set)
                 end
             end
         end
+        if (statDef ~= nil) and (ctx.piece_stats ~= nil) then -- by a stat: those with it, best first
+            local started = profiler.Start()
+            local slot, kept = editorState.selection.slot, {}
+            local cache = editorState.cache.statOf or {}
+            editorState.cache.statOf = cache
+            for i, row in ipairs(rows) do
+                local key = slot .. '\0' .. tostring(row.g.key or row.g.lname)
+                local model = cache[key]
+                if model == nil then
+                    local ok, m = pcall(ctx.piece_stats, slot, row.g)
+                    model = ok and m or false
+                    cache[key] = model
+                end
+                local v, unit = nil, nil
+                if model then v, unit = SM.ValueOf(model, statDef, slot) end
+                if (v ~= nil) and (v ~= 0) then
+                    local d = statDef.direction or 1 -- less is better (DT, delays): lowest first
+                    row.at, row.statText = i, SM.Format(v, unit)
+                    row.score = (d == 0) and math.abs(v) or (d * v)
+                    kept[#kept + 1] = row
+                end
+            end
+            table.sort(kept, function(a, b)
+                if a.score ~= b.score then return a.score > b.score end
+                return a.at < b.at
+            end)
+            rows = kept
+            profiler.Finish('Stat search', started)
+        else
+            for _, row in ipairs(rows) do row.statText = nil end
+        end
         editorState.cache.picksKey, editorState.cache.picks = pkey, rows
+        editorState.cache.picksStat = statDef and statDef.name or nil
         if imgui.SetScrollY then editorState.ui.resetPickerScroll = true end
     end
     local inOther = {}
@@ -1723,7 +1785,8 @@ local function draw_picker(set)
     -- a new slot: scroll to the piece in it once
     local scroll = (editorState.cache.picksFor ~= set.name .. '\0' .. editorState.selection.slot)
     editorState.cache.picksFor = set.name .. '\0' .. editorState.selection.slot
-    imgui.TextColored(palette.dim, #editorState.cache.picks .. ' items')
+    imgui.TextColored(palette.dim, #editorState.cache.picks .. ' items'
+        .. ((editorState.cache.picksStat ~= nil) and (' with ' .. editorState.cache.picksStat .. ', best first') or ''))
     if imgui.IsItemHovered() then
         set_tip('Right-click for item actions. Green marker = accessible; amber = storage. Hover a row for all bags and stats.')
     end
@@ -1786,8 +1849,9 @@ local function draw_picker(set)
         imgui.SameLine()
         local isNow = selectedCopy ~= nil and selectedCopy.key == g.key
         if g.progress and g.progress.unfinished then imgui.PushStyleColor(ImGuiCol_Text, palette.rp) end
-        local label = cardText.Fit(picker.Caption(g, isNow and (changed and 'Pending' or 'Saved')),
-            math.max(30, statX - imgui.GetCursorPosX() - 10), text_w)
+        local caption = picker.Caption(g, isNow and (changed and 'Pending' or 'Saved'))
+        if row.statText ~= nil then caption = row.statText .. '  ' .. caption end -- (the stat searched for)
+        local label = cardText.Fit(caption, math.max(30, statX - imgui.GetCursorPosX() - 10), text_w)
             .. '##pick' .. i
         local picked = imgui.Selectable(label, isNow)
         if g.progress and g.progress.unfinished then imgui.PopStyleColor() end

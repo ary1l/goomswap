@@ -153,6 +153,7 @@ return function(C, textures)
     function A.GetCursorScreenPos() return xy(C.GetCursorScreenPos()) end
     function A.GetContentRegionAvail() return xy(C.GetContentRegionAvail()) end
     function A.PushItemWidth(w) C.PushItemWidth(w) end
+    function A.SetKeyboardFocusHere(offset) C.SetKeyboardFocusHere(offset or 0) end
     function A.PopItemWidth() C.PopItemWidth() end
 
     -- == style ==

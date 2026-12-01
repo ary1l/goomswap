@@ -80,6 +80,7 @@ end -- LAC slot numbers (constants.EquipSlotNames)
 
 local gearEngine = nil -- gcinclude: Say / Err
 local ctx = {} -- for code in other files: ctx.gearEngine and ctx.actions, kept current here
+ctx.statModel = statModel -- (the picker's stat search)
 ctx.unusedLib = gFunc.LoadFile('common\\gcunused.lua') -- gear nothing names (Bags tab; the companion link too)
 ctx.setFile = setFile -- the job file's reader (gcsetfile)
 -- The open editor's state. One table for the module's life, emptied and refilled in place, so code split into
@@ -3032,6 +3033,9 @@ function gcedit.Changes()
 end
 function gcedit.AskSave()
     if editorState.open and (editorState.ui ~= nil) and not editorState.ui.saving then editorState.ui.openSave = true end
+end
+function gcedit.FocusFind() -- the companion app's Ctrl+F: the set list's find box takes the keys
+    if editorState.open and (editorState.ui ~= nil) then editorState.ui.focusFind = true end
 end
 
 -- Compatibility hooks for existing editor tests.
