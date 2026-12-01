@@ -1052,9 +1052,13 @@ local function draw_sets()
                 -- the same arrow as the panels' section headers; the fold is ours, set every frame
                 grp.label = grp.label or (grp.head .. '##gcg_' .. grp.g)
                 imgui.SetNextItemOpen(not folded, ImGuiCond_Always or 1)
+                imgui.PushStyleColor(ImGuiCol_Header, palette.title) -- a band of its own: the groups stand apart
+                imgui.PushStyleColor(ImGuiCol_HeaderHovered, palette.btn)
+                imgui.PushStyleColor(ImGuiCol_HeaderActive, palette.btnHi)
                 local open = imgui.TreeNodeEx(grp.label, bit.bor(ImGuiTreeNodeFlags_SpanAvailWidth or 0,
                     ImGuiTreeNodeFlags_AllowOverlap or 0, -- the + /mset mode, + /wm mode buttons
-                    ImGuiTreeNodeFlags_NoTreePushOnOpen or 0))
+                    ImGuiTreeNodeFlags_NoTreePushOnOpen or 0, ImGuiTreeNodeFlags_Framed or 0))
+                imgui.PopStyleColor(3)
                 if (open == folded) and (find == '') then -- clicked: it turned
                     editorState.ui.fold[grp.g] = not open
                 end

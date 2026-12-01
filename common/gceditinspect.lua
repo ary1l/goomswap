@@ -301,9 +301,11 @@ local function draw_cell(set, slot, compact)
         and (editorState.document.edits[set.name][slot] ~= nil)
     local owned = owned_for(set, slot)
     local rp = owned and owned.progress
+    local hot = (editorState.ui.hoverShown == slot) -- under the mouse last frame: lifted; the selected card: blue tint
     imgui.PushStyleColor( -- a slot this set leaves alone: no fill, only its outline
         ImGuiCol_ChildBg, changed and palette.warnBg or ((rp and rp.unfinished) and palette.rpBg
-            or ((v == nil) and CLEAR or palette.cell))
+            or ((v == nil) and (hot and palette.cell or CLEAR)
+                or (selected and palette.invBg or (hot and palette.btn or palette.cell))))
     )
     local cover = (
         editorState.cache.view ~= nil

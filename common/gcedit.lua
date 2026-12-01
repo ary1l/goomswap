@@ -2569,6 +2569,10 @@ local function theme()
     add(ImGuiCol_ResizeGripHovered, palette.grabHi)
     add(ImGuiCol_ResizeGripActive, palette.sel)
     add(ImGuiCol_Separator, palette.edge)
+    add(ImGuiCol_TableRowBg, { 0, 0, 0, 0 }) -- tables: every other row faintly lighter, softer lines
+    add(ImGuiCol_TableRowBgAlt, { 1, 1, 1, 0.035 })
+    add(ImGuiCol_TableBorderLight, palette.cell)
+    add(ImGuiCol_TableBorderStrong, palette.edge)
     add(ImGuiCol_TableHeaderBg, palette.cell)
     return themeList
 end
