@@ -6,6 +6,8 @@ The set editor (`/gcedit`) in its own window, outside the game, so it doesn't co
 sort. It is the in-game editor itself: the app runs GoomSwap's own editor files from your game's folder. Windows,
 64-bit; nothing to install.
 
+![The companion app: a button per boxed character, then the set editor (names pixelated)](../docs/companion.png)
+
 ## Set up (once)
 
 1. It comes with GoomSwap: `companion\app\GoomSwap.exe` in this repository, with the DLLs it needs beside it

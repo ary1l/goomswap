@@ -2,9 +2,9 @@
 
 A gear-set engine for Final Fantasy XI on **Ashita v4** with **LuAshitacast** (not Windower). Define sets in one job
 file; GoomSwap layers the right ones for spells, abilities, weapon skills, modes, defense and utility gear. Edit it all
-in game with `/gcedit`.
+in the set editor, in game (`/gcedit`) or in the companion app.
 
-![The set editor in game: the set list, a weapon skill's set with its slot cards, and To fill (character name pixelated)](docs/gcedit_editor.png)
+![The set editor in the companion app: a button per boxed character, a GEO's Idle set, and what its last actions wore (names pixelated)](docs/companion.png)
 
 > [!IMPORTANT]
 > Load GoomSwap's example job file (`examples/<JOB>.lua`). Ashita can't run GearSwap files, and a plain LuAshitacast
