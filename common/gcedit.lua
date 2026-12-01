@@ -2418,6 +2418,7 @@ local function body()
     -- fixed panes (no dragging); the Rules page has its own list on the left and takes the whole width
     local rulesPage = editorState.selection.rules and (ctx.rules ~= nil)
     local lay = editorPanels.Layout(availableWidth or 1200, text_w('0'), spacing, ctx.CARD_W)
+    ctx.need = lay.need -- the companion app's least window width for four cards (gcedit.MinSize); in game nil
     if not rulesPage then
         imgui.BeginChild('##gcedit_left', { lay.left, 0 }, CHILD_BORDERS)
         draw_sets()
@@ -2953,6 +2954,16 @@ end
 function gcedit.Close()
     ashita.events.unregister('d3d_present', 'gcedit_render')
     set_state(nil)
+end
+
+-- The companion app: the least content size that keeps the slot grid four cards wide and four rows tall (its
+-- window stays at least this big); nil until the editor has drawn once, and in game (no GcEditLook.keep4).
+function gcedit.MinSize()
+    if ctx.need == nil then return nil end
+    local spaceY = 8
+    local style = imgui.GetStyle and imgui.GetStyle()
+    if style and style.ItemSpacing then spaceY = style.ItemSpacing.y or style.ItemSpacing[2] or spaceY end
+    return ctx.need + 24, 4 * (ctx.CELL_H + spaceY) + 190
 end
 
 function gcedit.Where() -- the open set and slot (the companion app reopens there after a reload)

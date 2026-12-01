@@ -20,7 +20,7 @@ local E = require('shim.ashita')
 local L = require('link')
 local fs = require('shim.fs')
 
-local STRIP = 30 -- the character strip's height; the editor fills the rest
+local STRIP = 34 -- the character strip's height; the editor fills the rest
 local app = {
     status = 'Waiting for the game: it connects by itself while a GoomSwap job file is loaded'
         .. ' (with GoomSwap\'s newest common folder).', bad = false,
@@ -247,6 +247,11 @@ local function draw_strip()
     local w = love.graphics.getWidth()
     cimgui.SetNextWindowPos(cimgui.ImVec2_Float(0, 0))
     cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, STRIP))
+    -- rounded, roomier buttons, as the editor's
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(8, 7))
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_FramePadding, cimgui.ImVec2_Float(8, 3))
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_ItemSpacing, cimgui.ImVec2_Float(6, 4))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_FrameRounding, 6)
     cimgui.Begin('##strip', nil, bit.bor(cimgui.ImGuiWindowFlags_NoTitleBar, cimgui.ImGuiWindowFlags_NoResize,
         cimgui.ImGuiWindowFlags_NoMove, cimgui.ImGuiWindowFlags_NoScrollbar, cimgui.ImGuiWindowFlags_NoSavedSettings))
     for i, key in ipairs(L.order) do
@@ -306,6 +311,7 @@ local function draw_strip()
     cimgui.TextUnformatted(text)
     if app.bad then cimgui.PopStyleColor(1) end
     cimgui.End()
+    cimgui.PopStyleVar(4)
 end
 
 -- a test: one character's world and resources from files, no game (love companion --world <dir>)
@@ -331,6 +337,35 @@ local function load_test(dir)
     E.DB = app.db
     app.test = true
     open_editor(c)
+end
+
+-- The window never gets smaller than the editor needs for its 4 x 4 slot cards (gcedit.MinSize): SDL's least
+-- window size, through LÖVE's own SDL2 (set again only when that size changes, e.g. another spacing).
+pcall(ffi.cdef, 'void* SDL_GL_GetCurrentWindow(void); void SDL_SetWindowMinimumSize(void* w, int min_w, int min_h);')
+local sdl, minW, minH = nil, 0, 0
+local function sdl_lib()
+    if sdl == nil then
+        sdl = false
+        for _, get in ipairs({ function() return ffi.C end, function() return ffi.load('SDL2') end,
+            function() return ffi.load('libSDL2-2.0.so.0') end }) do
+            local ok, lib = pcall(get)
+            if ok and (lib ~= nil) and pcall(function() return lib.SDL_SetWindowMinimumSize end) then
+                sdl = lib
+                break
+            end
+        end
+    end
+    return sdl
+end
+local function keep_min_size()
+    if (app.editor == nil) or not app.editor.IsOpen() or (app.editor.MinSize == nil) then return end
+    local w, h = app.editor.MinSize()
+    if w == nil then return end
+    w, h = math.max(900, math.floor(w)), math.max(500, math.floor(h) + STRIP)
+    if (w == minW) and (h == minH) then return end
+    minW, minH = w, h
+    local lib = sdl_lib()
+    if lib then pcall(function() lib.SDL_SetWindowMinimumSize(lib.SDL_GL_GetCurrentWindow(), w, h) end) end
 end
 
 -- == LÖVE ==
@@ -366,8 +401,9 @@ function love.load(args)
         GcEditSpacing = v
         love.filesystem.write('spacing.txt', v)
     end
-    GcEditLook = { Comfortable = { spacing = { 6, 5 }, padding = { 8, 4 }, cardHeight = 116, card = 172, icon = 32,
-        rowIcon = 20, names = true, windowRounding = 8, childRounding = 8, frameRounding = 6 } }
+    GcEditLook = { keep4 = true, -- the slot grid stays four cards wide (common\gceditui.lua's Layout)
+        Comfortable = { spacing = { 6, 5 }, padding = { 8, 4 }, cardHeight = 116, card = 172, icon = 32,
+            rowIcon = 20, names = true, windowRounding = 8, childRounding = 8, frameRounding = 6 } }
     imgui.FillTitle = 'GoomSwap set editor' -- the editor's window fills the app's, under the strip
     imgui.FillRect = function()
         local w, h = love.graphics.getDimensions()
@@ -455,6 +491,7 @@ function love.draw()
         app.lastErr = err
         E.Note('Render: ' .. tostring(err), true)
     end
+    keep_min_size()
     cimgui.Render()
     cimgui.love.RenderDrawLists()
     textures.Flush()
