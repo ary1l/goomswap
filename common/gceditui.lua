@@ -280,6 +280,12 @@ panels.MIN_SIZE = { 900, 500 }
 local RECTS = { editor = { 131, 47, 1100, 660 }, settings = { 1075, 349, 1172, 472 } }
 local LEAST = { editor = panels.MIN_SIZE, settings = { 640, 320 } }
 function panels.DefaultRect(which, width, height)
+    -- the companion app's own (GcEditLook.rects: x, y, width, height as parts of its window); in game nil
+    local own = (GcEditLook ~= nil) and (GcEditLook.rects ~= nil) and GcEditLook.rects[which] or nil
+    if (own ~= nil) and (width ~= nil) and (height ~= nil) then
+        return { math.floor(own[1] * width), math.floor(own[2] * height) },
+            { math.floor(own[3] * width), math.floor(own[4] * height) }
+    end
     local r, least = RECTS[which] or RECTS.editor, LEAST[which] or LEAST.editor
     width, height = width or 2560, height or 1080
     local fx, fy = width / 2560, height / 1080
