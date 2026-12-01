@@ -37,11 +37,17 @@ HUD). Click a line to drive that box.
   that box's weapon modes and Main/Sub/Range/Ammo picks, side by side; any other mode pill: its values. Click one and
   that box takes it. The drop stays open while a menu is. **Hover** a pill: its full value and what each click does,
   and its keys (`Keys  F7: next, Shift+F7: default`).
-- **Keys:** each pill shows its key at its right end, short and in smaller text (from `Keybinds`: `F7` in the
-  weapon, `F9` in melee, `A+F9` for Alt+F9; `C+` Ctrl, `S+` Shift, `W+` Win; the first, a plain one if bound). Pills
-  keep their size: a value is cut short where the key needs the room (`idle` → `idl`), or left out when not a letter
-  fits; its hover names it and lists every key in full. `/gcbar keys off` (or `BarKeys = false`) leaves them out;
-  `/gcbar keys on` brings them back. `/gcbar keys` is saved per character and wins over the setting.
+- **Keys:** each pill shows its key at its right end, in a small keycap (`F7` in the weapon, `F9` in melee, `A+F9`
+  for Alt+F9; `C+` Ctrl, `S+` Shift, `W+` Win; the first, a plain one if bound). Every key GoomSwap binds counts:
+  `Keybinds` (char.lua, the shared file, a job's own), `/gckey`, and a command written any way (`mset`, `/mset`,
+  `/lac fwd mset`); a change shows at once. The `def` pill also shows `/dt` `/mdt` `/aminon` keys. Pills keep their
+  size: a value is cut short where the key needs the room (`idle` → `idl`), or left out when not a letter fits; its
+  hover names it and lists every key in full. `/gcbar keys off` (or `BarKeys = false`) leaves them out; `/gcbar keys
+  on` brings them back (saved per character; it wins over the setting).
+- **Set a key from the bar:** right-click one of your pills; its menu ends with **Key** (a pill without a menu, like
+  `kite`, opens just that). **change**: pick Ctrl / Alt / Shift / Win, then F1–F12 (a key in use is dimmed; its hover
+  says what it runs, and picking it moves it here). **clear** unbinds it. Bound at once and saved in char.lua's
+  `Keybinds` (the whole list, as it replaces the defaults; a job file's own keys stay that job's).
 - **Hide a pill** you don't use: `BarHide = { 'harp', 'lock' }` (the words on the pills; GoomSwap settings, Modes or
   Bar & HUD). Its command still works.
 - **Your own line's menus** also add things in `/gcedit`:

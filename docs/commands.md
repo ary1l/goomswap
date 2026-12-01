@@ -69,5 +69,7 @@ Your own: a GoomSwap command (`wm 2`) or any chat command (`/ma "Cure IV" <stpc>
 `+` Shift, `@` Win, `#` Apps.
 
 - Now: `/gckey ^F1 /ma "Cure IV" <stpc>`.
+- From the bar: right-click a mode or toggle, **Key**: change (Ctrl/Alt/Shift/Win, then F1–F12) or clear. Bound now
+  and saved in `char.lua` ([bar](bar.md)).
 - One character: `char.lua` `settings = { Keybinds = { {'F7','wm'}, {'^F1','/ja "Provoke" <t>'} } }` (whole list).
 - One job: `table.insert(gcinclude.settings.Keybinds, {'^F2', '/ja "Sentinel" <me>'});` in `OnLoad`.

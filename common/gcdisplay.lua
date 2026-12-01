@@ -486,6 +486,7 @@ end
 -- pill in its column: as wide as its widest text so far, blank where a line's job has no such mode.
 local hud = nil -- gchud: the other boxes' modes, and sending them a click
 local menuFor = nil -- the box whose pill menu is open (nil: this one)
+local keyFor = nil -- this box's pill whose menu is open: { cmd, title, picking, mods } (its Key row)
 local menuKey = nil -- that menu: 'wpn' (weapon modes and picks) or a mode's cycle name
 local menuCol = nil -- the right-clicked pill's colour: the current weapon mode drawn as on the bar
 -- the frame being drawn; s: /gcbar scale
@@ -640,7 +641,9 @@ end
 local colW, colUnit = {}, nil -- each column's widest text so far (px), until the text size changes
 -- A pill's key (settings.BarKeys): short (A+F10), in smaller text, at its right end; the pill keeps its width and
 -- its value is cut short where it would run into the key.
-local KEY_SCALE, KEY_GAP, KEY_TAIL = 0.75, 3, 3 -- the key's text size; px at scale 1 before it, after it
+local KEY_SCALE, KEY_GAP, KEY_TAIL, CAP_PAD = 0.65, 3, 2, 2 -- the key's text size; px at scale 1: before its
+-- keycap, after it, and inside it each side
+local COL_CAP, COL_CAP_TEXT = { 0.62, 0.68, 0.80 }, { 0.84, 0.88, 0.96, 1.0 }
 local leadW = {} -- px from the window's left to the end of each line's name/job part, by line ('' = this box)
 -- This box's columns first, in bar order, then (after a divider) what only the other boxes have: your own pills sit
 -- where they are whether the drop is open or shut, and the shut bar is only as wide as your line.
@@ -744,41 +747,79 @@ local function job_box(a, aCol, mid, b, bCol)
 end
 -- Hovered pill: what it is, its full value and what each click does (built with the line, shown only on hover).
 local TIP_PAD = { 8, 5 }
--- == Keys on the modes: settings.Keybinds ({ key, command }) by the command each pill runs (F7 'wm': the weapon pill),
--- named as you press them (Ashita's ^ Ctrl, ! Alt, + Shift, @ Win, # Apps). Each pill's hover lists them; the first
--- (a plain one if bound) sits in the pill, short (settings.BarKeys, /gcbar keys). B.keys: { src = the list read,
--- by = cmd -> { { key, short, what } } } ==
+-- == Keys on the modes: every key bound here (gcinclude.KeyMap: settings.Keybinds, /gckey, the bar's Key menu; else
+-- settings.Keybinds alone) by the command each pill runs (F7 'wm': the weapon pill), named as you press them
+-- (Ashita's ^ Ctrl, ! Alt, + Shift, @ Win, # Apps). A key's command in any form: 'mset acc', '/mset acc' or
+-- '/lac fwd mset acc'. Each pill's hover lists them; the first (a plain one if bound) sits in the pill, short, in a
+-- keycap (settings.BarKeys, /gcbar keys). The def pill shows /dt /mdt /aminon keys after its own. B.keys: { src,
+-- ver, by = cmd -> { { key, short, bind, word, what, plain } } } ==
 local KEY_MODS = { ['^'] = 'Ctrl+', ['!'] = 'Alt+', ['+'] = 'Shift+', ['@'] = 'Win+', ['#'] = 'Apps+' }
 local KEY_SHORT = { ['^'] = 'C+', ['!'] = 'A+', ['+'] = 'S+', ['@'] = 'W+', ['#'] = 'Ap+' } -- in the pills
-local function keys_for(cmd)
+local KEY_WORDS = { def = true } -- the commands the pills run: a '/word' key is one of ours
+for _, t in ipairs({ BAR_CMD, BAR_TCMD }) do for _, w in pairs(t) do KEY_WORDS[w] = true end end
+local KEY_GROUP = { def = { 'dt', 'mdt', 'aminon' } } -- shown in that pill too, after its own keys
+local function key_name(key, names) -- '!F9' -> 'Alt+F9' (names: KEY_SHORT for 'A+F9')
+    local mods, rest = string.match(tostring(key), '^([%^!%+@#]*)(.+)$')
+    return string.gsub(mods or '', '.', names or KEY_MODS) .. (rest or tostring(key))
+end
+local function key_word(command) -- 'mset acc', '/mset acc', '/lac fwd mset acc' -> 'mset', 'acc'; nil: not ours
+    local c = tostring(command or '')
+    local fwd = string.match(c, '^%s*/[Ll][Aa][Cc]%s+[Ff][Ww][Dd]%s+(.-)%s*$')
+    local slash = (fwd == nil) and string.match(c, '^%s*/(.-)%s*$') or nil
+    local word, arg = string.match(fwd or slash or c, '^%s*(%S+)%s*(.-)%s*$')
+    if (word == nil) then return nil end
+    word = string.lower(word)
+    if (slash ~= nil) and not KEY_WORDS[word] then return nil end -- another addon's or the game's command
+    return word, arg
+end
+local function key_source() -- what keys_for reads and its version: gcinclude's map, else the settings list
+    if (inc ~= nil) and (type(inc.KeyMap) == 'table') then return inc.KeyMap, inc.KeyVer, true end
     local binds = (cfg ~= nil) and cfg.Keybinds or nil
-    if type(binds) ~= 'table' then return nil end
-    if (B.keys == nil) or (B.keys.src ~= binds) or (B.keys.n ~= #binds) then
+    return binds, (type(binds) == 'table') and #binds or nil, false
+end
+local function keys_for(cmd)
+    local src, ver, isMap = key_source()
+    if type(src) ~= 'table' then return nil end
+    if (B.keys == nil) or (B.keys.src ~= src) or (B.keys.ver ~= ver) then
         local by = {}
-        for _, b in ipairs(binds) do
-            local key, command = (type(b) == 'table') and b[1] or nil, (type(b) == 'table') and b[2] or nil
-            if (type(key) == 'string') and (type(command) == 'string') and (string.sub(command, 1, 1) ~= '/') then
-                local mods, rest = string.match(key, '^([%^!%+@#]*)(.+)$')
-                local label = string.gsub(mods or '', '.', KEY_MODS) .. (rest or key)
-                local short = string.gsub(mods or '', '.', KEY_SHORT) .. (rest or key)
-                local word, arg = string.match(command, '^%s*(%S+)%s*(.-)%s*$')
-                if word ~= nil then
-                    word = string.lower(word)
-                    by[word] = by[word] or {}
-                    table.insert(by[word], { key = label, short = short, what = (arg ~= '') and arg or 'next',
-                        plain = (mods == '') })
+        local function add(key, command)
+            if (type(key) ~= 'string') or (command == nil) then return end
+            local word, arg = key_word(command)
+            if (word == nil) then return end
+            by[word] = by[word] or {}
+            table.insert(by[word], { key = key_name(key), short = key_name(key, KEY_SHORT), bind = key, word = word,
+                what = (arg ~= '') and arg or 'next', plain = (string.match(key, '^[%^!%+@#]') == nil) })
+        end
+        if isMap then
+            for _, b in pairs(src) do add(b.key, b.cmd) end
+        else
+            for _, b in ipairs(src) do if (type(b) == 'table') then add(b[1], b[2]) end end
+        end
+        local function order(a, b) -- a key without modifiers first: the one in the pill
+            if (a.plain ~= b.plain) then return a.plain end
+            return a.key < b.key
+        end
+        for _, list in pairs(by) do table.sort(list, order) end
+        for word, extra in pairs(KEY_GROUP) do -- the pill's own keys first, then its group's
+            local list = {}
+            for _, k in ipairs(by[word] or {}) do list[#list + 1] = k end
+            for _, w in ipairs(extra) do
+                for _, k in ipairs(by[w] or {}) do
+                    list[#list + 1] = { key = k.key, short = k.short, bind = k.bind, word = k.word, plain = k.plain,
+                        what = w .. ((k.what ~= 'next') and (' ' .. k.what) or '') }
                 end
             end
+            by['@' .. word] = (#list > 0) and list or nil
         end
-        for _, list in pairs(by) do -- a key without modifiers first: the one shown under the pill
-            table.sort(list, function(a, b)
-                if a.plain ~= b.plain then return a.plain end
-                return a.key < b.key
-            end)
-        end
-        B.keys = { src = binds, n = #binds, by = by }
+        B.keys = { src = src, ver = ver, by = by }
     end
-    return (cmd ~= nil) and B.keys.by[cmd] or nil
+    if (cmd == nil) then return nil end
+    return B.keys.by['@' .. cmd] or B.keys.by[cmd]
+end
+local function key_runs(key) -- what key runs now (gcinclude's map), or nil
+    if (inc == nil) or (type(inc.KeyMap) ~= 'table') or (inc.KeyId == nil) then return nil end
+    local b = inc.KeyMap[inc.KeyId(key)]
+    return (b ~= nil) and b.cmd or nil
 end
 
 local function key_font(fn, ...) -- fn run with the keys' smaller text (as /gcbar scale sizes it); full size if neither way
@@ -796,7 +837,15 @@ local function key_font(fn, ...) -- fn run with the keys' smaller text (as /gcba
     if not ok then error(r, 0) end
     return r
 end
-local function draw_key(x, y, t) B.dl:AddText(va(x, y), imgui.GetColorU32(COL_KEY), t) end
+local function draw_key(x, y, t) B.dl:AddText(va(x, y), imgui.GetColorU32(COL_CAP_TEXT), t) end
+local function key_cap(kx, y, kw, t) -- the key t (kw wide, smaller text) at kx, in a keycap centred on the line at y
+    local h = math.floor(B.lh * KEY_SCALE + 2 * B.s + 0.5)
+    local y1 = y + math.floor((B.lh - h) / 2 + 0.5)
+    local x1, x2 = kx - CAP_PAD * B.s, kx + kw + CAP_PAD * B.s
+    B.dl:AddRectFilled(va(x1, y1), vb(x2, y1 + h), rgba(COL_CAP, 0.16), 3 * B.s)
+    B.dl:AddRect(va(x1, y1), vb(x2, y1 + h), rgba(COL_CAP, 0.40), 3 * B.s, 0, 1)
+    key_font(draw_key, kx, y1 + B.s, t)
+end
 
 local function tip(e, name)
     if (e.tip == nil) or not imgui.IsItemHovered() then return end
@@ -807,7 +856,12 @@ local function tip(e, name)
     imgui.TextUnformatted(e.tip[1])
     imgui.PopStyleColor()
     imgui.PushStyleColor(ImGuiCol_Text, COL_KEY)
-    imgui.TextUnformatted(e.tip[2])
+    local how = e.tip[2]
+    if (name == nil) and (e.cmd ~= nil) and (inc ~= nil) and (inc.SetKey ~= nil) then -- this box's: its key too
+        how = (e.menu ~= nil) and (string.gsub(how, '(Right%-click: [^\n]*)', '%1, or its key'))
+            or (how .. '\nRight-click: its key')
+    end
+    imgui.TextUnformatted(how)
     if (name ~= nil) then imgui.TextUnformatted('Runs on ' .. name) end
     imgui.PopStyleColor()
     local keys = (name == nil) and keys_for(e.cmd) or nil -- (this box's keys)
@@ -835,9 +889,17 @@ local function cells(line, cols, name, id)
                 imgui.SameLine(c.x)
                 local x, y = xy(imgui.GetCursorScreenPos())
                 if imgui.Button(button_id(id, c.id), va(c.pw, lh)) and (e.cmd ~= nil) then run(name, e.cmd, e.ctrl) end
-                if (e.menu ~= nil) and imgui.IsItemClicked(1) then
-                    menuFor, menuKey, menuCol = name, e.menu, e.col
-                    imgui.OpenPopup((e.menu == 'wpn') and '##gcbar_wpn' or '##gcbar_mode')
+                if imgui.IsItemClicked(1) then
+                    -- this box's pill: its Key row too (in its menu; a pill without one opens the Key row alone)
+                    keyFor = ((name == nil) and (e.cmd ~= nil) and (inc ~= nil) and (inc.SetKey ~= nil))
+                        and { cmd = e.cmd, title = (e.tip ~= nil) and e.tip[1] or e.cmd } or nil
+                    if (e.menu ~= nil) then
+                        menuFor, menuKey, menuCol = name, e.menu, e.col
+                        imgui.OpenPopup((e.menu == 'wpn') and '##gcbar_wpn' or '##gcbar_mode')
+                    elseif (keyFor ~= nil) then
+                        menuFor = nil
+                        imgui.OpenPopup('##gcbar_key')
+                    end
                 end
                 tip(e, name)
                 if (x ~= nil) and (y ~= nil) then
@@ -845,9 +907,7 @@ local function cells(line, cols, name, id)
                     local mine = (name == nil) and (e.key ~= nil) -- this box's key: the value cut short for it
                     dl:AddText(va(x + c.lead * B.s, y),
                         imgui.GetColorU32((e.kind == 'def') and COL_PILL_DIM or COL_PILL_TEXT), mine and e.cut or e.text)
-                    if mine then -- at the pill's right end, its baseline on the value's
-                        key_font(draw_key, x + c.pw - KEY_TAIL * B.s - e.kw, y + B.lh * (1 - KEY_SCALE) * 0.75, e.key)
-                    end
+                    if mine then key_cap(x + c.pw - (KEY_TAIL + CAP_PAD) * B.s - e.kw, y, e.kw, e.key) end
                 end
             end
         end
@@ -897,8 +957,9 @@ local L = { ver = -1, drop = false, unit = nil, keys = nil, lines = nil, names =
 local function layout(drop)
     local unit = textw('M')
     local keysOn = (cfg ~= nil) and (cfg.BarKeys ~= false)
+    local ksrc, kver = key_source() -- a bind changed (/gckey, the Key menu, a reload): the pills' keys again
     if (L.ver ~= version) or (L.drop ~= (drop or false)) or (L.unit ~= unit) or (L.keys ~= keysOn)
-        or (L.cols == nil) then
+        or (L.ksrc ~= ksrc) or (L.kver ~= kver) or (L.cols == nil) then
         local lines, names = { own_line() }, { '' }
         for _, r in ipairs(drop or {}) do lines[#lines + 1] = alt_line(r); names[#names + 1] = r.Name end
         for _, e in pairs(lines[1]) do -- this box's key in each of its pills: the first (a plain one if bound)
@@ -908,11 +969,12 @@ local function layout(drop)
             e.cut = nil
         end
         L.ver, L.drop, L.unit, L.keys, L.lines, L.names = version, drop or false, unit, keysOn, lines, names
+        L.ksrc, L.kver = ksrc, kver
         L.cols = columns(lines)
         for _, c in ipairs(L.cols) do -- the pill keeps its width: its value cut short for the key (no room: the key
             local e = (c.id ~= '|') and lines[1][c.id] or nil -- alone; its hover names it)
             if (e ~= nil) and (e.key ~= nil) then
-                local room, t = c.pw - (c.lead + KEY_GAP + KEY_TAIL) * B.s - e.kw, e.text
+                local room, t = c.pw - (c.lead + KEY_GAP + KEY_TAIL + 2 * CAP_PAD) * B.s - e.kw, e.text
                 while (#t > 0) and (textw(t) > room) do t = string.sub(t, 1, -2) end
                 e.cut = t
             end
@@ -1006,6 +1068,88 @@ local function new_mode_item(id, x, w, kind, tipText, text)
     end
     if imgui.IsItemHovered() then menu_tip(tipText) end
 end
+-- == The Key row (this box's pills, at the end of their menu): the pill's own key, Change (Ctrl Alt Shift Win, then
+-- F1-F12; a taken one dimmed, its hover says what it runs) and Clear. inc.SetKey binds it now and saves Keybinds in
+-- char.lua. ==
+local KEY_FKEYS = { 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12' }
+local KEY_MOD_ORDER = { { '^', 'Ctrl' }, { '!', 'Alt' }, { '+', 'Shift' }, { '@', 'Win' } }
+local function key_said(ok, msg)
+    if (inc == nil) then return end
+    if ok and (inc.Say ~= nil) then inc.Say('Key: ' .. tostring(msg))
+    elseif (not ok) and (inc.Err ~= nil) then inc.Err('Key: ' .. tostring(msg)) end
+end
+local function key_row()
+    if (keyFor == nil) or (menuFor ~= nil) then return end
+    local own = nil -- the pill's own key (its command's, not a group's: /dt in def)
+    for _, k in ipairs(keys_for(keyFor.cmd) or {}) do
+        if (k.word == keyFor.cmd) then own = k; break end
+    end
+    local wx, wy = xy(imgui.GetWindowPos())
+    local ww = xy(imgui.GetWindowSize())
+    local _, y0 = xy(imgui.GetCursorScreenPos())
+    if (wx ~= nil) and (ww ~= nil) and (ww > 12) and (y0 ~= nil) then -- a thin line above it, across the menu
+        imgui.GetWindowDrawList():AddLine(va(wx + 6, y0 - 1), vb(wx + ww - 6, y0 - 1), imgui.GetColorU32(COL_DIV), 1)
+    end
+    label('Key')
+    imgui.SameLine()
+    imgui.PushStyleColor(ImGuiCol_Text, COL_HEAD)
+    imgui.TextUnformatted((own ~= nil) and own.key or 'none')
+    imgui.PopStyleColor()
+    local bw = math.floor(textw('change') + 12 * B.s + 0.5)
+    imgui.SameLine()
+    if menu_item('##gcbar_keychg', keyFor.picking and 'close' or 'change', bw, gcdisplay.PILL_PLAIN_LEAD,
+        keyFor.picking == true, 'plain', COL_KEY, false) then
+        keyFor.picking = not keyFor.picking
+        keyFor.mods = {} -- from the pill's key
+        local m = (own ~= nil) and string.match(own.bind, '^([%^!%+@#]*)') or ''
+        for _, mo in ipairs(KEY_MOD_ORDER) do keyFor.mods[mo[1]] = (string.find(m, mo[1], 1, true) ~= nil) end
+    end
+    if (own ~= nil) then
+        imgui.SameLine()
+        if menu_item('##gcbar_keyclr', 'clear', bw, gcdisplay.PILL_PLAIN_LEAD, false, 'plain', nil, true) then
+            key_said(inc.SetKey(keyFor.cmd, own.bind, nil))
+            imgui.CloseCurrentPopup()
+        end
+    end
+    if not keyFor.picking then return end
+    local mw = math.floor(textw('Shift') + 12 * B.s + 0.5)
+    for i, mo in ipairs(KEY_MOD_ORDER) do
+        if (i > 1) then imgui.SameLine() end
+        local on = keyFor.mods[mo[1]] == true
+        if menu_item('##gcbar_keymod' .. i, mo[2], mw, gcdisplay.PILL_PLAIN_LEAD, on, 'plain', COL_KEY, not on) then
+            keyFor.mods[mo[1]] = not on
+        end
+    end
+    local prefix = ''
+    for _, mo in ipairs(KEY_MOD_ORDER) do if keyFor.mods[mo[1]] then prefix = prefix .. mo[1] end end
+    local fw = math.floor(textw('F12') + 12 * B.s + 0.5)
+    for i, f in ipairs(KEY_FKEYS) do
+        if ((i - 1) % 6 ~= 0) then imgui.SameLine() end
+        local key = prefix .. f
+        local runs = key_runs(key)
+        local mine = (own ~= nil) and (inc.KeyId(own.bind) == inc.KeyId(key))
+        if menu_item('##gcbar_keyf' .. i, f, fw, gcdisplay.PILL_PLAIN_LEAD, mine, 'plain', COL_KEY,
+            (runs ~= nil) and not mine) then
+            key_said(inc.SetKey(keyFor.cmd, (own ~= nil) and own.bind or nil, key))
+            imgui.CloseCurrentPopup()
+        end
+        if imgui.IsItemHovered() then
+            menu_tip(key_name(key) .. ': ' .. (mine and 'this pill\'s key' or ((runs ~= nil)
+                and ('runs ' .. runs .. ' now. Click: this pill\'s instead') or 'free. Click: this pill\'s key')))
+        end
+    end
+end
+local function key_menu() -- a pill without a menu of its own (sir, kite, def...): its Key row alone
+    local vars = push_menu()
+    local shown = imgui.BeginPopup('##gcbar_key')
+    if shown then
+        if (keyFor ~= nil) then label(keyFor.title) end
+        key_row()
+        imgui.EndPopup()
+    end
+    imgui.PopStyleVar(vars)
+    return shown
+end
 local function weapon_menu(drop)
     local vars = push_menu()
     local shown = imgui.BeginPopup('##gcbar_wpn')
@@ -1074,6 +1218,7 @@ local function weapon_menu(drop)
                 end
             end
         end
+        key_row()
         imgui.EndPopup()
     end
     imgui.PopStyleVar(vars)
@@ -1108,6 +1253,7 @@ local function mode_menu(drop)
                     'A /mset mode of your own: /gcedit opens on its popup (the name, then the sets to make for it).')
             end
         end
+        key_row()
         imgui.EndPopup()
     end
     imgui.PopStyleVar(vars)
@@ -1143,6 +1289,7 @@ local function bar_body(drop, open, up) -- drop: the other boxes (their columns 
     end
     B.menu = weapon_menu(drop)
     B.menu = mode_menu(drop) or B.menu -- shown: the drop stays open (render_bar)
+    B.menu = key_menu() or B.menu
     track_drag((up and (barH ~= nil)) and ((select(2, xy(imgui.GetWindowSize())) or barH) - barH) or 0)
 end
 
