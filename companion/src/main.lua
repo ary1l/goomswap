@@ -20,7 +20,7 @@ local E = require('shim.ashita')
 local L = require('link')
 local fs = require('shim.fs')
 
-local STRIP = 30 -- the character strip's height; the editor fills the rest
+local STRIP = 34 -- the character strip's height; the editor fills the rest
 local app = {
     status = 'Waiting for the game: it connects by itself while a GoomSwap job file is loaded'
         .. ' (with GoomSwap\'s newest common folder).', bad = false,
@@ -35,6 +35,11 @@ local app = {
 }
 
 local function name_of(c) return tostring((c.world.hello or {}).char or c.key) end
+local function job_of(c) -- its main job's abbreviation (GEO), from the item data's job names
+    local names = (app.db ~= nil) and app.db.strings['jobs.names_abbr'] or nil
+    local id = (c.world.player or {}).main
+    return (names ~= nil) and (id ~= nil) and names[id] or nil
+end
 local function when(t) return t and os.date('%b %d %H:%M', t) or '?' end
 
 function E.Note(text, bad)
@@ -103,6 +108,7 @@ local function open_editor(c, setName, slot)
         return
     end
     app.openFor, c.openPath = c.key, gProfile.FilePath
+    love.window.setTitle('GoomSwap: ' .. name_of(c) .. ' ' .. (string.match(tostring(gProfile.FilePath), '[^\\/]+$') or ''))
     app.status, app.bad = name_of(c) .. ': ' .. (string.match(tostring(gProfile.FilePath), '[^\\/]+$') or '?')
         .. (c.online and '' or ('  (offline: game data from ' .. when(c.savedAt) .. ')')), false
 end
@@ -241,6 +247,11 @@ local function draw_strip()
     local w = love.graphics.getWidth()
     cimgui.SetNextWindowPos(cimgui.ImVec2_Float(0, 0))
     cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, STRIP))
+    -- rounded, roomier buttons, as the editor's
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(8, 7))
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_FramePadding, cimgui.ImVec2_Float(8, 3))
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_ItemSpacing, cimgui.ImVec2_Float(6, 4))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_FrameRounding, 6)
     cimgui.Begin('##strip', nil, bit.bor(cimgui.ImGuiWindowFlags_NoTitleBar, cimgui.ImGuiWindowFlags_NoResize,
         cimgui.ImGuiWindowFlags_NoMove, cimgui.ImGuiWindowFlags_NoScrollbar, cimgui.ImGuiWindowFlags_NoSavedSettings))
     for i, key in ipairs(L.order) do
@@ -249,7 +260,8 @@ local function draw_strip()
         local on = (app.active == c)
         local col = c.online and (on and { 0.29, 0.53, 0.91, 1 } or { 0.13, 0.30, 0.20, 1 }) or { 0.18, 0.20, 0.25, 1 }
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, cimgui.ImVec4_Float(col[1], col[2], col[3], col[4]))
-        if cimgui.SmallButton(name_of(c) .. '##ch' .. i) and not on then
+        local job = job_of(c)
+        if cimgui.SmallButton(name_of(c) .. (job and (' ' .. job) or '') .. '##ch' .. i) and not on then
             if app.editor and app.editor.IsOpen() and app.editor.Dirty() then
                 E.Note('Save or undo your edits first, then switch character.', true)
             elseif L.Ready(c) and (app.db ~= nil) then
@@ -259,6 +271,20 @@ local function draw_strip()
             end
         end
         cimgui.PopStyleColor(1)
+        if cimgui.BeginPopupContextItem('##chmenu' .. i, 1) then -- right-click: forget a character not connected
+            if c.online then
+                cimgui.TextDisabled('Connected: its game is on.')
+            elseif cimgui.Selectable_Bool('Forget ' .. name_of(c), false, 0, cimgui.ImVec2_Float(0, 0)) then
+                if app.openFor == c.key then
+                    if app.editor ~= nil then app.editor.Close() end
+                    app.openFor, app.active = nil, nil
+                    love.window.setTitle('GoomSwap')
+                end
+                L.Forget(c)
+                E.Note(name_of(c) .. ' forgotten (its game connecting brings it back).', false)
+            end
+            cimgui.EndPopup()
+        end
         if cimgui.IsItemHovered(0) then
             cimgui.SetTooltip(c.online and 'Connected to its game.'
                 or ('Offline: its game data from ' .. when(c.savedAt) .. '. Edit and save; the game uses it at its'
@@ -282,9 +308,11 @@ local function draw_strip()
     if #L.order > 0 then cimgui.SameLine(0, 16) end
     local text = app.dbState or app.status
     if app.bad then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, cimgui.ImVec4_Float(0.94, 0.49, 0.49, 1)) end
-    cimgui.TextUnformatted(text)
-    if app.bad then cimgui.PopStyleColor(1) end
+    if not app.bad then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, cimgui.ImVec4_Float(0.60, 0.64, 0.70, 1)) end
+    cimgui.TextUnformatted(text) -- (a note in grey; a problem in red)
+    cimgui.PopStyleColor(1)
     cimgui.End()
+    cimgui.PopStyleVar(4)
 end
 
 -- a test: one character's world and resources from files, no game (love companion --world <dir>)
@@ -312,6 +340,35 @@ local function load_test(dir)
     open_editor(c)
 end
 
+-- The window never gets smaller than the editor needs for its 4 x 4 slot cards (gcedit.MinSize): SDL's least
+-- window size, through LÖVE's own SDL2 (set again only when that size changes, e.g. another spacing).
+pcall(ffi.cdef, 'void* SDL_GL_GetCurrentWindow(void); void SDL_SetWindowMinimumSize(void* w, int min_w, int min_h);')
+local sdl, minW, minH = nil, 0, 0
+local function sdl_lib()
+    if sdl == nil then
+        sdl = false
+        for _, get in ipairs({ function() return ffi.C end, function() return ffi.load('SDL2') end,
+            function() return ffi.load('libSDL2-2.0.so.0') end }) do
+            local ok, lib = pcall(get)
+            if ok and (lib ~= nil) and pcall(function() return lib.SDL_SetWindowMinimumSize end) then
+                sdl = lib
+                break
+            end
+        end
+    end
+    return sdl
+end
+local function keep_min_size()
+    if (app.editor == nil) or not app.editor.IsOpen() or (app.editor.MinSize == nil) then return end
+    local w, h = app.editor.MinSize()
+    if w == nil then return end
+    w, h = math.max(900, math.floor(w)), math.max(500, math.floor(h) + STRIP)
+    if (w == minW) and (h == minH) then return end
+    minW, minH = w, h
+    local lib = sdl_lib()
+    if lib then pcall(function() lib.SDL_SetWindowMinimumSize(lib.SDL_GL_GetCurrentWindow(), w, h) end) end
+end
+
 -- == LÖVE ==
 local FONT = nil -- the TTF's bytes: Dear ImGui reads them as long as it runs
 local focused = true
@@ -337,19 +394,32 @@ function love.load(args)
     textures.Init(cimgui)
     GcIconSource = textures.Icon -- the editor's icon() and png() ask these (common\gcedit.lua)
     GcPngSource = textures.Png
+    -- the app's own spacing (Comfortable, unless its Editor menu picks another; in game: your EditorSpacing) and its
+    -- own look for Comfortable: roomier, rounder (common\gceditui.lua's Comfortable, with more space)
+    local picked = love.filesystem.read('spacing.txt')
+    GcEditSpacing = ((picked == 'Compact') or (picked == 'Comfortable')) and picked or 'Comfortable'
+    GcSpacingPick = function(v)
+        GcEditSpacing = v
+        love.filesystem.write('spacing.txt', v)
+    end
+    GcEditLook = { keep4 = true, -- the slot grid stays four cards wide (common\gceditui.lua's Layout)
+        Comfortable = { spacing = { 6, 5 }, padding = { 8, 4 }, cardHeight = 116, card = 172, icon = 32,
+            rowIcon = 20, names = true, windowRounding = 8, childRounding = 8, frameRounding = 6, scrollbarSize = 10,
+            scrollbarRounding = 6 } }
     imgui.FillTitle = 'GoomSwap set editor' -- the editor's window fills the app's, under the strip
     imgui.FillRect = function()
         local w, h = love.graphics.getDimensions()
         return 0, STRIP, w, h - STRIP
     end
     local f = io.open('C:/Windows/Fonts/segoeui.ttf', 'rb')
+        or io.open('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'rb') -- (Linux tests)
     if f ~= nil then
         FONT = f:read('*a')
         f:close()
         local imio = cimgui.GetIO()
         local config = cimgui.ImFontConfig()
         config.FontDataOwnedByAtlas = false
-        local font = imio.Fonts:AddFontFromMemoryTTF(ffi.cast('void*', FONT), #FONT, 16, config)
+        local font = imio.Fonts:AddFontFromMemoryTTF(ffi.cast('void*', FONT), #FONT, 17, config)
         if font ~= nil then imio.FontDefault = font end
     end
     for i, a in ipairs(args or {}) do
@@ -423,6 +493,7 @@ function love.draw()
         app.lastErr = err
         E.Note('Render: ' .. tostring(err), true)
     end
+    keep_min_size()
     cimgui.Render()
     cimgui.love.RenderDrawLists()
     textures.Flush()

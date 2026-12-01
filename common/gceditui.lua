@@ -246,8 +246,9 @@ local densities = {
     Comfortable = { spacing = { 4, 2 }, padding = { 5, 2 }, cardHeight = 108, card = 176, icon = 32, rowIcon = 20, names = true },
 }
 
-function panels.Density(name)
-    return densities[name] or densities.Compact
+function panels.Density(name) -- GcEditLook: the companion app's own look for a spacing (in game: nil)
+    local look = (GcEditLook ~= nil) and GcEditLook[name] or nil
+    return look or densities[name] or densities.Compact
 end
 
 -- Literal colored text also handles stat strings containing percent signs.
@@ -297,6 +298,12 @@ function panels.Layout(width, charW, spacing, card)
     local CARD = card or 176 -- a slot card's width: the spacing's (Compact's icon cards are narrower)
     local left = clamp(math.floor((charW or 7) * 34), 230, 300)
     local function middle_for(cols) return cols * CARD + (cols - 1) * spacing + 30 end
+    -- the companion app (GcEditLook.keep4): always four cards wide; the set list, then the right pane give way, and
+    -- need is the least width that holds them (the app keeps its window that wide). In game nil: as below.
+    if (GcEditLook ~= nil) and GcEditLook.keep4 then
+        if (width - left - middle_for(4) - 2 * gap) < 340 then left = 230 end
+        return { left = left, middle = middle_for(4), gap = gap, need = 230 + middle_for(4) + 2 * gap + 340 }
+    end
     local cols = 4
     while (cols > 2) and ((width - left - middle_for(cols) - 2 * gap) < 380) do cols = cols - 1 end
     if (width - left - middle_for(cols) - 2 * gap) < 300 then left = 200 end

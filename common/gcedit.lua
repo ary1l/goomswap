@@ -1980,9 +1980,15 @@ local function theme_menu()
         if imgui.Selectable("GoomSwap's own colours##th_own", themeChoice == 'goomswap') then choose('goomswap') end
         hover(nil)
         imgui.Separator()
+        -- each name after its dots (swatches: 8 apart, radius 3, from 6 in), however wide this font's space is
+        local dots = 6 + (#THEME_SWATCH - 1) * 8 + 3 + 6
+        local pad = string.rep(' ', math.ceil(dots / math.max(1, text_w(' '))))
+        local widest = 0
+        for _, name in ipairs(t.ORDER) do widest = math.max(widest, text_w(pad .. name)) end
+        THEME_CELL[1] = math.max(128, widest + 10)
         for i, name in ipairs(t.ORDER) do
             if ((i - 1) % 3 ~= 0) then imgui.SameLine() end
-            if imgui.Selectable('       ' .. name .. '##th_' .. name, themeChoice == name, 0, THEME_CELL) then
+            if imgui.Selectable(pad .. name .. '##th_' .. name, themeChoice == name, 0, THEME_CELL) then
                 choose(name)
             end
             hover(name)
@@ -2226,7 +2232,9 @@ local function body()
             { 'Compact', 'Compact', 'Icon cards: each slot as its icon (its name and stats on hover). More fits.' },
             { 'Comfortable', 'Comfortable', 'Named cards: each slot names its piece and what is under it.' },
         }, dens)
-        if pickD ~= nil then -- GoomSwap settings' EditorSpacing, in char.lua: every job, every session
+        if (pickD ~= nil) and (GcSpacingPick ~= nil) then -- the companion app keeps its own (in game: nil)
+            GcSpacingPick(pickD)
+        elseif pickD ~= nil then -- GoomSwap settings' EditorSpacing, in char.lua: every job, every session
             local ok, err = settingsFiles.Write('own', { EditorSpacing = pickD })
             GcEditSpacing = (not ok) and pickD or nil
             if not ok then feedback('Spacing for this session only (not saved to char.lua: ' .. tostring(err) .. ').') end
@@ -2416,6 +2424,7 @@ local function body()
     -- fixed panes (no dragging); the Rules page has its own list on the left and takes the whole width
     local rulesPage = editorState.selection.rules and (ctx.rules ~= nil)
     local lay = editorPanels.Layout(availableWidth or 1200, text_w('0'), spacing, ctx.CARD_W)
+    ctx.need = lay.need -- the companion app's least window width for four cards (gcedit.MinSize); in game nil
     if not rulesPage then
         imgui.BeginChild('##gcedit_left', { lay.left, 0 }, CHILD_BORDERS)
         draw_sets()
@@ -2560,6 +2569,10 @@ local function theme()
     add(ImGuiCol_ResizeGripHovered, palette.grabHi)
     add(ImGuiCol_ResizeGripActive, palette.sel)
     add(ImGuiCol_Separator, palette.edge)
+    add(ImGuiCol_TableRowBg, { 0, 0, 0, 0 }) -- tables: every other row faintly lighter, softer lines
+    add(ImGuiCol_TableRowBgAlt, { 1, 1, 1, 0.035 })
+    add(ImGuiCol_TableBorderLight, palette.cell)
+    add(ImGuiCol_TableBorderStrong, palette.edge)
     add(ImGuiCol_TableHeaderBg, palette.cell)
     return themeList
 end
@@ -2664,22 +2677,27 @@ local function render()
     imgui.PushStyleColor(ImGuiCol_Header, palette.selBg)
     imgui.PushStyleColor(ImGuiCol_HeaderHovered, palette.btnHi) -- hover grey: blue means selected
     imgui.PushStyleColor(ImGuiCol_Text, palette.text)
-    local n = 6
+    ctx.popupBg = ctx.popupBg or { 0, 0, 0, 1 } -- menus and popups: the theme's background, never see-through
+    ctx.popupBg[1], ctx.popupBg[2], ctx.popupBg[3] = palette.bg[1], palette.bg[2], palette.bg[3]
+    imgui.PushStyleColor(ImGuiCol_PopupBg, ctx.popupBg)
+    local n = 7
     for _, kc in ipairs(theme()) do
         imgui.PushStyleColor(kc[1], kc[2])
         n = n + 1
     end
     local nv = 0 -- rounded corners: window, panels and cells, buttons and boxes
     for _, sv in ipairs({
-        { ImGuiStyleVar_WindowRounding, 6 },
-        { ImGuiStyleVar_ChildRounding, 5 },
-        { ImGuiStyleVar_FrameRounding, 4 },
-        { ImGuiStyleVar_PopupRounding, 4 },
-        { ImGuiStyleVar_GrabRounding, 4 },
+        { ImGuiStyleVar_WindowRounding, density.windowRounding or 6 },
+        { ImGuiStyleVar_ChildRounding, density.childRounding or 5 },
+        { ImGuiStyleVar_FrameRounding, density.frameRounding or 4 },
+        { ImGuiStyleVar_PopupRounding, density.frameRounding or 4 },
+        { ImGuiStyleVar_GrabRounding, density.frameRounding or 4 },
         { ImGuiStyleVar_ItemSpacing, density.spacing },
         { ImGuiStyleVar_FramePadding, density.padding },
+        { ImGuiStyleVar_ScrollbarSize, density.scrollbarSize }, -- (these two: the companion app's look only)
+        { ImGuiStyleVar_ScrollbarRounding, density.scrollbarRounding },
     }) do
-        if sv[1] ~= nil then
+        if (sv[1] ~= nil) and (sv[2] ~= nil) then
             imgui.PushStyleVar(sv[1], sv[2])
             nv = nv + 1
         end
@@ -2951,6 +2969,16 @@ end
 function gcedit.Close()
     ashita.events.unregister('d3d_present', 'gcedit_render')
     set_state(nil)
+end
+
+-- The companion app: the least content size that keeps the slot grid four cards wide and four rows tall (its
+-- window stays at least this big); nil until the editor has drawn once, and in game (no GcEditLook.keep4).
+function gcedit.MinSize()
+    if ctx.need == nil then return nil end
+    local spaceY = 8
+    local style = imgui.GetStyle and imgui.GetStyle()
+    if style and style.ItemSpacing then spaceY = style.ItemSpacing.y or style.ItemSpacing[2] or spaceY end
+    return ctx.need + 24, 4 * (ctx.CELL_H + spaceY) + 190
 end
 
 function gcedit.Where() -- the open set and slot (the companion app reopens there after a reload)
