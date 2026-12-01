@@ -308,8 +308,9 @@ local function draw_strip()
     if #L.order > 0 then cimgui.SameLine(0, 16) end
     local text = app.dbState or app.status
     if app.bad then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, cimgui.ImVec4_Float(0.94, 0.49, 0.49, 1)) end
-    cimgui.TextUnformatted(text)
-    if app.bad then cimgui.PopStyleColor(1) end
+    if not app.bad then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, cimgui.ImVec4_Float(0.60, 0.64, 0.70, 1)) end
+    cimgui.TextUnformatted(text) -- (a note in grey; a problem in red)
+    cimgui.PopStyleColor(1)
     cimgui.End()
     cimgui.PopStyleVar(4)
 end
@@ -403,7 +404,8 @@ function love.load(args)
     end
     GcEditLook = { keep4 = true, -- the slot grid stays four cards wide (common\gceditui.lua's Layout)
         Comfortable = { spacing = { 6, 5 }, padding = { 8, 4 }, cardHeight = 116, card = 172, icon = 32,
-            rowIcon = 20, names = true, windowRounding = 8, childRounding = 8, frameRounding = 6 } }
+            rowIcon = 20, names = true, windowRounding = 8, childRounding = 8, frameRounding = 6, scrollbarSize = 10,
+            scrollbarRounding = 6 } }
     imgui.FillTitle = 'GoomSwap set editor' -- the editor's window fills the app's, under the strip
     imgui.FillRect = function()
         local w, h = love.graphics.getDimensions()
