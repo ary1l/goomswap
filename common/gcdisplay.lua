@@ -638,7 +638,9 @@ local function textw(t)
 end
 
 local colW, colUnit = {}, nil -- each column's widest text so far (px), until the text size changes
-local KEY_GAP = 6 -- px at scale 1: between a pill's widest value and its key
+-- A pill's key (settings.BarKeys): short (A+F10), in smaller text, at its right end; the pill keeps its width and
+-- its value is cut short where it would run into the key.
+local KEY_SCALE, KEY_GAP, KEY_TAIL = 0.75, 3, 3 -- the key's text size; px at scale 1 before it, after it
 local leadW = {} -- px from the window's left to the end of each line's name/job part, by line ('' = this box)
 -- This box's columns first, in bar order, then (after a divider) what only the other boxes have: your own pills sit
 -- where they are whether the drop is open or shut, and the shut bar is only as wide as your line.
@@ -664,9 +666,7 @@ local function columns(lines)
         end
         colW[id] = w
         local lead = ((id == 'wpn') or MODE_PLAIN[id]) and gcdisplay.PILL_PLAIN_LEAD or gcdisplay.PILL_LEAD
-        local mine = lines[1][id] -- this box's key (layout), after the widest value
-        local kw = ((mine ~= nil) and (mine.kw ~= nil)) and (mine.kw + KEY_GAP * B.s) or 0
-        cols[#cols + 1] = { id = id, lead = lead, pw = math.floor((lead + gcdisplay.PILL_TAIL) * B.s + w + kw + 0.5) }
+        cols[#cols + 1] = { id = id, lead = lead, pw = math.floor((lead + gcdisplay.PILL_TAIL) * B.s + w + 0.5) }
     end
     local own = lines[1]
     for _, id in ipairs(LINE_COLS) do
@@ -746,9 +746,10 @@ end
 local TIP_PAD = { 8, 5 }
 -- == Keys on the modes: settings.Keybinds ({ key, command }) by the command each pill runs (F7 'wm': the weapon pill),
 -- named as you press them (Ashita's ^ Ctrl, ! Alt, + Shift, @ Win, # Apps). Each pill's hover lists them; the first
--- (a plain one if bound) sits in the pill (settings.BarKeys, /gcbar keys). B.keys: { src = the list read,
--- by = cmd -> { { key, what } } } ==
+-- (a plain one if bound) sits in the pill, short (settings.BarKeys, /gcbar keys). B.keys: { src = the list read,
+-- by = cmd -> { { key, short, what } } } ==
 local KEY_MODS = { ['^'] = 'Ctrl+', ['!'] = 'Alt+', ['+'] = 'Shift+', ['@'] = 'Win+', ['#'] = 'Apps+' }
+local KEY_SHORT = { ['^'] = 'C+', ['!'] = 'A+', ['+'] = 'S+', ['@'] = 'W+', ['#'] = 'Ap+' } -- in the pills
 local function keys_for(cmd)
     local binds = (cfg ~= nil) and cfg.Keybinds or nil
     if type(binds) ~= 'table' then return nil end
@@ -759,11 +760,13 @@ local function keys_for(cmd)
             if (type(key) == 'string') and (type(command) == 'string') and (string.sub(command, 1, 1) ~= '/') then
                 local mods, rest = string.match(key, '^([%^!%+@#]*)(.+)$')
                 local label = string.gsub(mods or '', '.', KEY_MODS) .. (rest or key)
+                local short = string.gsub(mods or '', '.', KEY_SHORT) .. (rest or key)
                 local word, arg = string.match(command, '^%s*(%S+)%s*(.-)%s*$')
                 if word ~= nil then
                     word = string.lower(word)
                     by[word] = by[word] or {}
-                    table.insert(by[word], { key = label, what = (arg ~= '') and arg or 'next', plain = (mods == '') })
+                    table.insert(by[word], { key = label, short = short, what = (arg ~= '') and arg or 'next',
+                        plain = (mods == '') })
                 end
             end
         end
@@ -777,6 +780,23 @@ local function keys_for(cmd)
     end
     return (cmd ~= nil) and B.keys.by[cmd] or nil
 end
+
+local function key_font(fn, ...) -- fn run with the keys' smaller text (as /gcbar scale sizes it); full size if neither way
+    local s = B.s * KEY_SCALE
+    if (imgui.SetWindowFontScale ~= nil) then
+        imgui.SetWindowFontScale(s)
+        local ok, r = pcall(fn, ...)
+        imgui.SetWindowFontScale(B.s)
+        if not ok then error(r, 0) end
+        return r
+    end
+    local pushed = pcall(imgui.PushFont, imgui.GetFont(), imgui.GetStyle().FontSizeBase * s)
+    local ok, r = pcall(fn, ...)
+    if pushed then imgui.PopFont() end
+    if not ok then error(r, 0) end
+    return r
+end
+local function draw_key(x, y, t) B.dl:AddText(va(x, y), imgui.GetColorU32(COL_KEY), t) end
 
 local function tip(e, name)
     if (e.tip == nil) or not imgui.IsItemHovered() then return end
@@ -822,10 +842,11 @@ local function cells(line, cols, name, id)
                 tip(e, name)
                 if (x ~= nil) and (y ~= nil) then
                     gcdisplay.Pill(dl, x, y + 1, x + c.pw, y + lh - 1, e.kind, e.col)
+                    local mine = (name == nil) and (e.key ~= nil) -- this box's key: the value cut short for it
                     dl:AddText(va(x + c.lead * B.s, y),
-                        imgui.GetColorU32((e.kind == 'def') and COL_PILL_DIM or COL_PILL_TEXT), e.text)
-                    if (name == nil) and (e.key ~= nil) then -- this box's key, at the pill's right end
-                        dl:AddText(va(x + c.pw - gcdisplay.PILL_TAIL * B.s - e.kw, y), imgui.GetColorU32(COL_KEY), e.key)
+                        imgui.GetColorU32((e.kind == 'def') and COL_PILL_DIM or COL_PILL_TEXT), mine and e.cut or e.text)
+                    if mine then -- at the pill's right end, its baseline on the value's
+                        key_font(draw_key, x + c.pw - KEY_TAIL * B.s - e.kw, y + B.lh * (1 - KEY_SCALE) * 0.75, e.key)
                     end
                 end
             end
@@ -882,11 +903,20 @@ local function layout(drop)
         for _, r in ipairs(drop or {}) do lines[#lines + 1] = alt_line(r); names[#names + 1] = r.Name end
         for _, e in pairs(lines[1]) do -- this box's key in each of its pills: the first (a plain one if bound)
             local ks = keysOn and keys_for(e.cmd) or nil
-            e.key = (ks ~= nil) and ks[1].key or nil
-            e.kw = (e.key ~= nil) and textw(e.key) or nil
+            e.key = (ks ~= nil) and ks[1].short or nil
+            e.kw = (e.key ~= nil) and key_font(textw, e.key) or nil
+            e.cut = nil
         end
         L.ver, L.drop, L.unit, L.keys, L.lines, L.names = version, drop or false, unit, keysOn, lines, names
         L.cols = columns(lines)
+        for _, c in ipairs(L.cols) do -- the pill keeps its width: its value cut short for the key (no room: the key
+            local e = (c.id ~= '|') and lines[1][c.id] or nil -- alone; its hover names it)
+            if (e ~= nil) and (e.key ~= nil) then
+                local room, t = c.pw - (c.lead + KEY_GAP + KEY_TAIL) * B.s - e.kw, e.text
+                while (#t > 0) and (textw(t) > room) do t = string.sub(t, 1, -2) end
+                e.cut = t
+            end
+        end
     end
     return L
 end

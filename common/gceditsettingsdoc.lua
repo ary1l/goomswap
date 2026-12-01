@@ -22,7 +22,7 @@ local settings = {
         'Ear1' },
     MoonshadeSkip = { 'Weapon skills that never get Moonshade. The default: ones whose TP changes little or no damage (Wildfire, Coronach, Decimation, Shijin Spiral; Victory Smite and Jishnu\'s Radiance, crit rate). Replaces the whole list.', "{ 'Wildfire', 'Myrkr' }" },
     DisplayBar = { "The status bar on load. Once /gcbar or a drag saved this character's bar (gcbar\\<name>.txt), its on/off wins." },
-    BarKeys = { "Each mode's key (from Keys) in its pill on the bar: F7 in the weapon, F9 in melee... Its hover lists them all. Once /gcbar keys saved this character's choice (gcbar\\<name>.txt), it wins." },
+    BarKeys = { "Each mode's key (from Keys) in its pill on the bar, short and smaller: F7 in the weapon, A+F9 (Alt+F9)... Pills keep their size: a value is cut short for its key. Its hover lists every key in full. Once /gcbar keys saved this character's choice (gcbar\\<name>.txt), it wins." },
     DisplayBarX = { "The bar's x position on screen. Not set: centred at the top, or flush right with the HUD on. A drag or /gcbar pos saves a spot that wins; /gcbar reset.", '400' },
     DisplayBarY = { "The bar's y position on screen. A drag or /gcbar pos saves a spot that wins; /gcbar reset.", '0' },
     warp_Ring = { '/warpring: held in Ring2, used once its equip delay is up, then your normal ring comes back.', 'Warp Ring' },
