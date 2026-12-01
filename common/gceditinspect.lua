@@ -87,6 +87,8 @@ function ctx.slot_stats(set, slot)
     if (v == nil) or (v.kind ~= 'item') or is_slot_word(v) or (v.name == nil) then return statModel.Build({}) end
     return piece_stats(slot, v, owned_for(set, slot))
 end
+-- A picker piece's own stats (its stat search): as the change column reads them.
+function ctx.piece_stats(slot, g) return piece_stats(slot, g, g) end
 -- { { text = 'DT -3%', better = true|false|nil, full = 'Damage taken -3%' }, ... } in the stats' own order.
 function ctx.piece_delta(slot, g, before)
     local cmp = statModel.Compare(before, piece_stats(slot, g, g))

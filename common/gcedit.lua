@@ -80,6 +80,7 @@ end -- LAC slot numbers (constants.EquipSlotNames)
 
 local gearEngine = nil -- gcinclude: Say / Err
 local ctx = {} -- for code in other files: ctx.gearEngine and ctx.actions, kept current here
+ctx.statModel = statModel -- (the picker's stat search)
 ctx.unusedLib = gFunc.LoadFile('common\\gcunused.lua') -- gear nothing names (Bags tab; the companion link too)
 ctx.setFile = setFile -- the job file's reader (gcsetfile)
 -- The open editor's state. One table for the module's life, emptied and refilled in place, so code split into
@@ -163,16 +164,19 @@ local TINTS = { selBg = { 'sel', 0.30 }, okBg = { 'ok', 0.22 }, warnBg = { 'warn
 -- the set colours (list, borders, pills) a preset must not merge: first wins its shade
 local APART = { 'bad', 'warn', 'rp', 'ok', 'armor' }
 local SHADE = { save = 0.62, saveHi = 0.78 } -- button fills under white text
--- backgrounds, when "tint the backgrounds" is on: the theme's focus colour mixed in by amount (ctx: 200 locals)
-ctx.BG_TINT = { bg = 0.07, panel = 0.08, cell = 0.09, title = 0.12, btn = 0.10, btnHi = 0.12, edge = 0.16,
-    chipBg = 0.08, grab = 0.12 }
-local ownPalette = {}
-for _, keys in ipairs({ THEMED, TINTS, ctx.BG_TINT }) do
-    for key in pairs(keys) do
-        local c = palette[key]
-        ownPalette[key] = { c[1], c[2], c[3] }
-    end
-end
+-- A full theme (on unless the theme list's "Backgrounds take the theme's colour" is off): the preset's focus colour
+-- mixed by amount into the backgrounds, panels, cards, edges, titles, buttons, headings and text (ctx: 200 locals)
+ctx.BG_TINT = { bg = 0.10, panel = 0.11, cell = 0.13, title = 0.18, btn = 0.14, btnHi = 0.17, edge = 0.24,
+    chipBg = 0.11, grab = 0.18, grabHi = 0.18, section = 0.35, text = 0.04, dim = 0.10 }
+-- The base a theme sits on (ctx.themeBase, the theme list's Base): Dark is GoomSwap's own; Darker, deeper and calmer.
+ctx.THEME_BASES = {
+    darker = { bg = { 0.035, 0.043, 0.060 }, panel = { 0.047, 0.058, 0.080 }, cell = { 0.070, 0.085, 0.110 },
+        edge = { 0.150, 0.170, 0.210 }, title = { 0.075, 0.090, 0.125 }, btn = { 0.120, 0.137, 0.175 },
+        btnHi = { 0.165, 0.190, 0.240 }, chipBg = { 0.075, 0.085, 0.105 }, grab = { 0.165, 0.190, 0.240 },
+        grabHi = { 0.230, 0.265, 0.330 }, invBg = { 0.090, 0.135, 0.205 } },
+}
+local ownPalette = {} -- every colour as GoomSwap has it: each theme starts from these
+for key, c in pairs(palette) do ownPalette[key] = { c[1], c[2], c[3] } end
 local themeMod = nil
 local function themes() -- gctheme, read once (nil if it failed to load)
     if (themeMod == nil) then
@@ -188,21 +192,27 @@ local function apply_theme(name)
         local c = palette[key]
         c[1], c[2], c[3] = own[1], own[2], own[3]
     end
-    if name == nil then return end
-    for key, preset in pairs(THEMED) do
-        local c, shade = gctheme.Color(name, preset), SHADE[key] or 1
-        palette[key][1], palette[key][2], palette[key][3] = c[1] * shade, c[2] * shade, c[3] * shade
+    for key, c in pairs(ctx.THEME_BASES[ctx.themeBase or 'dark'] or {}) do -- (Dark: GoomSwap's own, as they are)
+        palette[key][1], palette[key][2], palette[key][3] = c[1], c[2], c[3]
     end
-    gctheme.KeepApart(palette, APART, ownPalette, 25)
-    for key, tint in pairs(TINTS) do
-        local c, base, t = palette[tint[1]], palette.panel, tint[2]
-        for i = 1, 3 do palette[key][i] = base[i] + (c[i] - base[i]) * t end
+    if name ~= nil then
+        for key, preset in pairs(THEMED) do
+            local c, shade = gctheme.Color(name, preset), SHADE[key] or 1
+            palette[key][1], palette[key][2], palette[key][3] = c[1] * shade, c[2] * shade, c[3] * shade
+        end
+        gctheme.KeepApart(palette, APART, ownPalette, 25)
     end
-    if ctx.themeTint then -- the backgrounds too, a little (the theme picker's "Tint the backgrounds too")
+    if (name ~= nil) or (ctx.THEME_BASES[ctx.themeBase or 'dark'] ~= nil) then -- (own colours on Dark: as they are)
+        for key, tint in pairs(TINTS) do
+            local c, base, t = palette[tint[1]], palette.panel, tint[2]
+            for i = 1, 3 do palette[key][i] = base[i] + (c[i] - base[i]) * t end
+        end
+    end
+    if (name ~= nil) and (ctx.themeTint ~= false) then -- a full theme: its colour through the rest
         local h = gctheme.Color(name, 'mp')
         for key, amount in pairs(ctx.BG_TINT) do
-            local c, own = palette[key], ownPalette[key]
-            for i = 1, 3 do c[i] = own[i] + (h[i] - own[i]) * amount end
+            local c = palette[key]
+            for i = 1, 3 do c[i] = c[i] + (h[i] - c[i]) * amount end
         end
     end
 end
@@ -1411,25 +1421,230 @@ ctx.bag_buttons = function(label, list, opts, bags, idPrefix) -- a row of bag bu
         imgui.TextColored(palette.warn, 'none in reach here')
     end
 end
+-- == All bags: what is in each bag (any item, not only gear); move by dragging a row onto a bag or by ticking rows
+-- (Move to), drop (throw away) from Inventory. Safe, Storage, Locker and Safe 2 move in your Mog House (gcmove). ==
+ctx.ALL_BAGS = { 0, 8, 10, 11, 12, 13, 14, 15, 16, 5, 6, 7, 1, 9, 2, 4 } -- (not Temporary: its items can't move)
+ctx.bag_rows = function(c) -- bag c's items { container, index, id, name, count, flags, extra }, read twice a second
+    local cache = editorState.cache.bagRows
+    local now = os.clock()
+    if (cache == nil) or (now - cache.at > 0.5) or (cache.rev ~= editorState.cache.bagsRev) then
+        cache = { at = now, by = {}, rev = editorState.cache.bagsRev }
+        editorState.cache.bagRows = cache
+    end
+    local rows = cache.by[c]
+    if rows ~= nil then return rows end
+    rows = {}
+    local inv, res = AshitaCore:GetMemoryManager():GetInventory(), AshitaCore:GetResourceManager()
+    for i = 1, (gData.GetContainerMax(c) or 0) do
+        local it = inv:GetContainerItem(c, i)
+        if (it ~= nil) and (it.Id ~= 0) and (it.Id ~= 65535) and ((it.Count or 0) > 0) then
+            local r = res:GetItemById(it.Id)
+            local name = ((r ~= nil) and (r.Name ~= nil) and (type(r.Name[1]) == 'string')) and r.Name[1]
+                or ('Item ' .. it.Id)
+            rows[#rows + 1] = { container = c, index = i, id = it.Id, name = name, lname = string.lower(name),
+                count = it.Count or 1, flags = it.Flags or 0, extra = it.Extra }
+        end
+    end
+    cache.by[c] = rows
+    return rows
+end
+ctx.draw_all_bags = function()
+    local B = editorState.ui.allBags
+    if B == nil then
+        B = { bag = 0, picked = {}, find = { '' }, dropN = { '' } }
+        editorState.ui.allBags = B
+    end
+    local STUCK = gcmove.STUCK or {}
+    local drag = editorState.ui.bagDrag
+    local function mouse_in_item() -- the mouse over the last item (works while a drag holds the mouse)
+        if imgui.GetMousePos == nil then return false end
+        local mx, my = xy(imgui.GetMousePos())
+        local x1, y1 = xy(imgui.GetItemRectMin())
+        local x2, y2 = xy(imgui.GetItemRectMax())
+        return (mx ~= nil) and (x1 ~= nil) and (x2 ~= nil) and (mx >= x1) and (mx <= x2) and (my >= y1) and (my <= y2)
+    end
+    -- the bags: pick one to see it; each takes a dragged row
+    local _, roomH = xy(imgui.GetContentRegionAvail())
+    local listW = math.max(170, text_w('Wardrobe 8  80/80  (not here)') + 24)
+    imgui.BeginChild('##gcb_list', { listW, math.max(220, (roomH or 0) - 4) }, CHILD_BORDERS)
+    for _, c in ipairs(ctx.ALL_BAGS) do
+        local max = gData.GetContainerMax(c) or 0
+        if max > 0 then -- (a bag you have)
+            local reach = gcmove.Available(c)
+            local used = #ctx.bag_rows(c)
+            if not reach then imgui.PushStyleColor(ImGuiCol_Text, palette.dim) end
+            if imgui.Selectable(gcmove.BAG_NAMES[c] .. '  ' .. used .. '/' .. max .. (reach and '' or '  (not here)')
+                .. '##gcb_bag' .. c, B.bag == c) then
+                B.bag, B.picked, B.dropAsk = c, {}, nil
+            end
+            if not reach then imgui.PopStyleColor() end
+            local over = (drag ~= nil) and mouse_in_item()
+            if over and (c ~= drag.from) then -- the bag a drag would go to: outlined
+                local x1, y1 = xy(imgui.GetItemRectMin())
+                local x2, y2 = xy(imgui.GetItemRectMax())
+                if (x1 ~= nil) and (imgui.GetWindowDrawList ~= nil) then
+                    imgui.GetWindowDrawList():AddRect({ x1, y1 }, { x2, y2 }, imgui.GetColorU32(palette.sel), 4, 0, 2)
+                end
+                if (imgui.IsMouseDown ~= nil) and not imgui.IsMouseDown(0) then -- let go here: move there
+                    editorState.ui.bagDrag, drag = nil, nil
+                    if not reach then
+                        feedback(gcmove.BAG_NAMES[c] .. ' is out of reach here (Safe, Storage, Locker: your Mog House).')
+                    else
+                        ctx.move_pieces(B.dragItems or {}, c, 'Moving')
+                        B.picked = {}
+                    end
+                end
+            elseif (drag == nil) and imgui.IsItemHovered() then
+                set_tip(gcmove.BAG_NAMES[c] .. ': ' .. used .. ' of ' .. max .. ' used, ' .. (max - used) .. ' free.'
+                    .. (reach and '' or ' Out of reach here: Safe, Storage, Locker and Safe 2 are in your Mog House.')
+                    .. ' Drag items onto it to move them here.')
+            end
+        end
+    end
+    imgui.EndChild()
+    imgui.SameLine()
+    -- the bag's items: tick, drag, move, drop
+    imgui.BeginChild('##gcb_items', { 0, math.max(220, (roomH or 0) - 4) }, CHILD_BORDERS)
+    local c = B.bag
+    local rows = ctx.bag_rows(c)
+    local max = gData.GetContainerMax(c) or 0
+    imgui.TextColored(palette.section, string.upper(gcmove.BAG_NAMES[c] or '?') .. ': ' .. #rows .. ' of ' .. max)
+    if not gcmove.Available(c) then
+        imgui.SameLine()
+        imgui.TextColored(palette.warn, 'out of reach here: you can look, not move')
+    end
+    imgui.PushItemWidth(-1)
+    imgui.InputTextWithHint('##gcb_find', 'Find in ' .. (gcmove.BAG_NAMES[c] or 'this bag') .. '...', B.find, 48)
+    imgui.PopItemWidth()
+    local find = string.lower(B.find[1] or '')
+    local shown, ticked = {}, {}
+    for _, r in ipairs(rows) do
+        if (find == '') or (string.find(r.lname, find, 1, true) ~= nil) then shown[#shown + 1] = r end
+        if B.picked[r.index] then ticked[#ticked + 1] = r end
+    end
+    if imgui.SmallButton('Tick all##gcb_tall') then for _, r in ipairs(shown) do B.picked[r.index] = true end end
+    imgui.SameLine()
+    if imgui.SmallButton('None##gcb_tnone') then B.picked, B.dropAsk = {}, nil end
+    imgui.SameLine()
+    if #ticked == 0 then
+        imgui.TextColored(palette.dim, 'Tick items or drag one onto a bag.')
+    else
+        if gcmove.Available(c) then
+            ctx.bag_buttons('Move ' .. #ticked .. ' to:', ticked, { what = 'Moving', tip = 'Moves the ticked items '
+                .. 'there (through Inventory), as many as fit. Worn ones stay.' }, gcmove.TO_BAGS, 'gcb_mv')
+        end
+        if c == 0 then -- drop: from Inventory, as the game's own menu
+            local droppable = {}
+            for _, r in ipairs(ticked) do if STUCK[r.flags] == nil then droppable[#droppable + 1] = r end end
+            if #droppable > 0 then
+                if red_button('Drop ' .. #droppable .. '...##gcb_drop', true) then B.dropAsk = droppable end
+                if imgui.IsItemHovered() then set_tip('Throw them away (asks first). Worn ones stay.') end
+            end
+        end
+    end
+    -- a drop asked for: once more, with what goes (a single stack: how many)
+    if B.dropAsk ~= nil then
+        imgui.Separator()
+        local list = {}
+        for _, r in ipairs(B.dropAsk) do list[#list + 1] = r.name .. ((r.count > 1) and (' x' .. r.count) or '') end
+        imgui.TextColored(palette.warn, 'Drop for good: ' .. table.concat(list, ', ') .. '?')
+        local one = (#B.dropAsk == 1) and (B.dropAsk[1].count > 1)
+        if one then
+            imgui.TextColored(palette.dim, 'How many (of ' .. B.dropAsk[1].count .. '):')
+            imgui.SameLine()
+            imgui.PushItemWidth(70)
+            imgui.InputTextWithHint('##gcb_dropn', tostring(B.dropAsk[1].count), B.dropN, 8)
+            imgui.PopItemWidth()
+        end
+        if red_button('Drop for good##gcb_dropgo', true) then
+            local pieces = {}
+            for _, r in ipairs(B.dropAsk) do
+                local n = one and tonumber(B.dropN[1] or '') or nil
+                pieces[#pieces + 1] = { index = r.index, id = r.id, name = r.name, extra = r.extra,
+                    count = (n ~= nil) and math.max(1, math.min(math.floor(n), r.count)) or r.count }
+            end
+            gcmove.OnChange = function()
+                editorState.cache.bagsRev = (editorState.cache.bagsRev or 0) + 1
+                if editorState.document ~= nil then rescan() end
+            end
+            local n, skipped = gcmove.Drop(pieces)
+            feedback('Dropping ' .. n .. ((n == 1) and ' item' or ' items')
+                .. ((#skipped > 0) and (' (' .. table.concat(skipped, '; ') .. ')') or '') .. '.')
+            B.dropAsk, B.picked, B.dropN[1] = nil, {}, ''
+        end
+        imgui.SameLine()
+        if imgui.SmallButton('Cancel##gcb_dropno') then B.dropAsk = nil end
+    end
+    imgui.Separator()
+    -- the rows (drag one onto a bag on the left: the ticked ones go with it when it is ticked)
+    imgui.BeginChild('##gcb_rows', { 0, 0 }, 0)
+    for i, r in ipairs(shown) do
+        local box = { B.picked[r.index] == true }
+        if imgui.Checkbox('##gcb_t' .. i, box) then B.picked[r.index] = box[1] or nil end
+        imgui.SameLine()
+        draw_icon(r.id, ctx.ROW_ICON or 20)
+        imgui.SameLine()
+        local stuck = STUCK[r.flags]
+        if stuck ~= nil then imgui.PushStyleColor(ImGuiCol_Text, palette.dim) end
+        imgui.Selectable(r.name .. ((r.count > 1) and (' x' .. r.count) or '') .. ((stuck ~= nil) and ('  (' .. stuck .. ')')
+            or '') .. '##gcb_r' .. i, box[1])
+        if stuck ~= nil then imgui.PopStyleColor() end
+        if (editorState.ui.bagDrag == nil) and (imgui.IsItemActive ~= nil) and (imgui.IsMouseDragging ~= nil)
+            and imgui.IsItemActive() and imgui.IsMouseDragging(0) and gcmove.Available(c) then
+            local items = { r }
+            if box[1] then items = ticked end -- a ticked row takes the ticked ones with it
+            editorState.ui.bagDrag, B.dragItems = { from = c, n = #items, name = r.name }, items
+        elseif imgui.IsItemClicked(0) then
+            B.picked[r.index] = (not box[1]) or nil
+        end
+    end
+    imgui.EndChild()
+    imgui.EndChild()
+    -- a drag in flight: says what it carries; let go elsewhere: nothing happens
+    drag = editorState.ui.bagDrag
+    if drag ~= nil then
+        if (imgui.IsMouseDown ~= nil) and imgui.IsMouseDown(0) then
+            set_tip(((drag.n > 1) and (drag.n .. ' items') or drag.name) .. '\nDrop on a bag on the left.')
+        else
+            editorState.ui.bagDrag = nil
+        end
+    end
+end
+
 ctx.draw_bags = function(set)
     if gcmove == nil then
         imgui.TextColored(palette.warn, 'Bag moves are not loaded (gcmove.lua).')
         return
     end
     imgui.PushTextWrapPos(0)
-    imgui.TextColored(palette.dim, 'One piece of a set: right-click its slot, Move it to. Safe, Storage and Locker are '
-        .. 'in reach in your Mog House.')
+    -- which view: every bag; the open set's gear away; unused gear
+    editorState.ui.bagsView = editorState.ui.bagsView or 'all'
+    local pickV = ctx.W.Switch('gcb_view', {
+        { 'all', 'All bags', 'Every bag and what is in it: drag items onto a bag, or tick and move or drop them.' },
+        { 'set', 'This set', 'The open set\'s gear that sits in a bag you can\'t equip from.' },
+        { 'unused', 'Unused gear', 'Gear in your equip bags that nothing names, to put away.' },
+    }, editorState.ui.bagsView)
+    if pickV ~= nil then editorState.ui.bagsView = pickV end
+    imgui.SameLine()
     if imgui.SmallButton('Rescan bags##gcb_rescan') then
         rescan()
         editorState.ui.bagsC = nil
+        editorState.cache.bagsRev = (editorState.cache.bagsRev or 0) + 1
     end
     if imgui.IsItemHovered() then set_tip('Read your bags again (after moving gear by hand).') end
     if gcmove.Busy() then
         imgui.SameLine()
-        if imgui.SmallButton('Stop moving (' .. gcmove.Pending() .. ' left)##gcb_stop') then gcmove.Cancel() end
+        if imgui.SmallButton('Stop (' .. gcmove.Pending() .. ' left)##gcb_stop') then gcmove.Cancel() end
+    end
+    if editorState.ui.bagsView == 'all' then
+        imgui.TextColored(palette.dim, 'Safe, Storage, Locker and Safe 2 move in your Mog House. One piece of a set: '
+            .. 'right-click its slot, Move it to.')
+        imgui.PopTextWrapPos()
+        ctx.draw_all_bags()
+        return
     end
     -- the open set's gear away
-    if set ~= nil then
+    if (set ~= nil) and (editorState.ui.bagsView == 'set') then
         imgui.Spacing()
         local away = ctx.gear_away(set)
         imgui.TextColored(palette.section, string.upper(set.name) .. ': ' .. #away .. ' away')
@@ -1446,6 +1661,11 @@ ctx.draw_bags = function(set)
             ctx.bag_buttons('Get it into:', away, { what = 'Getting ' .. set.name .. '\'s gear',
                 tip = 'Moves these there (through Inventory).' }, { 0, 8, 10, 11, 12, 13, 14, 15, 16 }, 'gcb_get')
         end
+    end
+    if editorState.ui.bagsView ~= 'unused' then
+        if set == nil then imgui.TextColored(palette.dim, 'Open a set to see its gear here.') end
+        imgui.PopTextWrapPos()
+        return
     end
     -- Unused gear, ticked to put away
     imgui.Spacing()
@@ -1911,7 +2131,7 @@ local function theme_set(choice, persist)
         if (f == nil) then
             gearEngine.Err('Could not save the editor theme' .. ((path ~= nil) and (' to ' .. path) or '') .. '.')
         else
-            f:write(choice, ctx.themeTint and '\ntint' or '')
+            f:write(choice, '\n', (ctx.themeTint == false) and 'plain' or 'tint', '\n', ctx.themeBase or 'dark')
             f:close()
         end
     end
@@ -1922,7 +2142,9 @@ local function theme_load()
     local choice = 'bar'
     if (f ~= nil) then
         local v = string.lower(string.match(f:read('*l') or '', '^%s*([%w_]+)') or '')
-        ctx.themeTint = (f:read('*l') == 'tint')
+        ctx.themeTint = (f:read('*l') ~= 'plain') and nil or false -- (a full theme unless turned off)
+        local base = f:read('*l')
+        ctx.themeBase = (ctx.THEME_BASES[base or ''] ~= nil) and base or nil
         f:close()
         local t = themes()
         if (v == 'goomui') or (v == 'goomswap') or ((t ~= nil) and (t.PRESETS[v] ~= nil)) then choice = v end
@@ -1952,10 +2174,9 @@ local function swatches(name)
     local dl, cy = imgui.GetWindowDrawList(), (y + y2) / 2
     for i, col in ipairs(list) do dl:AddCircleFilled({ x + 6 + (i - 1) * 8, cy }, 3, col, 12) end
 end
-local function theme_menu()
-    -- /gcbar theme changed it
-    if (themeChoice == 'bar') and (bar_theme() ~= themeTarget) then theme_set('bar', false) end
-    local t = themes()
+-- The theme list (the editor menu's, and the companion app's strip button, each in its own popup): returns whether
+-- a choice is hovered (previewing) and which. A field, not a local: the main chunk is at Lua's 200 locals.
+ctx.theme_list = function(t)
     local previewing, preview = false, nil
     local function hover(name)
         if imgui.IsItemHovered() then previewing, preview = true, name end
@@ -1965,6 +2186,81 @@ local function theme_menu()
         feedback('Editor colours: ' .. string.gsub(themeLabel, '^Theme: ', '') .. '.')
         imgui.CloseCurrentPopup()
     end
+    imgui.TextColored(palette.dim, 'Editor colours')
+    if (goomuiFound ~= nil) then
+        imgui.PushStyleColor(ImGuiCol_Button, palette.save)
+        imgui.PushStyleColor(ImGuiCol_ButtonHovered, palette.saveHi)
+        if imgui.Button('Match goomui (' .. goomuiFound .. ')##th_goomui') then choose('goomui') end
+        imgui.PopStyleColor(2)
+        hover(goomuiFound)
+    else
+        imgui.TextColored(palette.dim, 'goomui: no saved theme for this character')
+    end
+    if imgui.Selectable('Same as the bar (' .. (bar_theme() or 'own colours') .. ')##th_bar',
+        themeChoice == 'bar') then
+        choose('bar')
+    end
+    hover(bar_theme())
+    if imgui.Selectable("GoomSwap's own colours##th_own", themeChoice == 'goomswap') then choose('goomswap') end
+    hover(nil)
+    imgui.TextColored(palette.dim, 'Base')
+    for _, b in ipairs({ { 'dark', 'Dark' }, { 'darker', 'Darker' } }) do
+        imgui.SameLine()
+        local on = ((ctx.themeBase or 'dark') == b[1]) -- (as pushed: the click below changes it)
+        if on then imgui.PushStyleColor(ImGuiCol_Button, palette.selBg) end
+        if imgui.SmallButton(b[2] .. '##th_base') then
+            ctx.themeBase = (b[1] ~= 'dark') and b[1] or nil
+            themeApplied = nil -- applied again on it
+            theme_set(themeChoice, true)
+        end
+        if on then imgui.PopStyleColor() end
+    end
+    if imgui.IsItemHovered() then set_tip('What a theme sits on: Dark (GoomSwap\'s own) or Darker.') end
+    local tintBox = { ctx.themeTint ~= false }
+    if imgui.Checkbox('Backgrounds take the theme\'s colour##th_tint', tintBox) then
+        ctx.themeTint = (not tintBox[1]) and false or nil
+        themeApplied = nil -- applied again with it
+        theme_set(themeChoice, true)
+    end
+    if imgui.IsItemHovered() then
+        set_tip('A full theme: backgrounds, panels, cards, edges and headings in its colour. Off: only its accents.')
+    end
+    imgui.Separator()
+    -- each name after its dots (swatches: 8 apart, radius 3, from 6 in), however wide this font's space is
+    local dots = 6 + (#THEME_SWATCH - 1) * 8 + 3 + 6
+    local pad = string.rep(' ', math.ceil(dots / math.max(1, text_w(' '))))
+    local widest = 0
+    for _, name in ipairs(t.ORDER) do widest = math.max(widest, text_w(pad .. name)) end
+    THEME_CELL[1] = math.max(128, widest + 10)
+    THEME_CELL[2] = ((imgui.GetTextLineHeight ~= nil) and imgui.GetTextLineHeight() or 16) + 12
+    if ImGuiStyleVar_SelectableTextAlign ~= nil then imgui.PushStyleVar(ImGuiStyleVar_SelectableTextAlign, { 0, 0.5 }) end
+    for i, name in ipairs(t.ORDER) do
+        if ((i - 1) % 3 ~= 0) then imgui.SameLine() end
+        -- a card in the theme's colours: its panel (the focus colour mixed in), its name in that colour
+        local acc, p = t.Color(name, 'mp'), palette.panel
+        local cx, cy = xy(imgui.GetCursorScreenPos())
+        if (cx ~= nil) and (cy ~= nil) and (imgui.GetWindowDrawList ~= nil) then
+            imgui.GetWindowDrawList():AddRectFilled({ cx, cy }, { cx + THEME_CELL[1], cy + THEME_CELL[2] },
+                imgui.GetColorU32({ p[1] + (acc[1] - p[1]) * 0.2, p[2] + (acc[2] - p[2]) * 0.2,
+                    p[3] + (acc[3] - p[3]) * 0.2, 1 }), 6)
+        end
+        imgui.PushStyleColor(ImGuiCol_Text, { acc[1] + (1 - acc[1]) * 0.45, acc[2] + (1 - acc[2]) * 0.45,
+            acc[3] + (1 - acc[3]) * 0.45, 1 }) -- lighter, so a dark accent still reads
+        if imgui.Selectable(pad .. name .. '##th_' .. name, themeChoice == name, 0, THEME_CELL) then
+            choose(name)
+        end
+        imgui.PopStyleColor()
+        hover(name)
+        swatches(name)
+    end
+    if ImGuiStyleVar_SelectableTextAlign ~= nil then imgui.PopStyleVar() end
+    return previewing, preview
+end
+local function theme_menu()
+    -- /gcbar theme changed it
+    if (themeChoice == 'bar') and (bar_theme() ~= themeTarget) then theme_set('bar', false) end
+    local t = themes()
+    local previewing, preview = false, nil
     if imgui.SmallButton(themeLabel .. '##gcedit_theme') and (t ~= nil) then
         goomuiFound = t.Resolve(nil, t.GoomuiText()) -- read as the menu opens
         imgui.OpenPopup('##theme_options')
@@ -1973,59 +2269,7 @@ local function theme_menu()
         set_tip('Editor colours (hover a choice to preview). The bar keeps its own: /gcbar theme, or Theme in char.lua.')
     end
     if (t ~= nil) and imgui.BeginPopup('##theme_options') then
-        imgui.TextColored(palette.dim, 'Editor colours')
-        if (goomuiFound ~= nil) then
-            imgui.PushStyleColor(ImGuiCol_Button, palette.save)
-            imgui.PushStyleColor(ImGuiCol_ButtonHovered, palette.saveHi)
-            if imgui.Button('Match goomui (' .. goomuiFound .. ')##th_goomui') then choose('goomui') end
-            imgui.PopStyleColor(2)
-            hover(goomuiFound)
-        else
-            imgui.TextColored(palette.dim, 'goomui: no saved theme for this character')
-        end
-        if imgui.Selectable('Same as the bar (' .. (bar_theme() or 'own colours') .. ')##th_bar',
-            themeChoice == 'bar') then
-            choose('bar')
-        end
-        hover(bar_theme())
-        if imgui.Selectable("GoomSwap's own colours##th_own", themeChoice == 'goomswap') then choose('goomswap') end
-        hover(nil)
-        local tintBox = { ctx.themeTint == true }
-        if imgui.Checkbox('Tint the backgrounds too##th_tint', tintBox) then
-            ctx.themeTint = tintBox[1]
-            themeApplied = nil -- applied again with it
-            theme_set(themeChoice, true)
-        end
-        if imgui.IsItemHovered() then set_tip('Panels and buttons take a little of the theme\'s colour.') end
-        imgui.Separator()
-        -- each name after its dots (swatches: 8 apart, radius 3, from 6 in), however wide this font's space is
-        local dots = 6 + (#THEME_SWATCH - 1) * 8 + 3 + 6
-        local pad = string.rep(' ', math.ceil(dots / math.max(1, text_w(' '))))
-        local widest = 0
-        for _, name in ipairs(t.ORDER) do widest = math.max(widest, text_w(pad .. name)) end
-        THEME_CELL[1] = math.max(128, widest + 10)
-        THEME_CELL[2] = ((imgui.GetTextLineHeight ~= nil) and imgui.GetTextLineHeight() or 16) + 12
-        if ImGuiStyleVar_SelectableTextAlign ~= nil then imgui.PushStyleVar(ImGuiStyleVar_SelectableTextAlign, { 0, 0.5 }) end
-        for i, name in ipairs(t.ORDER) do
-            if ((i - 1) % 3 ~= 0) then imgui.SameLine() end
-            -- a card in the theme's colours: its panel (the focus colour mixed in), its name in that colour
-            local acc, p = t.Color(name, 'mp'), palette.panel
-            local cx, cy = xy(imgui.GetCursorScreenPos())
-            if (cx ~= nil) and (cy ~= nil) and (imgui.GetWindowDrawList ~= nil) then
-                imgui.GetWindowDrawList():AddRectFilled({ cx, cy }, { cx + THEME_CELL[1], cy + THEME_CELL[2] },
-                    imgui.GetColorU32({ p[1] + (acc[1] - p[1]) * 0.2, p[2] + (acc[2] - p[2]) * 0.2,
-                        p[3] + (acc[3] - p[3]) * 0.2, 1 }), 6)
-            end
-            imgui.PushStyleColor(ImGuiCol_Text, { acc[1] + (1 - acc[1]) * 0.45, acc[2] + (1 - acc[2]) * 0.45,
-                acc[3] + (1 - acc[3]) * 0.45, 1 }) -- lighter, so a dark accent still reads
-            if imgui.Selectable(pad .. name .. '##th_' .. name, themeChoice == name, 0, THEME_CELL) then
-                choose(name)
-            end
-            imgui.PopStyleColor()
-            hover(name)
-            swatches(name)
-        end
-        if ImGuiStyleVar_SelectableTextAlign ~= nil then imgui.PopStyleVar() end
+        previewing, preview = ctx.theme_list(t)
         imgui.EndPopup()
     end
     if previewing then use_theme(preview) else use_theme(themeTarget) end
@@ -3015,6 +3259,19 @@ function gcedit.MinSize()
 end
 
 function gcedit.Palette() return palette end -- the editor's colours as themed (the companion app's strip)
+-- The companion app's theme button: the editor menu's theme list in the app's popup (opening: read goomui's again);
+-- ThemeRestore when that popup closes, so a hovered preview doesn't stay.
+function gcedit.ThemeList(opening)
+    local t = themes()
+    if t == nil then return end
+    if opening then goomuiFound = t.Resolve(nil, t.GoomuiText()) end
+    local previewing, preview = ctx.theme_list(t)
+    if previewing then use_theme(preview) else use_theme(themeTarget) end
+end
+function gcedit.ThemeRestore() use_theme(themeTarget) end
+function gcedit.Relayout() -- the companion app's Scale changed: measured rows and heights again
+    if editorState.cache ~= nil then editorState.cache.density = nil end
+end
 
 function gcedit.Where() -- the open set and slot (the companion app reopens there after a reload)
     return editorState.selection and editorState.selection.setName, editorState.selection and editorState.selection.slot
@@ -3025,6 +3282,16 @@ function gcedit.IsOpen()
 end
 function gcedit.Dirty()
     return editorState.open and (dirty_count() > 0)
+end
+-- The companion app's strip and Ctrl+S: how many unsaved edits; Save + reload's review, as its button opens it
+function gcedit.Changes()
+    return (editorState.open and dirty_count()) or 0
+end
+function gcedit.AskSave()
+    if editorState.open and (editorState.ui ~= nil) and not editorState.ui.saving then editorState.ui.openSave = true end
+end
+function gcedit.FocusFind() -- the companion app's Ctrl+F: the set list's find box takes the keys
+    if editorState.open and (editorState.ui ~= nil) then editorState.ui.focusFind = true end
 end
 
 -- Compatibility hooks for existing editor tests.

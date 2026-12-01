@@ -20,10 +20,11 @@ local E = require('shim.ashita')
 local L = require('link')
 local fs = require('shim.fs')
 
-local STRIP = 34 -- the character strip's height; the editor fills the rest
+local STRIP = 34 -- the character strip's least height (more for a bigger font); the editor fills the rest
+local BANNER = 26 -- the offline bar under the strip, while the open character's game is away
+local fontNow -- the app's font: face and size (the LÖVE part, further down)
 local app = {
-    status = 'Waiting for the game: it connects by itself while a GoomSwap job file is loaded'
-        .. ' (with GoomSwap\'s newest common folder).', bad = false,
+    status = '', -- the strip's line: the open character and file
     editor = nil, -- GoomSwap's gcedit module, from the game's luashitacast folder
     openFor = nil, -- the character whose file is open
     active = nil, -- that character
@@ -36,7 +37,23 @@ local app = {
 
 local OWN = { bg = { 0.067, 0.082, 0.110, 1 }, panel = { 0.082, 0.102, 0.137, 1 }, btn = { 0.176, 0.200, 0.251, 1 },
     save = { 0.184, 0.435, 0.839, 1 }, okBg = { 0.125, 0.227, 0.169, 1 }, ok = { 0.435, 0.812, 0.557, 1 },
-    text = { 0.902, 0.910, 0.925, 1 }, dim = { 0.604, 0.639, 0.698, 1 }, bad = { 0.937, 0.490, 0.490, 1 } }
+    text = { 0.902, 0.910, 0.925, 1 }, dim = { 0.604, 0.639, 0.698, 1 }, bad = { 0.937, 0.490, 0.490, 1 },
+    -- (as common\gcedit.lua's palette: the welcome card and notes before the editor has loaded)
+    edge = { 0.208, 0.239, 0.294, 1 }, sel = { 0.365, 0.647, 1.0, 1 }, warn = { 0.941, 0.659, 0.376, 1 },
+    warnBg = { 0.259, 0.184, 0.110, 1 }, badBg = { 0.271, 0.133, 0.165, 1 }, saveHi = { 0.290, 0.525, 0.910, 1 },
+    btnHi = { 0.231, 0.267, 0.333, 1 }, selBg = { 0.129, 0.204, 0.329, 1 }, cell = { 0.114, 0.137, 0.173, 1 },
+    chipBg = { 0.122, 0.137, 0.169, 1 } }
+-- each job's colour on the strip, as the bar's (common\gcdisplay.lua JOB_COL)
+local JOB_COL = {
+    WAR = { 1.00, 0.45, 0.40, 1.0 }, MNK = { 0.96, 0.70, 0.04, 1.0 }, WHM = { 1.00, 0.82, 0.75, 1.0 },
+    BLM = { 0.71, 0.39, 1.00, 1.0 }, RDM = { 1.00, 0.22, 0.61, 1.0 }, THF = { 0.53, 1.00, 0.14, 1.0 },
+    PLD = { 0.12, 0.71, 1.00, 1.0 }, DRK = { 0.73, 0.44, 0.80, 1.0 }, BST = { 0.85, 0.58, 0.33, 1.0 },
+    BRD = { 0.80, 0.85, 0.02, 1.0 }, RNG = { 0.52, 0.65, 0.36, 1.0 }, SAM = { 0.72, 0.49, 0.48, 1.0 },
+    NIN = { 0.53, 0.62, 0.70, 1.0 }, DRG = { 0.02, 0.98, 1.00, 1.0 }, SMN = { 0.18, 1.00, 0.76, 1.0 },
+    BLU = { 0.19, 0.54, 1.00, 1.0 }, COR = { 0.65, 0.61, 0.10, 1.0 }, PUP = { 1.00, 0.55, 0.74, 1.0 },
+    DNC = { 1.00, 0.18, 0.89, 1.0 }, SCH = { 0.82, 0.75, 1.00, 1.0 }, GEO = { 0.11, 0.81, 0.33, 1.0 },
+    RUN = { 1.00, 0.45, 0.04, 1.0 },
+}
 local function pal() -- the editor's palette (follows its theme), else these
     local p = (app.editor ~= nil) and (app.editor.Palette ~= nil) and app.editor.Palette() or nil
     return p or OWN
@@ -50,9 +67,23 @@ local function job_of(c) -- its main job's abbreviation (GEO), from the item dat
 end
 local function when(t) return t and os.date('%b %d %H:%M', t) or '?' end
 
+-- == Notes: what the app says comes up at the bottom right (a word 4 s, a problem 9 s; a hovered one waits; a
+-- click puts it away), and the last 30 stay in the strip's Log. The strip's own line says what is open. ==
+local notes = { list = {}, shown = {}, unseen = 0 }
+local NOTE_KEEP, NOTE_SHOWN, NOTE_OK, NOTE_BAD, NOTE_FADE = 30, 3, 4, 9, 0.6
 function E.Note(text, bad)
-    app.status, app.bad = tostring(text), bad == true
-    print((bad and 'ERR: ' or '') .. tostring(text))
+    text, bad = tostring(text), bad == true
+    print((bad and 'ERR: ' or '') .. text)
+    local t = love.timer.getTime()
+    local n = { text = text, bad = bad, at = os.time(), born = t, till = t + (bad and NOTE_BAD or NOTE_OK) }
+    table.insert(notes.list, 1, n)
+    if #notes.list > NOTE_KEEP then notes.list[#notes.list] = nil end
+    for i, s in ipairs(notes.shown) do -- the same words again: one on screen, its time renewed
+        if (s.text == text) and (s.bad == bad) then table.remove(notes.shown, i) break end
+    end
+    table.insert(notes.shown, 1, n)
+    if #notes.shown > NOTE_SHOWN then notes.shown[#notes.shown] = nil end
+    if bad then notes.unseen = notes.unseen + 1 end
 end
 
 -- the resources indexed by name, as Ashita's GetItemByName / GetAbilityByName look them up
@@ -98,8 +129,8 @@ local function activate(c)
     E.Refresh()
 end
 
--- GoomSwap's own gcedit.Open on its job file, as /gcedit does
-local function open_editor(c, setName, slot)
+-- GoomSwap's own gcedit.Open on its job file, as /gcedit does; or on a draft (src read, target written by Save)
+local function open_editor(c, setName, slot, draft)
     activate(c)
     if app.editor == nil then
         local ok, mod = pcall(gFunc.LoadFile, 'common\\gcedit.lua')
@@ -108,20 +139,24 @@ local function open_editor(c, setName, slot)
             return
         end
         app.editor = mod
+        local own = (mod.Palette ~= nil) and mod.Palette() or nil
+        if (own ~= nil) and (own.bg ~= nil) then own.bg[4] = 0.88 end -- (the backdrop a little through it)
     end
     if app.editor.IsOpen() then app.editor.Close() end
-    local ok, err = pcall(app.editor.Open, c.eng, setName, slot)
+    local ok, err = pcall(app.editor.Open, c.eng, setName, slot, draft)
     if not ok then
         E.Note('The editor did not open: ' .. tostring(err), true)
         return
     end
-    app.openFor, c.openPath = c.key, gProfile.FilePath
-    love.window.setTitle('GoomSwap: ' .. name_of(c) .. ' ' .. (string.match(tostring(gProfile.FilePath), '[^\\/]+$') or ''))
-    app.status, app.bad = name_of(c) .. ': ' .. (string.match(tostring(gProfile.FilePath), '[^\\/]+$') or '?')
-        .. (c.online and '' or ('  (offline: game data from ' .. when(c.savedAt) .. ')')), false
+    if not app.editor.IsOpen() then return end -- (it said why)
+    app.openFor, c.openPath = c.key, (draft ~= nil) and draft.target or gProfile.FilePath
+    local file = (string.match(tostring(c.openPath), '[^\\/]+$') or '?') .. ((draft ~= nil) and ' (draft)' or '')
+    app.title = 'GoomSwap: ' .. name_of(c) .. ' ' .. file -- (love.update adds '* ' while edits are unsaved)
+    app.status = name_of(c) .. ': ' .. file -- (offline: the bar under the strip says so)
 end
 
--- Save asked the game to reload: open again where it was, once the game is back (offline: now, from the file)
+-- Save (or a backup restored) asked the game to reload: open again where it was, once the game is back (offline:
+-- now, from the file)
 function E.OnReload(setName, slot)
     local c = app.active
     if c == nil then return end
@@ -129,7 +164,51 @@ function E.OnReload(setName, slot)
     if not c.online then
         c.wantOpen = true
         c.savedOffline = true
+    else
+        E.Note(name_of(c) .. ': file written; its game reloads it.', false)
     end
+end
+
+-- A draft's Save target, as gcinclude.EditorDraft picks it: the loaded file when it is this job's (<JOB>.lua,
+-- <Name>_<JOB>.lua; not GoomSwap's example) and /lac reload; else <Name>_<id>\<JOB>.lua and /lac load. Another job's
+-- draft (otherOk: an import or a profile) is only written: { inactive = true, job = its id }. nil and why.
+local function job_id(abbr)
+    local names = (app.db ~= nil) and app.db.strings['jobs.names_abbr'] or {}
+    for id = 1, 22 do if names[id] == abbr then return id end end
+    return nil
+end
+local function char_dir(c)
+    local h = c.world.hello or {}
+    return string.format('%sconfig\\addons\\luashitacast\\%s_%u\\', tostring(h.install or ''), tostring(h.char),
+        tonumber(h.id) or 0)
+end
+local function draft_spec(c, job, src, otherOk)
+    local h = c.world.hello or {}
+    local now = job_of(c)
+    local dir = char_dir(c)
+    if (now ~= job) then
+        local id = otherOk and job_id(job) or nil
+        if id == nil then return nil, 'Next: change to ' .. job .. ' for its draft.' end
+        return { src = src, target = dir .. job .. '.lua', inactive = true, job = id }
+    end
+    local cur = h.profile
+    local base = (type(cur) == 'string') and string.lower(string.match(cur, '[^\\/]+$') or '') or ''
+    local lj = string.lower(job)
+    local ex = string.lower((string.gsub(tostring(h.install or '') .. 'config\\addons\\luashitacast\\examples\\', '/', '\\')))
+    local fromExamples = (type(cur) == 'string') and (string.sub(string.lower((string.gsub(cur, '/', '\\'))), 1, #ex) == ex)
+    if ((base == (lj .. '.lua')) or (string.sub(base, -(#lj + 5)) == ('_' .. lj .. '.lua'))) and not fromExamples then
+        return { src = src, target = cur, reload = '/lac reload' }
+    end
+    return { src = src, target = dir .. job .. '.lua', reload = '/lac load' }
+end
+local function open_draft(c, d, what)
+    if (c == nil) or (d == nil) then return false end
+    if (app.editor ~= nil) and app.editor.IsOpen() and app.editor.Dirty() then
+        E.Note('Save or undo your edits first, then ' .. what .. ' again.', true)
+        return false
+    end
+    open_editor(c, nil, nil, d)
+    return (app.editor ~= nil) and app.editor.IsOpen() and (app.openFor == c.key)
 end
 
 -- a file the game loaded changed since (saved offline, or by hand): the game should reload to use it
@@ -215,6 +294,24 @@ L.On.report = function(c, text, bad)
         if gcmove.OnChange ~= nil then pcall(gcmove.OnChange) end -- the editor reads the bags again
     end
 end
+L.On.draft = function(c, d) -- /gcimport @app: its draft, made by its game
+    if type(d) ~= 'table' or (type(d.src) ~= 'string') then return end
+    if (app.active ~= c) and (app.editor ~= nil) and app.editor.IsOpen() and app.editor.Dirty() then
+        E.Note('Save or undo your edits first, then import again.', true)
+        return
+    end
+    if open_draft(c, d, 'import') then
+        E.Note('The import opened as a draft: To fill shows what is missing; Save makes it the job\'s file.', false)
+    end
+end
+-- the editor's own drafts in the app (New job file: From my gear): opened here, as in game
+function E.OnDraft(job, proposed, dir)
+    local c = app.active
+    if c == nil then return end
+    local d, why = draft_spec(c, job, proposed, false)
+    if d == nil then E.Note(why, false) return end
+    open_draft(c, d, 'that')
+end
 L.On.drop = function(c)
     if c.changed then L.Save(c) end
     if (c == app.active) and (c.reopen == nil) and not c.reloading then -- (a reload asked for: it comes back)
@@ -250,81 +347,639 @@ local function follow(c)
     end
 end
 
--- the strip: a button per character (green: connected), and the last word
+-- == The strip, and what sits around the editor ==
+local function strip_h() return math.max(STRIP, math.floor(((fontNow ~= nil) and fontNow.size or 17) + 17)) end
+local function editing() return (app.editor ~= nil) and app.editor.IsOpen() end
+local function offline_now() -- the open character's game is away: the bar under the strip says so
+    local a = app.active
+    return (a ~= nil) and editing() and (not a.online) and (not app.test)
+end
+local function top_h() return strip_h() + (offline_now() and BANNER or 0) end
+local function changes() -- unsaved edits in the open file
+    if not editing() then return 0 end
+    if app.editor.Changes ~= nil then return app.editor.Changes() end
+    return app.editor.Dirty() and 1 or 0
+end
+local function u32(c, a) return cimgui.GetColorU32_Vec4(v4(c, a)) end
+local function text_w(t) return cimgui.CalcTextSize(t).x end
+local function fit(t, w) -- the text cut to w pixels ('...' at its end), or as it is
+    if (w <= 0) then return '' end
+    if text_w(t) <= w then return t end
+    local lo, hi = 0, #t
+    while lo < hi do
+        local mid = math.floor((lo + hi + 1) / 2)
+        if text_w(string.sub(t, 1, mid) .. '...') <= w then lo = mid else hi = mid - 1 end
+    end
+    return string.sub(t, 1, lo) .. '...'
+end
+
+-- open another character's file: what a click on its button (or Ctrl+Tab) does
+local function switch_to(c)
+    if (c == nil) or (c == app.active) then return end
+    if (changes() > 0) then
+        E.Note('Save or undo your edits first, then switch character.', true)
+    elseif L.Ready(c) and (app.db ~= nil) then
+        open_editor(c)
+    else
+        E.Note(name_of(c) .. ': still reading its game.', false)
+    end
+end
+-- connected, but its game has said nothing for a while (it beats every 5 s; a game with an older common: never)
+local function quiet(c)
+    return c.online and (c.beats == true) and ((love.timer.getTime() - (c.heardAt or 0)) > 15)
+end
+local function heard(c) return math.floor(love.timer.getTime() - (c.heardAt or love.timer.getTime())) end
+local function forget(c) -- a character not connected: its saved data goes (its game connecting brings it back)
+    if c.online then return end
+    if app.openFor == c.key then
+        if app.editor ~= nil then app.editor.Close() end
+        app.openFor, app.active, app.title, app.status = nil, nil, 'GoomSwap', ''
+    end
+    L.Forget(c)
+    E.Note(name_of(c) .. ' forgotten (its game connecting brings it back).', false)
+end
+local function reload_in_game(c) -- its job file, again (its files changed since it loaded them)
+    if c.Send({ t = 'cmd', text = '/lac reload' }) then
+        c.stale, c.reloading = false, true
+        E.Note(name_of(c) .. ': reloading its job file...', false)
+    end
+end
+local function next_character(step)
+    local n = #L.order
+    if n < 2 then return end
+    local at = 0
+    for i, key in ipairs(L.order) do if L.chars[key] == app.active then at = i end end
+    switch_to(L.chars[L.order[((at - 1 + step) % n) + 1]])
+end
+
+-- Ctrl+S: the editor's Save + reload (its review first, as the button)
+local function ask_save()
+    if editing() and (app.editor.AskSave ~= nil) then app.editor.AskSave() end
+end
+
+-- the pin: this window over every other one (windowed or borderless games), SDL 2.0.16+'s SDL_SetWindowAlwaysOnTop
+local pinned = false
+local sdl_lib -- (further down: LÖVE's own SDL2 through FFI)
+local function pin(on)
+    local lib = sdl_lib()
+    local ok = lib and pcall(function() lib.SDL_SetWindowAlwaysOnTop(lib.SDL_GL_GetCurrentWindow(), on and 1 or 0) end)
+    if ok then
+        pinned = on
+        love.filesystem.write('pin.txt', on and 'on' or 'off')
+    else
+        E.Note('Keeping the window on top did not work here.', true)
+    end
+end
+
+local function log_popup()
+    if not cimgui.BeginPopup('##gcapp_log', 0) then return end
+    local P = pal()
+    cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + 460)
+    if #notes.list == 0 then cimgui.TextDisabled('Nothing yet.') end
+    for _, n in ipairs(notes.list) do
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(n.bad and P.bad or P.text))
+        cimgui.TextUnformatted(os.date('%H:%M', n.at) .. '  ' .. n.text)
+        cimgui.PopStyleColor(1)
+    end
+    cimgui.PopTextWrapPos()
+    if (#notes.list > 0) and cimgui.SmallButton('Clear##gcapp_log') then
+        notes.list, notes.shown = {}, {}
+        cimgui.CloseCurrentPopup()
+    end
+    cimgui.EndPopup()
+end
+
+-- == Motion: short eases (a button's hover colour, a card fading in, a note sliding up). While one runs, the app
+-- draws at full speed (love.update skips its idle rate). ==
+local function ease_to(cur, target, speed) -- toward target, the same speed at any frame rate
+    local dt = math.min(0.1, love.timer.getDelta())
+    local nxt = cur + (target - cur) * (1 - math.exp(-dt * speed))
+    if math.abs(target - nxt) < 0.01 then nxt = target end
+    if nxt ~= target then app.animating = true end
+    return nxt
+end
+
+-- a button in one of the theme's colours: lighter under the mouse (eased in and out), lighter still pressed
+local function lighten(c, k) return { c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k, c[3] + (1 - c[3]) * k, c[4] or 1 } end
+local function mixc(a, b, t) return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, a[4] or 1 } end
+local hov = {} -- button label -> how lit it is now (0..1)
+local function button(label, col, textCol, full) -- full: a full-size button (a card's choices), else a small one
+    local face = mixc(col, lighten(col, 0.12), hov[label] or 0)
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, v4(face))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ButtonHovered, v4(face))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ButtonActive, v4(lighten(col, 0.24)))
+    if textCol ~= nil then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(textCol)) end
+    local hit
+    if full then hit = cimgui.Button(label, cimgui.ImVec2_Float(0, 0)) else hit = cimgui.SmallButton(label) end
+    cimgui.PopStyleColor((textCol ~= nil) and 4 or 3)
+    hov[label] = ease_to(hov[label] or 0, cimgui.IsItemHovered(0) and 1 or 0, 18)
+    return hit
+end
+
+-- A strip icon, drawn in the room the label's leading spaces leave (no icon font, no files): 14 px.
+local function icon(dl, kind, P)
+    local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
+    local x, y = mn.x + 8, (mn.y + mx.y) / 2 - 7
+    local function V(a, b) return cimgui.ImVec2_Float(x + a, y + b) end
+    local col, soft = u32(P.text), u32(P.text, 0.72)
+    if kind == 'chars' then -- two people
+        dl:AddCircleFilled(V(10.6, 5.2), 2.0, soft, 12)
+        dl:AddRectFilled(V(8.6, 8.6), V(13.6, 12.6), soft, 3, 0)
+        dl:AddCircleFilled(V(5, 4.6), 2.4, col, 12)
+        dl:AddRectFilled(V(1.4, 8.2), V(8.6, 12.8), col, 3, 0)
+    elseif kind == 'log' then -- lines of text
+        dl:AddLine(V(2, 3.5), V(12, 3.5), col, 1.6)
+        dl:AddLine(V(2, 7), V(12, 7), col, 1.6)
+        dl:AddLine(V(2, 10.5), V(9, 10.5), col, 1.6)
+    elseif kind == 'pin' then
+        dl:AddCircleFilled(V(7, 4.6), 3, col, 12)
+        dl:AddLine(V(7, 7.6), V(7, 13.2), col, 1.6)
+    elseif kind == 'theme' then -- the theme's own accents
+        dl:AddCircleFilled(V(2.6, 7), 2.6, u32(P.sel), 12)
+        dl:AddCircleFilled(V(7.6, 7), 2.6, u32(P.ok), 12)
+        dl:AddCircleFilled(V(12.6, 7), 2.6, u32(P.warn), 12)
+    end
+end
+
+-- The theme button's list: the editor menu's own (gcedit.ThemeList), in this popup, in the theme's colours; when it
+-- closes, a hovered preview goes back to the chosen theme.
+local function theme_popup(P)
+    local cols = { { cimgui.ImGuiCol_PopupBg, P.panel }, { cimgui.ImGuiCol_Border, P.edge },
+        { cimgui.ImGuiCol_Button, P.btn }, { cimgui.ImGuiCol_ButtonHovered, P.btnHi },
+        { cimgui.ImGuiCol_ButtonActive, P.selBg }, { cimgui.ImGuiCol_FrameBg, P.cell },
+        { cimgui.ImGuiCol_CheckMark, P.sel }, { cimgui.ImGuiCol_Header, P.selBg },
+        { cimgui.ImGuiCol_HeaderHovered, P.btnHi }, { cimgui.ImGuiCol_HeaderActive, P.selBg } }
+    for _, kc in ipairs(cols) do cimgui.PushStyleColor_Vec4(kc[1], v4(kc[2], 1)) end
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_PopupRounding, 8)
+    local open = cimgui.BeginPopup('##gcapp_theme', 0)
+    if open then
+        local ok, err = pcall(app.editor.ThemeList, app.themeOpening == true)
+        app.themeOpening = false
+        if (not ok) and not app.themeErr then
+            app.themeErr = true
+            E.Note('Theme list: ' .. tostring(err), true)
+        end
+        cimgui.EndPopup()
+    end
+    cimgui.PopStyleVar(2)
+    cimgui.PopStyleColor(#cols)
+    if (not open) and app.themeOpen and (app.editor.ThemeRestore ~= nil) then pcall(app.editor.ThemeRestore) end
+    app.themeOpen = open
+end
+local function tip(t) if cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', t) end end
+
+-- the strip: a button per character (a dot: green connected, amber quiet, grey not; its job in the job's colour),
+-- the open file, and at the right: unsaved edits, Characters, the Log, the pin
 local function draw_strip()
     local w = love.graphics.getWidth()
+    local P = pal() -- the theme's: selected, connected, not connected
     cimgui.SetNextWindowPos(cimgui.ImVec2_Float(0, 0))
-    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, STRIP))
-    -- rounded, roomier buttons, as the editor's
+    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, strip_h()))
+    -- rounded, roomier buttons, as the editor's; its edge (the line under it) in the theme's
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(8, 7))
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_FramePadding, cimgui.ImVec2_Float(8, 3))
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_ItemSpacing, cimgui.ImVec2_Float(6, 4))
     cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_FrameRounding, 6)
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(pal().bg)) -- the theme's, as the editor's
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(pal().text))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(P.bg))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.text))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
     cimgui.Begin('##strip', nil, bit.bor(cimgui.ImGuiWindowFlags_NoTitleBar, cimgui.ImGuiWindowFlags_NoResize,
         cimgui.ImGuiWindowFlags_NoMove, cimgui.ImGuiWindowFlags_NoScrollbar, cimgui.ImGuiWindowFlags_NoSavedSettings))
+    local space = text_w(' ')
+    local dl = cimgui.GetWindowDrawList()
     for i, key in ipairs(L.order) do
         local c = L.chars[key]
         if i > 1 then cimgui.SameLine() end
         local on = (app.active == c)
-        local P = pal() -- the theme's: selected, connected, not connected
-        local col = c.online and (on and P.save or P.okBg) or P.btn
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, v4(col))
-        local job = job_of(c)
-        if cimgui.SmallButton(name_of(c) .. (job and (' ' .. job) or '') .. '##ch' .. i) and not on then
-            if app.editor and app.editor.IsOpen() and app.editor.Dirty() then
-                E.Note('Save or undo your edits first, then switch character.', true)
-            elseif L.Ready(c) and (app.db ~= nil) then
-                open_editor(c)
-            else
-                E.Note(name_of(c) .. ': still reading its game.', false)
-            end
+        local name, job = name_of(c), job_of(c)
+        -- room for the dot before the name, and for the job after it (drawn over in its colour)
+        local jobRoom = (job ~= nil) and string.rep(' ', math.ceil(text_w(' ' .. job) / space)) or ''
+        if button('    ' .. name .. jobRoom .. '##ch' .. i, c.online and (on and P.save or P.okBg) or P.btn)
+            and not on then
+            switch_to(c)
         end
-        cimgui.PopStyleColor(1)
+        local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
+        dl:AddCircleFilled(cimgui.ImVec2_Float(mn.x + 11, (mn.y + mx.y) / 2), 3.5,
+            u32(quiet(c) and P.warn or (c.online and P.ok or P.dim), c.online and 1 or 0.7), 12)
+        if job ~= nil then -- on a dark chip: its colour reads on any button (BLU on the selected blue)
+            local jx, jw = mn.x + 8 + text_w('    ' .. name .. ' '), text_w(job)
+            dl:AddRectFilled(cimgui.ImVec2_Float(jx - 3, mn.y + 1), cimgui.ImVec2_Float(jx + jw + 3, mx.y - 1),
+                u32(P.bg, 0.6), 4, 0)
+            dl:AddText_Vec2(cimgui.ImVec2_Float(jx, mn.y), u32(JOB_COL[job] or P.dim), job, nil)
+        end
         if cimgui.BeginPopupContextItem('##chmenu' .. i, 1) then -- right-click: forget a character not connected
             if c.online then
                 cimgui.TextDisabled('Connected: its game is on.')
-            elseif cimgui.Selectable_Bool('Forget ' .. name_of(c), false, 0, cimgui.ImVec2_Float(0, 0)) then
-                if app.openFor == c.key then
-                    if app.editor ~= nil then app.editor.Close() end
-                    app.openFor, app.active = nil, nil
-                    love.window.setTitle('GoomSwap')
-                end
-                L.Forget(c)
-                E.Note(name_of(c) .. ' forgotten (its game connecting brings it back).', false)
+            elseif cimgui.Selectable_Bool('Forget ' .. name, false, 0, cimgui.ImVec2_Float(0, 0)) then
+                forget(c)
             end
             cimgui.EndPopup()
         end
-        if cimgui.IsItemHovered(0) then
-            cimgui.SetTooltip(c.online and 'Connected to its game.'
-                or ('Offline: its game data from ' .. when(c.savedAt) .. '. Edit and save; the game uses it at its'
-                    .. ' next /lac reload.'))
-        end
+        tip(quiet(c) and ('Connected, but no word from its game for ' .. heard(c) .. ' s (minimized, busy or frozen?).')
+            or (c.online and 'Connected to its game. Ctrl+Tab: the next character.')
+            or ('Offline: its game data from ' .. when(c.savedAt) .. '. Edit and save; the game uses it at its next'
+                .. ' /lac reload.'))
     end
     local a = app.active
     if (a ~= nil) and a.online and a.stale then
         cimgui.SameLine(0, 12)
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, cimgui.ImVec4_Float(0.62, 0.42, 0.10, 1))
-        if cimgui.SmallButton('Reload in game##stale') and a.Send({ t = 'cmd', text = '/lac reload' }) then
-            a.stale, a.reloading = false, true
-            E.Note(name_of(a) .. ': reloading its job file...', false)
-        end
-        cimgui.PopStyleColor(1)
-        if cimgui.IsItemHovered(0) then
-            cimgui.SetTooltip('Its files changed since the game loaded them (saved here while it was away, or by hand).'
-                .. ' Reload so the game uses them.')
-        end
+        if button('Reload in game##stale', P.warnBg, P.warn) then reload_in_game(a) end
+        tip('Its files changed since the game loaded them (saved here while it was away, or by hand). Reload so the'
+            .. ' game uses them.')
     end
-    if #L.order > 0 then cimgui.SameLine(0, 16) end
+    -- the right end: unsaved edits (a click: Save's review), Characters, the Log (problems not seen yet: red), the pin
+    local n = changes()
+    local unsaved = (n > 0) and string.format('    %d unsaved##unsaved', n) or nil
+    local logLabel = (notes.unseen > 0) and string.format('    Log (%d)##log', notes.unseen) or '    Log##log'
+    local themes = editing() and (app.editor.ThemeList ~= nil) -- (the theme list is the editor's)
+    local labels = { '    Characters##chars', logLabel, '    On top##pin' }
+    if themes then table.insert(labels, 1, '    Theme##theme') end
+    if unsaved then table.insert(labels, 1, unsaved) end
+    local right = 0
+    for _, label in ipairs(labels) do right = right + text_w((string.gsub(label, '##.*$', ''))) + 16 + 6 end
+    local rightX = w - 8 - (right - 6)
+    -- the open file (or what the app is doing), cut to the room left
     local text = app.dbState or app.status
-    if app.bad then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(pal().bad)) end
-    if not app.bad then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(pal().dim)) end
-    cimgui.TextUnformatted(text) -- (a note in grey; a problem in red)
-    cimgui.PopStyleColor(1)
+    if text ~= '' then
+        if #L.order > 0 then cimgui.SameLine(0, 16) end
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.dim))
+        cimgui.TextUnformatted(fit(text, rightX - cimgui.GetCursorPosX() - 12))
+        cimgui.PopStyleColor(1)
+    end
+    if (#L.order > 0) or (text ~= '') then cimgui.SameLine(rightX, 0) else cimgui.SetCursorPosX(rightX) end
+    if unsaved then
+        if button(unsaved, P.warnBg, P.warn) then ask_save() end
+        local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
+        dl:AddCircleFilled(cimgui.ImVec2_Float(mn.x + 11, (mn.y + mx.y) / 2), 3.5, u32(P.warn), 12)
+        tip('Unsaved edits. Click or Ctrl+S: review and save.')
+        cimgui.SameLine()
+    end
+    if themes then
+        if button('    Theme##theme', app.themeOpen and P.save or P.btn) then
+            app.themeOpening = true
+            cimgui.OpenPopup_Str('##gcapp_theme', 0)
+        end
+        icon(dl, 'theme', P)
+        tip('Editor colours: a theme, its base, and whether backgrounds take its colour.')
+        theme_popup(P)
+        cimgui.SameLine()
+    end
+    if button('    Characters##chars', app.showChars and P.save or P.btn) then app.showChars = not app.showChars end
+    icon(dl, 'chars', P)
+    tip('Every character: its game, its file, what needs doing.')
+    cimgui.SameLine()
+    if button(logLabel, P.btn, (notes.unseen > 0) and P.bad or nil) then
+        notes.unseen = 0
+        cimgui.OpenPopup_Str('##gcapp_log', 0)
+    end
+    icon(dl, 'log', P)
+    tip('What the app said lately.')
+    log_popup()
+    cimgui.SameLine()
+    if button('    On top##pin', pinned and P.save or P.btn) then pin(not pinned) end
+    icon(dl, 'pin', P)
+    tip(pinned and 'On top of other windows. Click to let it go.'
+        or 'Keep this window on top of the game (a windowed or borderless game).')
+    cimgui.End()
+    cimgui.PopStyleColor(3)
+    cimgui.PopStyleVar(4)
+end
+
+local function flags(...) return bit.bor(cimgui.ImGuiWindowFlags_NoSavedSettings, ...) end
+
+-- the bar under the strip while the open character's game is away
+local function draw_banner()
+    if not offline_now() then return end
+    local P, w, a = pal(), love.graphics.getWidth(), app.active
+    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(0, strip_h()))
+    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, BANNER))
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(12, 4))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowBorderSize, 0)
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(P.warnBg))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.warn))
+    cimgui.Begin('##offline', nil, flags(cimgui.ImGuiWindowFlags_NoDecoration, cimgui.ImGuiWindowFlags_NoMove,
+        cimgui.ImGuiWindowFlags_NoFocusOnAppearing, cimgui.ImGuiWindowFlags_NoNav))
+    cimgui.TextUnformatted(fit('Offline: ' .. name_of(a) .. '\'s game isn\'t connected. You edit its last game data (from '
+        .. when(a.savedAt) .. '); Save writes the file, and the game uses it at its next /lac reload or login.',
+        w - 24))
     cimgui.End()
     cimgui.PopStyleColor(2)
-    cimgui.PopStyleVar(4)
+    cimgui.PopStyleVar(2)
+end
+
+-- A card over the editor (the welcome, Characters, a drop's question): the theme's panel, rounded, an edge (edge: its
+-- colour); at (x, y) by pivot (px, py), w wide, as tall as it needs. body(P) draws it; an error there is told once and
+-- the card still ends (its Begin, End and colours always paired).
+local CARD_PAD = 22
+local cardErr, cardSeen = {}, {} -- cardSeen: id -> { at = when it showed, frame = the last frame it was drawn }
+local function card(id, x, y, px, py, w, edge, body)
+    local P, t = pal(), love.timer.getTime()
+    local seen = cardSeen[id]
+    if (seen == nil) or (seen.frame < (app.frame or 0) - 1) then -- (shown anew: it fades in)
+        seen = { at = t }
+        cardSeen[id] = seen
+    end
+    seen.frame = app.frame or 0
+    local alpha = math.min(1, (t - seen.at) / 0.14)
+    if alpha < 1 then app.animating = true end
+    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(x, y), cimgui.ImGuiCond_Always, cimgui.ImVec2_Float(px, py))
+    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, 0), cimgui.ImGuiCond_Always)
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_Alpha, alpha)
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(CARD_PAD, 18))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowRounding, 10)
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(P.panel))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(edge or P.edge))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.text))
+    if cimgui.Begin(id, nil, flags(cimgui.ImGuiWindowFlags_NoDecoration, cimgui.ImGuiWindowFlags_NoMove,
+        cimgui.ImGuiWindowFlags_NoNav)) then
+        local ok, err = pcall(body, P)
+        if (not ok) and not cardErr[id] then
+            cardErr[id] = true
+            E.Note('Drawing ' .. id .. ': ' .. tostring(err), true)
+        end
+    end
+    cimgui.End()
+    cimgui.PopStyleColor(3)
+    cimgui.PopStyleVar(3)
+end
+-- a card's title in the theme's accent, and Close at its right (closeId; true when clicked)
+local function card_title(P, title, closeId)
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.sel))
+    cimgui.TextUnformatted(title)
+    cimgui.PopStyleColor(1)
+    if closeId == nil then return false end
+    cimgui.SameLine(cimgui.GetWindowWidth() - CARD_PAD - text_w('Close') - 16, 0)
+    return button('Close##' .. closeId, P.btn)
+end
+
+-- no file open (no game yet, or none seen before): Goomy, what the app waits for, and each step as it is done
+local function draw_welcome()
+    if editing() then return end
+    local x, y, w, h = imgui.FillRect()
+    card('##welcome', x + w / 2, y + h / 2, 0.5, 0.5, math.min(560, w - 40), nil, function(P)
+        local inner = cimgui.GetContentRegionAvail().x
+        local function centred(t, col)
+            cimgui.SetCursorPosX(cimgui.GetCursorPosX() + math.max(0, (inner - text_w(t)) / 2))
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(col))
+            cimgui.TextUnformatted(t)
+            cimgui.PopStyleColor(1)
+        end
+        local goomy = textures.Own('goomy_wave.png') or textures.Own('goomy.png')
+        if goomy ~= nil then
+            cimgui.SetCursorPosX(cimgui.GetCursorPosX() + math.max(0, (inner - goomy.w) / 2))
+            imgui.Image(goomy.id, { goomy.w, goomy.h })
+        end
+        centred('GoomSwap companion', P.sel)
+        local online, seen = false, #L.order > 0
+        for _, key in ipairs(L.order) do if L.chars[key].online then online = true end end
+        local dots = string.rep('.', math.floor(love.timer.getTime() * 2) % 4)
+        if L.server == nil then
+            centred('Port ' .. L.PORT .. ' is taken: is GoomSwap.exe already open?', P.bad)
+        elseif app.dbState ~= nil then
+            centred(app.dbState, P.dim)
+        elseif online then
+            centred('Opening the job file' .. dots, P.dim)
+        else
+            centred('Waiting for the game' .. dots, P.dim)
+        end
+        cimgui.Spacing()
+        cimgui.Separator()
+        cimgui.Spacing()
+        local dl = cimgui.GetWindowDrawList()
+        local lineH = cimgui.GetTextLineHeight()
+        local function step(done, t) -- a tick in a green disc when done, else an empty ring; its text beside
+            local p = cimgui.GetCursorScreenPos()
+            local cx, cy = p.x + 9, p.y + lineH / 2
+            if done then
+                dl:AddCircleFilled(cimgui.ImVec2_Float(cx, cy), 8, u32(P.ok), 16)
+                dl:AddLine(cimgui.ImVec2_Float(cx - 4, cy), cimgui.ImVec2_Float(cx - 1, cy + 3), u32(P.panel), 2)
+                dl:AddLine(cimgui.ImVec2_Float(cx - 1, cy + 3), cimgui.ImVec2_Float(cx + 4, cy - 3), u32(P.panel), 2)
+            else
+                dl:AddCircle(cimgui.ImVec2_Float(cx, cy), 8, u32(P.dim), 16, 1.5)
+            end
+            cimgui.Indent(28)
+            cimgui.PushTextWrapPos(0)
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(done and P.dim or P.text))
+            cimgui.TextUnformatted(t)
+            cimgui.PopStyleColor(1)
+            cimgui.PopTextWrapPos()
+            cimgui.Unindent(28)
+            cimgui.Spacing()
+        end
+        step(seen, 'Start the game with a GoomSwap job file loaded (copy examples\\<JOB>.lua into your character'
+            .. ' folder, then /lac load).')
+        step(online, 'It connects by itself within a few seconds. In game, /gcapp says whether it is connected'
+            .. ' (/gcapp on if you turned it off); /lac reload after updating GoomSwap\'s common folder.')
+        step(app.db ~= nil, 'The game writes its item data once (a few seconds); then the job file opens here.')
+        cimgui.Spacing()
+        cimgui.PushTextWrapPos(0)
+        cimgui.TextDisabled('Characters seen before open here offline, from their last game data, with no game'
+            .. ' running.')
+        cimgui.PopTextWrapPos()
+    end)
+end
+
+-- Characters: each one's game, data, file and what needs doing, a click from opening it
+local function draw_chars()
+    if not app.showChars then return end
+    local x, y, w = imgui.FillRect()
+    card('##characters', x + w / 2, y + 40, 0.5, 0, math.min(860, w - 40), nil, function(P)
+        if card_title(P, 'Characters (' .. #L.order .. ')', 'chars') then app.showChars = false end
+        cimgui.Spacing()
+        if #L.order == 0 then
+            cimgui.TextDisabled('None yet: a game with a GoomSwap job file loaded connects by itself.')
+        elseif cimgui.BeginTable('##chars_t', 5, bit.bor(cimgui.ImGuiTableFlags_RowBg,
+            cimgui.ImGuiTableFlags_BordersInnerH, cimgui.ImGuiTableFlags_SizingStretchProp),
+            cimgui.ImVec2_Float(0, 0), 0) then
+            for _, t in ipairs({ { 'Character', 1.2 }, { 'Game', 1.6 }, { 'Job file', 1.6 }, { 'Needs', 1.4 },
+                { '', 1.5 } }) do
+                cimgui.TableSetupColumn(t[1], cimgui.ImGuiTableColumnFlags_WidthStretch, t[2], 0)
+            end
+            cimgui.TableHeadersRow()
+            local dl = cimgui.GetWindowDrawList()
+            local list = {}
+            for _, key in ipairs(L.order) do list[#list + 1] = L.chars[key] end -- (a Forget below changes L.order)
+            for i, c in ipairs(list) do
+                local job = job_of(c)
+                local col = quiet(c) and P.warn or (c.online and P.ok or P.dim) -- its dot and its game's words
+                cimgui.TableNextRow(0, 0)
+                cimgui.TableNextColumn()
+                local p = cimgui.GetCursorScreenPos()
+                dl:AddCircleFilled(cimgui.ImVec2_Float(p.x + 5, p.y + cimgui.GetTextLineHeight() / 2), 4, u32(col), 12)
+                cimgui.SetCursorPosX(cimgui.GetCursorPosX() + 14)
+                cimgui.TextUnformatted(name_of(c))
+                if job ~= nil then
+                    cimgui.SameLine()
+                    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(JOB_COL[job] or P.dim))
+                    cimgui.TextUnformatted(job)
+                    cimgui.PopStyleColor(1)
+                end
+                cimgui.TableNextColumn()
+                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(col))
+                cimgui.TextUnformatted(quiet(c) and ('connected, quiet ' .. heard(c) .. ' s')
+                    or (c.online and 'connected' or ('offline, data from ' .. when(c.savedAt))))
+                cimgui.PopStyleColor(1)
+                cimgui.TableNextColumn()
+                cimgui.TextUnformatted(string.match(tostring((c.world.hello or {}).profile), '[^\\/]+$') or '?')
+                cimgui.TableNextColumn()
+                local needs = {}
+                if (c == app.active) and (changes() > 0) then needs[#needs + 1] = changes() .. ' unsaved' end
+                if c.online and c.stale then needs[#needs + 1] = 'reload in game' end
+                if c.reopen ~= nil then needs[#needs + 1] = 'its game reloading' end
+                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((#needs > 0) and P.warn or P.dim))
+                cimgui.TextUnformatted((#needs > 0) and table.concat(needs, ', ') or '-')
+                cimgui.PopStyleColor(1)
+                cimgui.TableNextColumn()
+                if c == app.active then
+                    cimgui.TextDisabled('open')
+                elseif button('Open##chopen' .. i, P.save) then
+                    switch_to(c)
+                    if app.active == c then app.showChars = false end
+                end
+                if c.online and c.stale then
+                    cimgui.SameLine()
+                    if button('Reload in game##chrl' .. i, P.warnBg, P.warn) then reload_in_game(c) end
+                end
+                if not c.online then
+                    cimgui.SameLine()
+                    if button('Forget##chfg' .. i, P.btn) then forget(c) end
+                end
+            end
+            cimgui.EndTable()
+        end
+        cimgui.Spacing()
+        cimgui.PushTextWrapPos(0)
+        cimgui.TextDisabled('Drop a GearSwap job file on this window: it goes to the open character\'s folder and'
+            .. ' /gcimport runs in its game.')
+        cimgui.PopTextWrapPos()
+    end)
+end
+
+-- A GearSwap job file dropped on the window: checked, then the app asks where its draft opens (here or in the
+-- game's set editor); then it goes into the open character's folder as <Name>_<JOB>.lua (as /gcimport's steps say)
+-- and /gcimport runs in its game ('@app': the draft comes back here).
+local function import_dropped(path)
+    local c = app.active
+    if c == nil then E.Note('Open a character first, then drop its GearSwap file here.', true) return end
+    if not c.online then E.Note(name_of(c) .. ' is offline: /gcimport needs its game running.', true) return end
+    local base = string.match(tostring(path), '[^\\/]+$') or tostring(path)
+    if not string.match(string.lower(base), '%.lua$') then E.Note(base .. ': not a .lua file.', true) return end
+    local f = io.open(path, 'rb')
+    if f == nil then E.Note('Cannot read ' .. base .. '.', true) return end
+    local text = f:read('*a') or ''
+    f:close()
+    if string.find(text, 'get_sets', 1, true) == nil then
+        E.Note(base .. ' is not a GearSwap job file (it has no get_sets).', true)
+        return
+    end
+    local job = nil -- its job from its name (the last one there: Sam_RUN.lua is RUN), else the character's own
+    for word in string.gmatch((string.gsub(base, '%.[Ll][Uu][Aa]$', '')), '%a+') do
+        if (#word == 3) and (JOB_COL[string.upper(word)] ~= nil) then job = string.upper(word) end
+    end
+    job = job or job_of(c)
+    if job == nil then
+        E.Note('Which job is ' .. base .. ' for? Name it <Name>_<JOB>.lua and drop it again.', true)
+        return
+    end
+    app.importAsk = { c = c, base = base, text = text, job = job }
+end
+
+local function import_go(ask, here)
+    local c = ask.c
+    if not c.online then E.Note(name_of(c) .. ' is offline: /gcimport needs its game running.', true) return end
+    if here and (app.editor ~= nil) and app.editor.IsOpen() and app.editor.Dirty() then
+        E.Note('Save or undo your edits first, then drop the file again.', true)
+        return
+    end
+    local h = c.world.hello or {}
+    local dir = string.format('%sconfig/addons/luashitacast/%s_%u/', tostring(h.install or ''), tostring(h.char),
+        tonumber(h.id) or 0) -- (Windows takes / too)
+    if not fs.exists(dir) then fs.create_directory(dir) end
+    local name = nil -- <Name>_<JOB>.lua; one there already with other text: _2, _3...
+    for n = 1, 9 do
+        local try = string.format('%s_%s%s.lua', tostring(h.char), ask.job, (n > 1) and ('_' .. n) or '')
+        local g = io.open(dir .. try, 'rb')
+        if g == nil then
+            local out = io.open(dir .. try, 'wb')
+            if out == nil then E.Note('Cannot write ' .. try .. ' in ' .. name_of(c) .. '\'s folder.', true) return end
+            out:write(ask.text)
+            out:close()
+            name = try
+            break
+        end
+        local same = (g:read('*a') == ask.text)
+        g:close()
+        if same then name = try break end
+    end
+    if name == nil then E.Note('Too many imported files in ' .. name_of(c) .. '\'s folder: tidy it first.', true) return end
+    if c.Send({ t = 'cmd', text = '/lac fwd gcimport ' .. (here and '@app ' or '') .. name .. ' ' .. ask.job }) then
+        E.Note(name .. ' is in ' .. name_of(c) .. '\'s folder; /gcimport runs in its game: its draft opens '
+            .. (here and 'here.' or 'in the game\'s set editor.'), false)
+    end
+end
+
+-- where the dropped file's draft opens: a small card over the editor
+local function draw_import_ask()
+    local ask = app.importAsk
+    if ask == nil then return end
+    local x, y, w, h = imgui.FillRect()
+    card('##importask', x + w / 2, y + h / 3, 0.5, 0.5, math.min(520, w - 40), pal().sel, function(P)
+        card_title(P, 'Import ' .. ask.base)
+        cimgui.PushTextWrapPos(0)
+        cimgui.TextUnformatted('As ' .. name_of(ask.c) .. '\'s ' .. ask.job .. ' draft. Where should it open?')
+        cimgui.TextDisabled('Either way Save makes it the job\'s file (the old one kept as a backup).')
+        cimgui.PopTextWrapPos()
+        cimgui.Spacing()
+        if button('In the app##imp_app', P.save, nil, true) then app.importAsk = nil; import_go(ask, true) end
+        cimgui.SameLine()
+        if button('In game##imp_game', P.btn, nil, true) then app.importAsk = nil; import_go(ask, false) end
+        cimgui.SameLine()
+        if button('Cancel##imp_no', P.btn, P.dim, true) then app.importAsk = nil end
+    end)
+end
+
+-- the notes on screen, newest at the bottom right, each fading out at its end
+local function draw_notes()
+    local t = love.timer.getTime()
+    for i = #notes.shown, 1, -1 do
+        if notes.shown[i].till <= t then table.remove(notes.shown, i) end
+    end
+    if #notes.shown == 0 then return end
+    local P, w, h = pal(), love.graphics.getDimensions()
+    local y = h - 14
+    for i, n in ipairs(notes.shown) do
+        local alpha = math.max(0, math.min(1, (n.till - t) / NOTE_FADE, (t - n.born) / 0.15))
+        local rise = math.max(0, 1 - (t - n.born) / 0.22) -- sliding up into place (eased out)
+        if (rise > 0) or (alpha < 1) then app.animating = true end
+        cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_Alpha, alpha)
+        cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(18, 9))
+        cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowRounding, 8)
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(n.bad and P.badBg or P.panel))
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(n.bad and P.bad or P.edge))
+        cimgui.SetNextWindowPos(cimgui.ImVec2_Float(w - 14, y + rise * rise * 14), cimgui.ImGuiCond_Always,
+            cimgui.ImVec2_Float(1, 1))
+        if cimgui.Begin('##gcapp_note' .. i, nil, flags(cimgui.ImGuiWindowFlags_NoDecoration,
+            cimgui.ImGuiWindowFlags_AlwaysAutoResize, cimgui.ImGuiWindowFlags_NoFocusOnAppearing,
+            cimgui.ImGuiWindowFlags_NoNav, cimgui.ImGuiWindowFlags_NoMove)) then
+            cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + 380)
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(n.bad and P.bad or P.text))
+            cimgui.TextUnformatted(n.text)
+            cimgui.PopStyleColor(1)
+            cimgui.PopTextWrapPos()
+            local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax() -- its mark: green a word, red a problem
+            cimgui.GetWindowDrawList():AddRectFilled(cimgui.ImVec2_Float(mn.x - 8, mn.y), cimgui.ImVec2_Float(mn.x - 5,
+                mx.y), u32(n.bad and P.bad or P.ok, alpha), 2, 0)
+            if cimgui.IsWindowHovered(0) then
+                n.till = math.max(n.till, t + NOTE_FADE + 0.4) -- being read: it waits
+                if cimgui.IsMouseClicked(0, false) then n.till = t end -- a click: away
+            end
+            y = y - cimgui.GetWindowHeight() - 8
+        end
+        cimgui.End()
+        cimgui.PopStyleColor(2)
+        cimgui.PopStyleVar(3)
+    end
 end
 
 -- a test: one character's world and resources from files, no game (love companion --world <dir>)
@@ -355,8 +1010,9 @@ end
 -- The window never gets smaller than the editor needs for its 4 x 4 slot cards (gcedit.MinSize): SDL's least
 -- window size, through LÖVE's own SDL2 (set again only when that size changes, e.g. another spacing).
 pcall(ffi.cdef, 'void* SDL_GL_GetCurrentWindow(void); void SDL_SetWindowMinimumSize(void* w, int min_w, int min_h);')
+pcall(ffi.cdef, 'void SDL_SetWindowAlwaysOnTop(void* w, int on);') -- SDL 2.0.16+ (LÖVE 11.5 has 2.28.5)
 local sdl, minW, minH = nil, 0, 0
-local function sdl_lib()
+sdl_lib = function() -- (declared with the pin, above)
     if sdl == nil then
         sdl = false
         for _, get in ipairs({ function() return ffi.C end, function() return ffi.load('SDL2') end,
@@ -374,7 +1030,7 @@ local function keep_min_size()
     if (app.editor == nil) or not app.editor.IsOpen() or (app.editor.MinSize == nil) then return end
     local w, h = app.editor.MinSize()
     if w == nil then return end
-    w, h = math.max(900, math.floor(w)), math.max(500, math.floor(h) + STRIP)
+    w, h = math.max(900, math.floor(w)), math.max(500, math.floor(h) + top_h())
     if (w == minW) and (h == minH) then return end
     minW, minH = w, h
     local lib = sdl_lib()
@@ -389,7 +1045,7 @@ local FONTS = { { 'Segoe UI', 'C:/Windows/Fonts/segoeui.ttf' }, { 'Bahnschrift',
     { 'Tahoma', 'C:/Windows/Fonts/tahoma.ttf' }, { 'Consolas', 'C:/Windows/Fonts/consola.ttf' },
     { 'DejaVu Sans', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf' } } -- (the last: Linux tests)
 local fontBytes, fontLoaded = {}, {}
-local fontNow = { face = nil, size = 17, want = nil, wantSize = nil }
+fontNow = { face = nil, size = 17, want = nil, wantSize = nil } -- (declared at the top)
 local function font_there(path)
     if fontBytes[path] ~= nil then return true end
     local f = io.open(path, 'rb')
@@ -434,8 +1090,27 @@ GcAppMenu = function(palette) -- the Editor menu's app lines: font and size
     imgui.Text(tostring(fontNow.size))
     imgui.SameLine()
     if imgui.SmallButton('+##appfs') then fontNow.wantSize = fontNow.size + 1 end
+    -- Scale: the editor's room, card sizes and corners (GcEditLook.scale; common\gceditui.lua's Density)
+    local sc = tonumber((GcEditLook or {}).scale) or 1
+    local function set_scale(v)
+        v = math.max(0.8, math.min(1.5, math.floor(v * 20 + 0.5) / 20))
+        if GcEditLook ~= nil then GcEditLook.scale = v end
+        love.filesystem.write('scale.txt', tostring(v))
+        if (app.editor ~= nil) and (app.editor.Relayout ~= nil) then app.editor.Relayout() end
+    end
+    imgui.TextColored(palette.dim, 'Scale')
+    imgui.SameLine()
+    if imgui.SmallButton('-##appsc') then set_scale(sc - 0.1) end
+    imgui.SameLine()
+    imgui.Text(math.floor(sc * 100 + 0.5) .. '%')
+    imgui.SameLine()
+    if imgui.SmallButton('+##appsc') then set_scale(sc + 0.1) end
+    imgui.TextColored(palette.dim, 'Keys: Ctrl+S save (its review first), Ctrl+F find a set, Ctrl+Tab the next character')
 end
 local focused = true
+local inputAt = 0 -- when the mouse or keyboard last did something here (love.timer.getTime)
+local IDLE_AFTER = 1.5 -- s without input: drawn about 20 times a second, as behind the game
+local function input() inputAt = love.timer.getTime() end
 
 -- where and how big the window was left (the app's save folder), restored at start
 local function save_window()
@@ -467,6 +1142,7 @@ function love.load(args)
         love.filesystem.write('spacing.txt', v)
     end
     GcEditLook = { keep4 = true, -- the slot grid stays four cards wide (common\gceditui.lua's Layout)
+        scale = math.max(0.8, math.min(1.5, tonumber(love.filesystem.read('scale.txt') or '') or 1)), -- (Scale)
         rects = { settings = { 0.08, 0.1, 0.84, 0.84 } }, -- GoomSwap settings opens big enough to read
         Comfortable = { spacing = { 6, 5 }, padding = { 8, 4 }, cardHeight = 116, card = 172, icon = 32,
             rowIcon = 20, names = true, windowRounding = 8, childRounding = 8, frameRounding = 6, scrollbarSize = 10,
@@ -474,7 +1150,8 @@ function love.load(args)
     imgui.FillTitle = 'GoomSwap set editor' -- the editor's window fills the app's, under the strip
     imgui.FillRect = function()
         local w, h = love.graphics.getDimensions()
-        return 0, STRIP, w, h - STRIP
+        local top = top_h()
+        return 0, top, w, h - top
     end
     local saved = love.filesystem.read('font.txt') or ''
     local face, size = string.match(saved, '^([^\n]*)\n(%d+)')
@@ -489,6 +1166,7 @@ function love.load(args)
             return
         end
     end
+    if love.filesystem.read('pin.txt') == 'on' then pin(true) end
     if not L.Start() then
         E.Note('Port ' .. L.PORT .. ' is taken (' .. tostring(L.err) .. '): is GoomSwap.exe already open?', true)
     end
@@ -516,7 +1194,12 @@ local function save_changed(all)
 end
 
 function love.update(dt)
-    if not focused then love.timer.sleep(0.04) end -- behind the game: about 20 frames a second is plenty
+    -- behind the game, or left alone in front: about 20 frames a second is plenty (input wakes it at once)
+    if ((not focused) or (love.timer.getTime() - inputAt > IDLE_AFTER)) and not app.animating then love.timer.sleep(0.04) end
+    -- a close warned of unsaved edits: once they are saved or undone, the next close with new ones warns again
+    if app.quitWarned and not ((app.editor ~= nil) and app.editor.IsOpen() and app.editor.Dirty()) then
+        app.quitWarned = false
+    end
     if not app.test then
         L.Pump()
         if app.dbLoad ~= nil then
@@ -542,6 +1225,11 @@ function love.update(dt)
         end
         save_changed(false)
     end
+    local title = ((changes() > 0) and '* ' or '') .. (app.title or 'GoomSwap')
+    if title ~= app.shownTitle then
+        app.shownTitle = title
+        love.window.setTitle(title)
+    end
     cimgui.love.Update(dt)
     if (fontNow.want ~= nil) or (fontNow.wantSize ~= nil) then -- a font picked in the Editor menu: between frames
         font_apply(fontNow.want or fontNow.face, fontNow.wantSize or fontNow.size)
@@ -550,30 +1238,84 @@ function love.update(dt)
     cimgui.NewFrame()
 end
 
+-- Behind everything: a soft gradient from the theme (its accent a little at the top, deeper at the bottom) and a
+-- faint Goomy at the bottom right. Seen around the cards, and a little through the editor (its background 88%).
+local backdrop = { key = nil, mesh = nil, goomy = nil }
+local function draw_backdrop(P)
+    local w, h = love.graphics.getDimensions()
+    local top = { P.bg[1] + (P.sel[1] - P.bg[1]) * 0.10, P.bg[2] + (P.sel[2] - P.bg[2]) * 0.10,
+        P.bg[3] + (P.sel[3] - P.bg[3]) * 0.10 }
+    local bot = { P.bg[1] * 0.80, P.bg[2] * 0.80, P.bg[3] * 0.80 }
+    local key = string.format('%d %d %.3f %.3f %.3f %.3f %.3f %.3f', w, h, top[1], top[2], top[3], bot[1], bot[2], bot[3])
+    if key ~= backdrop.key then
+        backdrop.mesh = love.graphics.newMesh({ { 0, 0, 0, 0, top[1], top[2], top[3], 1 },
+            { w, 0, 1, 0, top[1], top[2], top[3], 1 }, { w, h, 1, 1, bot[1], bot[2], bot[3], 1 },
+            { 0, h, 0, 1, bot[1], bot[2], bot[3], 1 } }, 'fan', 'static')
+        backdrop.key = key
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.draw(backdrop.mesh)
+    if backdrop.goomy == nil then
+        local ok, img = pcall(love.graphics.newImage, 'goomy.png')
+        backdrop.goomy = (ok and (img ~= nil)) and img or false
+        if backdrop.goomy then backdrop.goomy:setFilter('nearest', 'nearest') end
+    end
+    if backdrop.goomy then
+        local g = backdrop.goomy
+        love.graphics.setColor(1, 1, 1, 0.08)
+        love.graphics.draw(g, w - 3 * g:getWidth() - 26, h - 3 * g:getHeight() - 24, 0, 3, 3)
+        love.graphics.setColor(1, 1, 1, 1)
+    end
+end
+
 function love.draw()
-    local bg = pal().bg
-    love.graphics.clear(bg[1], bg[2], bg[3], 1)
+    app.frame, app.animating = (app.frame or 0) + 1, false
+    local P = pal()
+    love.graphics.clear(P.bg[1], P.bg[2], P.bg[3], 1)
+    pcall(draw_backdrop, P)
     draw_strip()
+    draw_banner()
     local ok, err = pcall(E.Fire, 'd3d_present')
     if not ok and (err ~= app.lastErr) then
         app.lastErr = err
         E.Note('Render: ' .. tostring(err), true)
     end
+    draw_welcome()
+    draw_chars()
+    draw_import_ask()
+    draw_notes()
     keep_min_size()
     cimgui.Render()
     cimgui.love.RenderDrawLists()
     textures.Flush()
 end
 
-love.mousemoved = function(x, y) cimgui.love.MouseMoved(x, y) end
-love.mousepressed = function(_, _, button) cimgui.love.MousePressed(button) end
-love.mousereleased = function(_, _, button) cimgui.love.MouseReleased(button) end
-love.wheelmoved = function(x, y) cimgui.love.WheelMoved(x, y) end
-love.keypressed = function(key) cimgui.love.KeyPressed(key) end
-love.keyreleased = function(key) cimgui.love.KeyReleased(key) end
-love.textinput = function(t) cimgui.love.TextInput(t) end
+love.mousemoved = function(x, y) input(); cimgui.love.MouseMoved(x, y) end
+love.mousepressed = function(_, _, button) input(); cimgui.love.MousePressed(button) end
+love.mousereleased = function(_, _, button) input(); cimgui.love.MouseReleased(button) end
+love.wheelmoved = function(x, y) input(); cimgui.love.WheelMoved(x, y) end
+love.keypressed = function(key)
+    input()
+    if love.keyboard.isDown('lctrl', 'rctrl') then
+        if key == 's' then ask_save(); return end
+        if (key == 'f') and editing() and (app.editor.FocusFind ~= nil) then app.editor.FocusFind(); return end
+        if key == 'tab' then next_character(love.keyboard.isDown('lshift', 'rshift') and -1 or 1); return end
+    end
+    if (key == 'escape') and (app.importAsk ~= nil) then app.importAsk = nil; return end
+    if (key == 'escape') and app.showChars then app.showChars = false; return end
+    cimgui.love.KeyPressed(key)
+end
+love.keyreleased = function(key) input(); cimgui.love.KeyReleased(key) end
+love.textinput = function(t) input(); cimgui.love.TextInput(t) end
+love.resize = function() input() end
+love.filedropped = function(file)
+    input()
+    local ok, err = pcall(import_dropped, file:getFilename())
+    if not ok then E.Note('Import: ' .. tostring(err), true) end
+end
 love.focus = function(f)
     focused = f
+    input()
     cimgui.love.Focus(f)
 end
 love.quit = function()

@@ -52,24 +52,30 @@ local state = {
     on = false,
     sock = nil, pending = false, connected = false, pendingSince = 0, greeted = false, peekAt = 0,
     retry = RETRY_MIN, nextTry = 0,
-    rx = '', tx = '',
+    rx = '',
+    -- what goes to the app: whole lines, sent from txq[txHead] at txOff (a big part is never copied again for each
+    -- piece the socket takes, nor for each line queued behind it); txBytes: how much is still to go
+    txq = {}, txHead = 1, txOff = 0, txBytes = 0,
     sent = {}, -- part -> what it last sent (its text), so a part goes again only when it changed
     at = {}, -- part -> when it was last checked
-    bagsDirty = true, bagsAt = 0,
+    bagsDirty = true, bagsAt = 0, bagNext = nil, -- bagNext: the next bag of a look spread over frames
     db = nil, -- the resource cache being written: { file, phase, id }
     dbWant = false,
     told = {}, -- the app's requests that failed, told once each
-    icons = {}, -- item ids the app asked icons for, written a few a frame
+    icons = {}, iconHead = 1, -- item ids the app asked icons for (icons[iconHead] next), written a few a frame
 }
 
 local bagPrint = {} -- bag -> its fingerprint when last sent (ids, counts, flags, extra data: cheap to make)
 local function now() return os.clock() end
 local function invalid(s) return (s == nil) or (tonumber(ffi.cast('uintptr_t', s)) == tonumber(ffi.cast('uintptr_t', -1))) end
 
+local function tx_reset() state.txq, state.txHead, state.txOff, state.txBytes = {}, 1, 0, 0 end
+
 local function close_sock()
     if state.sock ~= nil then pcall(ws2.closesocket, state.sock) end
     state.sock, state.pending, state.connected, state.greeted = nil, false, false, false
-    state.rx, state.tx, state.sent, state.icons = '', '', {}, {}
+    state.rx, state.sent, state.icons, state.iconHead, state.bagNext = '', {}, {}, 1, nil
+    tx_reset()
     bagPrint = {}
 end
 
@@ -115,20 +121,37 @@ local function try_connect()
     end
 end
 
+-- Only on a greeted line: hello always goes first, and nothing piles up while the app is closed.
 local function send(t)
+    if not state.greeted then return end
     local ok, s = pcall(serial.Value, t)
-    if ok then state.tx = state.tx .. s .. '\n' end
+    if ok then
+        local q = state.txq
+        q[#q + 1] = s .. '\n'
+        state.txBytes = state.txBytes + #s + 1
+    end
 end
 
 local function flush()
-    while #state.tx > 0 do
-        local n = ws2.send(state.sock, state.tx, #state.tx, 0)
+    local q = state.txq
+    while state.txHead <= #q do
+        local line = q[state.txHead]
+        local left = #line - state.txOff
+        local n = ws2.send(state.sock, ffi.cast('const char*', line) + state.txOff, left, 0)
         if n < 0 then
-            if ws2.WSAGetLastError() == WOULDBLOCK then return #state.tx < TX_MAX end
+            if ws2.WSAGetLastError() == WOULDBLOCK then return state.txBytes < TX_MAX end
             return false
         end
-        state.tx = state.tx:sub(n + 1)
+        if n == 0 then return true end -- took nothing: the next frame tries again
+        state.txBytes = state.txBytes - n
+        if n < left then
+            state.txOff = state.txOff + n
+        else
+            q[state.txHead] = false -- sent: its text can go (false, not nil: the queue keeps no holes)
+            state.txHead, state.txOff = state.txHead + 1, 0
+        end
     end
+    if state.txHead > 1 then tx_reset() end
     return true
 end
 
@@ -167,7 +190,7 @@ local function part(name, value, extra)
     local ok, text = pcall(serial.Value, value)
     if not ok or (text == state.sent[name]) then return end
     state.sent[name] = text
-    local msg = { t = 'part', name = name, value = value }
+    local msg = { t = 'part', name = name, value = serial.Raw(text) } -- (its text as made: not made again)
     for k, v in pairs(extra or {}) do msg[k] = v end
     send(msg)
 end
@@ -182,16 +205,27 @@ local function hello()
     send({ t = 'hello', value = h })
 end
 
+-- The 2560 ability and spell checks (and their text) only when the jobs or a level changed, else once a minute (a
+-- spell learnt...); the rest every look.
+local known = { key = nil, at = -1e9, abilities = nil, spells = nil }
 local function player_part()
     local p = AshitaCore:GetMemoryManager():GetPlayer()
-    local levels, abilities, spells = {}, {}, {}
+    local levels = {}
     for job = 1, 22 do levels[job] = p:GetJobLevel(job) end
-    for id = 1, 0x600 do if p:HasAbility(id) then abilities[id] = true end end
-    for i = 1, 0x400 do if p:HasSpell(i) then spells[i] = true end end
+    local main, mainLevel, sub, subLevel = p:GetMainJob(), p:GetMainJobLevel(), p:GetSubJob(), p:GetSubJobLevel()
+    local key = table.concat(levels, ',') .. '|' .. tostring(main) .. ':' .. tostring(mainLevel) .. '/'
+        .. tostring(sub) .. ':' .. tostring(subLevel)
+    local t = now()
+    if (key ~= known.key) or (t - known.at >= 60) then
+        local abilities, spells = {}, {}
+        for id = 1, 0x600 do if p:HasAbility(id) then abilities[id] = true end end
+        for i = 1, 0x400 do if p:HasSpell(i) then spells[i] = true end end
+        known.key, known.at = key, t
+        known.abilities, known.spells = serial.Raw(serial.Value(abilities)), serial.Raw(serial.Value(spells))
+    end
     local ok, gp = pcall(gData.GetPlayer)
-    part('player', { main = p:GetMainJob(), mainLevel = p:GetMainJobLevel(), sub = p:GetSubJob(),
-        subLevel = p:GetSubJobLevel(), levels = levels, abilities = abilities, spells = spells,
-        status = ok and gp and gp.Status or nil })
+    part('player', { main = main, mainLevel = mainLevel, sub = sub, subLevel = subLevel, levels = levels,
+        abilities = known.abilities, spells = known.spells, status = ok and gp and gp.Status or nil })
 end
 
 -- a bag: its size, whether it is in reach here, and each item with its extra data and decoded augments (the editor's
@@ -285,27 +319,35 @@ end
 local BIG = {} -- fields too big to send (a cache), found once
 local QUICK = { 'settings', 'WeaponModes', 'MeleeModes', 'Rules', 'sets' }
 local quickText = nil
-local function engine_changed()
+local function quick_text(text_of) -- the QUICK fields' texts as one (a field too big to send counts as '')
     local parts = {}
-    for _, k in ipairs(QUICK) do
+    for i, k in ipairs(QUICK) do parts[i] = BIG[k] and '' or text_of(k) end
+    return table.concat(parts, '\0')
+end
+local function engine_changed()
+    local t = quick_text(function(k)
         local ok, text = pcall(serial.Value, (inc or {})[k])
-        parts[#parts + 1] = ok and text or ''
-    end
-    local t = table.concat(parts, '\0')
+        return ok and text or ''
+    end)
     if t == quickText then return false end
     quickText = t
     return true
 end
 local function engine_part()
-    engine_changed() -- the quick look's baseline: what is sent now
-    local data, tKeys = {}, {}
+    -- each field made into text once: for its size check, the quick look's baseline and the message itself
+    local data, tKeys, texts = {}, {}, {}
     for k, v in pairs(inc or {}) do
         local t = type(v)
         if not BIG[k] and ((t == 'table') or (t == 'string') or (t == 'number') or (t == 'boolean')) then
             local ok, text = pcall(serial.Value, v)
-            if ok and (#text < 200000) then data[k] = v else BIG[k] = true end
+            if ok and (#text < 200000) then
+                data[k], texts[k] = serial.Raw(text), text
+            else
+                BIG[k] = true
+            end
         end
     end
+    quickText = quick_text(function(k) return texts[k] or 'nil' end) -- (a function or nil field: serial's 'nil')
     for k, v in pairs((inc or {}).DefaultSettings or {}) do
         if (type(v) == 'table') and (getmetatable(v) ~= nil) then tKeys[k] = true end
     end
@@ -483,13 +525,16 @@ local function icons_step()
     local dir, done, bad = icon_dir(), {}, nil
     if not ashita.fs.exists(dir) then ashita.fs.create_directory(dir) end
     local stop = hires() + ICON_SECS
-    while (#state.icons > 0) and (#done < 64) do
-        local id = table.remove(state.icons, 1)
+    local q = state.icons
+    while (state.iconHead <= #q) and (#done < 64) do
+        local id = q[state.iconHead]
+        state.iconHead = state.iconHead + 1
         local ok, why = write_icon(dir, id)
         if ok then done[#done + 1] = id end
         if why ~= nil then bad = bad or why end
         if hires() >= stop then break end
     end
+    if state.iconHead > #q then state.icons, state.iconHead = {}, 1 end -- all written: a fresh queue
     if (bad ~= nil) and not iconTold then
         iconTold = true
         if inc ~= nil then inc.Err('Companion: an item icon failed: ' .. bad) end
@@ -503,13 +548,16 @@ end
 local function handle(m)
     if type(m) ~= 'table' then return end
     if m.t == 'cmd' and (type(m.text) == 'string') then
+        -- LuaAshitacast's own commands only (all the editor sends: /lac reload, /lac load, /lac fwd gcbuild...):
+        -- whatever else holds this port can't run other addons' or the game's commands here
+        if string.match(m.text, '^/lac%s') == nil then error('not a /lac command: ' .. m.text, 0) end
         AshitaCore:GetChatManager():QueueCommand(-1, m.text)
     elseif m.t == 'resources' then
         if state.db == nil then db_start(m.fresh == true) end
     elseif m.t == 'icons' and (type(m.ids) == 'table') then
         for _, id in ipairs(m.ids) do
             id = tonumber(id)
-            if (id ~= nil) and (#state.icons < 4096) then state.icons[#state.icons + 1] = id end
+            if (id ~= nil) and (#state.icons - state.iconHead < 4095) then state.icons[#state.icons + 1] = id end
         end
     elseif m.t == 'resync' then
         state.sent, state.bagsDirty = {}, true
@@ -517,6 +565,19 @@ local function handle(m)
         inc.GetGear()
     elseif m.t == 'fillpacker' and (inc ~= nil) and (inc.FillPacker ~= nil) then
         inc.FillPacker(m.again == true)
+    elseif m.t == 'drop' and (gcmove ~= nil) and (gcmove.Drop ~= nil) and (type(m.pieces) == 'table') then
+        -- the app's Drop (asked and confirmed there): Inventory only, each found again here by slot, id and extra data
+        local pieces = {}
+        for _, p in ipairs(m.pieces) do
+            local id, index = tonumber(p.id), tonumber(p.i)
+            local r = (id ~= nil) and AshitaCore:GetResourceManager():GetItemById(id) or nil
+            if (r ~= nil) and (index ~= nil) then
+                pieces[#pieces + 1] = { index = index, id = id, name = r.Name[1], extra = p.x, count = tonumber(p.n) }
+            end
+        end
+        local n, skipped = gcmove.Drop(pieces)
+        if #skipped > 0 then send({ t = 'report', text = 'Not dropped: ' .. table.concat(skipped, '; '), bad = true }) end
+        if n == 0 and #skipped == 0 then send({ t = 'report', text = 'Nothing to drop.', bad = true }) end
     elseif m.t == 'cancel' and (gcmove ~= nil) then
         gcmove.Cancel()
     elseif m.t == 'release' and (gcmove ~= nil) then
@@ -593,6 +654,7 @@ local function pump()
     -- in the frames left (a long queue of them never holds the bags back)
     local heavy = false
     if state.db ~= nil then db_step(); heavy = true end
+    if due('beat', 5) then send({ t = 'beat' }) end -- (the app's dot: a game that stops answering)
     if due('moves', 0.25) then moves_part() end
     if due('equipment', 0.3) then equipment_part() end
     if due('modes', 0.5) then modes_part() end
@@ -607,12 +669,17 @@ local function pump()
         end
     end
     if due('bagcheck', 5) then state.bagsDirty = true end -- a change no packet told of
-    if (not heavy) and state.bagsDirty and (t - state.bagsAt > 0.4) then
-        state.bagsDirty, state.bagsAt = false, t
-        for c = 0, 16 do bag_part(c) end
+    -- a look at the bags: 6 a frame, not all 17 (up to 80 items each) in one
+    if (not heavy) and (state.bagNext == nil) and state.bagsDirty and (t - state.bagsAt > 0.4) then
+        state.bagsDirty, state.bagsAt, state.bagNext = false, t, 0
+    end
+    if (not heavy) and (state.bagNext ~= nil) then
+        local last = math.min(16, state.bagNext + 5)
+        for c = state.bagNext, last do bag_part(c) end
+        state.bagNext = (last < 16) and (last + 1) or nil
         heavy = true
     end
-    if (not heavy) and (#state.icons > 0) then icons_step() end
+    if (not heavy) and (state.iconHead <= #state.icons) then icons_step() end
     if not flush() then close_sock(); backoff() end
 end
 
@@ -645,6 +712,8 @@ function M.Stop()
 end
 
 function M.SetEngine(include) inc = include end
+function M.Report(text, bad) send({ t = 'report', text = tostring(text), bad = bad == true }) end -- (to the app)
+function M.Draft(d) send({ t = 'draft', value = d }) end -- a draft for the app's editor: { src, target, reload... }
 function M.Connected() return state.on and state.connected and not state.pending end
 
 -- /gcapp [on|off]: off for this game session (GcAppOn, a global: it outlives reloads and job changes), on again

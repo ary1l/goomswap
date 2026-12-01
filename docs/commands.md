@@ -36,6 +36,7 @@
 | `/forcestring` `/songlock` `/siphon` | BRD: Daurdabla on every song / keep Main/Sub on every enemy song (the BRD example's Lullaby always keeps them; instruments still swap, no TP lost) / SMN |
 | `/gcbar` `/gchud` | Status bar / the other boxes dropped under it ([Status bar and HUD](bar.md)) |
 | `/gcbar scale <0.5-3>` | Bar size, saved per character |
+| `/gcbar keys [on\|off]` | Each mode's key in its pill on the bar (pills keep their size; on unless turned off), saved per character |
 | `/gcgear [on\|off]` | Worn-gear grid: icons, ammo, encumbrance, locks, holds, RP, missed swaps; right-click a slot: edit its set; ctrl+click: lock, alt+click: take off, shift+click: pick gear ([gear grid](bar.md#gear-grid-gcgear)) |
 | `/gcgear scale <0.5-3>` `alpha <0.2-1>` `bg [on\|off]` `reset` | Its size, icon opacity, panel, first spot; saved per character |
 | `/gcapp [on\|off]` | The companion app's link, on by itself: the set editor in its own window outside the game ([Companion](../companion/README.md)). `off`: off for this game session (through reloads and job changes); `on`: on again; no word: whether it is connected |
@@ -68,5 +69,7 @@ Your own: a GoomSwap command (`wm 2`) or any chat command (`/ma "Cure IV" <stpc>
 `+` Shift, `@` Win, `#` Apps.
 
 - Now: `/gckey ^F1 /ma "Cure IV" <stpc>`.
+- From the bar: right-click a mode or toggle, **Key**: change (Ctrl/Alt/Shift/Win, then F1–F12) or clear. Bound now
+  and saved in `char.lua` ([bar](bar.md)).
 - One character: `char.lua` `settings = { Keybinds = { {'F7','wm'}, {'^F1','/ja "Provoke" <t>'} } }` (whole list).
 - One job: `table.insert(gcinclude.settings.Keybinds, {'^F2', '/ja "Sentinel" <me>'});` in `OnLoad`.

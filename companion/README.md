@@ -18,12 +18,25 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
 
 ## Use
 
-- Each character with a GoomSwap job file loaded gets a button on the top strip; click one to edit it. Several boxed
-  characters can be connected at once.
+- Each character with a GoomSwap job file loaded gets a button on the top strip (a green dot: connected; its job in
+  the job's colour); click one to edit it, or Ctrl+Tab to the next. Several boxed characters can be connected at
+  once. Before any has connected, a card with Goomy says what the app is waiting for.
+- Unsaved edits show at the strip's right (and a `*` in the title): click it or press Ctrl+S for Save's review.
+  What the app says pops up at the bottom right for a few seconds; **Log** keeps the last 30 (red: a problem not
+  seen yet). **On top** keeps the window over the game (a windowed or borderless game). **Theme** opens the editor's
+  theme list right there (hover a theme to preview it).
+- The Editor menu's app lines: the font and its size, and **Scale** (the editor's room, card sizes and corners,
+  80-150%).
+- **Characters** (on the strip): every character, its game (an amber dot: connected but quiet for 15 s, as a
+  minimized or frozen game), its job file and what it needs (unsaved edits, a reload in game); Open, Reload in game,
+  Forget. Esc closes it. Ctrl+F: the set list's find box.
+- Drop a GearSwap job file on the window: the app asks where its draft opens, **In the app** or **In game**; then it
+  is copied into the open character's folder as `<Name>_<JOB>.lua` (the job from its name, else the character's) and
+  `/gcimport` runs in its game ([From GearSwap](../docs/gcimport.md)). Either way Save makes it the job's file.
 - Sets, rules, Bags, settings: everything works as in `/gcedit`. **Save** writes the file; the game reloads it and
   the app reopens where you were.
 - **No game running:** the app keeps each character's last game data, and with no game it opens the job file from
-  that (grey strip buttons: not connected). Edit and Save as usual; the game uses the file from its next
+  that (grey strip buttons: not connected; an amber bar says so). Edit and Save as usual; the game uses the file from its next
   `/lac reload` or login. When the game connects and its files changed since it loaded them, the orange
   **Reload in game** button reloads them there. Moving gear and other things only the game can do say so.
 - The game writes its item data to `luashitacast\goomswap-cache` (again by itself when newer items show up) and
@@ -31,11 +44,13 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
 
 ## Good to know
 
-- The app listens on `127.0.0.1:24250` only (this PC). Nothing is sent anywhere else.
+- The app listens on `127.0.0.1:24250` only (this PC). Nothing is sent anywhere else. A connection that doesn't
+  start like a game's (a web page's request, say) is closed at once, and the game runs only LuaAshitacast's own
+  commands (`/lac ...`) from the app.
 - Closing with unsaved edits warns once; close again to quit without them. Switching character with unsaved edits
   is blocked: save or undo first.
 - A rule's "conditions hold now" says "checked in game" here: the app can't test them live.
-- Behind the game it draws about 20 frames a second, to stay light.
+- Behind the game, or left alone for a moment, it draws about 20 frames a second, to stay light.
 - Built with [LÖVE](https://love2d.org) 11.5 (zlib licence: `app\LOVE-license.txt`) and
   [cimgui-love](https://codeberg.org/apicici/cimgui-love) (MIT: `app\cimgui-love-LICENSE.md`).
 

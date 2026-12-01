@@ -91,9 +91,14 @@ return function(C, textures)
     function A.GetMainViewport() return C.GetMainViewport() end
     function A.GetIO() return C.GetIO() end
     function A.GetStyle() return C.GetStyle() end
+    -- a window keeps its draw list: its wrapper is made once (by address), not anew on every call
+    local drawLists = {}
     function A.GetWindowDrawList()
         local dl = C.GetWindowDrawList()
-        return {
+        local key = tonumber(ffi.cast('uintptr_t', dl))
+        local w = drawLists[key]
+        if w ~= nil then return w end
+        w = {
             AddRect = function(_, a, b, col, rounding, flags, thickness)
                 dl:AddRect(V2(a), V2(b), col, rounding or 0, flags or 0, thickness or 1)
             end,
@@ -106,6 +111,8 @@ return function(C, textures)
             AddCircleFilled = function(_, c, r, col, segments) dl:AddCircleFilled(V2(c), r, col, segments or 0) end,
             AddLine = function(_, a, b, col, thickness) dl:AddLine(V2(a), V2(b), col, thickness or 1) end,
         }
+        drawLists[key] = w
+        return w
     end
 
     -- == text ==
@@ -146,6 +153,7 @@ return function(C, textures)
     function A.GetCursorScreenPos() return xy(C.GetCursorScreenPos()) end
     function A.GetContentRegionAvail() return xy(C.GetContentRegionAvail()) end
     function A.PushItemWidth(w) C.PushItemWidth(w) end
+    function A.SetKeyboardFocusHere(offset) C.SetKeyboardFocusHere(offset or 0) end
     function A.PopItemWidth() C.PopItemWidth() end
 
     -- == style ==

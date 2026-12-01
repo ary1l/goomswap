@@ -330,4 +330,44 @@ function stats.Pinned(pair, names)
     end
     return out
 end
+-- The picker's stat search. A stat by what was typed: its name, a short name the game's texts use (DT, MAB, PDL...)
+-- or one players use (FC, DA, WSD...); else every stat whose name holds each word typed (the stat only when one fits).
+local SEARCH_SHORT = { fc = 'Fast Cast', da = 'Double Attack', ta = 'Triple Attack', qa = 'Quadruple Attack',
+    wsd = 'Weapon skill damage', crit = 'Critical hit rate', critdmg = 'Critical hit damage', dw = 'Dual Wield',
+    stp = 'Store TP', sb = 'Subtle Blow', sird = 'Spell interruption rate down', mbd = 'Magic burst damage',
+    mbb = 'Magic burst damage', macc = 'Magic accuracy', matk = 'Magic attack bonus', racc = 'Ranged accuracy',
+    ratk = 'Ranged attack', th = 'Treasure Hunter', ms = 'Movement speed', mdmg = 'Magic damage' }
+stats.SEARCH_SHORT = SEARCH_SHORT
+function stats.Find(text)
+    local key = normalize(tostring(text or ''))
+    if key == '' then return nil, {} end
+    local exact = aliases[key] or ((SEARCH_SHORT[key] ~= nil) and aliases[normalize(SEARCH_SHORT[key])]) or nil
+    if exact ~= nil then return exact, { exact } end
+    local words, list = {}, {}
+    for w in string.gmatch(string.lower(tostring(text)), '%w+') do words[#words + 1] = w end
+    for _, d in ipairs(definitions) do
+        local name, all = string.lower(d.name), true
+        for _, w in ipairs(words) do
+            if not string.find(name, w, 1, true) then all = false break end
+        end
+        if all then list[#list + 1] = d end
+    end
+    if #list == 1 then return list[1], list end
+    return nil, list
+end
+-- Build's value for that stat (its own unit's rows; else another unit's), and the unit; nil when it has none. A
+-- weapon stat counts in a weapon slot as Build names it there (Main: Weapon damage).
+function stats.ValueOf(model, def, slot)
+    local label = (def.weapon and weaponSlots[slot]) and (slot .. ': ' .. def.name) or def.name
+    local own, other, otherUnit = nil, nil, nil
+    for _, row in pairs((model or {}).values or {}) do
+        if row.name == label then
+            if row.unit == def.unit then own = (own or 0) + row.value
+            elseif other == nil then other, otherUnit = row.value, row.unit end
+        end
+    end
+    if own ~= nil then return own, def.unit end
+    return other, otherUnit
+end
+
 return stats

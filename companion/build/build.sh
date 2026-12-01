@@ -29,7 +29,8 @@ fetch "$CIMGUI_URL" "$CIMGUI_SHA" "$D/cimgui-love-win64.zip"
 [ -d "$B/node_modules" ] || (cd "$B" && npm ci --silent)
 
 # the app (game.love): src/ and cimgui-love's Lua side; LÖVE's DLLs and licence and cimgui-love's beside the exe
-cp "$C"/src/main.lua "$C"/src/conf.lua "$C"/src/link.lua "$C"/src/serial.lua "$C"/src/goomy.png "$W/game/"
+cp "$C"/src/main.lua "$C"/src/conf.lua "$C"/src/link.lua "$C"/src/serial.lua "$C"/src/goomy.png "$C"/src/goomy_wave.png \
+    "$W/game/"
 cp "$C"/src/shim/*.lua "$W/game/shim/"
 python3 -I - "$D/cimgui-love-win64.zip" "$W" "$D/love-win64.zip" <<'EOF'
 import os, sys, zipfile

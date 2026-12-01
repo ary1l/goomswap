@@ -8,6 +8,9 @@
 --   - else the packet itself, for that exact slot: two augmented copies of one item move the one asked for.
 -- A move between two bags that aren't Inventory goes through Inventory (Bellhop only moves to or from Inventory).
 -- Paced: one leg in flight, then MOVE_GAP before the next (a burst of item moves reads as a flood to the server).
+-- Dropping (M.Drop) goes through the same queue: outgoing 0x028 (atom0s XiPackets GP_CLI_COMMAND_ITEM_DUMP: ItemNum
+-- u32 @4, Category @8, ItemIndex @9; 12 bytes), from Inventory only, as the game's own menu, each confirmed (Inventory
+-- holds less of it) before the next.
 -- Bags you can reach from here: LuAshitacast's gData.GetContainerAvailable (Mog House / Nomad Moogle for Safe,
 -- Storage, Locker, Safe 2; account flags for Satchel and Wardrobes 3-8).
 local M = {}
@@ -27,6 +30,7 @@ local LEG_WAIT = 6 -- s for a sent leg to land before it counts as refused
 local OFF_WAIT = 4 -- s for a piece taken off to leave its slot
 -- Flags the game sets on an item that can't move (Bellhop skips the same): equipped, in your bazaar, equipped LS
 local STUCK = { [5] = 'equipped', [19] = 'in your bazaar', [25] = 'an equipped linkshell' }
+M.STUCK = STUCK
 
 local inc = nil -- gcinclude: Say / Err and the slot locks (M.SetEngine)
 local legs, active, nextAt, report = {}, nil, 0, nil
@@ -103,6 +107,14 @@ local function send_packet(from, to, index, count)
         count % 256, math.floor(count / 256) % 256, math.floor(count / 65536) % 256, math.floor(count / 16777216) % 256,
         from, to, index, 0x52 }
     AshitaCore:GetPacketManager():AddOutgoingPacket(0x29, p)
+end
+
+-- The drop packet: 12 bytes, header id 0x028 with size 3 (dwords) in its top 7 bits, sync 0; Category 0 (Inventory).
+local function send_drop(index, count)
+    local p = { 0x28, 0x06, 0x00, 0x00,
+        count % 256, math.floor(count / 256) % 256, math.floor(count / 65536) % 256, math.floor(count / 16777216) % 256,
+        0, index, 0x00, 0x00 }
+    AshitaCore:GetPacketManager():AddOutgoingPacket(0x28, p)
 end
 
 local function send(leg, it, index)
@@ -205,13 +217,19 @@ function M.Cancel()
 end
 
 local pump -- below
+local start_pump -- below
 
 local function finish()
     local r = report
     report = nil
     if r == nil then return end
-    local t = 'Moved ' .. r.moved .. ' of ' .. r.asked .. ((r.asked == 1) and ' piece' or ' pieces')
-    if #r.failed > 0 then t = t .. '. Not moved: ' .. table.concat(r.failed, '; ') end
+    local parts = {}
+    if r.asked > 0 then parts[#parts + 1] = 'Moved ' .. r.moved .. ' of ' .. r.asked .. ((r.asked == 1) and ' piece' or ' pieces') end
+    if (r.askedDrop or 0) > 0 then
+        parts[#parts + 1] = 'Dropped ' .. (r.dropped or 0) .. ' of ' .. r.askedDrop .. ((r.askedDrop == 1) and ' item' or ' items')
+    end
+    local t = table.concat(parts, '; ')
+    if #r.failed > 0 then t = t .. '. Not done: ' .. table.concat(r.failed, '; ') end
     if r.cancelled then t = t .. ' (stopped)' end
     if (#r.failed > 0) or r.cancelled then err(t) else say(t) end
     if M.OnReport ~= nil then pcall(M.OnReport, t, (#r.failed > 0) or r.cancelled) end -- the companion app (gclink)
@@ -231,13 +249,19 @@ pump = function()
     local now = os.clock()
     if active ~= nil then
         local leg = active
-        -- landed: the target holds more of it and the source less (an identical copy may sit in either already)
-        if (count_of(leg.to, leg.id, leg.extra) > leg.toN) and (count_of(leg.from, leg.id, leg.extra) < leg.fromN) then
+        -- landed: the target holds more of it and the source less (an identical copy may sit in either already); a
+        -- drop: Inventory holds less of it
+        local landed = (leg.drop ~= nil) and (count_of(0, leg.id, leg.extra) < leg.fromN)
+            or ((leg.drop == nil) and (count_of(leg.to, leg.id, leg.extra) > leg.toN)
+                and (count_of(leg.from, leg.id, leg.extra) < leg.fromN))
+        if landed then
             active, nextAt = nil, now + MOVE_GAP
-            if leg.last and (report ~= nil) then report.moved = report.moved + 1 end
+            if (report ~= nil) and (leg.drop ~= nil) then report.dropped = (report.dropped or 0) + 1
+            elseif leg.last and (report ~= nil) then report.moved = report.moved + 1 end
         elseif now > leg.deadline then
             active, nextAt = nil, now + MOVE_GAP
-            fail(leg, 'the server did not move it (a menu open, or the bag full?)')
+            fail(leg, (leg.drop ~= nil) and 'the server did not drop it (a menu open?)'
+                or 'the server did not move it (a menu open, or the bag full?)')
         end
         return
     end
@@ -250,6 +274,15 @@ pump = function()
     -- checks at send time: the bags can have changed since it was queued
     local it, index = find(leg.from, leg.index, leg.id, leg.extra)
     if it == nil then fail(leg, 'no longer in ' .. M.BAG_NAMES[leg.from]); return end
+    if leg.drop ~= nil then -- a drop: from Inventory, not worn or otherwise held
+        if it.Flags == 5 then fail(leg, 'worn: take it off first'); return end
+        if STUCK[it.Flags] ~= nil then fail(leg, STUCK[it.Flags]); return end
+        leg.index, leg.extra, leg.deadline = index, leg.extra or it.Extra, now + LEG_WAIT
+        leg.fromN = count_of(0, leg.id, leg.extra)
+        send_drop(index, math.max(1, math.min(leg.drop, it.Count or 1)))
+        active = leg
+        return
+    end
     if not M.Available(leg.from) then fail(leg, M.BAG_NAMES[leg.from] .. ' is out of reach here'); return end
     if not M.Available(leg.to) then fail(leg, M.BAG_NAMES[leg.to] .. ' is out of reach here'); return end
     if M.Free(leg.to) < 1 then fail(leg, M.BAG_NAMES[leg.to] .. ' is full'); return end
@@ -273,6 +306,24 @@ pump = function()
     leg.fromN, leg.toN = count_of(leg.from, leg.id, leg.extra), count_of(leg.to, leg.id, leg.extra)
     send(leg, it, index)
     active = leg
+end
+
+-- The pump, registered once while there is work (idle when nothing is queued; gcinclude's unload unregisters it).
+start_pump = function(queued)
+    if (queued > 0) and not registered then
+        registered = true
+        ashita.events.register('d3d_present', 'gcmove_pump', function()
+            local ok, e = pcall(pump)
+            if not ok then -- a fault every frame would spam: stop the moves, say it once
+                M.Cancel()
+                err('Moves stopped: ' .. tostring(e))
+                pcall(finish)
+            end
+        end)
+    end
+    if (queued == 0) and not M.Busy() then
+        report = nil
+    end
 end
 
 -- Queue moves. pieces: { { bag, index, id, name, extra? } } (extra: the copy's Extra, to know it again);
@@ -302,20 +353,30 @@ function M.Move(pieces, to, opts)
         end
     end
     report.asked = report.asked + queued
-    if (queued > 0) and not registered then -- once; idle when nothing is queued (gcinclude's unload unregisters it)
-        registered = true
-        ashita.events.register('d3d_present', 'gcmove_pump', function()
-            local ok, e = pcall(pump)
-            if not ok then -- a fault every frame would spam: stop the moves, say it once
-                M.Cancel()
-                err('Moves stopped: ' .. tostring(e))
-                pcall(finish)
-            end
-        end)
+    start_pump(queued)
+    return queued, skipped
+end
+
+-- Drop (throw away) items from Inventory, paced with the moves. pieces: { { index, id, name, extra?, count? } }
+-- (count: how many of that stack; the whole stack when nil). Returns how many were queued and why any were not.
+function M.Drop(pieces)
+    local queued, skipped = 0, {}
+    report = report or { asked = 0, moved = 0, failed = {} }
+    for _, p in ipairs(pieces) do
+        local it = find(0, p.index, p.id, p.extra)
+        if it == nil then
+            skipped[#skipped + 1] = tostring(p.name) .. ': not found in Inventory'
+        elseif STUCK[it.Flags] ~= nil then
+            skipped[#skipped + 1] = tostring(p.name) .. ': ' .. STUCK[it.Flags]
+        else
+            local n = math.max(1, math.min(tonumber(p.count) or it.Count or 1, it.Count or 1))
+            legs[#legs + 1] = { piece = {}, from = 0, drop = n, index = p.index, id = p.id, extra = it.Extra,
+                name = p.name, last = true }
+            queued = queued + 1
+        end
     end
-    if (queued == 0) and not M.Busy() then
-        report = nil
-    end
+    report.askedDrop = (report.askedDrop or 0) + queued
+    start_pump(queued)
     return queued, skipped
 end
 

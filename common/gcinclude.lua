@@ -2150,6 +2150,22 @@ end
 
 -- Keybinds: GoomSwap's default keys, settings.Keybinds, and /gckey.
 gcinclude.BoundKeys = T{}
+-- Every key bound here (settings.Keybinds, /gckey, the bar's Key menu) and what it runs, for the bar's pills: one
+-- entry per key however it is written (!f9 = !F9). KeyVer: bumped on every change, so the bar redraws its keys.
+gcinclude.KeyMap, gcinclude.KeyVer = {}, 0
+function gcinclude.KeyId(key) -- a key as one string: its modifiers (^ ! + @ #) in that order, the rest upper case
+    local mods, rest = string.match(tostring(key), '^([%^!%+@#]*)(.+)$')
+    if (mods == nil) then return string.upper(tostring(key)) end
+    local order = ''
+    for _, m in ipairs({ '^', '!', '+', '@', '#' }) do
+        if string.find(mods, m, 1, true) then order = order .. m end
+    end
+    return order .. string.upper(rest)
+end
+local function key_note(key, cmd) -- cmd nil: the key runs nothing of ours now
+    gcinclude.KeyMap[gcinclude.KeyId(key)] = (cmd ~= nil) and { key = tostring(key), cmd = tostring(cmd) } or nil
+    gcinclude.KeyVer = gcinclude.KeyVer + 1
+end
 
 -- What a key runs: a GoomSwap command, or a chat command as is when it starts with / (e.g. /lac reload).
 function gcinclude.KeyTarget(cmd)
@@ -2165,6 +2181,7 @@ function gcinclude.ApplyKeybinds()
         if (type(bind) == 'table') and (bind[1] ~= nil) and (bind[2] ~= nil) then
             gcinclude.Queue('/bind ' .. bind[1] .. ' ' .. gcinclude.KeyTarget(bind[2]))
             if not gcinclude.BoundKeys:contains(bind[1]) then gcinclude.BoundKeys:append(bind[1]) end
+            key_note(bind[1], bind[2])
         end
     end
 end
@@ -2174,6 +2191,7 @@ function gcinclude.ClearKeybinds()
         gcinclude.Queue('/unbind ' .. key)
     end
     gcinclude.BoundKeys = T{}
+    gcinclude.KeyMap, gcinclude.KeyVer = {}, gcinclude.KeyVer + 1
 end
 
 -- /gckey's command from its args: an action's name goes back in quotes, '/ma Cure IV <stpc>' -> '/ma "Cure IV" <stpc>'.
@@ -2207,7 +2225,69 @@ function gcinclude.KeyCommand(args)
     local cmd = gcinclude.KeyArgs(args, 3)
     gcinclude.Queue('/bind ' .. args[2] .. ' ' .. gcinclude.KeyTarget(cmd))
     if not gcinclude.BoundKeys:contains(args[2]) then gcinclude.BoundKeys:append(args[2]) end
+    key_note(args[2], cmd)
     gcinclude.Say(args[2] .. ' -> ' .. ((string.sub(cmd, 1, 1) == '/') and cmd or ('/' .. cmd)))
+end
+
+-- The bar's Key menu: newKey runs cmd from now on, and oldKey (the pill's key) no longer does (either nil: none).
+-- Bound now, and saved as char.lua's Keybinds: the whole list with the change, as that list replaces the defaults.
+-- A key runs one thing, so newKey's old command goes. Returns ok, and what to say.
+local keyFiles = nil -- the editor's settings writer (gceditsettings.lua): made on first use
+local function key_list_text(list)
+    local parts = {}
+    for _, b in ipairs(list or {}) do
+        if (type(b) == 'table') then parts[#parts + 1] = gcinclude.KeyId(b[1]) .. '=' .. tostring(b[2]) end
+    end
+    return table.concat(parts, ';')
+end
+function gcinclude.SetKey(cmd, oldKey, newKey)
+    if (keyFiles == nil) then
+        keyFiles = gFunc.LoadFile('common\\gceditsettings.lua')({
+            engine = function() return gcinclude end, setFile = gFunc.LoadFile('common\\gcsetfile.lua'),
+            groups = gFunc.LoadFile('common\\gceditgroups.lua'), state = function() return {} end,
+            readFile = function(path)
+                local f = io.open(path, 'rb')
+                if (f == nil) then return nil end
+                local t = f:read('*a')
+                f:close()
+                return t
+            end })
+    end
+    keyFiles.Reset() -- char.lua as it is now (the editor may have written it)
+    local oldId, newId = (oldKey ~= nil) and gcinclude.KeyId(oldKey) or nil, (newKey ~= nil) and gcinclude.KeyId(newKey) or nil
+    -- from char.lua's list (else the shared file's, else the defaults), not the one in use: a job file's own keys
+    -- (its OnLoad's) stay that job's
+    local base = (keyFiles.Get('Keybinds'))
+    local jobOwn = key_list_text(gcinclude.settings.Keybinds) ~= key_list_text(base)
+    local list = {}
+    local was = (newId ~= nil) and gcinclude.KeyMap[newId] or nil -- what newKey runs now (any bind of ours)
+    was = (was ~= nil) and was.cmd or nil
+    for _, b in ipairs((type(base) == 'table') and base or {}) do
+        if (type(b) == 'table') and (b[1] ~= nil) and (b[2] ~= nil) then
+            local id = gcinclude.KeyId(b[1])
+            if (id ~= oldId) and (id ~= newId) then list[#list + 1] = { b[1], b[2] } end
+        end
+    end
+    if (newKey ~= nil) then list[#list + 1] = { newKey, cmd } end
+    local ok, err = keyFiles.Write('own', { Keybinds = list })
+    if (oldKey ~= nil) and (oldId ~= newId) then
+        gcinclude.Queue('/unbind ' .. oldKey)
+        key_note(oldKey, nil)
+        local keep = T{}
+        for _, k in ipairs(gcinclude.BoundKeys) do if (gcinclude.KeyId(k) ~= oldId) then keep:append(k) end end
+        gcinclude.BoundKeys = keep
+    end
+    if (newKey ~= nil) then
+        gcinclude.Queue('/bind ' .. newKey .. ' ' .. gcinclude.KeyTarget(cmd))
+        if not gcinclude.BoundKeys:contains(newKey) then gcinclude.BoundKeys:append(newKey) end
+        key_note(newKey, cmd)
+    end
+    local say = (newKey ~= nil) and (newKey .. ' -> /' .. tostring(cmd)) or (tostring(oldKey) .. ': unbound')
+    if (was ~= nil) and (string.lower(was) ~= string.lower(tostring(cmd))) then say = say .. ' (was ' .. was .. ')' end
+    if not ok then return false, say .. '. Not saved: ' .. tostring(err) .. ' (works until reload)' end
+    say = say .. '. Saved in char.lua'
+    if jobOwn then say = say .. '; this job file sets its own Keybinds, which come back on reload (/gcedit Settings, this job)' end
+    return true, say
 end
 
 -- Zoning: from the server's reply to the zone line (0x000B, XiPackets GP_SERV_COMMAND_LOGOUT; LogoutState 4 =
@@ -2339,7 +2419,7 @@ function gcinclude.Help()
         'items  : /gce <item> | cancel, /warpring /mea /holla /dem',
         'checks : failing actions cancel, reason in chat',
         'gear   : /autogear [on|off|regen N|refresh N|dt N|petdt N], /gcbuild [JOB] (the example with your gear, as <JOB>.proposed.lua), /gcimport <file> [JOB] (a GearSwap file\'s sets, the same way), /gcedit [set|last [slot]] (set editor window, Ashita; last: the set your last action used)',
-        'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name]',
+        'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
         'grid   : /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off] (worn gear 4x4: locks, holds, RP)',
         'moves  : /gcmove [release|cancel] (bag moves from /gcedit: put taken-off pieces back and let their slots swap, or stop moving)',
         'app    : /gcapp [on|off] (the companion app\'s link, on by itself: off for this game session or on again; no word: its state)',
@@ -3314,8 +3394,14 @@ end
 
 -- After /gcbuild: the draft opens in the set editor; its Save writes it as this job's file (the old one
 -- backed up) and reloads. Another job's draft is only written: LAC loads that job's file on the job change.
-function gcinclude.EditorDraft(job, proposed, dir, cmd)
+function gcinclude.EditorDraft(job, proposed, dir, cmd, toApp)
     cmd = cmd or '/gcbuild'
+    -- toApp (the companion app's drop, "In the app"): the app opens the draft, and hears what is said here
+    toApp = (toApp == true) and (gclink ~= nil) and (gclink.Draft ~= nil) and gclink.Connected()
+    local function say(t)
+        gcinclude.Say(t)
+        if toApp then gclink.Report(t, false) end
+    end
     local now = gcinclude.JobName(AshitaCore:GetMemoryManager():GetPlayer():GetMainJob())
     local file = job .. '.proposed.lua'
     -- /gcimport for another job: opened now as that job's file (Save file writes <JOB>.lua; nothing is loaded).
@@ -3328,17 +3414,9 @@ function gcinclude.EditorDraft(job, proposed, dir, cmd)
         end
     end
     if (now ~= job) and (otherId == nil) then
-        gcinclude.Say('Next: change to ' .. job .. ' and run ' .. cmd .. ' there: ' .. file
+        say('Next: change to ' .. job .. ' and run ' .. cmd .. ' there: ' .. file
             .. ' opens in the set editor, and its Save makes it your ' .. job .. '.lua.')
         return
-    end
-    if not loadEditor() then return end
-    if gcinclude.Editor.IsOpen() then
-        if gcinclude.Editor.Dirty() then
-            gcinclude.Err(cmd .. ': the set editor has unsaved changes: save or close it, then ' .. cmd .. ' again.')
-            return
-        end
-        gcinclude.Editor.Close()
     end
     -- Where Save writes: the file LAC has loaded when it is this job's (<JOB>.lua, <Name>_<JOB>.lua), so /lac reload
     -- takes it; else <Name>_<id>\<JOB>.lua, the first place LAC's /lac load looks (LuAshitacast state.lua
@@ -3350,6 +3428,23 @@ function gcinclude.EditorDraft(job, proposed, dir, cmd)
     if ((base == (lj .. '.lua')) or (string.sub(base, -(#lj + 5)) == ('_' .. lj .. '.lua')))
         and not gcinclude.LoadedFromExamples() then
         target, reload = cur, '/lac reload'
+    end
+    if toApp then
+        if otherId ~= nil then
+            gclink.Draft({ src = proposed, target = target, inactive = true, job = otherId })
+        else
+            gclink.Draft({ src = proposed, target = target, reload = reload })
+        end
+        say(file .. ': it opens in the companion app.')
+        return
+    end
+    if not loadEditor() then return end
+    if gcinclude.Editor.IsOpen() then
+        if gcinclude.Editor.Dirty() then
+            gcinclude.Err(cmd .. ': the set editor has unsaved changes: save or close it, then ' .. cmd .. ' again.')
+            return
+        end
+        gcinclude.Editor.Close()
     end
     if otherId ~= nil then
         gcinclude.Say(file .. ' opened as your ' .. job .. '.lua (you are on ' .. tostring(now) .. '): Save file writes '
