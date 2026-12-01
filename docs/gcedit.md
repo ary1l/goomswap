@@ -13,7 +13,7 @@ Edits your loaded job file. Nothing is written until you save. `/gcedit Savage B
 - **Editor** menu: Spacing, theme, **Backups**, **Reload file**, **Remove /gcbuild notes** and Diagnostics (and
   the file's tools on GoomSwap settings' Home).
 - **Three panes** of fixed width: your sets, the open set, and the tabs **What goes on**, **Gear**, **Stats**,
-  **Compare** (while comparing), **Related**, **To fill** and **Bags** (moving gear between bags, unused gear). The Rules page uses the whole width.
+  **Compare** (while comparing), **Related**, **To fill** and **Bags** (every bag: move or drop items; unused gear). The Rules page uses the whole width.
 - **Window:** opens at about 43% of the screen's width (so the game stays in view) and 63% of its height. Drag the corner to resize it (smallest
   900 × 500). Keep it off other addons' buttons: some, like tHotBar, also react to a click under it.
 - **Spacing** (one setting for every job, `EditorSpacing`):
@@ -230,13 +230,19 @@ On Compact's icon cards the words are left out; hover a card for the rest.
 - **Get its gear** (the **Bags** tab, or a set's **More...** or right-click): its pieces in bags you can't equip from (Satchel, Safe...)
   go into a Wardrobe with room for all of them, else Inventory.
 - **Put them away in** (Unused gear): see above.
+- **All bags** (the **Bags** tab): every bag with how full it is, and what is in the one you pick (any item, not only
+  gear; **Find** narrows it). **Drag** an item onto a bag on the left to move it there (a ticked item takes the other
+  ticked ones with it), or tick items and **Move N to** a bag. Safe, Storage, Locker and Safe 2 are listed everywhere
+  and move in your Mog House. **Drop N...** (Inventory only, as the game's own menu) throws ticked items away: it asks
+  first, and for a single stack, how many. Worn items, your bazaar's and an equipped linkshell stay.
 
 How: one move at a time, each checked landed before the next. A move between two bags that aren't Inventory goes
 through Inventory, so it needs one free Inventory slot. With [Bellhop](https://github.com/ThornyFFXI/Bellhop) loaded
 (`/load bellhop`), a piece whose item is the only one of it in its bag moves with `/bh get` / `/bh put`; otherwise
 (two copies of one item, or no Bellhop) GoomSwap sends the game's item-move packet for that exact slot. What is in reach is
 LuAshitacast's: Safe, Safe 2 and Locker in your Mog House or by a Nomad Moogle; Storage in your Mog House. **Stop** (under the top bar) or
-`/gcmove cancel` stops after the move in flight.
+`/gcmove cancel` stops after the move in flight. Drops go the same way: one at a time, each checked gone before the
+next, with the game's item-drop packet for that exact Inventory slot.
 
 ## Across job files
 

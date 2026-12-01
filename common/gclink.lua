@@ -565,6 +565,19 @@ local function handle(m)
         inc.GetGear()
     elseif m.t == 'fillpacker' and (inc ~= nil) and (inc.FillPacker ~= nil) then
         inc.FillPacker(m.again == true)
+    elseif m.t == 'drop' and (gcmove ~= nil) and (gcmove.Drop ~= nil) and (type(m.pieces) == 'table') then
+        -- the app's Drop (asked and confirmed there): Inventory only, each found again here by slot, id and extra data
+        local pieces = {}
+        for _, p in ipairs(m.pieces) do
+            local id, index = tonumber(p.id), tonumber(p.i)
+            local r = (id ~= nil) and AshitaCore:GetResourceManager():GetItemById(id) or nil
+            if (r ~= nil) and (index ~= nil) then
+                pieces[#pieces + 1] = { index = index, id = id, name = r.Name[1], extra = p.x, count = tonumber(p.n) }
+            end
+        end
+        local n, skipped = gcmove.Drop(pieces)
+        if #skipped > 0 then send({ t = 'report', text = 'Not dropped: ' .. table.concat(skipped, '; '), bad = true }) end
+        if n == 0 and #skipped == 0 then send({ t = 'report', text = 'Nothing to drop.', bad = true }) end
     elseif m.t == 'cancel' and (gcmove ~= nil) then
         gcmove.Cancel()
     elseif m.t == 'release' and (gcmove ~= nil) then

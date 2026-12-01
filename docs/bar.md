@@ -34,7 +34,10 @@ HUD). Click a line to drive that box.
   has its own (its Theme button; same as the bar until you pick one).
 - **Click** a pill: cycles it on that box (ctrl+click the weapon: `/mset`). **Right-click** a line's weapon pill:
   that box's weapon modes and Main/Sub/Range/Ammo picks, side by side; any other mode pill: its values. Click one and
-  that box takes it. The drop stays open while a menu is. **Hover** a pill: its full value and what each click does.
+  that box takes it. The drop stays open while a menu is. **Hover** a pill: its full value and what each click does,
+  and its keys (`Keys  F7: next, Shift+F7: default`).
+- **Keys:** while the bar is hovered, each pill's key shows under it (from `Keybinds`: F7 under the weapon, F9 under
+  melee...; a `+` when it has more than one, listed in its hover). Nothing shows until you hover it.
 - **Hide a pill** you don't use: `BarHide = { 'harp', 'lock' }` (the words on the pills; GoomSwap settings, Modes or
   Bar & HUD). Its command still works.
 - **Your own line's menus** also add things in `/gcedit`:

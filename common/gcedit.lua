@@ -1421,25 +1421,230 @@ ctx.bag_buttons = function(label, list, opts, bags, idPrefix) -- a row of bag bu
         imgui.TextColored(palette.warn, 'none in reach here')
     end
 end
+-- == All bags: what is in each bag (any item, not only gear); move by dragging a row onto a bag or by ticking rows
+-- (Move to), drop (throw away) from Inventory. Safe, Storage, Locker and Safe 2 move in your Mog House (gcmove). ==
+ctx.ALL_BAGS = { 0, 8, 10, 11, 12, 13, 14, 15, 16, 5, 6, 7, 1, 9, 2, 4 } -- (not Temporary: its items can't move)
+ctx.bag_rows = function(c) -- bag c's items { container, index, id, name, count, flags, extra }, read twice a second
+    local cache = editorState.cache.bagRows
+    local now = os.clock()
+    if (cache == nil) or (now - cache.at > 0.5) or (cache.rev ~= editorState.cache.bagsRev) then
+        cache = { at = now, by = {}, rev = editorState.cache.bagsRev }
+        editorState.cache.bagRows = cache
+    end
+    local rows = cache.by[c]
+    if rows ~= nil then return rows end
+    rows = {}
+    local inv, res = AshitaCore:GetMemoryManager():GetInventory(), AshitaCore:GetResourceManager()
+    for i = 1, (gData.GetContainerMax(c) or 0) do
+        local it = inv:GetContainerItem(c, i)
+        if (it ~= nil) and (it.Id ~= 0) and (it.Id ~= 65535) and ((it.Count or 0) > 0) then
+            local r = res:GetItemById(it.Id)
+            local name = ((r ~= nil) and (r.Name ~= nil) and (type(r.Name[1]) == 'string')) and r.Name[1]
+                or ('Item ' .. it.Id)
+            rows[#rows + 1] = { container = c, index = i, id = it.Id, name = name, lname = string.lower(name),
+                count = it.Count or 1, flags = it.Flags or 0, extra = it.Extra }
+        end
+    end
+    cache.by[c] = rows
+    return rows
+end
+ctx.draw_all_bags = function()
+    local B = editorState.ui.allBags
+    if B == nil then
+        B = { bag = 0, picked = {}, find = { '' }, dropN = { '' } }
+        editorState.ui.allBags = B
+    end
+    local STUCK = gcmove.STUCK or {}
+    local drag = editorState.ui.bagDrag
+    local function mouse_in_item() -- the mouse over the last item (works while a drag holds the mouse)
+        if imgui.GetMousePos == nil then return false end
+        local mx, my = xy(imgui.GetMousePos())
+        local x1, y1 = xy(imgui.GetItemRectMin())
+        local x2, y2 = xy(imgui.GetItemRectMax())
+        return (mx ~= nil) and (x1 ~= nil) and (x2 ~= nil) and (mx >= x1) and (mx <= x2) and (my >= y1) and (my <= y2)
+    end
+    -- the bags: pick one to see it; each takes a dragged row
+    local _, roomH = xy(imgui.GetContentRegionAvail())
+    local listW = math.max(170, text_w('Wardrobe 8  80/80  (not here)') + 24)
+    imgui.BeginChild('##gcb_list', { listW, math.max(220, (roomH or 0) - 4) }, CHILD_BORDERS)
+    for _, c in ipairs(ctx.ALL_BAGS) do
+        local max = gData.GetContainerMax(c) or 0
+        if max > 0 then -- (a bag you have)
+            local reach = gcmove.Available(c)
+            local used = #ctx.bag_rows(c)
+            if not reach then imgui.PushStyleColor(ImGuiCol_Text, palette.dim) end
+            if imgui.Selectable(gcmove.BAG_NAMES[c] .. '  ' .. used .. '/' .. max .. (reach and '' or '  (not here)')
+                .. '##gcb_bag' .. c, B.bag == c) then
+                B.bag, B.picked, B.dropAsk = c, {}, nil
+            end
+            if not reach then imgui.PopStyleColor() end
+            local over = (drag ~= nil) and mouse_in_item()
+            if over and (c ~= drag.from) then -- the bag a drag would go to: outlined
+                local x1, y1 = xy(imgui.GetItemRectMin())
+                local x2, y2 = xy(imgui.GetItemRectMax())
+                if (x1 ~= nil) and (imgui.GetWindowDrawList ~= nil) then
+                    imgui.GetWindowDrawList():AddRect({ x1, y1 }, { x2, y2 }, imgui.GetColorU32(palette.sel), 4, 0, 2)
+                end
+                if (imgui.IsMouseDown ~= nil) and not imgui.IsMouseDown(0) then -- let go here: move there
+                    editorState.ui.bagDrag, drag = nil, nil
+                    if not reach then
+                        feedback(gcmove.BAG_NAMES[c] .. ' is out of reach here (Safe, Storage, Locker: your Mog House).')
+                    else
+                        ctx.move_pieces(B.dragItems or {}, c, 'Moving')
+                        B.picked = {}
+                    end
+                end
+            elseif (drag == nil) and imgui.IsItemHovered() then
+                set_tip(gcmove.BAG_NAMES[c] .. ': ' .. used .. ' of ' .. max .. ' used, ' .. (max - used) .. ' free.'
+                    .. (reach and '' or ' Out of reach here: Safe, Storage, Locker and Safe 2 are in your Mog House.')
+                    .. ' Drag items onto it to move them here.')
+            end
+        end
+    end
+    imgui.EndChild()
+    imgui.SameLine()
+    -- the bag's items: tick, drag, move, drop
+    imgui.BeginChild('##gcb_items', { 0, math.max(220, (roomH or 0) - 4) }, CHILD_BORDERS)
+    local c = B.bag
+    local rows = ctx.bag_rows(c)
+    local max = gData.GetContainerMax(c) or 0
+    imgui.TextColored(palette.section, string.upper(gcmove.BAG_NAMES[c] or '?') .. ': ' .. #rows .. ' of ' .. max)
+    if not gcmove.Available(c) then
+        imgui.SameLine()
+        imgui.TextColored(palette.warn, 'out of reach here: you can look, not move')
+    end
+    imgui.PushItemWidth(-1)
+    imgui.InputTextWithHint('##gcb_find', 'Find in ' .. (gcmove.BAG_NAMES[c] or 'this bag') .. '...', B.find, 48)
+    imgui.PopItemWidth()
+    local find = string.lower(B.find[1] or '')
+    local shown, ticked = {}, {}
+    for _, r in ipairs(rows) do
+        if (find == '') or (string.find(r.lname, find, 1, true) ~= nil) then shown[#shown + 1] = r end
+        if B.picked[r.index] then ticked[#ticked + 1] = r end
+    end
+    if imgui.SmallButton('Tick all##gcb_tall') then for _, r in ipairs(shown) do B.picked[r.index] = true end end
+    imgui.SameLine()
+    if imgui.SmallButton('None##gcb_tnone') then B.picked, B.dropAsk = {}, nil end
+    imgui.SameLine()
+    if #ticked == 0 then
+        imgui.TextColored(palette.dim, 'Tick items or drag one onto a bag.')
+    else
+        if gcmove.Available(c) then
+            ctx.bag_buttons('Move ' .. #ticked .. ' to:', ticked, { what = 'Moving', tip = 'Moves the ticked items '
+                .. 'there (through Inventory), as many as fit. Worn ones stay.' }, gcmove.TO_BAGS, 'gcb_mv')
+        end
+        if c == 0 then -- drop: from Inventory, as the game's own menu
+            local droppable = {}
+            for _, r in ipairs(ticked) do if STUCK[r.flags] == nil then droppable[#droppable + 1] = r end end
+            if #droppable > 0 then
+                if red_button('Drop ' .. #droppable .. '...##gcb_drop', true) then B.dropAsk = droppable end
+                if imgui.IsItemHovered() then set_tip('Throw them away (asks first). Worn ones stay.') end
+            end
+        end
+    end
+    -- a drop asked for: once more, with what goes (a single stack: how many)
+    if B.dropAsk ~= nil then
+        imgui.Separator()
+        local list = {}
+        for _, r in ipairs(B.dropAsk) do list[#list + 1] = r.name .. ((r.count > 1) and (' x' .. r.count) or '') end
+        imgui.TextColored(palette.warn, 'Drop for good: ' .. table.concat(list, ', ') .. '?')
+        local one = (#B.dropAsk == 1) and (B.dropAsk[1].count > 1)
+        if one then
+            imgui.TextColored(palette.dim, 'How many (of ' .. B.dropAsk[1].count .. '):')
+            imgui.SameLine()
+            imgui.PushItemWidth(70)
+            imgui.InputTextWithHint('##gcb_dropn', tostring(B.dropAsk[1].count), B.dropN, 8)
+            imgui.PopItemWidth()
+        end
+        if red_button('Drop for good##gcb_dropgo', true) then
+            local pieces = {}
+            for _, r in ipairs(B.dropAsk) do
+                local n = one and tonumber(B.dropN[1] or '') or nil
+                pieces[#pieces + 1] = { index = r.index, id = r.id, name = r.name, extra = r.extra,
+                    count = (n ~= nil) and math.max(1, math.min(math.floor(n), r.count)) or r.count }
+            end
+            gcmove.OnChange = function()
+                editorState.cache.bagsRev = (editorState.cache.bagsRev or 0) + 1
+                if editorState.document ~= nil then rescan() end
+            end
+            local n, skipped = gcmove.Drop(pieces)
+            feedback('Dropping ' .. n .. ((n == 1) and ' item' or ' items')
+                .. ((#skipped > 0) and (' (' .. table.concat(skipped, '; ') .. ')') or '') .. '.')
+            B.dropAsk, B.picked, B.dropN[1] = nil, {}, ''
+        end
+        imgui.SameLine()
+        if imgui.SmallButton('Cancel##gcb_dropno') then B.dropAsk = nil end
+    end
+    imgui.Separator()
+    -- the rows (drag one onto a bag on the left: the ticked ones go with it when it is ticked)
+    imgui.BeginChild('##gcb_rows', { 0, 0 }, 0)
+    for i, r in ipairs(shown) do
+        local box = { B.picked[r.index] == true }
+        if imgui.Checkbox('##gcb_t' .. i, box) then B.picked[r.index] = box[1] or nil end
+        imgui.SameLine()
+        draw_icon(r.id, ctx.ROW_ICON or 20)
+        imgui.SameLine()
+        local stuck = STUCK[r.flags]
+        if stuck ~= nil then imgui.PushStyleColor(ImGuiCol_Text, palette.dim) end
+        imgui.Selectable(r.name .. ((r.count > 1) and (' x' .. r.count) or '') .. ((stuck ~= nil) and ('  (' .. stuck .. ')')
+            or '') .. '##gcb_r' .. i, box[1])
+        if stuck ~= nil then imgui.PopStyleColor() end
+        if (editorState.ui.bagDrag == nil) and (imgui.IsItemActive ~= nil) and (imgui.IsMouseDragging ~= nil)
+            and imgui.IsItemActive() and imgui.IsMouseDragging(0) and gcmove.Available(c) then
+            local items = { r }
+            if box[1] then items = ticked end -- a ticked row takes the ticked ones with it
+            editorState.ui.bagDrag, B.dragItems = { from = c, n = #items, name = r.name }, items
+        elseif imgui.IsItemClicked(0) then
+            B.picked[r.index] = (not box[1]) or nil
+        end
+    end
+    imgui.EndChild()
+    imgui.EndChild()
+    -- a drag in flight: says what it carries; let go elsewhere: nothing happens
+    drag = editorState.ui.bagDrag
+    if drag ~= nil then
+        if (imgui.IsMouseDown ~= nil) and imgui.IsMouseDown(0) then
+            set_tip(((drag.n > 1) and (drag.n .. ' items') or drag.name) .. '\nDrop on a bag on the left.')
+        else
+            editorState.ui.bagDrag = nil
+        end
+    end
+end
+
 ctx.draw_bags = function(set)
     if gcmove == nil then
         imgui.TextColored(palette.warn, 'Bag moves are not loaded (gcmove.lua).')
         return
     end
     imgui.PushTextWrapPos(0)
-    imgui.TextColored(palette.dim, 'One piece of a set: right-click its slot, Move it to. Safe, Storage and Locker are '
-        .. 'in reach in your Mog House.')
+    -- which view: every bag; the open set's gear away; unused gear
+    editorState.ui.bagsView = editorState.ui.bagsView or 'all'
+    local pickV = ctx.W.Switch('gcb_view', {
+        { 'all', 'All bags', 'Every bag and what is in it: drag items onto a bag, or tick and move or drop them.' },
+        { 'set', 'This set', 'The open set\'s gear that sits in a bag you can\'t equip from.' },
+        { 'unused', 'Unused gear', 'Gear in your equip bags that nothing names, to put away.' },
+    }, editorState.ui.bagsView)
+    if pickV ~= nil then editorState.ui.bagsView = pickV end
+    imgui.SameLine()
     if imgui.SmallButton('Rescan bags##gcb_rescan') then
         rescan()
         editorState.ui.bagsC = nil
+        editorState.cache.bagsRev = (editorState.cache.bagsRev or 0) + 1
     end
     if imgui.IsItemHovered() then set_tip('Read your bags again (after moving gear by hand).') end
     if gcmove.Busy() then
         imgui.SameLine()
-        if imgui.SmallButton('Stop moving (' .. gcmove.Pending() .. ' left)##gcb_stop') then gcmove.Cancel() end
+        if imgui.SmallButton('Stop (' .. gcmove.Pending() .. ' left)##gcb_stop') then gcmove.Cancel() end
+    end
+    if editorState.ui.bagsView == 'all' then
+        imgui.TextColored(palette.dim, 'Safe, Storage, Locker and Safe 2 move in your Mog House. One piece of a set: '
+            .. 'right-click its slot, Move it to.')
+        imgui.PopTextWrapPos()
+        ctx.draw_all_bags()
+        return
     end
     -- the open set's gear away
-    if set ~= nil then
+    if (set ~= nil) and (editorState.ui.bagsView == 'set') then
         imgui.Spacing()
         local away = ctx.gear_away(set)
         imgui.TextColored(palette.section, string.upper(set.name) .. ': ' .. #away .. ' away')
@@ -1456,6 +1661,11 @@ ctx.draw_bags = function(set)
             ctx.bag_buttons('Get it into:', away, { what = 'Getting ' .. set.name .. '\'s gear',
                 tip = 'Moves these there (through Inventory).' }, { 0, 8, 10, 11, 12, 13, 14, 15, 16 }, 'gcb_get')
         end
+    end
+    if editorState.ui.bagsView ~= 'unused' then
+        if set == nil then imgui.TextColored(palette.dim, 'Open a set to see its gear here.') end
+        imgui.PopTextWrapPos()
+        return
     end
     -- Unused gear, ticked to put away
     imgui.Spacing()

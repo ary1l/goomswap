@@ -331,6 +331,14 @@ gcmove = {
         return #out, {}
     end,
     Cancel = function() E.Send({ t = 'cancel' }) end,
+    -- Drop: done by the game (it finds each again there); { { index, id, name, extra, count? } } from Inventory
+    Drop = function(pieces)
+        local out = {}
+        for _, p in ipairs(pieces) do out[#out + 1] = { i = p.index, id = p.id, x = p.extra, n = p.count } end
+        E.Send({ t = 'drop', pieces = out })
+        return #out, {}
+    end,
+    STUCK = { [5] = 'equipped', [19] = 'in your bazaar', [25] = 'an equipped linkshell' }, -- (as common\gcmove.lua)
     Release = function() E.Send({ t = 'release' }) end,
 }
 function gcmove.EquipTarget(need)

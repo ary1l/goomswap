@@ -739,6 +739,39 @@ local function job_box(a, aCol, mid, b, bCol)
 end
 -- Hovered pill: what it is, its full value and what each click does (built with the line, shown only on hover).
 local TIP_PAD = { 8, 5 }
+-- == Keys on the modes: settings.Keybinds ({ key, command }) by the command each pill runs (F7 'wm': the weapon pill),
+-- named as you press them (Ashita's ^ Ctrl, ! Alt, + Shift, @ Win, # Apps). In each pill's hover, and under the
+-- pills while the bar is hovered (or dropped). B.keys: { src = the list read, by = cmd -> { { key, what } } } ==
+local KEY_MODS = { ['^'] = 'Ctrl+', ['!'] = 'Alt+', ['+'] = 'Shift+', ['@'] = 'Win+', ['#'] = 'Apps+' }
+local function keys_for(cmd)
+    local binds = (cfg ~= nil) and cfg.Keybinds or nil
+    if type(binds) ~= 'table' then return nil end
+    if (B.keys == nil) or (B.keys.src ~= binds) or (B.keys.n ~= #binds) then
+        local by = {}
+        for _, b in ipairs(binds) do
+            local key, command = (type(b) == 'table') and b[1] or nil, (type(b) == 'table') and b[2] or nil
+            if (type(key) == 'string') and (type(command) == 'string') and (string.sub(command, 1, 1) ~= '/') then
+                local mods, rest = string.match(key, '^([%^!%+@#]*)(.+)$')
+                local label = string.gsub(mods or '', '.', KEY_MODS) .. (rest or key)
+                local word, arg = string.match(command, '^%s*(%S+)%s*(.-)%s*$')
+                if word ~= nil then
+                    word = string.lower(word)
+                    by[word] = by[word] or {}
+                    table.insert(by[word], { key = label, what = (arg ~= '') and arg or 'next', plain = (mods == '') })
+                end
+            end
+        end
+        for _, list in pairs(by) do -- a key without modifiers first: the one shown under the pill
+            table.sort(list, function(a, b)
+                if a.plain ~= b.plain then return a.plain end
+                return a.key < b.key
+            end)
+        end
+        B.keys = { src = binds, n = #binds, by = by }
+    end
+    return (cmd ~= nil) and B.keys.by[cmd] or nil
+end
+
 local function tip(e, name)
     if (e.tip == nil) or not imgui.IsItemHovered() then return end
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, TIP_PAD)
@@ -751,6 +784,14 @@ local function tip(e, name)
     imgui.TextUnformatted(e.tip[2])
     if (name ~= nil) then imgui.TextUnformatted('Runs on ' .. name) end
     imgui.PopStyleColor()
+    local keys = (name == nil) and keys_for(e.cmd) or nil -- (this box's keys)
+    if keys ~= nil then
+        local parts = {}
+        for _, k in ipairs(keys) do parts[#parts + 1] = k.key .. ': ' .. k.what end
+        imgui.PushStyleColor(ImGuiCol_Text, COL_HEAD)
+        imgui.TextUnformatted('Keys  ' .. table.concat(parts, ',  '))
+        imgui.PopStyleColor()
+    end
     imgui.EndTooltip()
     imgui.PopStyleVar(2)
 end
@@ -801,6 +842,26 @@ local function own_row(L)
     put('Def ', COL_KEY, 8); put(tostring(Def), COL_HEAD, 0); hold(tostring(Def), '0000')
     leadW[''] = lead_end()
     cells(L.lines[1], L.cols, nil, 'me')
+    if B.showKeys then -- each pill's key (its first: a plain one if bound), small and dim, under it
+        local any, line = false, L.lines[1]
+        for _, c in ipairs(L.cols) do
+            local e = (c.id ~= '|') and line[c.id] or nil
+            if (e ~= nil) and (keys_for(e.cmd) ~= nil) then any = true end
+        end
+        if any then
+            local _, y = xy(imgui.GetCursorScreenPos())
+            imgui.Dummy(va(1, B.lh))
+            for _, c in ipairs(L.cols) do
+                local e = (c.id ~= '|') and line[c.id] or nil
+                local keys = (e ~= nil) and keys_for(e.cmd) or nil
+                if (keys ~= nil) and (B.wx ~= nil) and (y ~= nil) then
+                    local t = keys[1].key .. ((#keys > 1) and ' +' or '')
+                    local tw = textw(t)
+                    B.dl:AddText(va(B.wx + c.x + math.max(0, (c.pw - tw) / 2), y), imgui.GetColorU32(COL_KEY), t)
+                end
+            end
+        end
+    end
 end
 local function alt_row(L, drop, i)
     local r = drop[i]
@@ -1061,6 +1122,7 @@ end
 
 -- Hovered with /gchud on: the other boxes drop in; in the screen's bottom half they rise above the bar instead.
 local hoverUntil, closedFrames, dropUp, barW = 0, 0, false, nil
+local keysUntil = 0 -- the keys under the pills: shown until then (the bar hovered, or dropped)
 local function viewport_h() return imgui.GetMainViewport().Size.y end
 local function viewport_w() return imgui.GetMainViewport().Size.x end
 local function screen_h()
@@ -1179,6 +1241,8 @@ local function render_bar()
             if (not pushed) and (imgui.SetWindowFontScale == nil) then B.s = 1 end
         end
         -- an error here must not skip End/PopStyleVar, or ImGui asserts every frame after (as in gchud)
+        if ((imgui.IsWindowHovered ~= nil) and imgui.IsWindowHovered()) or open then keysUntil = now + 0.6 end
+        B.showKeys = (now < keysUntil)
         ok, why = pcall(bar_body, drop, open, up)
         -- a menu open: the drop stays
         if ((imgui.IsWindowHovered ~= nil) and imgui.IsWindowHovered()) or B.menu then hoverUntil = now + 0.6 end
