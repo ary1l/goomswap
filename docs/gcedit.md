@@ -272,4 +272,6 @@ in GearSwap or LuAshitacast. The editor's own look is in **Editor**.
 - Saving checks the file didn't change on disk and still loads, writes a dated backup, then reloads.
 - Only the sets, rules and settings you changed are rewritten. A set written as code is shown, not edited.
 - **Backups** (Editor menu): this file's backups, newest first, each with what differs. **Compare** or **Restore**
-  one. The newest 3 are kept (`EditorBackupKeep`; `0` keeps all).
+  one. They are in the `backups` folder beside the file (`<Name>_<id>\backups\`); the newest 3 are kept
+  (`EditorBackupKeep`; `0` keeps all). Backups from before that folder, beside their files, move into it when the
+  editor opens.

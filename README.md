@@ -91,8 +91,8 @@ menu; its Rules page offers **Adopt** ([Rules](docs/rules.md#adopt-a-plain-luash
 ### Then
 
 1. In the editor's **To fill** tab, fill the empty or missing slots: click one, pick the item.
-2. **Save + reload** writes your `<JOB>.lua` (the old one is backed up: the newest three per job by default,
-   `EditorBackupKeep = 0` keeps all).
+2. **Save + reload** writes your `<JOB>.lua` (the old one is backed up in the character's `backups` folder: the
+   newest three per job by default, `EditorBackupKeep = 0` keeps all).
 3. `/checksets` lists gear your sets name that you don't have.
 
 Other jobs: change job and repeat, or make them in `/gcedit` (file name menu, **New job file**). While a job file is

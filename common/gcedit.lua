@@ -22,6 +22,10 @@ local saveReview = editorUI.Review
 local picker = editorUI.Picker
 local profiler = editorUI.Profiler
 local fileWriter = setFile
+fileWriter.Backups.MakeDir = function(dir) -- editor backups go in a backups folder beside their file (gcsetfile)
+    if not ashita.fs.exists(dir) then ashita.fs.create_directory(dir) end
+    return ashita.fs.exists(dir) == true
+end
 local augmentInfo = gFunc.LoadFile('common\\gcaugments.lua')
 local cardText = editorUI.Card
 local itemTooltip = editorUI.Tooltip
@@ -1308,7 +1312,8 @@ local function draw_save_review()
     local keep = fileWriter.Backups.Keep((gearEngine.settings or {}).EditorBackupKeep)
     imgui.TextColored(palette.dim, keep == 0 and 'Backup cleanup off: keep all editor backups.'
         or ('Keep newest ' .. keep .. ' editor backups for this file.'))
-    help('EditorBackupKeep in char.lua settings controls retention (default 3; 0 keeps all).\n'
+    help('Backups go in the backups folder beside the job file.\n'
+        .. 'EditorBackupKeep in char.lua settings controls retention (default 3; 0 keeps all).\n'
         .. 'Only this job file\'s dated .gcedit.bak files are pruned, after a successful save.\n'
         .. 'The backup just created is always kept. Host/addset backups are untouched.')
     if imgui.Button(editorState.document.inactive and 'Confirm save file' or 'Confirm save + reload')
@@ -1559,9 +1564,7 @@ ctx.draw_backups = function()
     if B.open then
         B.open = nil
         local path = editorState.document.path
-        local folder = string.match(path, '^(.*[\\/])') or ''
-        local okL, files = pcall(function() return ashita.fs.get_directory(folder, '.*') end)
-        B.list = fileWriter.Backups.List(path, okL and files or nil) or {}
+        B.list = fileWriter.Backups.List(path, fileWriter.Backups.Files(path, ashita.fs.get_directory)) or {}
         local nowText = read_file(path)
         local nowModel = (nowText ~= nil) and fileWriter.Parse(nowText) or nil
         for _, b in ipairs(B.list) do
@@ -1775,9 +1778,8 @@ local function draw_copy_jobs()
         req.results = editorFiles.WriteCopies({
             name = req.set, setFile = fileWriter, read = read_file, exists = exists_path,
             prune = (keep > 0) and function(path, backup)
-                local folder = path:match('^(.*[\\/])') or ''
-                local ok, list = pcall(function() return ashita.fs.get_directory(folder, '.*') end)
-                fileWriter.Backups.Prune(path, keep, ok and list or nil, os.remove, backup)
+                fileWriter.Backups.Prune(path, keep, fileWriter.Backups.Files(path, ashita.fs.get_directory),
+                    os.remove, backup)
             end or nil,
         }, picked)
         local done, loaded = 0, false
@@ -2804,6 +2806,12 @@ function gcedit.Open(include, setName, slot, draft)
         fold = GcEditFold or {}, -- folded headings: this game session's
     }))
     editorState.document.characterFolder = char_dir() or path:match('^(.*[\\/])') or ''
+    -- editor backups from before the backups folder (beside their files): moved into it, here and by the shared file
+    local sharedOk, shared = pcall(function() return gearEngine.SharedConfigPath() end)
+    for _, folder in ipairs({ editorState.document.characterFolder,
+        (sharedOk and (type(shared) == 'string')) and shared:match('^(.*[\\/])') or '' }) do
+        if folder ~= '' then pcall(fileWriter.Backups.Tidy, folder, ashita.fs.get_directory, os.rename, ashita.fs.exists) end
+    end
     editorState.document.inactive = (draft ~= nil) and (draft.inactive == true) -- Save file, the active job kept
     local model, err = load_model()
     if model == nil then
