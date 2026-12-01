@@ -163,8 +163,11 @@ local TINTS = { selBg = { 'sel', 0.30 }, okBg = { 'ok', 0.22 }, warnBg = { 'warn
 -- the set colours (list, borders, pills) a preset must not merge: first wins its shade
 local APART = { 'bad', 'warn', 'rp', 'ok', 'armor' }
 local SHADE = { save = 0.62, saveHi = 0.78 } -- button fills under white text
+-- backgrounds, when "tint the backgrounds" is on: the theme's focus colour mixed in by amount (ctx: 200 locals)
+ctx.BG_TINT = { bg = 0.07, panel = 0.08, cell = 0.09, title = 0.12, btn = 0.10, btnHi = 0.12, edge = 0.16,
+    chipBg = 0.08, grab = 0.12 }
 local ownPalette = {}
-for _, keys in ipairs({ THEMED, TINTS }) do
+for _, keys in ipairs({ THEMED, TINTS, ctx.BG_TINT }) do
     for key in pairs(keys) do
         local c = palette[key]
         ownPalette[key] = { c[1], c[2], c[3] }
@@ -194,6 +197,13 @@ local function apply_theme(name)
     for key, tint in pairs(TINTS) do
         local c, base, t = palette[tint[1]], palette.panel, tint[2]
         for i = 1, 3 do palette[key][i] = base[i] + (c[i] - base[i]) * t end
+    end
+    if ctx.themeTint then -- the backgrounds too, a little (the theme picker's "Tint the backgrounds too")
+        local h = gctheme.Color(name, 'mp')
+        for key, amount in pairs(ctx.BG_TINT) do
+            local c, own = palette[key], ownPalette[key]
+            for i = 1, 3 do c[i] = own[i] + (h[i] - own[i]) * amount end
+        end
     end
 end
 
@@ -1901,7 +1911,7 @@ local function theme_set(choice, persist)
         if (f == nil) then
             gearEngine.Err('Could not save the editor theme' .. ((path ~= nil) and (' to ' .. path) or '') .. '.')
         else
-            f:write(choice)
+            f:write(choice, ctx.themeTint and '\ntint' or '')
             f:close()
         end
     end
@@ -1912,6 +1922,7 @@ local function theme_load()
     local choice = 'bar'
     if (f ~= nil) then
         local v = string.lower(string.match(f:read('*l') or '', '^%s*([%w_]+)') or '')
+        ctx.themeTint = (f:read('*l') == 'tint')
         f:close()
         local t = themes()
         if (v == 'goomui') or (v == 'goomswap') or ((t ~= nil) and (t.PRESETS[v] ~= nil)) then choice = v end
@@ -1979,6 +1990,13 @@ local function theme_menu()
         hover(bar_theme())
         if imgui.Selectable("GoomSwap's own colours##th_own", themeChoice == 'goomswap') then choose('goomswap') end
         hover(nil)
+        local tintBox = { ctx.themeTint == true }
+        if imgui.Checkbox('Tint the backgrounds too##th_tint', tintBox) then
+            ctx.themeTint = tintBox[1]
+            themeApplied = nil -- applied again with it
+            theme_set(themeChoice, true)
+        end
+        if imgui.IsItemHovered() then set_tip('Panels and buttons take a little of the theme\'s colour.') end
         imgui.Separator()
         -- each name after its dots (swatches: 8 apart, radius 3, from 6 in), however wide this font's space is
         local dots = 6 + (#THEME_SWATCH - 1) * 8 + 3 + 6
@@ -1986,14 +2004,28 @@ local function theme_menu()
         local widest = 0
         for _, name in ipairs(t.ORDER) do widest = math.max(widest, text_w(pad .. name)) end
         THEME_CELL[1] = math.max(128, widest + 10)
+        THEME_CELL[2] = ((imgui.GetTextLineHeight ~= nil) and imgui.GetTextLineHeight() or 16) + 12
+        if ImGuiStyleVar_SelectableTextAlign ~= nil then imgui.PushStyleVar(ImGuiStyleVar_SelectableTextAlign, { 0, 0.5 }) end
         for i, name in ipairs(t.ORDER) do
             if ((i - 1) % 3 ~= 0) then imgui.SameLine() end
+            -- a card in the theme's colours: its panel (the focus colour mixed in), its name in that colour
+            local acc, p = t.Color(name, 'mp'), palette.panel
+            local cx, cy = xy(imgui.GetCursorScreenPos())
+            if (cx ~= nil) and (cy ~= nil) and (imgui.GetWindowDrawList ~= nil) then
+                imgui.GetWindowDrawList():AddRectFilled({ cx, cy }, { cx + THEME_CELL[1], cy + THEME_CELL[2] },
+                    imgui.GetColorU32({ p[1] + (acc[1] - p[1]) * 0.2, p[2] + (acc[2] - p[2]) * 0.2,
+                        p[3] + (acc[3] - p[3]) * 0.2, 1 }), 6)
+            end
+            imgui.PushStyleColor(ImGuiCol_Text, { acc[1] + (1 - acc[1]) * 0.45, acc[2] + (1 - acc[2]) * 0.45,
+                acc[3] + (1 - acc[3]) * 0.45, 1 }) -- lighter, so a dark accent still reads
             if imgui.Selectable(pad .. name .. '##th_' .. name, themeChoice == name, 0, THEME_CELL) then
                 choose(name)
             end
+            imgui.PopStyleColor()
             hover(name)
             swatches(name)
         end
+        if ImGuiStyleVar_SelectableTextAlign ~= nil then imgui.PopStyleVar() end
         imgui.EndPopup()
     end
     if previewing then use_theme(preview) else use_theme(themeTarget) end
@@ -2242,6 +2274,7 @@ local function body()
         imgui.TextColored(palette.dim, (dens == 'Comfortable') and 'Comfortable: each slot card names its piece.'
             or 'Compact: icon cards, name and stats on hover. More fits.')
         imgui.PopTextWrapPos()
+        if GcAppMenu ~= nil then pcall(GcAppMenu, palette) end -- the companion app's (font, size); in game nil
         imgui.Spacing()
         theme_menu()
         imgui.Separator()
@@ -2980,6 +3013,8 @@ function gcedit.MinSize()
     if style and style.ItemSpacing then spaceY = style.ItemSpacing.y or style.ItemSpacing[2] or spaceY end
     return ctx.need + 24, 4 * (ctx.CELL_H + spaceY) + 190
 end
+
+function gcedit.Palette() return palette end -- the editor's colours as themed (the companion app's strip)
 
 function gcedit.Where() -- the open set and slot (the companion app reopens there after a reload)
     return editorState.selection and editorState.selection.setName, editorState.selection and editorState.selection.slot
