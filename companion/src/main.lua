@@ -19,12 +19,10 @@ package.preload['imgui'] = function() return imgui end
 local E = require('shim.ashita')
 local L = require('link')
 local fs = require('shim.fs')
-local profiles = require('profiles')
 
 local STRIP = 34 -- the character strip's least height (more for a bigger font); the editor fills the rest
 local BANNER = 26 -- the offline bar under the strip, while the open character's game is away
 local fontNow -- the app's font: face and size (the LÖVE part, further down)
-local prof -- the Profiles panel's state (with the panel, further down)
 local app = {
     status = 'Waiting for the game: it connects by itself while a GoomSwap job file is loaded'
         .. ' (with GoomSwap\'s newest common folder).', bad = false,
@@ -517,10 +515,8 @@ local function draw_strip()
     local logLabel = (notes.unseen > 0) and string.format('Log (%d)##log', notes.unseen) or 'Log##log'
     local pinLabel = 'On top##pin'
     local charsLabel = 'Characters##chars'
-    local profLabel = 'Profiles##profiles'
     local function bw(label) return text_w((string.gsub(label, '##.*$', ''))) + 16 end
-    local right = bw(charsLabel) + 6 + bw(profLabel) + 6 + bw(logLabel) + 6 + bw(pinLabel)
-        + (unsaved and (bw('    ' .. unsaved) + 6) or 0)
+    local right = bw(charsLabel) + 6 + bw(logLabel) + 6 + bw(pinLabel) + (unsaved and (bw('    ' .. unsaved) + 6) or 0)
     local rightX = w - 8 - right
     -- the open file (or what the app is doing), cut to the room left
     if #L.order > 0 then cimgui.SameLine(0, 16) end
@@ -541,20 +537,9 @@ local function draw_strip()
     end
     local open = app.showChars -- (as pushed: the click below flips it)
     if open then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, v4(P.save)) end
-    if cimgui.SmallButton(charsLabel) then app.showChars, app.showProfiles = not app.showChars, false end
+    if cimgui.SmallButton(charsLabel) then app.showChars = not app.showChars end
     if open then cimgui.PopStyleColor(1) end
     if cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', 'Every character: its game, its file, what needs doing.') end
-    cimgui.SameLine()
-    local profOpen = app.showProfiles -- (as pushed: the click below flips it)
-    if profOpen then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, v4(P.save)) end
-    if cimgui.SmallButton(profLabel) then
-        app.showProfiles, app.showChars = not app.showProfiles, false
-        if app.showProfiles then prof.list, prof.filter = nil, nil end -- (read again: friends may have shared)
-    end
-    if profOpen then cimgui.PopStyleColor(1) end
-    if cimgui.IsItemHovered(0) then
-        cimgui.SetTooltip('%s', 'Job files shared with friends through a cloud folder: open one as a draft, share yours.')
-    end
     cimgui.SameLine()
     local red = notes.unseen > 0 -- (as pushed: the click below sets it back to 0)
     if red then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.bad)) end
@@ -873,247 +858,6 @@ local function draw_import_ask()
     cimgui.PopStyleVar(2)
 end
 
--- == Profiles: job files shared through one cloud folder (companion\src\profiles.lua) ==
-prof = { list = nil, filter = nil, folderBox = { '' }, title = { '' }, by = { '' }, note = { '' },
-    candidates = nil, preview = nil }
-local function others_of(c) -- your other characters' names (left out of what you share)
-    local out = {}
-    for _, key in ipairs(L.order) do
-        local o = L.chars[key]
-        if (o ~= nil) and (o ~= c) then out[#out + 1] = name_of(o) end
-    end
-    return out
-end
-local function prof_refresh()
-    local folder = profiles.Folder()
-    prof.list = (folder ~= nil) and profiles.List(folder) or {}
-end
-local function examples_dir() return (E.Root ~= nil) and (E.Root .. 'examples/') or nil end
-local function prof_use(folder) -- this folder from now: made, and started with GoomSwap's examples when empty
-    local ok, why = profiles.Make(folder)
-    if not ok then E.Note('Profiles: ' .. tostring(why), true) return end
-    profiles.SetFolder(folder)
-    prof_refresh()
-    if (#prof.list == 0) and (examples_dir() ~= nil) then
-        local n = profiles.Seed(folder, examples_dir())
-        prof_refresh()
-        if n > 0 then E.Note('Profiles: started with GoomSwap\'s ' .. n .. ' examples.', false) end
-    end
-end
-local function open_profile(pf) -- as a draft of the open character: Save makes it its <JOB>.lua
-    local c = app.active
-    if c == nil then E.Note('Open a character first: a profile opens as its draft.', true) return end
-    local text = profiles.Read(pf.path)
-    if text == nil then E.Note('Cannot read ' .. pf.file .. ' (still syncing?).', true) return end
-    local _, body = profiles.Parse(text)
-    local d, why = draft_spec(c, pf.job, nil, true)
-    if d == nil then E.Note(why, true) return end
-    local dir = char_dir(c)
-    if not fs.exists(dir) then fs.create_directory(dir) end
-    d.src = dir .. pf.job .. '.proposed.lua'
-    local f = io.open((string.gsub(d.src, '\\', '/')), 'wb')
-    if f == nil then E.Note('Cannot write ' .. d.src, true) return end
-    f:write(body)
-    f:close()
-    if open_draft(c, d, 'open it') then
-        app.showProfiles = false
-        E.Note(pf.title .. (pf.by ~= '' and (' by ' .. pf.by) or '') .. ': a draft now. To fill shows what you lack;'
-            .. ' Save makes it your ' .. pf.job .. '.lua (the old one kept as a backup).', false)
-    end
-end
-local function share_profile(c)
-    local folder = profiles.Folder()
-    local path, job = (c.world.hello or {}).profile, job_of(c)
-    local text = (path ~= nil) and profiles.Read(path) or nil
-    if (text == nil) or (job == nil) then E.Note('Profiles: cannot read ' .. name_of(c) .. '\'s job file.', true) return end
-    text = profiles.Anonymize(text, name_of(c), others_of(c)) -- (names never leave: yours, your boxes', HUDOwners...)
-    profiles.SetBy(prof.by[1])
-    local out, why = profiles.Share(folder, { title = prof.title[1], by = prof.by[1], job = job,
-        shared = os.date('%Y-%m-%d'), note = prof.note[1] }, text)
-    if out == nil then E.Note('Profiles: ' .. tostring(why), true) return end
-    prof_refresh()
-    E.Note('Shared: ' .. (string.match(out, '[^\\/]+$') or out) .. ((changes() > 0) and ' (as saved: not your'
-        .. ' unsaved edits)' or ''), false)
-end
-
-local function draw_profiles()
-    if not app.showProfiles then return end
-    local P = pal()
-    local x, y, w = imgui.FillRect()
-    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(x + w / 2, y + 30), cimgui.ImGuiCond_Always, cimgui.ImVec2_Float(0.5, 0))
-    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(math.min(900, w - 40), 0), cimgui.ImGuiCond_Always)
-    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(18, 14))
-    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowRounding, 10)
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(P.panel))
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.text))
-    if cimgui.Begin('##profiles', nil, flags(cimgui.ImGuiWindowFlags_NoDecoration, cimgui.ImGuiWindowFlags_NoMove,
-        cimgui.ImGuiWindowFlags_NoNav)) then
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.sel))
-        cimgui.TextUnformatted('Profiles')
-        cimgui.PopStyleColor(1)
-        cimgui.SameLine(cimgui.GetWindowWidth() - 18 - text_w('Close') - 16, 0)
-        if cimgui.SmallButton('Close##prof') then app.showProfiles = false end
-        cimgui.PushTextWrapPos(0)
-        local folder = profiles.Folder()
-        if folder == nil then
-            cimgui.TextDisabled('Job files you and your friends share: one folder each of you syncs with a cloud app.'
-                .. ' Pick yours; a new one starts with GoomSwap\'s examples.')
-            prof.candidates = prof.candidates or profiles.Candidates()
-            for i, cand in ipairs(prof.candidates) do
-                if cimgui.SmallButton('Use ' .. cand.label .. ': ' .. cand.folder .. '##profc' .. i) then
-                    prof_use(cand.folder)
-                end
-                if i == 1 then
-                    cimgui.SameLine()
-                    cimgui.TextDisabled((cand.label == 'OneDrive') and '(best: OneDrive comes with Windows)' or '(found)')
-                end
-            end
-            if #prof.candidates == 0 then
-                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.warn))
-                cimgui.TextUnformatted('No OneDrive, Dropbox or Google Drive folder found on this PC. OneDrive comes'
-                    .. ' with Windows (sign in to it), or type any folder below.')
-                cimgui.PopStyleColor(1)
-            end
-            cimgui.TextDisabled('Or any folder:')
-            cimgui.SameLine()
-            imgui.PushItemWidth(math.max(120, cimgui.GetContentRegionAvail().x - text_w('Use') - 30))
-            imgui.InputTextWithHint('##prof_folder', 'D:\\Dropbox\\GoomSwap Profiles', prof.folderBox, 260)
-            imgui.PopItemWidth()
-            cimgui.SameLine()
-            if cimgui.SmallButton('Use##prof_any') and (prof.folderBox[1] ~= '') then prof_use(prof.folderBox[1]) end
-        else
-            if prof.list == nil then prof_refresh() end
-            cimgui.TextDisabled('Folder: ' .. folder)
-            cimgui.SameLine()
-            if cimgui.SmallButton('Open folder##prof') then
-                pcall(love.system.openURL, 'file:///' .. (string.gsub(folder, '\\', '/')))
-            end
-            cimgui.SameLine()
-            if cimgui.SmallButton('Refresh##prof') then prof_refresh() end
-            cimgui.SameLine()
-            if cimgui.SmallButton('Change##prof') then
-                profiles.SetFolder('')
-                prof.list, prof.candidates = nil, nil
-            end
-            -- which job: the open character's at first; All, or a job that has profiles
-            local have, a = {}, app.active
-            for _, pf in ipairs(prof.list) do have[pf.job] = true end
-            if prof.filter == nil then prof.filter = ((a ~= nil) and have[job_of(a) or '']) and job_of(a) or 'All' end
-            for i, j in ipairs({ 'All', unpack(profiles.JOBS) }) do
-                if (j == 'All') or have[j] then
-                    if i > 1 then cimgui.SameLine() end
-                    local on = (prof.filter == j)
-                    if on then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, v4(P.save)) end
-                    if cimgui.SmallButton(j .. '##pfj') then prof.filter = j end
-                    if on then cimgui.PopStyleColor(1) end
-                end
-            end
-            local shown = 0
-            if (#prof.list > 0) and cimgui.BeginTable('##prof_t', 5, bit.bor(cimgui.ImGuiTableFlags_RowBg,
-                cimgui.ImGuiTableFlags_BordersInnerH, cimgui.ImGuiTableFlags_SizingStretchProp),
-                cimgui.ImVec2_Float(0, 0), 0) then
-                for _, t in ipairs({ { 'Job', 0.5 }, { 'Profile', 2.4 }, { 'By', 1.0 }, { 'Shared', 0.9 }, { '', 1.1 } }) do
-                    cimgui.TableSetupColumn(t[1], cimgui.ImGuiTableColumnFlags_WidthStretch, t[2], 0)
-                end
-                cimgui.TableHeadersRow()
-                for i, pf in ipairs(prof.list) do
-                    if (prof.filter == 'All') or (prof.filter == pf.job) then
-                        shown = shown + 1
-                        cimgui.TableNextRow(0, 0)
-                        cimgui.TableNextColumn()
-                        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(JOB_COL[pf.job] or P.dim))
-                        cimgui.TextUnformatted(pf.job)
-                        cimgui.PopStyleColor(1)
-                        cimgui.TableNextColumn()
-                        cimgui.TextUnformatted(pf.title)
-                        if (pf.note ~= '') and cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', pf.note) end
-                        cimgui.TableNextColumn()
-                        cimgui.TextUnformatted((pf.by ~= '') and pf.by or '-')
-                        cimgui.TableNextColumn()
-                        cimgui.TextDisabled(pf.shared)
-                        cimgui.TableNextColumn()
-                        if cimgui.SmallButton('Open as draft##pfo' .. i) then open_profile(pf) end
-                        if cimgui.IsItemHovered(0) then
-                            cimgui.SetTooltip('%s', 'Opens in the editor as a draft for ' .. ((a ~= nil) and name_of(a)
-                                or 'the open character') .. ': To fill shows the gear you lack; Save makes it your '
-                                .. pf.job .. '.lua (the old one kept as a backup).')
-                        end
-                    end
-                end
-                cimgui.EndTable()
-            end
-            if #prof.list == 0 then
-                cimgui.TextDisabled('Nothing here yet.')
-                if examples_dir() ~= nil then
-                    cimgui.SameLine()
-                    if cimgui.SmallButton('Start it with GoomSwap\'s examples##prof_seed') then
-                        local n = profiles.Seed(folder, examples_dir())
-                        prof_refresh()
-                        E.Note('Profiles: ' .. n .. ' examples added.', false)
-                    end
-                end
-            end
-            -- share yours: the open character's loaded job file, as it is saved
-            cimgui.Spacing()
-            cimgui.Separator()
-            cimgui.Spacing()
-            local job = (a ~= nil) and job_of(a) or nil
-            if (a == nil) or (job == nil) then
-                cimgui.TextDisabled('Open a character to share its job file.')
-            else
-                local file = string.match(tostring((a.world.hello or {}).profile), '[^\\/]+$') or '?'
-                cimgui.TextUnformatted('Share ' .. name_of(a) .. '\'s ' .. file .. ' (' .. job .. '):')
-                if prof.title[1] == '' then prof.title[1] = job .. ' sets' end
-                if (prof.by[1] == '') and (prof.byLoaded == nil) then prof.by[1], prof.byLoaded = profiles.By(), true end
-                imgui.PushItemWidth(220)
-                imgui.InputTextWithHint('##prof_title', 'Title: Tank sets', prof.title, 64)
-                cimgui.SameLine()
-                imgui.PushItemWidth(140)
-                imgui.InputTextWithHint('##prof_by', 'By: a nickname', prof.by, 32)
-                imgui.PopItemWidth()
-                imgui.PopItemWidth()
-                imgui.PushItemWidth(-1)
-                imgui.InputTextWithHint('##prof_note', 'Note (optional): what it is for, what it needs', prof.note, 160)
-                imgui.PopItemWidth()
-                -- the names it will leave out (looked at again every 2 s)
-                local pv, now = prof.preview, love.timer.getTime()
-                if (pv == nil) or (pv.c ~= a) or (now - pv.at > 2) then
-                    local text = profiles.Read((a.world.hello or {}).profile or '') or ''
-                    local _, names = profiles.Anonymize(text, name_of(a), others_of(a))
-                    local words = {}
-                    for _, e in ipairs(names) do words[#words + 1] = e.name .. ' as ' .. e.as .. ' (' .. e.n .. ')' end
-                    pv = { c = a, at = now, text = (#words > 0) and ('Names left out: ' .. table.concat(words, ', ')
-                        .. '.') or 'No character names in it.' }
-                    prof.preview = pv
-                end
-                cimgui.TextDisabled(pv.text)
-                if cimgui.IsItemHovered(0) then
-                    cimgui.SetTooltip('%s', 'Yours, your other characters\' and any in its HUDOwners or MyBoxes settings:'
-                        .. ' in comments, in a setting or string that is just a name, in a chat command (/ms sendto ...).'
-                        .. ' Gear, spells and code stay as they are.')
-                end
-                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, v4(P.save))
-                if cimgui.SmallButton('Share##prof_share') then share_profile(a) end
-                cimgui.PopStyleColor(1)
-                if changes() > 0 then
-                    cimgui.SameLine()
-                    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.warn))
-                    cimgui.TextUnformatted('Shares the file as saved: Save first for your edits.')
-                    cimgui.PopStyleColor(1)
-                end
-            end
-            cimgui.Spacing()
-            cimgui.TextDisabled('Friends: share this folder from your cloud app (its Share); once it syncs on their PC,'
-                .. ' they pick it here too.')
-        end
-        cimgui.PopTextWrapPos()
-    end
-    cimgui.End()
-    cimgui.PopStyleColor(3)
-    cimgui.PopStyleVar(2)
-end
-
 -- the notes on screen, newest at the bottom right, each fading out at its end
 local function draw_notes()
     local t = love.timer.getTime()
@@ -1403,7 +1147,6 @@ function love.draw()
     end
     draw_welcome()
     draw_chars()
-    draw_profiles()
     draw_import_ask()
     draw_notes()
     keep_min_size()
@@ -1425,7 +1168,6 @@ love.keypressed = function(key)
     end
     if (key == 'escape') and (app.importAsk ~= nil) then app.importAsk = nil; return end
     if (key == 'escape') and app.showChars then app.showChars = false; return end
-    if (key == 'escape') and app.showProfiles then app.showProfiles = false; return end
     cimgui.love.KeyPressed(key)
 end
 love.keyreleased = function(key) input(); cimgui.love.KeyReleased(key) end
