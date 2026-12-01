@@ -403,6 +403,7 @@ function love.load(args)
         love.filesystem.write('spacing.txt', v)
     end
     GcEditLook = { keep4 = true, -- the slot grid stays four cards wide (common\gceditui.lua's Layout)
+        rects = { settings = { 0.08, 0.1, 0.84, 0.84 } }, -- GoomSwap settings opens big enough to read
         Comfortable = { spacing = { 6, 5 }, padding = { 8, 4 }, cardHeight = 116, card = 172, icon = 32,
             rowIcon = 20, names = true, windowRounding = 8, childRounding = 8, frameRounding = 6, scrollbarSize = 10,
             scrollbarRounding = 6 } }
