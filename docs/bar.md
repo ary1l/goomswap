@@ -29,7 +29,7 @@ HUD). Click a line to drive that box.
 
 - **Pills:** set or on = coloured outline, tint and dot, showing the value (`acc`, `mp`, `dt`); default or off =
   dashed grey and a ring, showing its name (`melee`, `idle`, `sir`).
-- **Colours** follow goomui's colour preset for this character when goomui is installed (same 30 presets, by meaning:
+- **Colours** follow goomui's colour preset for this character when goomui is installed (the same 30 presets, plus GoomSwap's own `meeble`, by meaning:
   MP blue for `mp`/`mdt`, HP green for `hp`, TP for `tp`...); job and weapon colours stay. `Theme = 'ocean'` in
   char.lua picks one, `'goomswap'` keeps GoomSwap's own; `/gcbar theme [name]` tries one until reload. `/gcedit`
   has its own (its Theme button; same as the bar until you pick one).

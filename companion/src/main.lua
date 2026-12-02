@@ -356,13 +356,37 @@ local function offline_now() -- the open character's game is away: the bar under
     local a = app.active
     return (a ~= nil) and editing() and (not a.online) and (not app.test)
 end
-local function top_h() return strip_h() + (offline_now() and BANNER or 0) end
+-- the editor theme's own pictures and stitching (meeble's), nil for the others
+local function theme_art()
+    if (app.editor == nil) or (app.editor.ThemeArt == nil) then return nil end
+    local ok, art = pcall(app.editor.ThemeArt)
+    return ok and art or nil
+end
+local STITCH = 9 -- the theme's stitching under the strip (meeble: its belt's), its height
+local function stitch_h() return (theme_art() ~= nil) and STITCH or 0 end
+local function top_h() return strip_h() + stitch_h() + (offline_now() and BANNER or 0) end
+-- a picture of the theme's (art.body, art.icon) from the game's common folder, beside the editor's files
+local function art_image(name)
+    if (name == nil) or (E.Root == nil) then return nil end
+    return textures.Png(E.Root .. 'common/' .. name)
+end
 local function changes() -- unsaved edits in the open file
     if not editing() then return 0 end
     if app.editor.Changes ~= nil then return app.editor.Changes() end
     return app.editor.Dirty() and 1 or 0
 end
 local function u32(c, a) return cimgui.GetColorU32_Vec4(v4(c, a)) end
+-- the theme's stitching (s: its band and mark colours, 0-255) across x..x+w at y, h tall: crosses on the band
+local function stitch(dl, x, y, w, h, s)
+    local band = { s.band[1] / 255, s.band[2] / 255, s.band[3] / 255, 1 }
+    local mark = { s.mark[1] / 255, s.mark[2] / 255, s.mark[3] / 255, 1 }
+    dl:AddRectFilled(cimgui.ImVec2_Float(x, y), cimgui.ImVec2_Float(x + w, y + h), u32(band), 0, 0)
+    local r, step, cy = h * 0.3, h * 1.3, y + h / 2
+    for cx = x + step / 2, x + w - r, step do
+        dl:AddLine(cimgui.ImVec2_Float(cx - r, cy - r), cimgui.ImVec2_Float(cx + r, cy + r), u32(mark), 1.4)
+        dl:AddLine(cimgui.ImVec2_Float(cx - r, cy + r), cimgui.ImVec2_Float(cx + r, cy - r), u32(mark), 1.4)
+    end
+end
 local function text_w(t) return cimgui.CalcTextSize(t).x end
 local function fit(t, w) -- the text cut to w pixels ('...' at its end), or as it is
     if (w <= 0) then return '' end
@@ -595,8 +619,11 @@ local function draw_strip()
     local unsaved = (n > 0) and string.format('    %d unsaved##unsaved', n) or nil
     local logLabel = (notes.unseen > 0) and string.format('    Log (%d)##log', notes.unseen) or '    Log##log'
     local themes = editing() and (app.editor.ThemeList ~= nil) -- (the theme list is the editor's)
+    local themeName = themes and (app.editor.ThemeName ~= nil) and app.editor.ThemeName() or nil
+    local themeLabel = '    ' .. ((type(themeName) == 'string') and (string.upper(string.sub(themeName, 1, 1))
+        .. string.sub(themeName, 2)) or 'Theme') .. '##theme' -- the theme in use (Meeble), else Theme
     local labels = { '    Characters##chars', logLabel, '    On top##pin' }
-    if themes then table.insert(labels, 1, '    Theme##theme') end
+    if themes then table.insert(labels, 1, themeLabel) end
     if unsaved then table.insert(labels, 1, unsaved) end
     local right = 0
     for _, label in ipairs(labels) do right = right + text_w((string.gsub(label, '##.*$', ''))) + 16 + 6 end
@@ -618,7 +645,7 @@ local function draw_strip()
         cimgui.SameLine()
     end
     if themes then
-        if button('    Theme##theme', app.themeOpen and P.save or P.btn) then
+        if button(themeLabel, app.themeOpen and P.save or P.btn) then
             app.themeOpening = true
             cimgui.OpenPopup_Str('##gcapp_theme', 0)
         end
@@ -650,11 +677,28 @@ end
 
 local function flags(...) return bit.bor(cimgui.ImGuiWindowFlags_NoSavedSettings, ...) end
 
+-- the theme's stitching under the strip (meeble), the width of the window
+local function draw_stitch()
+    local art = theme_art()
+    if (art == nil) or (art.stitch == nil) then return end
+    local w = love.graphics.getWidth()
+    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(0, strip_h()))
+    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, STITCH))
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(0, 0))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowBorderSize, 0)
+    cimgui.Begin('##stitch', nil, flags(cimgui.ImGuiWindowFlags_NoDecoration, cimgui.ImGuiWindowFlags_NoMove,
+        cimgui.ImGuiWindowFlags_NoFocusOnAppearing, cimgui.ImGuiWindowFlags_NoNav, cimgui.ImGuiWindowFlags_NoInputs,
+        cimgui.ImGuiWindowFlags_NoBackground))
+    stitch(cimgui.GetWindowDrawList(), 0, strip_h(), w, STITCH, art.stitch)
+    cimgui.End()
+    cimgui.PopStyleVar(2)
+end
+
 -- the bar under the strip while the open character's game is away
 local function draw_banner()
     if not offline_now() then return end
     local P, w, a = pal(), love.graphics.getWidth(), app.active
-    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(0, strip_h()))
+    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(0, strip_h() + stitch_h()))
     cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, BANNER))
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(12, 4))
     cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowBorderSize, 0)
@@ -727,10 +771,14 @@ local function draw_welcome()
             cimgui.TextUnformatted(t)
             cimgui.PopStyleColor(1)
         end
-        local goomy = textures.Own('goomy_wave.png') or textures.Own('goomy.png')
+        local art = theme_art()
+        local body = (art ~= nil) and art_image(art.body) or nil -- the theme's own (meeble), else Goomy waving
+        local goomy = body or textures.Own('goomy_wave.png') or textures.Own('goomy.png')
         if goomy ~= nil then
-            cimgui.SetCursorPosX(cimgui.GetCursorPosX() + math.max(0, (inner - goomy.w) / 2))
-            imgui.Image(goomy.id, { goomy.w, goomy.h })
+            local gh = (body ~= nil) and 150 or goomy.h
+            local gw = goomy.w * gh / goomy.h
+            cimgui.SetCursorPosX(cimgui.GetCursorPosX() + math.max(0, (inner - gw) / 2))
+            imgui.Image(goomy.id, { gw, gh })
         end
         centred('GoomSwap companion', P.sel)
         local online, seen = false, #L.order > 0
@@ -746,9 +794,17 @@ local function draw_welcome()
             centred('Waiting for the game' .. dots, P.dim)
         end
         cimgui.Spacing()
-        cimgui.Separator()
-        cimgui.Spacing()
         local dl = cimgui.GetWindowDrawList()
+        if (art ~= nil) and (art.stitch ~= nil) then -- the line as the theme's stitching, edge to edge
+            local p, wx, ww = cimgui.GetCursorScreenPos(), cimgui.GetWindowPos().x, cimgui.GetWindowWidth()
+            dl:PushClipRect(cimgui.ImVec2_Float(wx, p.y), cimgui.ImVec2_Float(wx + ww, p.y + STITCH), false)
+            stitch(dl, wx, p.y, ww, STITCH, art.stitch)
+            dl:PopClipRect()
+            cimgui.Dummy(cimgui.ImVec2_Float(0, STITCH))
+        else
+            cimgui.Separator()
+        end
+        cimgui.Spacing()
         local lineH = cimgui.GetTextLineHeight()
         local function step(done, t) -- a tick in a green disc when done, else an empty ring; its text beside
             local p = cimgui.GetCursorScreenPos()
@@ -1006,6 +1062,11 @@ local function draw_notes()
         if cimgui.Begin('##gcapp_note' .. i, nil, flags(cimgui.ImGuiWindowFlags_NoDecoration,
             cimgui.ImGuiWindowFlags_AlwaysAutoResize, cimgui.ImGuiWindowFlags_NoFocusOnAppearing,
             cimgui.ImGuiWindowFlags_NoNav, cimgui.ImGuiWindowFlags_NoMove)) then
+            local face = (theme_art() ~= nil) and art_image(theme_art().icon) or nil -- the theme's (meeble)
+            if face ~= nil then
+                imgui.Image(face.id, { 30, 30 })
+                cimgui.SameLine(0, 10)
+            end
             cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + 380)
             cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(n.bad and P.bad or P.text))
             cimgui.TextUnformatted(n.text)
@@ -1321,6 +1382,7 @@ function love.draw()
     love.graphics.clear(P.bg[1], P.bg[2], P.bg[3], 1)
     pcall(draw_backdrop, P)
     draw_strip()
+    draw_stitch()
     draw_banner()
     local ok, err = pcall(E.Fire, 'd3d_present')
     if not ok and (err ~= app.lastErr) then

@@ -1281,6 +1281,15 @@ local function draw_sets()
     end
     clip_end(clip)
     draw_heading_menu()
+    local art = (ctx.theme_art ~= nil) and ctx.theme_art() or nil
+    if (art ~= nil) and (ctx.draw_png ~= nil) and (imgui.GetContentRegionAvail ~= nil) then -- under the list (meeble)
+        local h = 110
+        local w = h * art.bodySize[1] / art.bodySize[2]
+        local aw = ctx.xy(imgui.GetContentRegionAvail())
+        imgui.Dummy({ 0, 12 })
+        if (aw ~= nil) then imgui.SetCursorPosX(imgui.GetCursorPosX() + math.max(0, (aw - w) / 2)) end
+        ctx.draw_png(art.body, w, h)
+    end
     imgui.EndChild()
     draw_addable()
 end

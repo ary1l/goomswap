@@ -25,8 +25,9 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
   once. Before any has connected, a card with Goomy says what the app is waiting for.
 - Unsaved edits show at the strip's right (and a `*` in the title): click it or press Ctrl+S for Save's review.
   What the app says pops up at the bottom right for a few seconds; **Log** keeps the last 30 (red: a problem not
-  seen yet). **On top** keeps the window over the game (a windowed or borderless game). **Theme** opens the editor's
-  theme list right there (hover a theme to preview it).
+  seen yet). **On top** keeps the window over the game (a windowed or borderless game). The theme button (named for
+  the theme in use) opens the editor's theme list right there (hover a theme to preview it); `meeble` adds a Meeble
+  and its belt's stitching.
 - The Editor menu's app lines: the font and its size, and **Scale** (the editor's room, card sizes and corners,
   80-150%).
 - **Characters** (on the strip): every character, its game (an amber dot: connected but quiet for 15 s, as a
