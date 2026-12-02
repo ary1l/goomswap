@@ -1469,6 +1469,15 @@ local function draw_set(set)
     end
     if imgui.IsItemHovered() then set_tip('Outline the slots where this set and another differ.') end
     editorPanels.SameLineIfFits(imgui, 140)
+    if sbutton('Pack##gcedit_pack', 'plain') then
+        AshitaCore:GetChatManager():QueueCommand(1, '/lac pack')
+        feedback('/lac pack: the Porter addon stores what this job file does not use on the porter moogle.')
+    end
+    if imgui.IsItemHovered() then
+        set_tip('/lac pack: the Porter addon stores items not in this job file on the porter moogle (stand by one, Porter '
+            .. 'loaded). It reads the loaded job file: Save first.')
+    end
+    editorPanels.SameLineIfFits(imgui, 140)
     local wmode = (ctx.weapon_set_mode ~= nil) and ctx.weapon_set_mode(set) or nil
     if wmode ~= nil then -- a /wm mode's set: its _1h and /mset weapon sets, and the layers over Tp_Default...
         if sbutton('Weapon sets...##gcws_open', 'plain') then editorState.ui.requestWeaponSets = wmode end
