@@ -1226,7 +1226,13 @@ end
 local function load_window()
     local t = love.filesystem.read('window.txt')
     local x, y, w, h, d = string.match(t or '', '^(%-?%d+) (%-?%d+) (%d+) (%d+) (%d+)')
-    if x == nil then return end
+    if x == nil then -- first start: room for the Bags tab beside the set (1760 x 960), as much as the screen has
+        local dw, dh = love.window.getDesktopDimensions()
+        local w, h = math.max(900, math.min(1760, dw - 80)), math.max(500, math.min(960, dh - 120))
+        love.window.updateMode(w, h, {})
+        love.window.setPosition(math.max(0, math.floor((dw - w) / 2)), math.max(0, math.floor((dh - h) / 2)))
+        return
+    end
     love.window.updateMode(tonumber(w), tonumber(h), { display = tonumber(d) })
     love.window.setPosition(tonumber(x), tonumber(y), tonumber(d))
 end

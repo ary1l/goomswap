@@ -1469,6 +1469,44 @@ local function draw_set(set)
     end
     if imgui.IsItemHovered() then set_tip('Outline the slots where this set and another differ.') end
     editorPanels.SameLineIfFits(imgui, 140)
+    if sbutton('Get gear##gcedit_gear', 'plain') then -- as the settings window's Get gear now (Packer, below)
+        local engine = (ctx.settingsFiles ~= nil) and ctx.settingsFiles.Engine() or nil
+        if (engine == nil) or (engine.GetGear == nil) then
+            feedback('Get gear needs a GoomSwap job file loaded (/lac load).')
+        elseif engine.GetGear() then
+            feedback('/lac gear: the Packer plugin is fetching your sets\' gear and the Packer lists.')
+        end
+    end
+    if imgui.IsItemHovered() then
+        set_tip('/lac gear: the Packer plugin gathers this job file\'s gear, its Packer list, char.lua\'s Packer and '
+            .. 'the items GoomSwap wears into your wardrobes and inventory. It reads the loaded job file: Save first.')
+    end
+    editorPanels.SameLineIfFits(imgui, 140)
+    if sbutton('Pack##gcedit_pack', 'plain') then
+        AshitaCore:GetChatManager():QueueCommand(1, '/lac pack')
+        feedback('/lac pack: the Porter addon stores what this job file does not use on the porter moogle.')
+    end
+    if imgui.IsItemHovered() then
+        set_tip('/lac pack: the Porter addon stores items not in this job file on the porter moogle (stand by one, Porter '
+            .. 'loaded). It reads the loaded job file: Save first.')
+    end
+    -- both, by themselves after a job change (char.lua: every job of this character)
+    if ctx.settingsFiles ~= nil then
+        for _, t in ipairs({ { 'AutoGearOnJob', 'Auto gear', '/lac gear' }, { 'AutoPackOnJob', 'Auto pack', '/lac pack' } }) do
+            editorPanels.SameLineIfFits(imgui, 140)
+            local box = { ctx.settingsFiles.Get(t[1]) == true }
+            if imgui.Checkbox(t[2] .. '##gcedit_' .. t[1], box) then
+                local ok, err = ctx.settingsFiles.Write('own', { [t[1]] = box[1] })
+                feedback(ok and (t[3] .. (box[1] and ' runs' or ' no longer runs') .. ' by itself after a job change.')
+                    or ('Not saved: ' .. tostring(err) .. '.'))
+            end
+            if imgui.IsItemHovered() then
+                set_tip(t[3] .. ' by itself about ' .. ((t[1] == 'AutoGearOnJob') and 6 or 9) .. 's after a job change '
+                    .. '(not a reload). Saved in char.lua (every job).\n\nKey: ' .. t[1])
+            end
+        end
+    end
+    editorPanels.SameLineIfFits(imgui, 140)
     local wmode = (ctx.weapon_set_mode ~= nil) and ctx.weapon_set_mode(set) or nil
     if wmode ~= nil then -- a /wm mode's set: its _1h and /mset weapon sets, and the layers over Tp_Default...
         if sbutton('Weapon sets...##gcws_open', 'plain') then editorState.ui.requestWeaponSets = wmode end
