@@ -1139,7 +1139,19 @@ do
         function gcinclude.WearWeaponLayer(player)
             local set = gcinclude.BuildWeaponLayer()
             local drop = gcinclude.IdleWeaponDrop(set, player)
+            local prev = gcinclude.IdleWeaponSlots
             gcinclude.IdleWeaponSlots = drop
+            -- engaged now, idle sets' weapons on until here: the TP hold lets go of those slots once, so the mode's
+            -- weapons go on (Idle_Regain's TP past WeaponTPGuard would keep the idle weapon on for the fight)
+            if (prev ~= nil) and (drop == nil) and (player ~= nil) and (player.Status == 'Engaged') then
+                local freed = false
+                for n, _ in pairs(prev) do
+                    if (gcinclude.HeldSlots[n] ~= nil) and (gcinclude.LockedSlots[n] == nil) then
+                        gState.Disabled[n], gcinclude.HeldSlots[n], freed = false, nil, true
+                    end
+                end
+                if freed then gcinclude.NextHoldCheck = os.clock() + 0.5 end -- let the swap land first
+            end
             if drop ~= nil then
                 for n, _ in pairs(drop) do
                     set[gcinclude.WeaponSlotNames[n]] = nil
