@@ -244,7 +244,8 @@ On Compact's icon cards the words are left out; hover a card for the rest.
   gear; **Find** narrows it). **Drag** an item onto a bag on the left to move it there (a ticked item takes the other
   ticked ones with it), or tick items and **Move N to** a bag. Safe, Storage, Locker and Safe 2 are listed everywhere
   and move in your Mog House. **Drop N...** (Inventory only, as the game's own menu) throws ticked items away: it asks
-  first, and for a single stack, how many. Worn items, your bazaar's and an equipped linkshell stay.
+  first, and for a single stack, how many; from the companion app, the game asks too (a **Drop** / **Keep** window).
+  Worn items, your bazaar's and an equipped linkshell stay.
 
 How: one move at a time, each checked landed before the next. A move between two bags that aren't Inventory goes
 through Inventory, so it needs one free Inventory slot. With [Bellhop](https://github.com/ThornyFFXI/Bellhop) loaded
