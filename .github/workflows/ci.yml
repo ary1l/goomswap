@@ -7,6 +7,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: # the app job's own push starts no run (its token can't), so it asks for one on that branch
 
 jobs:
   check:
@@ -33,6 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,6 +47,8 @@ jobs:
       - name: The app in the repository is the one its source builds
         env:
           SAME_REPO: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git diff --quiet -- companion/app; then exit 0; fi
           git diff --stat -- companion/app
@@ -54,6 +58,7 @@ jobs:
             git add companion/app
             git commit -m 'Companion: rebuild the app from its source'
             git push
+            gh workflow run ci.yml --ref "$BRANCH" # checks for the commit just pushed
           else
             echo '::error::companion/app is not what companion/src builds: run companion/build/build.sh and commit it'
             exit 1

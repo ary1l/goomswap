@@ -12,7 +12,11 @@ E.LAC_COMMIT = '80e1b23a60cb4b136b872e377c90fdc2e5c14507'
 E.LAC_DIR = 'tests/.lac/' .. E.LAC_COMMIT
 local REPO = io.popen('pwd'):read('*l')
 
-local function sh(cmd) return os.execute(cmd) == 0 end
+-- os.execute gives 0 in LuaJIT, true where it is built with Lua 5.2 compatibility (OpenResty's, on CI's Ubuntu)
+local function sh(cmd)
+    local r = os.execute(cmd)
+    return (r == 0) or (r == true)
+end
 
 local function fetch_lac()
     local f = io.open(E.LAC_DIR .. '/equip.lua', 'rb')
