@@ -338,7 +338,7 @@ gcmove = {
         E.Send({ t = 'drop', pieces = out })
         return #out, {}
     end,
-    STUCK = { [5] = 'equipped', [19] = 'in your bazaar', [25] = 'an equipped linkshell' }, -- (as common\gcmove.lua)
+    STUCK = { [5] = 'equipped', [19] = 'an equipped linkshell', [25] = 'in your bazaar' }, -- (as common\gcmove.lua)
     Release = function() E.Send({ t = 'release' }) end,
 }
 function gcmove.EquipTarget(need)
