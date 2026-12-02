@@ -11,8 +11,11 @@ local source = love.filesystem.getSource()
 local folder = (not love.filesystem.isFused()) and not string.match(string.lower(source), '%.love$')
 local base = folder and source or love.filesystem.getSourceBaseDirectory()
 package.cpath = string.format('%s;%s/?.dll;%s/?.so', package.cpath, base, base)
+-- gcserial and gclinkauth are the game's own files (common\): the build puts them in the app; run from the source
+-- folder (love companion/src), they load from the repository's common\
+if folder then package.path = string.format('%s/../../common/?.lua;%s', source, package.path) end
 local cimgui = require('cimgui')
-local serial = require('serial')
+local serial = require('gcserial')
 local textures = require('shim.textures')
 local imgui = require('shim.imgui')(cimgui, textures)
 package.preload['imgui'] = function() return imgui end
