@@ -1,0 +1,52 @@
+-- The link handshake: SHA-256 / HMAC against known answers, and the exchange between a game and an app.
+local T = require('tests.lib')
+local A = T.load('common/gclinkauth.lua')
+
+T.test('SHA-256 and HMAC-SHA256 known answers', function()
+    T.eq(A.Hex(A.Sha256('')), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
+    T.eq(A.Hex(A.Sha256('abc')), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+    T.eq(A.Hex(A.Sha256('abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq')),
+        '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1')
+    T.eq(A.Hex(A.Sha256(string.rep('a', 1000000))), 'cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0')
+    -- RFC 4231 cases 2 and 6 (a key longer than a block)
+    T.eq(A.Hmac('Jefe', 'what do ya want for nothing?'), '5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843')
+    T.eq(A.Hmac(string.rep('\170', 131), 'Test Using Larger Than Block-Size Key - Hash Key First'),
+        '60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54')
+end)
+
+T.test('a game and an app with the same key agree; anyone else is refused', function()
+    local key, other = A.RandomHex(32), A.RandomHex(32)
+    T.ok(A.ValidKey(key) and (key ~= other))
+    local first, kept = A.GameStart()
+    local answer, appKept = A.AppAnswer(key, first)
+    T.ok(answer ~= nil)
+    local proof = A.GameCheck(key, kept, answer)
+    T.ok(proof ~= nil, 'the game took the app')
+    T.ok(A.AppCheck(key, appKept, proof), 'the app took the game')
+    -- a stranger on the app's port: no key, so no answer the game takes
+    local fake = A.AppAnswer(other, first)
+    T.eq(select(2, A.GameCheck(key, kept, fake)), 'wrong key')
+    T.eq(select(2, A.GameCheck(key, kept, { t = 'hello' })), 'no handshake answer')
+    -- a stranger posing as a game: its proof (or a replayed one) fails
+    local _, appKept2 = A.AppAnswer(key, select(1, A.GameStart()))
+    T.no(A.AppCheck(key, appKept2, proof), 'a replayed proof passed')
+    T.no(A.AppCheck(key, appKept, { t = 'auth', mac = A.Hmac(other, 'x') }))
+    -- an old game (hello first) or another version
+    T.eq(select(2, A.AppAnswer(key, { t = 'hello' })), 'no handshake')
+    T.ok(A.AppAnswer(key, { t = 'auth', v = 99, n = first.n }) == nil)
+end)
+
+T.test('the game finds the key where the app keeps it', function()
+    local dir = os.tmpname()
+    os.remove(dir)
+    local p = A.KeyPaths('X:\\Users\\me\\AppData\\Roaming')
+    T.eq(p[1], 'X:\\Users\\me\\AppData\\Roaming\\goomswap-companion\\link.key')
+    T.eq(p[2], 'X:\\Users\\me\\AppData\\Roaming\\LOVE\\goomswap-companion\\link.key')
+    local key = A.RandomHex(32)
+    local f = assert(io.open(dir, 'wb')); f:write(key, '\n'); f:close()
+    T.eq(A.ReadKey({ dir .. '.missing', dir }), key)
+    f = assert(io.open(dir, 'wb')); f:write('not a key'); f:close()
+    T.eq(A.ReadKey({ dir }), nil)
+    os.remove(dir)
+    T.eq(#A.KeyPaths(nil), 0)
+end)

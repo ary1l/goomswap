@@ -2423,7 +2423,7 @@ function gcinclude.Help()
         'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
         'grid   : /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off] (worn gear 4x4: locks, holds, RP)',
         'moves  : /gcmove [release|cancel] (bag moves from /gcedit: put taken-off pieces back and let their slots swap, or stop moving)',
-        'app    : /gcapp [on|off] (the companion app\'s link, on by itself: off for this game session or on again; no word: its state)',
+        'app    : /gcapp [on|off|drop] (the companion app\'s link, on by itself: off for this game session or on again; drop: confirm the app\'s Drop; no word: its state)',
         'on/off : every toggle takes on|off (no arg flips it, but /wsdistance shows); /def off|dt|mdt|aminon',
         'nuke   : Burst set is automatic on a nuke landing in a live skillchain; /burst = Burst set on every nuke (HUD: * on the nuke cell)',
         'keys   : F7 wm, Shift+F7 wm default, F9 mset, Ctrl+F9 tankset, Alt+F9 wsset, F10 def, Alt+F10 kite,',

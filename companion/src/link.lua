@@ -3,6 +3,7 @@
 -- moves), as GoomSwap's editor reads the game (shim\ashita.lua). Lines of Lua text (serial) both ways.
 local socket = require('socket')
 local serial = require('serial')
+local auth = require('linkauth')
 
 local L = {}
 L.PORT = 24250 -- gclink.lua's M.PORT
@@ -10,15 +11,27 @@ L.chars = {} -- key (name#id) -> char
 L.order = {} -- keys, as they first connected
 L.server, L.err = nil, nil
 L.On = {} -- handlers: hello(char, first), ready(char), part(char, name), records(char), resources(char, path),
--- icons(char, ids, bad), report(char, text, bad), draft(char, draft), drop(char)
+-- icons(char, ids, bad), report(char, text, bad), draft(char, draft), drop(char), refused(why)
 L.SAVES = 'characters' -- in the app's save folder: each character's last whole world, to edit without its game
 
-local pending = {} -- clients that have not said hello yet: { s, rx }
+-- The link key (linkauth): in the app's save folder, made once; each game reads it there to prove itself.
+local function link_key()
+    local k = love.filesystem.read(auth.KEY_FILE)
+    k = k and string.match(k, '^%s*(%x+)%s*$')
+    if auth.ValidKey(k) then return k end
+    k = auth.RandomHex(32)
+    if (k ~= nil) and love.filesystem.write(auth.KEY_FILE, k) then return k end
+    return nil
+end
 
 function L.Start()
+    if link_key() == nil then
+        L.err = 'no link key: the app\'s save folder (' .. love.filesystem.getSaveDirectory() .. ') can\'t be written'
+        return false
+    end
     local s, err = socket.bind('127.0.0.1', L.PORT)
     if s == nil then
-        L.err = err
+        L.err = 'port ' .. L.PORT .. ' is taken (' .. tostring(err) .. '): is GoomSwap.exe already open?'
         return false
     end
     s:settimeout(0)
@@ -128,7 +141,41 @@ end
 
 local RX_MAX = 64 * 1048576 -- a line this long without its end is not the game's: drop that connection
 
--- false: the line is gone (closed), or isn't a game's (see below)
+-- The handshake (linkauth) before anything a connection sends counts: its first line must be a game's handshake,
+-- its second the proof it holds the link key. Anything else (an older game's hello, a web page's "GET / HTTP/1.1")
+-- closes it. false: closed.
+local told = {} -- why a connection was refused, said once each
+local function refuse(why)
+    if not told[why] then
+        told[why] = true
+        fire('refused', why)
+    end
+    return false
+end
+local function shake(conn, m)
+    if conn.auth == nil then
+        conn.key = link_key()
+        if conn.key == nil then return refuse('no link key') end
+        local reply, kept = auth.AppAnswer(conn.key, m)
+        if reply ~= nil then
+            conn.auth, conn.tx = kept, conn.tx .. serial.Value(reply) .. '\n'
+            return true
+        end
+        if (type(m) == 'table') and (m.t == 'hello') then
+            return refuse('A game with an older GoomSwap connected: copy the newest common\\ into its '
+                .. 'luashitacast folder, then /lac reload there.')
+        end
+        return false -- not a game at all: closed without a word
+    end
+    if not auth.AppCheck(conn.key, conn.auth, m) then
+        return refuse('A connection failed the link handshake (not a GoomSwap game, or its link key is old: '
+            .. '/lac reload in that game).')
+    end
+    conn.authed = true
+    return true
+end
+
+-- false: the line is gone (closed), or isn't a game's (shake)
 local function read(conn)
     local data, err, partial = conn.s:receive('*a')
     local got = data or partial
@@ -140,13 +187,13 @@ local function read(conn)
         if nl == nil then break end
         local m = serial.Read(string.sub(rx, at, nl - 1))
         at = nl + 1
-        if type(m) == 'table' then
+        if not conn.authed then
+            if not shake(conn, m) then
+                conn.rx = ''
+                return false
+            end
+        elseif type(m) == 'table' then
             handle(conn, m)
-        elseif conn.char == nil then
-            -- before its hello, a line that isn't data: not a game (a web page's request to 127.0.0.1 starts
-            -- "GET / HTTP/1.1"): closed before anything it sends can count
-            conn.rx = ''
-            return false
         end
     end
     conn.rx = (at > 1) and string.sub(rx, at) or rx
@@ -162,17 +209,26 @@ function L.Pump()
         local s = L.server:accept()
         if s == nil then break end
         s:settimeout(0)
-        conns[#conns + 1] = { s = s, rx = '' }
+        conns[#conns + 1] = { s = s, rx = '', tx = '' } -- tx: the handshake's own lines, before a char has one
+    end
+    local function push(s, text) -- what is left of text once the socket took what it could; nil: it is gone
+        if #text == 0 then return text end
+        local i, e, last = s:send(text)
+        if i ~= nil then return text:sub(i + 1) end
+        if e == 'timeout' then return text:sub((last or 0) + 1) end
+        return nil
     end
     local alive = {}
     for _, conn in ipairs(conns) do
         local ok = read(conn)
         local c = conn.char
-        if ok and (c ~= nil) and (c.client == conn.s) and (#c.tx > 0) then
-            local i, e, last = conn.s:send(c.tx)
-            if i ~= nil then c.tx = c.tx:sub(i + 1)
-            elseif e == 'timeout' then c.tx = c.tx:sub((last or 0) + 1)
-            else ok = false end
+        if ok then
+            conn.tx = push(conn.s, conn.tx)
+            ok = (conn.tx ~= nil)
+        end
+        if ok and (c ~= nil) and (c.client == conn.s) then
+            local rest = push(conn.s, c.tx)
+            if rest == nil then ok = false else c.tx = rest end
         end
         if ok then
             alive[#alive + 1] = conn
