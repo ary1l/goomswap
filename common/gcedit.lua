@@ -107,10 +107,10 @@ end
 -- Static editor palette: blue focus, amber edits, violet RP; no animated effects.
 -- /gcedit: palette and its colour-preset recolouring (gctheme, shared with goomui).
 local palette = {
-    bg = { 0.067, 0.082, 0.110, 0.97 },
-    panel = { 0.082, 0.102, 0.137, 1.0 },
-    cell = { 0.114, 0.137, 0.173, 1.0 },
-    edge = { 0.208, 0.239, 0.294, 1.0 },
+    bg = { 0.052, 0.064, 0.086, 0.97 },
+    panel = { 0.064, 0.080, 0.108, 1.0 },
+    cell = { 0.090, 0.108, 0.138, 1.0 },
+    edge = { 0.180, 0.207, 0.256, 1.0 },
     sel = { 0.365, 0.647, 1.0, 1.0 },
     selBg = { 0.129, 0.204, 0.329, 1.0 },
     text = { 0.902, 0.910, 0.925, 1.0 },
@@ -127,18 +127,18 @@ local palette = {
     rpBg = { 0.169, 0.137, 0.224, 1.0 },
     save = { 0.184, 0.435, 0.839, 1.0 },
     saveHi = { 0.290, 0.525, 0.910, 1.0 },
-    btn = { 0.176, 0.200, 0.251, 1.0 },
-    btnHi = { 0.231, 0.267, 0.333, 1.0 }, -- plain buttons: grey, not the theme's red
+    btn = { 0.150, 0.170, 0.214, 1.0 },
+    btnHi = { 0.200, 0.231, 0.289, 1.0 }, -- plain buttons: grey, not the theme's red
     red = { 0.580, 0.227, 0.227, 1.0 },
     redHi = { 0.718, 0.290, 0.290, 1.0 }, -- only what drops something
     okBg = { 0.125, 0.227, 0.169, 1.0 },
-    invBg = { 0.122, 0.180, 0.271, 1.0 },
+    invBg = { 0.100, 0.148, 0.224, 1.0 },
     badBg = { 0.271, 0.133, 0.165, 1.0 }, -- pills
     warnBg = { 0.259, 0.184, 0.110, 1.0 },
-    chipBg = { 0.122, 0.137, 0.169, 1.0 },
-    grab = { 0.231, 0.267, 0.333, 1.0 },
-    grabHi = { 0.302, 0.349, 0.431, 1.0 },
-    title = { 0.122, 0.149, 0.204, 1.0 },
+    chipBg = { 0.098, 0.110, 0.136, 1.0 },
+    grab = { 0.200, 0.231, 0.289, 1.0 },
+    grabHi = { 0.262, 0.303, 0.375, 1.0 },
+    title = { 0.097, 0.118, 0.163, 1.0 },
     shiny = { 0.867, 0.784, 0.478, 1.0 },
 }
 -- A menu row: full width, lit on hover. A click closes the menu, unless keepOpen (Move up / down, clicked again and
@@ -170,10 +170,10 @@ ctx.BG_TINT = { bg = 0.10, panel = 0.11, cell = 0.13, title = 0.18, btn = 0.14, 
     chipBg = 0.11, grab = 0.18, grabHi = 0.18, section = 0.35, text = 0.04, dim = 0.10 }
 -- The base a theme sits on (ctx.themeBase, the theme list's Base): Dark is GoomSwap's own; Darker, deeper and calmer.
 ctx.THEME_BASES = {
-    darker = { bg = { 0.035, 0.043, 0.060 }, panel = { 0.047, 0.058, 0.080 }, cell = { 0.070, 0.085, 0.110 },
-        edge = { 0.150, 0.170, 0.210 }, title = { 0.075, 0.090, 0.125 }, btn = { 0.120, 0.137, 0.175 },
-        btnHi = { 0.165, 0.190, 0.240 }, chipBg = { 0.075, 0.085, 0.105 }, grab = { 0.165, 0.190, 0.240 },
-        grabHi = { 0.230, 0.265, 0.330 }, invBg = { 0.090, 0.135, 0.205 } },
+    darker = { bg = { 0.024, 0.029, 0.041 }, panel = { 0.034, 0.042, 0.058 }, cell = { 0.053, 0.064, 0.083 },
+        edge = { 0.128, 0.145, 0.180 }, title = { 0.056, 0.067, 0.094 }, btn = { 0.102, 0.117, 0.150 },
+        btnHi = { 0.142, 0.164, 0.207 }, chipBg = { 0.056, 0.064, 0.080 }, grab = { 0.142, 0.164, 0.207 },
+        grabHi = { 0.198, 0.228, 0.284 }, invBg = { 0.077, 0.116, 0.176 } },
 }
 local ownPalette = {} -- every colour as GoomSwap has it: each theme starts from these
 for key, c in pairs(palette) do ownPalette[key] = { c[1], c[2], c[3] } end
@@ -2346,6 +2346,7 @@ local function theme_load()
         ctx.themeBase = (ctx.THEME_BASES[base or ''] ~= nil) and base or nil
         f:close()
         local t = themes()
+        if (t ~= nil) and (t.RENAMED ~= nil) and (t.RENAMED[v] ~= nil) then v = t.RENAMED[v] end -- (a replaced preset)
         if (v == 'goomui') or (v == 'goomswap') or ((t ~= nil) and (t.PRESETS[v] ~= nil)) then choice = v end
     end
     theme_set(choice, false)

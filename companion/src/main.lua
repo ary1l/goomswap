@@ -38,14 +38,14 @@ local app = {
     saveAt = 0, -- when the characters' changed worlds were last saved
 }
 
-local OWN = { bg = { 0.067, 0.082, 0.110, 1 }, panel = { 0.082, 0.102, 0.137, 1 }, btn = { 0.176, 0.200, 0.251, 1 },
+local OWN = { bg = { 0.052, 0.064, 0.086, 1 }, panel = { 0.064, 0.080, 0.108, 1 }, btn = { 0.150, 0.170, 0.214, 1 },
     save = { 0.184, 0.435, 0.839, 1 }, okBg = { 0.125, 0.227, 0.169, 1 }, ok = { 0.435, 0.812, 0.557, 1 },
     text = { 0.902, 0.910, 0.925, 1 }, dim = { 0.604, 0.639, 0.698, 1 }, bad = { 0.937, 0.490, 0.490, 1 },
     -- (as common\gcedit.lua's palette: the welcome card and notes before the editor has loaded)
-    edge = { 0.208, 0.239, 0.294, 1 }, sel = { 0.365, 0.647, 1.0, 1 }, warn = { 0.941, 0.659, 0.376, 1 },
+    edge = { 0.180, 0.207, 0.256, 1 }, sel = { 0.365, 0.647, 1.0, 1 }, warn = { 0.941, 0.659, 0.376, 1 },
     warnBg = { 0.259, 0.184, 0.110, 1 }, badBg = { 0.271, 0.133, 0.165, 1 }, saveHi = { 0.290, 0.525, 0.910, 1 },
-    btnHi = { 0.231, 0.267, 0.333, 1 }, selBg = { 0.129, 0.204, 0.329, 1 }, cell = { 0.114, 0.137, 0.173, 1 },
-    chipBg = { 0.122, 0.137, 0.169, 1 } }
+    btnHi = { 0.200, 0.231, 0.289, 1 }, selBg = { 0.129, 0.204, 0.329, 1 }, cell = { 0.090, 0.108, 0.138, 1 },
+    chipBg = { 0.098, 0.110, 0.136, 1 } }
 -- each job's colour on the strip, as the bar's (common\gcdisplay.lua JOB_COL)
 local JOB_COL = {
     WAR = { 1.00, 0.45, 0.40, 1.0 }, MNK = { 0.96, 0.70, 0.04, 1.0 }, WHM = { 1.00, 0.82, 0.75, 1.0 },
