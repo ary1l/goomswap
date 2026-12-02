@@ -1179,6 +1179,21 @@ local function draw_sets()
                     if gone then imgui.PushStyleColor(ImGuiCol_Text, palette.bad) end
                     local picked = imgui.Selectable(set.rowLabel, on)
                     if gone then imgui.PopStyleColor(1) end
+                    -- how full it is, at a glance: a thin bar along the row's foot (its slots of 16; a Weapon_ set's of
+                    -- 4), the focus colour while partly filled, ok once full. Drawn under the row: nothing moves.
+                    local full = (string.sub(set.name, 1, 7) == 'Weapon_') and 4 or 16
+                    if ((set.count or 0) > 0) and (imgui.GetWindowDrawList ~= nil) and (imgui.GetColorU32 ~= nil) then
+                        local x1, _ = ctx.xy(imgui.GetItemRectMin())
+                        local x2, y2 = ctx.xy(imgui.GetItemRectMax())
+                        if (x1 ~= nil) and (x2 ~= nil) and (y2 ~= nil) and (x2 - x1 > 12) then
+                            local dl, frac = imgui.GetWindowDrawList(), math.min(1, set.count / full)
+                            local e, c = palette.edge, (frac >= 1) and palette.ok or palette.sel
+                            local a1, b1 = x1 + 4, x2 - 4
+                            dl:AddRectFilled({ a1, y2 - 2 }, { b1, y2 }, imgui.GetColorU32({ e[1], e[2], e[3], 0.35 }))
+                            dl:AddRectFilled({ a1, y2 - 2 }, { a1 + (b1 - a1) * frac, y2 },
+                                imgui.GetColorU32({ c[1], c[2], c[3], 0.75 }))
+                        end
+                    end
                     if picked then
                         editorState.cache.listSel, editorState.selection.back = set.name, nil
                         editorPreferences.Select(editorState, set.name)
