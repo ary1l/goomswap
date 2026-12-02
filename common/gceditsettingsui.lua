@@ -540,7 +540,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         return 'Takes it out of the shared file: the default comes back.'
     end
     local function retired_row(key, target)
-        local which = (target == 'job') and nil or target
+        local which = target -- the job file is no settings layer (`(target == 'job') and nil or target` was 'job')
+        if target == 'job' then which = nil end
         local here = (which ~= nil) and files.Layer(which)[key]
         imgui.TextColored(palette.warn, key)
         if imgui.IsItemHovered() then set_tip(RETIRED[key]) end

@@ -322,12 +322,18 @@ local function draw_cell(set, slot, compact)
     local other = cmp_of(set)
     local diff = (other ~= nil) and differs(set, other, slot)
     local lit = (editorState.ui.hoverShown == slot) -- hovered last frame, here or in What goes on
+    -- a slot this set leaves alone: a faint outline too (the edge halfway to the panel), so the eye goes to the gear
+    local edge = palette.edge
+    if (v == nil) and (cover == nil) then
+        local e, p = palette.edge, palette.panel
+        edge = { e[1] + (p[1] - e[1]) * 0.5, e[2] + (p[2] - e[2]) * 0.5, e[3] + (p[3] - e[3]) * 0.5, 1 }
+    end
     imgui.PushStyleColor(
         ImGuiCol_Border,
         (selected or drop or lit) and palette.sel
             or (
                 changed and palette.warn or diff and palette.aug
-                or ((rp and rp.unfinished) and palette.rp or ((cover ~= nil) and palette.override or palette.edge))
+                or ((rp and rp.unfinished) and palette.rp or ((cover ~= nil) and palette.override or edge))
             )
     )
     local focusBorder = selected and ImGuiStyleVar_ChildBorderSize ~= nil and imgui.PushStyleVar ~= nil
@@ -336,6 +342,18 @@ local function draw_cell(set, slot, compact)
     -- compact: the slot's name (and Unchanged) on one line; a named card keeps a second for the hover's '...'
     local cellH = compact and math.min(ctx.CELL_H, (iconOnly and 1 or 2) * lineH + 16) or ctx.CELL_H
     imgui.BeginChild('##gcedit_cell_' .. slot, { ctx.CELL_W, cellH }, CHILD_BORDERS, ImGuiWindowFlags_NoScrollbar)
+    -- its bag at a glance across the grid: a thin stripe along the top in the bag badge's colour (green: you can
+    -- equip it from there; amber: move it first; red: not owned), clear of the rounded corners
+    if (v ~= nil) and (v.kind == 'item') and not is_slot_word(v) and (imgui.GetWindowDrawList ~= nil)
+        and (imgui.GetWindowPos ~= nil) and (imgui.GetColorU32 ~= nil) then
+        local b, inReach = where(v.name)
+        local c = (b == nil) and palette.bad or (inReach and palette.ok or palette.warn)
+        local wx, wy = xy(imgui.GetWindowPos())
+        if (wx ~= nil) and (wy ~= nil) then
+            imgui.GetWindowDrawList():AddRectFilled({ wx + 8, wy + 1 }, { wx + ctx.CELL_W - 8, wy + 3.5 },
+                imgui.GetColorU32({ c[1], c[2], c[3], 0.9 }), 1.5)
+        end
+    end
     local x0 = (imgui.GetCursorPosX ~= nil) and imgui.GetCursorPosX() or 8 -- where the slot's name starts
     imgui.TextColored(selected and palette.blue or (changed and palette.warn
         or ((rp and rp.unfinished) and palette.rp or ((cover ~= nil) and palette.override or palette.dim))), slot)
@@ -454,7 +472,33 @@ local function draw_cell(set, slot, compact)
             if #meta == 0 and ((v.augs and v.augs ~= '') or (owned and #owned.augs > 0)) then
                 meta[#meta + 1] = 'Augmented'
             end
-            if #meta > 0 then
+            -- rank as a bar: its path, how far along, rank/cap (RP colour while unfinished, ok once done)
+            local cap = (rp and owned) and tonumber(owned.cap) or nil
+            if (cap ~= nil) and (cap > 0) and (imgui.GetCursorScreenPos ~= nil) and (imgui.GetWindowDrawList ~= nil)
+                and (imgui.GetColorU32 ~= nil) then
+                local col = rp.unfinished and palette.rp or palette.ok
+                if path then
+                    imgui.TextColored(palette.dim, path)
+                    imgui.SameLine(0, 6)
+                end
+                local rankText = tostring(owned.rank) .. '/' .. tostring(owned.cap)
+                local bx, by = xy(imgui.GetCursorScreenPos())
+                local bw = math.max(12, ctx.CELL_W - 20 - (path and (text_w(path) + 6) or 0) - text_w(rankText) - 6)
+                if (bx ~= nil) and (by ~= nil) then
+                    local dl, cy = imgui.GetWindowDrawList(), by + lh / 2
+                    local frac = math.max(0, math.min(1, (tonumber(owned.rank) or 0) / cap))
+                    local e = palette.edge
+                    dl:AddRectFilled({ bx, cy - 2.5 }, { bx + bw, cy + 2.5 }, imgui.GetColorU32({ e[1], e[2], e[3], 0.7 }),
+                        2.5)
+                    if frac > 0 then
+                        dl:AddRectFilled({ bx, cy - 2.5 }, { bx + bw * frac, cy + 2.5 },
+                            imgui.GetColorU32({ col[1], col[2], col[3], 0.95 }), 2.5)
+                    end
+                end
+                imgui.Dummy({ bw, lh })
+                imgui.SameLine(0, 6)
+                imgui.TextColored(col, rankText)
+            elseif #meta > 0 then
                 imgui.TextColored(
                     (rp and rp.unfinished) and palette.rp or palette.dim,
                     cardText.Fit(table.concat(meta, ' / '), ctx.CELL_W - 16, text_w)
@@ -665,6 +709,51 @@ local function draw_layer_view(set, V)
             or (source .. ' overrides ' .. count .. ' slot' .. (count == 1 and '' or 's'))
         imgui.TextColored(palette.override, text)
     end
+    -- The layers that dressed you, in order, each in its own colour, and beside them the slots as the equipment
+    -- screen lays them out, each in the colour of the layer that won it (dim: unchanged). Hover a square: its slot.
+    local LAYER_KEYS = { 'armor', 'sel', 'warn', 'ok', 'aug', 'bad' }
+    local function layer_n(s) return tonumber(string.match(tostring(s or ''), '^(%d+)%.')) end
+    local function layer_col(n) return palette[LAYER_KEYS[((n - 1) % #LAYER_KEYS) + 1]] end
+    local function tint(c, a) local p = palette.panel; return { p[1] + (c[1] - p[1]) * a, p[2] + (c[2] - p[2]) * a,
+        p[3] + (c[3] - p[3]) * a, 1 } end
+    local bySlot, counts = {}, {}
+    for _, row in ipairs(V.rows) do
+        local n = layer_n(row.src)
+        if (n ~= nil) and (row.worn ~= nil) then bySlot[row.slot], counts[n] = row, (counts[n] or 0) + 1 end
+    end
+    if (next(counts) ~= nil) and (imgui.GetWindowDrawList ~= nil) and (imgui.GetCursorScreenPos ~= nil)
+        and (imgui.GetColorU32 ~= nil) then
+        local mx, my = nil, nil
+        if (imgui.GetMousePos ~= nil) and (imgui.IsWindowHovered ~= nil) and imgui.IsWindowHovered() then
+            mx, my = xy(imgui.GetMousePos())
+        end
+        local x, y = xy(imgui.GetCursorScreenPos())
+        local dl, S, G = imgui.GetWindowDrawList(), 12, 3
+        for i, slot in ipairs(SCREEN) do
+            local cx, cy = x + ((i - 1) % 4) * (S + G), y + math.floor((i - 1) / 4) * (S + G)
+            local row = bySlot[slot]
+            local c = (row ~= nil) and layer_col(layer_n(row.src)) or palette.edge
+            dl:AddRectFilled({ cx, cy }, { cx + S, cy + S },
+                imgui.GetColorU32({ c[1], c[2], c[3], (row ~= nil) and 0.9 or 0.45 }), 3)
+            if (mx ~= nil) and (my ~= nil) and (mx >= cx) and (mx < cx + S) and (my >= cy) and (my < cy + S) then
+                editorState.ui.hoverSlot = slot
+                set_tip(slot .. ': ' .. ((row ~= nil) and (row.worn .. '  (' .. row.src .. ')') or 'unchanged'))
+            end
+        end
+        imgui.Dummy({ 4 * S + 3 * G, 4 * S + 3 * G })
+        imgui.SameLine(0, 12)
+        imgui.BeginGroup()
+        for _, o in ipairs(V.order) do
+            local n = layer_n(o.title)
+            if (n ~= nil) and (counts[n] ~= nil) then
+                local c = layer_col(n)
+                local name = string.gsub(o.title, '^%d+%.%s*', '')
+                pill(n .. '  ' .. name .. ': ' .. counts[n] .. ' slot' .. ((counts[n] == 1) and '' or 's'), c,
+                    tint(c, 0.22))
+            end
+        end
+        imgui.EndGroup()
+    end
     if imgui.BeginTable('##gcedit_final', 3, TABLE_FLAGS) then
         imgui.TableSetupColumn('Slot', 0, 0.6)
         imgui.TableSetupColumn('What was worn', 0, 1.6)
@@ -692,7 +781,9 @@ local function draw_layer_view(set, V)
                 end
             end
             imgui.TableNextColumn()
-            pill(row.src, palette[row.sourceRole] or palette.dim, palette.chipBg)
+            local ln = layer_n(row.src) -- its layer's colour, as above
+            if ln ~= nil then pill(row.src, layer_col(ln), tint(layer_col(ln), 0.22))
+            else pill(row.src, palette[row.sourceRole] or palette.dim, palette.chipBg) end
             if row.replacedName ~= nil then -- after the tag when it fits (no gap in the row), else under it, wrapped
                 local t = 'replaced ' .. row.replacedName .. (row.locked and ' (locked)' or '')
                 imgui.SameLine(0, 8)
@@ -1004,7 +1095,7 @@ local function badge(text, fg, bg)
     pill(text, fg, bg)
 end
 local function draw_set_actions(set)
-    if sbutton('More...##set_actions', 'ghost') then imgui.OpenPopup('##set_actions_menu') end
+    if sbutton('More...##set_actions', 'plain') then imgui.OpenPopup('##set_actions_menu') end
     local discarded = false
     if imgui.BeginPopup('##set_actions_menu') then
         discarded = set_action_entries(set)
@@ -1389,10 +1480,11 @@ local function draw_set(set)
     end
     if draw_set_actions(set) then return end
     if winfo ~= nil then draw_weapon_checks(set, winfo) end
-    -- its own label: help() on whatever came before (More..., a weapon check) would take over that one's hover
-    editorPanels.SameLineIfFits(imgui, text_w('Slot tips') + 12)
-    imgui.TextColored(palette.dim, 'Slot tips')
-    help(
+    -- its own button: hover for the tips, a click keeps them open (help() on whatever came before would take over
+    -- that one's hover)
+    editorPanels.SameLineIfFits(imgui, text_w('? Slot tips') + 24)
+    if sbutton('? Slot tips##gcedit_tips', 'plain') then imgui.OpenPopup('##gcedit_slot_tips') end
+    local tips = (
         '- Click a slot: pick gear for it on the right.\n'
             .. '- Right-click a slot: inspect its item, choose gear, undo or clear.\n'
             .. 'Bag colour:\n'
@@ -1400,11 +1492,16 @@ local function draw_set(set)
             .. '- orange: move it to a wardrobe first\n'
             .. '- red: you do not own it\n'
             .. 'Aug / Path: the file lists augments (hover the slot).\n'
-            .. 'Blue outline: the slot being edited. Amber: unsaved changes. Violet: unfinished RP.\n'
+            .. 'Outline in the focus colour: the slot being edited. Amber: unsaved changes. Violet: unfinished RP.\n'
             .. 'if: the slot has a fallback (hover it). Displaced / Remove / Ignore: a slot word (hover it).\n'
             .. 'An unsaved card keeps its amber fill while selected. Path/rank has its own footer row.\n'
             .. 'Replaced labels (Unsaved > source on an edited slot) use the action selected on the right.'
     )
+    help(tips)
+    if imgui.BeginPopup('##gcedit_slot_tips') then
+        imgui.TextUnformatted(tips)
+        imgui.EndPopup()
+    end
     imgui.Spacing()
     -- a Weapon_ set: its weapon row only (Main, Sub, Range, Ammo: all a weapon mode puts on), the rest while old
     -- armor in it still needs clearing

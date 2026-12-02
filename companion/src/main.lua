@@ -833,7 +833,7 @@ local function draw_welcome()
         cimgui.Spacing()
         cimgui.PushTextWrapPos(0)
         cimgui.TextDisabled('Characters seen before open here offline, from their last game data, with no game'
-            .. ' running.')
+            .. ' running. Coming from GearSwap? With a character open, drop its job file on this window.')
         cimgui.PopTextWrapPos()
     end)
 end
@@ -1332,6 +1332,15 @@ function love.update(dt)
             end
         end
         save_changed(false)
+    end
+    if editing() and (app.active ~= nil) and (app.editor.FilePath ~= nil) then -- the file open now (its file menu
+        local path, draft = app.editor.FilePath() -- switches it: BLU.lua while on RNG)
+        if (path ~= nil) and ((path ~= app.titlePath) or (draft ~= app.titleDraft)) then
+            app.titlePath, app.titleDraft = path, draft
+            local file = (string.match(tostring(path), '[^\\/]+$') or '?') .. (draft and ' (draft)' or '')
+            app.title = 'GoomSwap: ' .. name_of(app.active) .. ' ' .. file
+            app.status = name_of(app.active) .. ': ' .. file
+        end
     end
     local title = ((changes() > 0) and '* ' or '') .. (app.title or 'GoomSwap')
     if title ~= app.shownTitle then

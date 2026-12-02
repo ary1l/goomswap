@@ -49,7 +49,7 @@ do
                 "Jishnu's Radiance" },
             -- the status bar (job, atk/def, modes and toggles as pills), /gcbar to toggle; the HUD drops under it
             DisplayBar = false,
-            -- each mode's key (Keybinds) in its pill on the bar, short and smaller (pills keep their size): F9 in
+            -- each mode's key (Keybinds) in its pill on the bar, short and smaller (the pill grows for it): F9 in
             -- melee...; /gcbar keys on|off saves this character's own, which wins
             BarKeys = true,
             -- DisplayBarX unset: the bar sits centred at the top, or flush right with the HUD on; dragged, it stays

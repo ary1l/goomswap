@@ -10,7 +10,7 @@ HUD). Click a line to drive that box.
 - **Place:** centred at the top; with the drop on, at the right with room for the open drop (clear of status timers). Drag it
   anywhere (saved per character; within 8px of the top it snaps flush); `/gcbar reset` puts it back.
 - **Size:** `/gcbar scale 0.5`–`3` (text and pills; saved per character).
-- **Keys:** `/gcbar keys [on|off]` (or `BarKeys`): each mode's key in its pill, which keeps its size; on unless turned off (saved per character).
+- **Keys:** `/gcbar keys [on|off]` (or `BarKeys`): each mode's key in its pill, which grows to hold it beside the whole name; on unless turned off (saved per character).
 - **Sync:** each box shares its modes when they change (checked 4x/s); the box with the drop reads them twice a
   second (`luashitacast/hud/`).
 
@@ -18,14 +18,14 @@ HUD). Click a line to drive that box.
 
 ![Hovered: the other boxes dropped under it (names pixelated)](gcbar.png)
 
-**A line**, left to right:
+**A line**, left to right, a divider between groups (weapons | modes | defense | toggles | the job's own):
 
 | Part | Shows |
 |---|---|
 | Job / name | Yours: job box (main \| sub outline), `Atk` `Def`. Others: name (first half of the letters in the main job's colour, the rest the sub's) and job/levels |
 | Weapon | the weapon mode, coloured by its weapon (below); `+` = a slot pick (`/mw` `/subw` `/rw` `/ammoset`) changed |
-| Modes | `melee` `ws` `idle` `nuke` `tank` `pup` `hoxne`...; blank = that job has no such mode |
-| `def`, toggles | `def` (DT / MDT / Aminon), `sir` `th` `kite` `proc`, the job's own (`burst`, `harp`, `lock`...) |
+| Modes | `melee` `ws` `idle` `nuke` `tank` `pup` `hox` (Hoxne)...; blank = that job has no such mode |
+| `def`, toggles | `def` (DT / MDT / Aminon), `sir` `th` `kite` `proc`, the job's own (`mb` magic burst, `harp`, `lock`...) |
 
 - **Pills:** set or on = coloured outline, tint and dot, showing the value (`acc`, `mp`, `dt`); default or off =
   dashed grey and a ring, showing its name (`melee`, `idle`, `sir`).
@@ -40,9 +40,8 @@ HUD). Click a line to drive that box.
 - **Keys:** each pill shows its key at its right end, in a small keycap (`F7` in the weapon, `F9` in melee, `A+F9`
   for Alt+F9; `C+` Ctrl, `S+` Shift, `W+` Win; the first, a plain one if bound). Every key GoomSwap binds counts:
   `Keybinds` (char.lua, the shared file, a job's own), `/gckey`, and a command written any way (`mset`, `/mset`,
-  `/lac fwd mset`); a change shows at once. The `def` pill also shows `/dt` `/mdt` `/aminon` keys. Pills keep their
-  size: a value is cut short where the key needs the room (`idle` → `idl`), or left out when not a letter fits; its
-  hover names it and lists every key in full. `/gcbar keys off` (or `BarKeys = false`) leaves them out; `/gcbar keys
+  `/lac fwd mset`); a change shows at once. The `def` pill also shows `/dt` `/mdt` `/aminon` keys. A pill grows to
+  hold its key beside its whole name (`idle`, never `idl`); its hover lists every key in full. `/gcbar keys off` (or `BarKeys = false`) leaves them out; `/gcbar keys
   on` brings them back (saved per character; it wins over the setting).
 - **Set a key from the bar:** right-click one of your pills; its menu ends with **Key** (a pill without a menu, like
   `kite`, opens just that). **change**: pick Ctrl / Alt / Shift / Win, then F1–F12 (a key in use is dimmed; its hover
@@ -59,7 +58,7 @@ HUD). Click a line to drive that box.
 - **Fixed width:** each column as wide as its widest value, `Atk`/`Def` as 4 digits; cycling never moves anything.
 - **Your columns first:** the bar is only as wide as your line; columns only the other boxes have (a mage's `nuke`, a
   BRD's `harp`) sit after a divider and show with the drop. Opening it never moves your pills.
-- A job without weapon modes (WHM...) shows `melee` `ws` `hoxne` only once changed.
+- A job without weapon modes (WHM...) shows `melee` `ws` `hox` only once changed.
 
 <details>
 <summary><b>Pill colours</b></summary>
@@ -71,7 +70,7 @@ HUD). Click a line to drive that box.
 | nuke | `macc` teal, `oa` salmon |
 | tank / hoxne | `main` periwinkle, `meva` lime / bronze |
 | def | `dt` orange, `mdt` blue, `amin` mauve (`+` = more than one) |
-| toggles | `sir` teal, `th` gold, `kite` green, `proc` red, `burst` pink |
+| toggles | `sir` teal, `th` gold, `kite` green, `proc` red, `mb` pink |
 | weapon | relic light blue, mythic and ergon green, empyrean red, prime purple, aeonic orange, TP bonus (Sparrowhawk +2, Anarchy +2) dark blue, others grey |
 
 The weapon's class comes from the mode's Main, else Range, else Sub; add your own with

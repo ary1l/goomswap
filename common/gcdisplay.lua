@@ -366,8 +366,11 @@ function gcdisplay.Pill(dl, x1, y1, x2, y2, kind, col)
     local h = y2 - y1
     local r, cy = h / 2, y1 + h / 2
     if (kind == 'set') or ((kind == 'plain') and (col ~= nil)) then
-        dl:AddRectFilled(va(x1, y1), vb(x2, y2), rgba(col, 0.18), r)
-        dl:AddRect(va(x1, y1), vb(x2, y2), rgba(col, 0.90), r, 0, 1)
+        -- on: lit inside its own outline (a fuller tint, a firmer edge), so what is on reads at a glance and the
+        -- bar stays one line tall, nothing past the pill
+        local on = (kind == 'set')
+        dl:AddRectFilled(va(x1, y1), vb(x2, y2), rgba(col, on and 0.30 or 0.18), r)
+        dl:AddRect(va(x1, y1), vb(x2, y2), rgba(col, on and 1.0 or 0.90), r, 0, on and 1.5 or 1)
         if (kind == 'set') then dl:AddCircleFilled(va(x1 + 7, cy), 3, rgba(col, 1.0), 12) end
     elseif (kind == 'plain') then
         dl:AddRect(va(x1, y1), vb(x2, y2), rgba(PLAIN_EDGE, 0.45), r, 0, 1)
@@ -399,10 +402,10 @@ end
 -- The bar's pills, in this order: weapon | melee ws idle nuke weapon tank pup hoxne | def sir th kite proc +
 -- the job's own toggles. Each as wide as its widest text, so the bar keeps its width while you cycle.
 local BAR_ORDER = { 'MeleeSet', 'WsSet', 'IdleSet', 'NukeSet', 'Weapon', 'TankSet', 'PupMode', 'Hoxne' }
-local BAR_LABEL = { MeleeSet = 'melee', WsSet = 'ws', IdleSet = 'idle', NukeSet = 'nuke', Weapon = 'weapon',
-    TankSet = 'tank', PupMode = 'pup', Hoxne = 'hoxne' }
+local BAR_LABEL = { MeleeSet = 'melee', WsSet = 'ws', IdleSet = 'idle', NukeSet = 'nuke', Weapon = 'wpn',
+    TankSet = 'tank', PupMode = 'pup', Hoxne = 'hox' } -- short, as players write them (BarHide still takes the old words)
 local BAR_TOGGLES = { 'SIR', 'TH', 'Kite', 'PROC', 'Burst', 'Death', 'String', 'SongLock' }
-local TOGGLE_LABEL = { SIR = 'sir', TH = 'th', Kite = 'kite', PROC = 'proc', Burst = 'burst', Death = 'death',
+local TOGGLE_LABEL = { SIR = 'sir', TH = 'th', Kite = 'kite', PROC = 'proc', Burst = 'mb', Death = 'death',
     String = 'harp', SongLock = 'lock' }
 local DEF_PARTS = { { 'DTset', 'dt' }, { 'MDTset', 'mdt' }, { 'Aminon', 'amin' } }
 -- settings.BarHide: pills left off the bar, by the word on them ('harp', 'lock'), their command or their name
@@ -503,8 +506,10 @@ local barH = nil -- the bar's own height (its line alone), measured while the dr
 function gcdisplay.SetHud(h) hud = h end
 local gear = nil -- gcgear: a dropped box's gear, shown when its name is hovered
 function gcdisplay.SetGear(g) gear = g end
-local LINE_COLS = { 'wpn', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'IdleSet', 'NukeSet', 'Weapon',
-    'TankSet', 'PupMode', 'Hoxne', '|', 'Def', 'SIR', 'TH', 'Kite', 'PROC', 'Burst', 'Death', 'String', 'SongLock' }
+-- Grouped, a divider between groups: weapons | modes | defense | toggles | the job's own
+local LINE_COLS = { 'wpn', 'Main', 'Sub', 'Range', 'Ammo', 'Weapon', '|', 'MeleeSet', 'WsSet', 'IdleSet', 'NukeSet',
+    'TankSet', 'PupMode', 'Hoxne', '|', 'Def', '|', 'SIR', 'TH', 'Kite', 'PROC', '|', 'Burst', 'Death', 'String',
+    'SongLock' }
 -- One line's pills by column. cyc(k): value, still at its load default; vals(k): every value (own box only, for
 -- widths);
 -- tog(k): true / false / nil (the job has none).
@@ -639,8 +644,8 @@ local function textw(t)
 end
 
 local colW, colUnit = {}, nil -- each column's widest text so far (px), until the text size changes
--- A pill's key (settings.BarKeys): short (A+F10), in smaller text, at its right end; the pill keeps its width and
--- its value is cut short where it would run into the key.
+-- A pill's key (settings.BarKeys): short (A+F10), in smaller text, at its right end; the pill grows to hold it
+-- beside its whole value (idle stays idle, not idl).
 local KEY_SCALE, KEY_GAP, KEY_TAIL, CAP_PAD = 0.65, 3, 2, 2 -- the key's text size; px at scale 1: before its
 -- keycap, after it, and inside it each side
 local COL_CAP, COL_CAP_TEXT = { 0.62, 0.68, 0.80 }, { 0.84, 0.88, 0.96, 1.0 }
@@ -666,6 +671,10 @@ local function columns(lines)
                 end
                 w = math.max(w, e.w)
             end
+        end
+        local mine = lines[1][id] -- this box's key in its pill: room for it after the whole value
+        if (mine ~= nil) and (mine.key ~= nil) and (mine.kw ~= nil) and (mine.w ~= nil) then
+            w = math.max(w, mine.w + (KEY_GAP + KEY_TAIL + 2 * CAP_PAD) * B.s + mine.kw)
         end
         colW[id] = w
         local lead = ((id == 'wpn') or MODE_PLAIN[id]) and gcdisplay.PILL_PLAIN_LEAD or gcdisplay.PILL_LEAD
@@ -968,11 +977,12 @@ local function layout(drop)
             e.kw = (e.key ~= nil) and key_font(textw, e.key) or nil
             e.cut = nil
         end
+        if (L.keys ~= keysOn) then colW = {} end -- keys on or off: the pills' widths again
         L.ver, L.drop, L.unit, L.keys, L.lines, L.names = version, drop or false, unit, keysOn, lines, names
         L.ksrc, L.kver = ksrc, kver
         L.cols = columns(lines)
-        for _, c in ipairs(L.cols) do -- the pill keeps its width: its value cut short for the key (no room: the key
-            local e = (c.id ~= '|') and lines[1][c.id] or nil -- alone; its hover names it)
+        for _, c in ipairs(L.cols) do -- the pill has room for both (cut only if a value outgrew it since)
+            local e = (c.id ~= '|') and lines[1][c.id] or nil
             if (e ~= nil) and (e.key ~= nil) then
                 local room, t = c.pw - (c.lead + KEY_GAP + KEY_TAIL + 2 * CAP_PAD) * B.s - e.kw, e.text
                 while (#t > 0) and (textw(t) > room) do t = string.sub(t, 1, -2) end
