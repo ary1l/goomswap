@@ -251,7 +251,7 @@ end
 local augCache = {} -- Extra -> decoded
 local function bag_part(c)
     local inv = AshitaCore:GetMemoryManager():GetInventory()
-    local max = gData.GetContainerMax(c) or 0
+    local max = (gcmove ~= nil) and gcmove.Size(c) or (gData.GetContainerMax(c) or 0) -- usable slots
     local reach = (c ~= 3) and (gData.GetContainerAvailable(c) == true)
     local fp = { max, tostring(reach) }
     for i = 1, max do

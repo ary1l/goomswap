@@ -390,12 +390,6 @@ function gcinclude.CountItem(id, bags)
     return count, first
 end
 
-function gcinclude.FreeSlots(bag)
-    local used = 0
-    gcinclude.EachItem({ bag or 0 }, function() used = used + 1 end)
-    return math.max(0, (gData.GetContainerMax(bag or 0) or 0) - used)
-end
-
 -- Bags gear is equipped from (LuAshitacast's EquipBags, else its default).
 local function equipBags()
     local bags = gSettings.EquipBags

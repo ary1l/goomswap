@@ -52,14 +52,23 @@ function M.Available(bag)
     return (gData.GetContainerAvailable(bag) == true)
 end
 
+-- Usable slots in a bag. The client's size for a bag counts the hidden gil slot at index 0 (XiPackets 0x001C), so a
+-- full bag reads 81 and its items sit at 1 .. size - 1. Not gData.GetContainerMax: it clamps to 80, so a 79-slot bag
+-- read as 80 (one free slot too many).
+function M.Size(bag)
+    local n = (inventory():GetContainerCountMax(bag) or 0) - 1
+    if (n < 0) then return 0 end
+    return (n > 80) and 80 or n
+end
+
 function M.Free(bag)
-    local used = 0
+    local used, size = 0, M.Size(bag)
     local inv = inventory()
-    for i = 1, (gData.GetContainerMax(bag) or 0) do
+    for i = 1, size do
         local it = inv:GetContainerItem(bag, i)
         if (it ~= nil) and (it.Id ~= 0) and (it.Id ~= 65535) and ((it.Count or 0) > 0) then used = used + 1 end
     end
-    return math.max(0, (gData.GetContainerMax(bag) or 0) - used)
+    return math.max(0, size - used)
 end
 
 -- The copy at bag/index if it is still the one (same id and extra data), else where that copy is now in bag, or nil.
