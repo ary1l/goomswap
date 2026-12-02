@@ -1,4 +1,5 @@
--- Colour presets shared with goomui: same names and colours (goomui modules/theme.lua; only the keys used here).
+-- Colour presets shared with goomui: same names and colours (goomui modules/theme.lua; only the keys used here),
+-- but for onyx and obsidian, GoomSwap's own in place of goomui's retro and mocha (gctheme.RENAMED).
 -- GoomSwap follows the preset goomui saved for this character (config/addons/goomui/<Name>_<id>/bar.lua, `theme`);
 -- settings.Theme names one instead ('goomswap' = GoomSwap's own colours). Neither: GoomSwap's own colours.
 -- Meanings stay fixed: job and weapon-class colours never change; mode, toggle and state colours take the
@@ -6,7 +7,7 @@
 local gctheme = {}
 
 gctheme.ORDER = { 'vivid', 'ember', 'ocean', 'synth', 'aurora', 'abyss', 'moss', 'frost', 'royal', 'sakura', 'dusk',
-    'citrus', 'nord', 'dracula', 'candy', 'toxic', 'retro', 'matrix', 'sunset', 'mocha', 'duality', 'galaxy',
+    'citrus', 'nord', 'dracula', 'candy', 'toxic', 'onyx', 'matrix', 'sunset', 'obsidian', 'duality', 'galaxy',
     'vaporwave', 'desert', 'gems', 'gameboy', 'bloodmoon', 'crystal', 'mono', 'classic', 'meeble' }
 gctheme.PRESETS = {
     vivid = { hp_full = { 95, 211, 106 }, hp_50 = { 242, 201, 76 }, hp_25 = { 240, 138, 60 }, hp_0 = { 229, 72, 77 },
@@ -76,10 +77,15 @@ gctheme.PRESETS = {
         mp = { 123, 44, 191 }, tp = { 255, 0, 110 }, tp_rdy = { 255, 77, 148 }, tp_max = { 255, 190, 11 },
         spell = { 198, 255, 0 }, item = { 255, 77, 148 }, hit = { 157, 78, 221 }, crit = { 255, 190, 11 },
         ws = { 255, 0, 110 }, heal = { 198, 255, 0 }, counter = { 229, 72, 77 }, r3 = { 157, 78, 221 } },
-    retro = { hp_full = { 255, 176, 0 }, hp_50 = { 255, 140, 0 }, hp_25 = { 255, 106, 0 }, hp_0 = { 229, 72, 77 },
-        mp = { 204, 138, 0 }, tp = { 153, 102, 0 }, tp_rdy = { 255, 204, 102 }, tp_max = { 255, 240, 179 },
-        spell = { 255, 176, 0 }, item = { 255, 204, 102 }, hit = { 255, 176, 0 }, crit = { 255, 240, 179 },
-        ws = { 255, 204, 102 }, heal = { 255, 204, 102 }, counter = { 229, 72, 77 }, r3 = { 204, 138, 0 } },
+    -- onyx and obsidian: near-black backgrounds of their own (base, as meeble's), for a black window
+    onyx = { hp_full = { 120, 215, 150 }, hp_50 = { 235, 205, 110 }, hp_25 = { 235, 150, 90 }, hp_0 = { 230, 90, 95 },
+        mp = { 150, 190, 255 }, tp = { 170, 160, 220 }, tp_rdy = { 200, 190, 255 }, tp_max = { 240, 220, 150 },
+        spell = { 140, 210, 200 }, item = { 200, 190, 255 }, hit = { 150, 190, 255 }, crit = { 240, 220, 150 },
+        ws = { 200, 190, 255 }, heal = { 120, 215, 150 }, counter = { 230, 90, 95 }, r3 = { 170, 180, 200 },
+        base = { bg = { 4, 4, 6 }, panel = { 9, 9, 12 }, cell = { 16, 16, 20 }, edge = { 44, 46, 54 },
+            title = { 14, 14, 18 }, btn = { 30, 31, 37 }, btnHi = { 44, 46, 54 }, chipBg = { 20, 20, 25 },
+            grab = { 44, 46, 54 }, grabHi = { 62, 65, 76 }, section = { 150, 175, 215 }, text = { 232, 234, 238 },
+            dim = { 150, 154, 162 } } },
     matrix = { hp_full = { 0, 255, 65 }, hp_50 = { 184, 240, 0 }, hp_25 = { 255, 160, 0 }, hp_0 = { 229, 72, 77 },
         mp = { 0, 179, 44 }, tp = { 0, 143, 17 }, tp_rdy = { 92, 255, 138 }, tp_max = { 208, 255, 216 },
         spell = { 0, 255, 65 }, item = { 92, 255, 138 }, hit = { 0, 200, 55 }, crit = { 208, 255, 216 },
@@ -89,10 +95,15 @@ gctheme.PRESETS = {
         tp_max = { 255, 199, 95 }, spell = { 255, 150, 113 }, item = { 214, 93, 177 }, hit = { 214, 93, 177 },
         crit = { 255, 199, 95 }, ws = { 255, 111, 145 }, heal = { 255, 207, 107 }, counter = { 229, 72, 77 },
         r3 = { 255, 111, 145 } },
-    mocha = { hp_full = { 212, 163, 115 }, hp_50 = { 224, 178, 82 }, hp_25 = { 200, 118, 60 }, hp_0 = { 164, 50, 43 },
-        mp = { 233, 216, 166 }, tp = { 141, 110, 99 }, tp_rdy = { 188, 138, 95 }, tp_max = { 255, 209, 102 },
-        spell = { 212, 163, 115 }, item = { 188, 138, 95 }, hit = { 161, 136, 127 }, crit = { 255, 209, 102 },
-        ws = { 188, 138, 95 }, heal = { 212, 163, 115 }, counter = { 229, 72, 77 }, r3 = { 141, 110, 99 } },
+    obsidian = { hp_full = { 110, 225, 170 }, hp_50 = { 240, 210, 110 }, hp_25 = { 240, 150, 90 },
+        hp_0 = { 235, 85, 110 }, mp = { 170, 130, 255 }, tp = { 220, 110, 200 }, tp_rdy = { 240, 150, 230 },
+        tp_max = { 255, 210, 120 }, spell = { 90, 210, 230 }, item = { 240, 150, 230 }, hit = { 170, 130, 255 },
+        crit = { 255, 210, 120 }, ws = { 220, 110, 200 }, heal = { 110, 225, 170 }, counter = { 235, 85, 110 },
+        r3 = { 150, 120, 220 },
+        base = { bg = { 7, 5, 11 }, panel = { 12, 9, 18 }, cell = { 20, 15, 29 }, edge = { 52, 40, 72 },
+            title = { 18, 13, 27 }, btn = { 36, 27, 51 }, btnHi = { 52, 40, 72 }, chipBg = { 24, 18, 34 },
+            grab = { 52, 40, 72 }, grabHi = { 74, 57, 102 }, section = { 190, 160, 250 }, text = { 235, 232, 242 },
+            dim = { 158, 150, 175 } } },
     duality = { hp_full = { 76, 201, 240 }, hp_50 = { 249, 199, 79 }, hp_25 = { 248, 150, 30 }, hp_0 = { 249, 65, 68 },
         mp = { 67, 97, 238 }, tp = { 243, 114, 44 }, tp_rdy = { 248, 150, 30 }, tp_max = { 249, 199, 79 },
         spell = { 76, 201, 240 }, item = { 243, 114, 44 }, hit = { 76, 201, 240 }, crit = { 249, 199, 79 },
@@ -151,16 +162,19 @@ gctheme.PRESETS = {
             stitch = { band = { 74, 45, 36 }, mark = { 201, 154, 106 } } } },
 }
 
+-- Presets replaced: a saved old name takes its replacement.
+gctheme.RENAMED = { retro = 'onyx', mocha = 'obsidian' }
+local function known(name)
+    name = gctheme.RENAMED[name] or name
+    return (gctheme.PRESETS[name] ~= nil) and name or nil
+end
+
 -- Which preset: the setting, else goomui's saved one (its default 'vivid' when bar.lua names none), else nil.
 function gctheme.Resolve(setting, goomuiText)
-    if type(setting) == 'string' then
-        local name = string.lower(setting)
-        return (gctheme.PRESETS[name] ~= nil) and name or nil
-    end
+    if type(setting) == 'string' then return known(string.lower(setting)) end
     if type(goomuiText) ~= 'string' then return nil end
     local name = string.match(goomuiText, '%[%s*["\']theme["\']%s*%]%s*=%s*["\']([%w_]+)["\']')
-    name = string.lower(name or 'vivid')
-    return (gctheme.PRESETS[name] ~= nil) and name or nil
+    return known(string.lower(name or 'vivid'))
 end
 
 -- goomui's bar.lua for this character, as text (never run); nil off Ashita or without goomui.
