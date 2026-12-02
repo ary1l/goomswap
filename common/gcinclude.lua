@@ -1,6 +1,6 @@
 -- Shared gear engine and lifecycle.
 local gcinclude = T{}
-gcinclude.Version = '0.9.1' -- GoomSwap's release (CHANGELOG.md); /gchelp's first line
+gcinclude.Version = '0.9.1' -- GoomSwap's release: CI tags v<this> and makes its release on main; /gchelp's first line
 local enchantRuntime, equippedId
 function gcinclude.Relay(msg, isErr) -- also shown on the box with the HUD open (gchud)
     if (gchud ~= nil) and (gchud.Relay ~= nil) then pcall(gchud.Relay, msg, isErr) end
