@@ -25,12 +25,13 @@ It edits your loaded job file. Nothing is written until you save. `/gcedit Savag
   - **Comfortable:** named cards, with each piece's name and what is under it; its rank as a bar (RP colour until done).
   - Either way a thin stripe along a card's top shows its bag at a glance: green, you can equip it from there; amber,
     move it first; red, not owned.
-- **Theme** (Editor menu): the bar's colours (default), **Match goomui**, GoomSwap's own, or one of 31 presets
+- **Theme** (Editor menu): the bar's colours (default), **Match goomui**, GoomSwap's own, or one of 32 presets
   (`meeble`: GoomSwap's own, plum, with a Meeble in Goomy's places and, in the companion app, its belt's stitching
-  under the strip; `onyx` and `obsidian`: near-black backgrounds, ice-blue or violet accents; a saved `retro` or
-  `mocha` becomes one of them). A preset themes the whole editor (backgrounds, panels, cards, edges, headings) unless
-  **Backgrounds take the theme's colour** is off (then only its accents); **Base**: Dark (GoomSwap's own) or Darker.
-  Kept per character (`gcedit-theme.txt`).
+  under the strip; `daifuku`: GoomSwap's own too, grape, with a Grape Daifuku +1 in Goomy's places and grape
+  stitching under the strip; `onyx` and `obsidian`: near-black backgrounds, ice-blue or violet accents; a saved
+  `retro` or `mocha` becomes one of them). A preset themes the whole editor (backgrounds, panels, cards, edges,
+  headings) unless **Backgrounds take the theme's colour** is off (then only its accents); **Base**: Dark (GoomSwap's
+  own) or Darker. Kept per character (`gcedit-theme.txt`).
 
 ## Add a set or mode
 
