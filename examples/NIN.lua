@@ -338,7 +338,6 @@ profile.Packer = {
 };
 
 local ByName, Family = gcinclude.ByName, gcinclude.Family;
-local NinNukes = T{'Katon', 'Hyoton', 'Huton', 'Doton', 'Raiton', 'Suiton'}; -- elemental ninjutsu
 local function Night() -- dusk to dawn, 17:00-07:00 (Hachiya Kyahan movement speed)
     local t = gData.GetEnvironment().Time;
     return (t >= 17) or (t < 7);

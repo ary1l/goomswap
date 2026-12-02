@@ -1002,7 +1002,7 @@ local function child_refs(s, code, parent, old, new, out)
                 end
             end
         elseif (c == '.') and (string.sub(s, j + 1, j + 1) ~= '.') then
-            local n0, name, n1 = string.match(s, '^%s*()([%a_][%w_]*)()', j + 1)
+            local _, name, n1 = string.match(s, '^%s*()([%a_][%w_]*)()', j + 1)
             if name == old then
                 out[#out + 1] = { j, n1, (string.sub(newKey, 1, 1) == '[') and newKey or ('.' .. newKey) }
                 refs = refs + 1

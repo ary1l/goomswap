@@ -647,7 +647,6 @@ end
 
 -- What the action is, for the sentence: 'Absorb-TP', 'Cure, Cura or Curaga (any tier, Healing Magic)',
 -- 'an Elemental Magic spell'; nil when the rule doesn't say.
-local SPELLS = { Precast = true, Midcast = true }
 local NOUN = { Precast = 'a spell', Midcast = 'a spell', Ability = 'a job ability', Weaponskill = 'a weapon skill',
     Item = 'an item', Pet = 'a move' }
 local function article(w) return (string.match(w, '^[AEIOUaeiou]') and 'an ' or 'a ') .. w end

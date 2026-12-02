@@ -866,7 +866,8 @@ function wm.sets(mode)
     for _, m in ipairs(setFile.WeaponModes(doc.model.text or '') or {}) do listed[string.lower(m)] = true end
     for _, s in ipairs(doc.model.list or {}) do
         if (s.parentName == nil) and not doc.deleted[s.name] and (s.lname ~= 'weapon_' .. lm) then
-            local rest, own = string.match(s.lname, '^weapon_(.+)$'), false
+            local rest = string.match(s.lname, '^weapon_(.+)$')
+            local own
             if rest ~= nil then -- a weapon set: this mode's own (Weapon_Mpu_1h, Weapon_MpuAcc), not a listed mode
                 own = (not listed[rest]) and setFile.WeaponVariantOf(s.name, mode, msets)
             else

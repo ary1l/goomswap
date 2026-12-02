@@ -174,7 +174,7 @@ ctx.weapon_set_info = function(set)
 end
 
 local function weapon_set_rows(mode)
-    local doc, lm, rows = editorState.document, string.lower(mode), {}
+    local doc, rows = editorState.document, {}
     local msets = setFile.MeleeModes(doc.model.text, doc.newModes)
     local by = doc.model.byLower
     local function have(...)

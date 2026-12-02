@@ -8,8 +8,8 @@
 --   app -> game   { t = 'auth', v = 1, n = appNonce, mac = HMAC(key, 'app:' .. gameNonce .. ':' .. appNonce) }
 --   game -> app   { t = 'auth', mac = HMAC(key, 'game:' .. appNonce .. ':' .. gameNonce) }, then its hello
 local bit = require('bit')
-local band, bor, bxor, bnot, rshift, lshift, ror, tobit, tohex =
-    bit.band, bit.bor, bit.bxor, bit.bnot, bit.rshift, bit.lshift, bit.ror, bit.tobit, bit.tohex
+local band, bor, bxor, bnot, rshift, lshift, ror, tobit =
+    bit.band, bit.bor, bit.bxor, bit.bnot, bit.rshift, bit.lshift, bit.ror, bit.tobit
 local byte, char, rep, format = string.byte, string.char, string.rep, string.format
 
 local A = {}

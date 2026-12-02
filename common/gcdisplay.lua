@@ -1094,7 +1094,7 @@ local function key_row()
     for _, k in ipairs(keys_for(keyFor.cmd) or {}) do
         if (k.word == keyFor.cmd) then own = k; break end
     end
-    local wx, wy = xy(imgui.GetWindowPos())
+    local wx = xy(imgui.GetWindowPos())
     local ww = xy(imgui.GetWindowSize())
     local _, y0 = xy(imgui.GetCursorScreenPos())
     if (wx ~= nil) and (ww ~= nil) and (ww > 12) and (y0 ~= nil) then -- a thin line above it, across the menu

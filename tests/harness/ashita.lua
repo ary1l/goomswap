@@ -22,21 +22,20 @@ debug.setmetatable(function() end, { __index = {
     once = function(fn, delay) A.timers[#A.timers + 1] = { at = A.now + (delay or 0), fn = fn } end,
 } })
 
--- == Ashita's Lua extras ==
+-- == Ashita's Lua extras (its sugar library: the few that LuAshitacast and GoomSwap call) ==
 local TM = {}
 for k, v in pairs(table) do TM[k] = v end
 function TM.append(t, v) t[#t + 1] = v; return t end
 function TM.contains(t, v) for _, x in pairs(t) do if x == v then return true end end return false end
-function TM.find(t, v) for k, x in pairs(t) do if x == v then return k end end return nil end
+function TM.find(t, v) for k, x in pairs(t) do if x == v then return k, x end end return nil, nil end
 function T(t) return setmetatable(t or {}, { __index = TM }) end
 string.fmt = string.format
 function string.append(s, x) return s .. x end
-function string.trimend(s, c) -- trailing characters of c (default: white space) off
-    local n = #s
-    while (n > 0) and (c and string.find(c, string.sub(s, n, n), 1, true) or string.find(string.sub(s, n, n), '%s')) do
-        n = n - 1
-    end
-    return string.sub(s, 1, n)
+function string.contains(s, sub) return string.find(s, sub, nil, true) ~= nil end
+function string.trimend(s, c) -- one character, repeated, off the end (default a space)
+    c = c or ' '
+    while (#s > 0) and (string.sub(s, -1) == c) do s = string.sub(s, 1, -2) end
+    return s
 end
 function string.args(s) local out = {} for w in string.gmatch(s, '%S+') do out[#out + 1] = w end return out end
 

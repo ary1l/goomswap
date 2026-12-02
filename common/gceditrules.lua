@@ -4,8 +4,8 @@
 -- editorState.selection.rules is on (the RULES row at the top of the set list).
 -- o: { imgui, palette, set_tip, editorState, files (gceditsettings), setFile, feedback, ctx }
 return function(o)
-    local imgui, palette, set_tip, editorState, files, setFile, feedback, ctx =
-        o.imgui, o.palette, o.set_tip, o.editorState, o.files, o.setFile, o.feedback, o.ctx
+    local imgui, palette, set_tip, editorState, files, setFile, feedback =
+        o.imgui, o.palette, o.set_tip, o.editorState, o.files, o.setFile, o.feedback
     local R = gFunc.LoadFile('common\\gcrules.lua')
     local Conv = gFunc.LoadFile('common\\gcconvert.lua')
     local Check = gFunc.LoadFile('common\\gcconvertcheck.lua') -- the same-gear check, a little each frame
@@ -543,7 +543,7 @@ return function(o)
     -- start: a new rule to begin from ({ on, wear, exact }: a set's More... > Wear this when...)
     function M.Edit(index, member, start)
         local list = M.List() or {}
-        local rule, phase = nil, 'Midcast'
+        local phase, rule = 'Midcast'
         if (index == nil) and (start ~= nil) then
             rule, phase = copy(start), start.on or phase
         elseif index ~= nil and list[index] ~= nil then
@@ -645,8 +645,8 @@ return function(o)
         if (values ~= nil) and (#values > 0) then
             imgui.Indent(24)
             imgui.TextColored(palette.dim, 'pick:')
-            local used, avail = 0, xw(imgui.GetContentRegionAvail())
-            used = xw(imgui.CalcTextSize('pick:')) + 8
+            local avail = xw(imgui.GetContentRegionAvail())
+            local used = xw(imgui.CalcTextSize('pick:')) + 8
             for j, v in ipairs(values) do
                 local w = xw(imgui.CalcTextSize(tostring(v))) + 12
                 if (used + w + 4 <= avail) or (j == 1) then imgui.SameLine(0, 4) else used = 0 end
