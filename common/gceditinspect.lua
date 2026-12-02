@@ -1469,6 +1469,19 @@ local function draw_set(set)
     end
     if imgui.IsItemHovered() then set_tip('Outline the slots where this set and another differ.') end
     editorPanels.SameLineIfFits(imgui, 140)
+    if sbutton('Get gear##gcedit_gear', 'plain') then -- as the settings window's Get gear now (Packer, below)
+        local engine = (ctx.settingsFiles ~= nil) and ctx.settingsFiles.Engine() or nil
+        if (engine == nil) or (engine.GetGear == nil) then
+            feedback('Get gear needs a GoomSwap job file loaded (/lac load).')
+        elseif engine.GetGear() then
+            feedback('/lac gear: the Packer plugin is fetching your sets\' gear and the Packer lists.')
+        end
+    end
+    if imgui.IsItemHovered() then
+        set_tip('/lac gear: the Packer plugin gathers this job file\'s gear, its Packer list, char.lua\'s Packer and '
+            .. 'the items GoomSwap wears into your wardrobes and inventory. It reads the loaded job file: Save first.')
+    end
+    editorPanels.SameLineIfFits(imgui, 140)
     if sbutton('Pack##gcedit_pack', 'plain') then
         AshitaCore:GetChatManager():QueueCommand(1, '/lac pack')
         feedback('/lac pack: the Porter addon stores what this job file does not use on the porter moogle.')
