@@ -1,141 +1,132 @@
 # GoomSwap
 
-A gear-set engine for Final Fantasy XI on **Ashita v4** with **LuAshitacast** (not Windower). Define sets in one job
-file; GoomSwap layers the right ones for spells, abilities, weapon skills, modes, defense and utility gear. Edit it all
-in the set editor, in game (`/gcedit`) or in the companion app.
+Gear swapping for Final Fantasy XI on **Ashita v4** with **LuAshitacast** (not Windower). One job file per job; the
+right sets go on by themselves for every action, mode and situation. Edit everything in the **companion app**, a
+window outside the game, even with the game closed.
 
-![The set editor in the companion app: a button per boxed character, a GEO's Idle set, and what its last actions wore (names pixelated)](docs/companion.png)
+![The companion app: a button per boxed character, a GEO's Idle set, and what its last actions wore (names pixelated)](docs/companion.png)
 
 > [!IMPORTANT]
-> Load GoomSwap's example job file (`examples/<JOB>.lua`). Ashita can't run GearSwap files, and a plain LuAshitacast
-> file doesn't run GoomSwap: load the example first, then bring your sets in ([First use](#first-use)).
+> Load GoomSwap's example job file (`examples/<JOB>.lua`) first. A GearSwap file or a plain LuAshitacast file doesn't
+> run GoomSwap: bring your gear in afterwards ([First use](#first-use)).
 
-## Features
+## What it does
 
-- **Engine:** weapon modes, TP and Aftermath weapon holds, defense modes, auto idle Regen/Refresh, status gear,
-  precast and midcast layers, TH, elemental gear, magic burst, Moonshade, and checks that cancel an action that would
-  fail.
-- **Set editor** (`/gcedit`): sets, rules, modes, settings and new job files without a text editor. Shows what each
-  action wore and why, stat totals against caps, slots left to fill and sets you could add; moves gear between bags.
-  [More pictures](docs/gcedit.md).
-- **Companion app:** the editor in its own window outside the game, for every boxed character, even with no game
-  running ([Companion](companion/README.md)).
-- **Rules:** "when this, wear that" (a buff, low MP, a spell on you, a mode...). **Convert** turns a job file's own
-  `if`s into rules ([Rules](docs/rules.md)).
-- **Bring your files:** `/gcimport` reads a GearSwap file's sets; **Adopt** takes over a plain LuAshitacast file;
-  `/gcbuild` drafts a job file from the gear you own.
-- **Bar and HUD:** `/gcbar` status bar, `/gchud` multibox controls, `/gcgear` worn-gear grid.
+**Swaps for you**
+
+- **Sets by name:** a set named after a spell, ability, weapon skill or skill (`Savage Blade`, `Cure`,
+  `Elemental Magic`) goes on for it; a spell with no set of its own uses its family's (`Cure` for Cure IV).
+- **Weapon modes** (`/wm`, F7) and one-slot picks (`/mw` `/subw` `/rw`). Without Dual Wield the mode's `_1h` set goes
+  on (NIN 10, DNC 20, THF 83, or /NIN /DNC); a Sub the game refuses is left off 15 s.
+- **TP and Aftermath holds:** a Main, Sub or Range swap zeroes TP, so at `WeaponTPGuard` TP and up (1000; 0 in the
+  BLM BRD COR GEO RDM SCH SMN WHM examples) your weapons stay on. Songs, rolls, healing, enfeebling, enhancing and
+  geomancy still swap. Aftermath holds them too.
+- **Modes:** melee and WS (`/mset`, `/wsset`: Acc, SubtleBlow, PDL...), defense (`/def`: DT, MDT, Aminon), idle
+  (`/idleset`: Regen, Refresh, Regain, Reraise; idle sets' own weapons win out of combat), `/th`, `/sir`, `/kite`.
+- **Auto idle gear:** Regen, Refresh and DT sets below the HP / MP you set (`/autogear`).
+- **Magic:** Burst gear when a nuke lands in a live skillchain of its element (`/burst`: every nuke); obi, Orpheus's
+  Sash or Zodiac Ring by day, weather and distance; nuke modes (`/nukeset`).
+- **Weapon skills:** Moonshade Earring added below `MoonshadeTP`; a WS out of reach is cancelled (`/wsdistance`).
+- **Spells that need an item** go on with it: Dispelga (Daybreak), Impact (Twilight or Crepuscular Cloak), Honor
+  March (Marsyas), Aria of Passion (Loughnashade).
+- **Spells coming at you:** your other boxes' Cure, Phalanx, Refresh... on their way to you put on `*_Received` sets
+  (with [Multisend](https://github.com/ThornyFFXI/Multisend)).
+- **Rules:** "when this, wear that" (a buff, low MP, a mode, a target...) without code; **Convert** turns a job
+  file's `if`s into rules ([Rules](docs/rules.md)).
+
+**Stops what would fail**, before any gear moves, reason in chat: KO, sleep, stun, Silence, Mute, Amnesia, recast
+(`m:ss`), already casting, no stratagems, the spell's item not carried. Sneak, Spectral Jig or Stoneskin on you with
+it already up: the old one is removed (Ashita's `debuff` addon) and the action goes again.
+
+**Items, one command each**
+
+| Command | Does |
+|---|---|
+| `/gce <item>` | Any enchanted item you wear (`/gce Warp Ring`, `/gce Reraise Earring`, exp and capacity rings): puts it on, waits its delay, uses it (retries up to 5 times), then gives the slot back. `/gce cancel` stops |
+| `/warpring` `/mea` `/holla` `/dem` | The same for the Warp Ring and Dimensional rings |
+| `/ontic` `/shard` | Uses Ontic Extremity / V. Con. Shard |
+| `/capacity` `/jubilee` `/dynamisrp` | Keeps your best capacity cape / Jubilee Ring / Dynamis neck on |
+| `/hoxne` | Hoxne Ampulla kept in Ammo and used 3 s after Enchantment wears |
+| `/lock [slots]` `/unlock` | Holds slots |
+| `/lac gear` | With the [Packer](https://github.com/ThornyFFXI/Packer) plugin: every set's gear (and the rings, obis... GoomSwap uses) into your bags |
+| `/checksets` | Gear your sets name that you don't have, bad names, wrong ear or ring |
+
+**Shows you**
+
+- **Companion app:** every boxed character's sets as icon cards, what each action wore and why, stat totals against
+  caps, slots left to fill; moves gear between bags ([Companion app](companion/README.md)).
+- **`/gcbar` and `/gchud`:** your modes on one bar; hover it and every box's line drops in under it; click a line to
+  drive that box ([Status bar and HUD](docs/bar.md)).
+- **`/gcgear`:** what you have on, with holds, locks and encumbrance marked.
+- **`/gcedit`:** the same editor as the app, as an in-game overlay, for those who'd rather not run the app.
 
 ![The status bar and, hovered, the other boxes' modes](docs/gcbar.png)
 
+![Equip order: each layer's pieces, what it wore and why](docs/gcedit_order.png)
+
 ## Install
 
-Needs Ashita v4, the LuAshitacast addon, and Ashita's `debuff` addon (its `/cancel` drops Sneak or Stoneskin before a
-recast).
+Needs Ashita v4, the LuAshitacast addon and Ashita's `debuff` addon.
 
-1. Download this repository (**Code > Download ZIP**, or the zip of the newest
-   [release](https://github.com/ary1l/goomswap/releases)). Copy its `common` and `examples` folders into
-   `<Ashita>/config/addons/luashitacast/` (make the `luashitacast` folder if it isn't there):
+1. Download the zip of the newest [release](https://github.com/ary1l/goomswap/releases) (or **Code > Download ZIP**).
+   Copy its `common` and `examples` folders into `<Ashita>/config/addons/luashitacast/`:
 
    ```
    config/addons/luashitacast/
-   ├── common/          GoomSwap itself: every GoomSwap job file loads it
-   ├── examples/        one GoomSwap job file per job, to start from
+   ├── common/          GoomSwap itself
+   ├── examples/        one job file per job, to start from
    └── <Name>_<ID>/     your character folder
-       ├── WAR.lua      a copy of examples/WAR.lua (one per job you play)
-       └── char.lua     optional: this character's settings (examples/char.lua)
+       └── WAR.lua      a copy of examples/WAR.lua (one per job you play)
    ```
 
-2. Copy `examples/<JOB>.lua` for your current job into your character folder. Needed once per character: after a
-   GoomSwap job file has loaded, a job with no `<JOB>.lua` loads its example by itself. No character folder yet? Load
-   LuAshitacast and run `/lac newlua`: it makes `<Name>_<ID>/` with a stub `<JOB>.lua`; replace that with the example.
-3. In game: `/addon load luashitacast`, `/addon load debuff`, `/lac load`.
+2. Copy `examples/<JOB>.lua` for your current job into your character folder (once per character: after that, a job
+   with no file of its own loads its example). No folder yet? `/lac newlua` makes it; replace its file with the
+   example.
+3. In game: `/addon load luashitacast`, `/addon load debuff`, `/lac load`. `/gchelp` lists GoomSwap's commands.
+4. Companion app: run `companion\app\GoomSwap.exe`. It finds the game by itself.
 
-**Check:** `/lac` opens LuAshitacast's window: **Profile** shows the loaded file (`Not loaded.` if none). Then
-`/gchelp` lists GoomSwap's commands; if it lists none, the loaded file isn't a GoomSwap job file.
-
-**Optional:**
-
-- [Packer](https://github.com/ThornyFFXI/Packer) plugin (`/load packer`): `/lac gear` fetches every set's gear.
-- [Multisend](https://github.com/ThornyFFXI/Multisend) plugin (`/load multisend`): click a HUD line to drive that box;
-  your boxes are told when another of your boxes casts on them (`*_Received` sets).
-- [Sequencer](https://github.com/ThornyFFXI/Sequencer): stops LuAshitacast actions registering twice.
-- [PacketFlow](https://github.com/ThornyFFXI/PacketFlow): less delay between the game's packets.
+Optional: [Packer](https://github.com/ThornyFFXI/Packer) (`/lac gear`), [Multisend](https://github.com/ThornyFFXI/Multisend)
+(HUD clicks, `*_Received` sets), [Sequencer](https://github.com/ThornyFFXI/Sequencer),
+[PacketFlow](https://github.com/ThornyFFXI/PacketFlow).
 
 ## First use
 
-- **New to gear swapping:** `/gcbuild` writes `<JOB>.proposed.lua` (the example's sets with only gear you own) and
-  opens it in the editor.
-- **From GearSwap:** with the example loaded, put your GearSwap file in the character folder as `<Name>_<JOB>.lua`
-  and run `/gcimport <Name>_<JOB>.lua`. Its gear goes into the example's sets ([From GearSwap](docs/gcimport.md)).
-- **Your own LuAshitacast file:** keep it as `<JOB>.lua`. On another job with a GoomSwap file loaded, pick it in
-  `/gcedit`'s file name menu; its Rules page offers **Adopt** ([Adopt](docs/rules.md#adopt-a-plain-luashitacast-file)).
+- **From GearSwap:** drop your GearSwap file on the app's window; its sets become a draft job file
+  ([From GearSwap](docs/gcimport.md)). The app needs one Ashita login first (GoomSwap loaded, app open) to know your
+  character and items; after that the game can be closed.
+- **New to gear swapping:** `/gcbuild` drafts a job file from the example with only the gear you own.
+- **Your own LuAshitacast file:** keep it as `<JOB>.lua`; the editor's **Adopt** takes it over
+  ([Adopt](docs/rules.md#adopt-a-plain-luashitacast-file)).
 
-Then:
-
-1. In the editor's **To fill** tab, click each empty or missing slot and pick the item.
-2. **Save + reload** writes `<JOB>.lua`. The old file goes to `<Name>_<ID>/backups/` (newest 3 per job;
-   `EditorBackupKeep = 0` keeps all).
-3. `/checksets` lists gear your sets name that you don't have.
-
-Other jobs: change job and repeat, or **New job file** in the editor's file name menu. A new job file shows a
-**Getting started** list of these steps.
-
-## Weapon modes
-
-A weapon mode is a `Weapon_<Name>` set (Main, Sub, Range, Ammo). `/wm <name>` picks it (F7 cycles); its own sets go
-over their base (`Tp_<Name>` over `Tp_Default`, `Ws_<Name>`...). Add one: hold the weapons, click **+ /wm mode** on
-the editor's WEAPONS heading ([more](docs/gcedit.md#weapon-modes-wm)).
+Then fill the empty slots (the **To fill** tab) and **Save + reload**. The old file goes to `<Name>_<ID>/backups/`.
 
 ## Common commands
 
 | Command | Does |
 |---|---|
-| `/wm [mode] [sub]` | Weapon mode, optionally with a Sub pick; right-click the bar's weapon for a menu |
-| `/mw` `/subw` `/rw [item]` | Main/Sub/Range pick over the mode (any item in a `Weapon_` set) |
-| `/mset [mode]` | Melee mode, such as Acc or SubtleBlow |
-| `/def` | Cycle DT, MDT, Aminon, off |
-| `/th` `/sir` `/kite` | Treasure Hunter, Spell interruption rate down, Movement speed gear |
-| `/idleset [mode]` | Idle set mode |
-| `/lock [slots]` `/unlock` | Hold equipment slots |
-| `/gcbar` `/gchud` `/gcgear` | Status bar, multibox HUD, worn-gear grid |
-| `/gcedit [set]` | Set editor |
-| `/gcbuild` `/gcimport <file> [JOB]` | Draft a job file from your gear / from a GearSwap file |
-| `/checksets` | Check sets for missing gear and bad names |
-| `/gcapp [on\|off\|drop]` | Companion app link (on by itself); `off` for this game session; `drop` confirms the app's Drop |
-| `/lac gear` | Fetch every set's gear (Packer plugin) |
-| `/gchelp` | In-game help |
+| `/wm [mode]` (F7) | Weapon mode |
+| `/mset` (F9) `/wsset` (Alt+F9) | Melee mode / WS mode |
+| `/def` (F10) | DT → MDT → Aminon → off |
+| `/idleset` (Shift+F12) | Idle mode |
+| `/th` `/sir` `/kite` | Treasure Hunter / spell interruption down / movement speed |
+| `/gcbar` `/gchud` `/gcgear` | Bar / HUD / worn gear |
+| `/gcapp` | The app's link (`off` for this session; `drop` confirms the app's Drop) |
 
-[All commands and keys](docs/commands.md).
+[All commands and keys](docs/commands.md)
 
 ## Documentation
 
-- [Sets and job files](docs/sets.md)
-- [Commands and keys](docs/commands.md)
-- [Settings](docs/settings.md)
-- [Engine behavior](docs/features.md)
-- [Status bar and HUD](docs/bar.md)
-- [Set editor](docs/gcedit.md)
-- [Companion app](companion/README.md)
-- [Rules, Convert, Adopt](docs/rules.md)
-- [Building a job file](docs/gcbuild.md)
-- [From GearSwap](docs/gcimport.md)
+[Sets and job files](docs/sets.md) · [Engine](docs/features.md) · [Commands](docs/commands.md) ·
+[Settings](docs/settings.md) · [Companion app](companion/README.md) · [Editor](docs/gcedit.md) ·
+[Rules](docs/rules.md) · [Bar and HUD](docs/bar.md) · [/gcbuild](docs/gcbuild.md) · [From GearSwap](docs/gcimport.md)
 
 ## Troubleshooting
 
-- **`Profile not found matching: <Name>_<JOB>`:** no `<JOB>.lua` in your character folder, and GoomSwap has never
-  loaded on this character. Do Install step 2.
-- **`/gchelp`, `/gcedit`, `/wm`... do nothing:** the loaded `<JOB>.lua` isn't a GoomSwap job file (a `/lac newlua`
-  stub, your own, or a GearSwap file), or `common/` isn't in `config/addons/luashitacast/` (chat shows
-  `File not found matching: common\gcinclude.lua`). Copy `examples/<JOB>.lua` over it and `/lac load`. Once a
-  GoomSwap file has loaded that game session, `/gcbuild`, `/gcimport` and `/gcedit` load the example for you.
-- **A job with no `<JOB>.lua` doesn't load its example:** GoomSwap sets LuAshitacast's `DefaultProfile` to
-  `common\gcstart.lua` only if you haven't set one.
-- **The game crashes changing jobs or zoning:** GoomSwap sets its `/alias` commands on every job change. Turn off
-  alias messages: `aliases.silent = 1` under `[ashita.misc]` in `config/boot/<yours>.ini`.
-- **Changes don't apply:** `/lac reload`.
-- **A slot won't change:** `/unlock`; check TP and Aftermath weapon holds.
-- **A set is empty or gear is missing:** `/checksets`, then open the set in `/gcedit`.
-- **An action is cancelled:** the reason is in chat; the editor's **What goes on** tab shows what went on and why.
-- **Bar, HUD or gear grid hidden:** `/gcbar on`, `/gchud on`, `/gcgear on`; `/gcbar reset` and `/gcgear reset` move
-  them back to their first spot.
+- **`Profile not found matching: <Name>_<JOB>`:** no `<JOB>.lua` in your character folder yet: Install step 2.
+- **`/gchelp`, `/wm`... do nothing:** the loaded file isn't a GoomSwap job file, or `common` isn't in
+  `luashitacast/` (`File not found matching: common\gcinclude.lua`). Copy the example over it, `/lac load`.
+- **The game crashes changing jobs or zoning:** set `aliases.silent = 1` under `[ashita.misc]` in
+  `config/boot/<yours>.ini` (GoomSwap sets its `/alias` commands on each job change).
+- **A slot won't change:** `/unlock`, or a TP or Aftermath hold is keeping your weapons.
+- **An action is cancelled:** the reason is in chat.
+- **The app and the game don't connect:** use the same release of both (an older one on either side says so).
