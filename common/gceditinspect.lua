@@ -1483,7 +1483,7 @@ local function draw_set(set)
     -- its own button: hover for the tips, a click keeps them open (help() on whatever came before would take over
     -- that one's hover)
     editorPanels.SameLineIfFits(imgui, text_w('? Slot tips') + 24)
-    if sbutton('? Slot tips##gcedit_tips', 'ghost') then imgui.OpenPopup('##gcedit_slot_tips') end
+    if sbutton('? Slot tips##gcedit_tips', 'plain') then imgui.OpenPopup('##gcedit_slot_tips') end
     local tips = (
         '- Click a slot: pick gear for it on the right.\n'
             .. '- Right-click a slot: inspect its item, choose gear, undo or clear.\n'
