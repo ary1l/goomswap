@@ -18,14 +18,14 @@ HUD). Click a line to drive that box.
 
 ![Hovered: the other boxes dropped under it (names pixelated)](gcbar.png)
 
-**A line**, left to right:
+**A line**, left to right, a divider between groups (weapons | modes | defense | toggles | the job's own):
 
 | Part | Shows |
 |---|---|
 | Job / name | Yours: job box (main \| sub outline), `Atk` `Def`. Others: name (first half of the letters in the main job's colour, the rest the sub's) and job/levels |
 | Weapon | the weapon mode, coloured by its weapon (below); `+` = a slot pick (`/mw` `/subw` `/rw` `/ammoset`) changed |
-| Modes | `melee` `ws` `idle` `nuke` `tank` `pup` `hoxne`...; blank = that job has no such mode |
-| `def`, toggles | `def` (DT / MDT / Aminon), `sir` `th` `kite` `proc`, the job's own (`burst`, `harp`, `lock`...) |
+| Modes | `melee` `ws` `idle` `nuke` `tank` `pup` `hox` (Hoxne)...; blank = that job has no such mode |
+| `def`, toggles | `def` (DT / MDT / Aminon), `sir` `th` `kite` `proc`, the job's own (`mb` magic burst, `harp`, `lock`...) |
 
 - **Pills:** set or on = coloured outline, tint and dot, showing the value (`acc`, `mp`, `dt`); default or off =
   dashed grey and a ring, showing its name (`melee`, `idle`, `sir`).
@@ -58,7 +58,7 @@ HUD). Click a line to drive that box.
 - **Fixed width:** each column as wide as its widest value, `Atk`/`Def` as 4 digits; cycling never moves anything.
 - **Your columns first:** the bar is only as wide as your line; columns only the other boxes have (a mage's `nuke`, a
   BRD's `harp`) sit after a divider and show with the drop. Opening it never moves your pills.
-- A job without weapon modes (WHM...) shows `melee` `ws` `hoxne` only once changed.
+- A job without weapon modes (WHM...) shows `melee` `ws` `hox` only once changed.
 
 <details>
 <summary><b>Pill colours</b></summary>
@@ -70,7 +70,7 @@ HUD). Click a line to drive that box.
 | nuke | `macc` teal, `oa` salmon |
 | tank / hoxne | `main` periwinkle, `meva` lime / bronze |
 | def | `dt` orange, `mdt` blue, `amin` mauve (`+` = more than one) |
-| toggles | `sir` teal, `th` gold, `kite` green, `proc` red, `burst` pink |
+| toggles | `sir` teal, `th` gold, `kite` green, `proc` red, `mb` pink |
 | weapon | relic light blue, mythic and ergon green, empyrean red, prime purple, aeonic orange, TP bonus (Sparrowhawk +2, Anarchy +2) dark blue, others grey |
 
 The weapon's class comes from the mode's Main, else Range, else Sub; add your own with
