@@ -183,6 +183,8 @@ end
 local function lac_dir() return AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\' end
 local function icon_dir() return lac_dir() .. 'goomswap-icons\\' end
 local function cache_path() return lac_dir() .. 'goomswap-cache\\resources.txt' end
+-- the item data's layout: 2 added equipment's log names (the app's /gcimport matches names as the game does)
+local DB_V = 2
 local EQUIP_BAGS = { 0, 8, 10, 11, 12, 13, 14, 15, 16 } -- LAC's default gSettings.EquipBags
 
 -- a part sent when its text differs from what was sent last
@@ -399,7 +401,10 @@ local function db_step()
             local r = res:GetItemById(d.id)
             local name = (r ~= nil) and first(field(r, 'Name')) or nil
             if (type(name) == 'string') and (name ~= '') then
+                local slots = field(r, 'Slots')
+                local log = ((tonumber(slots) or 0) ~= 0) and first(field(r, 'LogNameSingular')) or nil
                 line('I', { Id = d.id, Name = { name }, Description = { first(field(r, 'Description')) or '' },
+                    LogNameSingular = ((type(log) == 'string') and (log ~= '')) and { log } or nil,
                     Level = field(r, 'Level'), Jobs = field(r, 'Jobs'), Slots = field(r, 'Slots'),
                     Races = field(r, 'Races'), Skill = field(r, 'Skill'), Flags = field(r, 'Flags'),
                     Type = field(r, 'Type'), StackSize = field(r, 'StackSize'), ItemLevel = field(r, 'ItemLevel') })
@@ -446,8 +451,16 @@ local function db_step()
     end
 end
 
+local function cache_version() -- the item data's layout (its first line), nil when unreadable
+    local f = io.open(cache_path(), 'r')
+    if f == nil then return nil end
+    local head = f:read('*l') or ''
+    f:close()
+    local h = serial.Read(string.match(head, '^H (.*)$') or 'nil')
+    return (type(h) == 'table') and tonumber(h.v) or nil
+end
 local function db_start(fresh)
-    if (not fresh) and ashita.fs.exists(cache_path()) then
+    if (not fresh) and ashita.fs.exists(cache_path()) and (cache_version() == DB_V) then
         send({ t = 'resources', path = cache_path() })
         return
     end
@@ -455,7 +468,7 @@ local function db_start(fresh)
     if not ashita.fs.exists(dir) then ashita.fs.create_directory(dir) end
     local f = io.open(cache_path(), 'w')
     if f == nil then return end
-    f:write('H ', serial.Value({ v = 1, made = os.time() }), '\n')
+    f:write('H ', serial.Value({ v = DB_V, made = os.time() }), '\n')
     state.db = { file = f, phase = 'items', id = 1 }
 end
 

@@ -386,8 +386,9 @@ function panels.Tabs(imgui, colors, selected, entries)
     return selected
 end
 
--- Static completion reward. Uses the existing PNG cache and measured wrap cache.
-function panels.FillComplete(imgui, colors, drawImage)
+-- Static completion reward. Uses the existing PNG cache and measured wrap cache. art: a theme's own picture (meeble's
+-- body) in place of shiny Goomy.
+function panels.FillComplete(imgui, colors, drawImage, art)
     local width, height = imgui.GetContentRegionAvail()
     if type(width) ~= 'number' then width, height = width.x or width[1], width.y or width[2] end
     width, height = math.max(1, width or 1), math.max(1, height or 1)
@@ -398,9 +399,10 @@ function panels.FillComplete(imgui, colors, drawImage)
     local line = imgui.GetTextLineHeightWithSpacing()
     local textHeight = line * (headingLines + detailLines + 1)
     local imageHeight = math.min(168, math.max(48, height - textHeight - 76))
-    local imageWidth = imageHeight * 393 / 388 -- visible alpha bounds of the unchanged source PNG
+    local ratio = (art ~= nil) and (art.bodySize[1] / art.bodySize[2]) or (393 / 388) -- Goomy's: its visible bounds
+    local imageWidth = imageHeight * ratio
     if imageWidth > math.max(1, frameWidth - 64) then
-        imageWidth = math.max(1, frameWidth - 64); imageHeight = imageWidth * 388 / 393
+        imageWidth = math.max(1, frameWidth - 64); imageHeight = imageWidth / ratio
     end
     local frameHeight = imageHeight + textHeight + 76
     local x, y = imgui.GetCursorPosX(), imgui.GetCursorPosY()
@@ -420,10 +422,13 @@ function panels.FillComplete(imgui, colors, drawImage)
     local sx, sy = imgui.GetCursorScreenPos()
     if type(sx) ~= 'number' then sx, sy = sx.x or sx[1], sx.y or sx[2] end
     -- Render only the occupied UV region; no resampling/editing of the asset file.
-    if not drawImage('goomy_shiny.png', imageWidth, imageHeight, { 60 / 512, 116 / 512 }, { 453 / 512, 504 / 512 }) then
+    local drawn
+    if art ~= nil then drawn = drawImage(art.body, imageWidth, imageHeight)
+    else drawn = drawImage('goomy_shiny.png', imageWidth, imageHeight, { 60 / 512, 116 / 512 }, { 453 / 512, 504 / 512 }) end
+    if not drawn then
         imgui.Dummy({ imageWidth, imageHeight })
     end
-    if imgui.GetWindowDrawList and imgui.GetColorU32 then
+    if (art == nil) and imgui.GetWindowDrawList and imgui.GetColorU32 then -- shiny Goomy's glints
         local draw, color = imgui.GetWindowDrawList(), imgui.GetColorU32(colors.shiny)
         for _, glint in ipairs({ { sx - 8, sy + imageHeight * 0.65 }, { sx + imageWidth + 8,
             sy + imageHeight * 0.23 } }) do

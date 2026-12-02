@@ -202,6 +202,11 @@ local function apply_theme(name)
         end
         gctheme.KeepApart(palette, APART, ownPalette, 25)
     end
+    -- a preset with backgrounds of its own (meeble), when backgrounds take the theme's colour: those, as they are
+    local own = (name ~= nil) and (ctx.themeTint ~= false) and gctheme.PRESETS[name].base or nil
+    for key, c in pairs(own or {}) do
+        if palette[key] ~= nil then palette[key][1], palette[key][2], palette[key][3] = c[1] / 255, c[2] / 255, c[3] / 255 end
+    end
     if (name ~= nil) or (ctx.THEME_BASES[ctx.themeBase or 'dark'] ~= nil) then -- (own colours on Dark: as they are)
         for key, tint in pairs(TINTS) do
             local c, base, t = palette[tint[1]], palette.panel, tint[2]
@@ -212,7 +217,9 @@ local function apply_theme(name)
         local h = gctheme.Color(name, 'mp')
         for key, amount in pairs(ctx.BG_TINT) do
             local c = palette[key]
-            for i = 1, 3 do c[i] = c[i] + (h[i] - c[i]) * amount end
+            if (own == nil) or (own[key] == nil) then
+                for i = 1, 3 do c[i] = c[i] + (h[i] - c[i]) * amount end
+            end
         end
     end
 end
@@ -564,6 +571,7 @@ local function draw_png(name, w, h, uvMin, uvMax) -- nothing when the file is mi
     end
     return false
 end
+ctx.draw_png = draw_png -- (the set list's theme picture)
 
 local function load_model(document)
     document = document or editorState.document
@@ -1813,7 +1821,9 @@ ctx.draw_backups = function()
         return
     end
     imgui.TextUnformatted(editorState.document.file .. ' backups, newest first')
-    imgui.TextColored(palette.dim, 'Every Save keeps one (EditorBackupKeep: the newest 3). Compare: then -> now.')
+    local keep = fileWriter.Backups.Keep(((gearEngine or {}).settings or {}).EditorBackupKeep)
+    imgui.TextColored(palette.dim, 'Every Save keeps one (EditorBackupKeep: '
+        .. ((keep == 0) and 'all of them' or ('the newest ' .. keep)) .. '). Compare: then -> now.')
     local listH = math.min(380, 40 + #B.list * 26 + ((B.compare ~= nil) and 220 or 0))
     imgui.BeginChild('##gcedit_backups_list', { 560, listH }, CHILD_BORDERS)
     if #B.list == 0 then imgui.TextColored(palette.dim, 'None yet: the first Save makes one.') end
@@ -2157,6 +2167,12 @@ local function use_theme(name)
         themeApplied = name
     end
 end
+-- the theme's own pictures (a preset's art: meeble's icon, body and stitching), nil for the others
+ctx.theme_art = function()
+    local t = themeApplied and themes() or nil
+    local p = t and t.PRESETS[themeApplied] or nil
+    return p and p.art or nil
+end
 local function swatches(name)
     local t = themes()
     local list = swatchCache[name]
@@ -2441,7 +2457,8 @@ local function body()
                 AshitaCore:GetMemoryManager():GetPlayer():GetMainJob()) or '?',
             AshitaCore:GetMemoryManager():GetPlayer():GetMainJobLevel()
         )
-    if draw_png('goomy.png', 25, 30) then imgui.SameLine(0, 12) end
+    local art = ctx.theme_art()
+    if draw_png(art and art.icon or 'goomy.png', art and 30 or 25, 30) then imgui.SameLine(0, 12) end
     pill(editorState.cache.head, palette.text, palette.chipBg)
     imgui.SameLine(0, 14)
     if draw_job_files() then return end
@@ -3259,6 +3276,9 @@ function gcedit.MinSize()
 end
 
 function gcedit.Palette() return palette end -- the editor's colours as themed (the companion app's strip)
+-- The theme in use (a preset's name, nil: GoomSwap's own) and its pictures (art: meeble's), for the app's strip too
+function gcedit.ThemeName() return themeApplied or nil end
+function gcedit.ThemeArt() return ctx.theme_art() end
 -- The companion app's theme button: the editor menu's theme list in the app's popup (opening: read goomui's again);
 -- ThemeRestore when that popup closes, so a hovered preview doesn't stay.
 function gcedit.ThemeList(opening)

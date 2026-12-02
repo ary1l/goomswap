@@ -230,7 +230,8 @@ local function stale(c)
     return false
 end
 
--- the game's item data (its cache file), shared by every character
+-- the game's item data (its cache file), shared by every character; DB_V: the layout this app reads (gclink's)
+local DB_V = 2
 local function load_db(path)
     if (app.dbLoad ~= nil) or (type(path) ~= 'string') then return end
     app.dbState = 'Reading the game\'s item data...'
@@ -242,6 +243,7 @@ local function load_db(path)
         end
         local again = app.db ~= nil
         app.db = index_db(db)
+        app.dbVersion = db.version or 1
         E.DB = app.db
         app.dbState = nil
         if again then
@@ -354,13 +356,37 @@ local function offline_now() -- the open character's game is away: the bar under
     local a = app.active
     return (a ~= nil) and editing() and (not a.online) and (not app.test)
 end
-local function top_h() return strip_h() + (offline_now() and BANNER or 0) end
+-- the editor theme's own pictures and stitching (meeble's), nil for the others
+local function theme_art()
+    if (app.editor == nil) or (app.editor.ThemeArt == nil) then return nil end
+    local ok, art = pcall(app.editor.ThemeArt)
+    return ok and art or nil
+end
+local STITCH = 9 -- the theme's stitching under the strip (meeble: its belt's), its height
+local function stitch_h() return (theme_art() ~= nil) and STITCH or 0 end
+local function top_h() return strip_h() + stitch_h() + (offline_now() and BANNER or 0) end
+-- a picture of the theme's (art.body, art.icon) from the game's common folder, beside the editor's files
+local function art_image(name)
+    if (name == nil) or (E.Root == nil) then return nil end
+    return textures.Png(E.Root .. 'common/' .. name)
+end
 local function changes() -- unsaved edits in the open file
     if not editing() then return 0 end
     if app.editor.Changes ~= nil then return app.editor.Changes() end
     return app.editor.Dirty() and 1 or 0
 end
 local function u32(c, a) return cimgui.GetColorU32_Vec4(v4(c, a)) end
+-- the theme's stitching (s: its band and mark colours, 0-255) across x..x+w at y, h tall: crosses on the band
+local function stitch(dl, x, y, w, h, s)
+    local band = { s.band[1] / 255, s.band[2] / 255, s.band[3] / 255, 1 }
+    local mark = { s.mark[1] / 255, s.mark[2] / 255, s.mark[3] / 255, 1 }
+    dl:AddRectFilled(cimgui.ImVec2_Float(x, y), cimgui.ImVec2_Float(x + w, y + h), u32(band), 0, 0)
+    local r, step, cy = h * 0.3, h * 1.3, y + h / 2
+    for cx = x + step / 2, x + w - r, step do
+        dl:AddLine(cimgui.ImVec2_Float(cx - r, cy - r), cimgui.ImVec2_Float(cx + r, cy + r), u32(mark), 1.4)
+        dl:AddLine(cimgui.ImVec2_Float(cx - r, cy + r), cimgui.ImVec2_Float(cx + r, cy - r), u32(mark), 1.4)
+    end
+end
 local function text_w(t) return cimgui.CalcTextSize(t).x end
 local function fit(t, w) -- the text cut to w pixels ('...' at its end), or as it is
     if (w <= 0) then return '' end
@@ -593,8 +619,11 @@ local function draw_strip()
     local unsaved = (n > 0) and string.format('    %d unsaved##unsaved', n) or nil
     local logLabel = (notes.unseen > 0) and string.format('    Log (%d)##log', notes.unseen) or '    Log##log'
     local themes = editing() and (app.editor.ThemeList ~= nil) -- (the theme list is the editor's)
+    local themeName = themes and (app.editor.ThemeName ~= nil) and app.editor.ThemeName() or nil
+    local themeLabel = '    ' .. ((type(themeName) == 'string') and (string.upper(string.sub(themeName, 1, 1))
+        .. string.sub(themeName, 2)) or 'Theme') .. '##theme' -- the theme in use (Meeble), else Theme
     local labels = { '    Characters##chars', logLabel, '    On top##pin' }
-    if themes then table.insert(labels, 1, '    Theme##theme') end
+    if themes then table.insert(labels, 1, themeLabel) end
     if unsaved then table.insert(labels, 1, unsaved) end
     local right = 0
     for _, label in ipairs(labels) do right = right + text_w((string.gsub(label, '##.*$', ''))) + 16 + 6 end
@@ -616,7 +645,7 @@ local function draw_strip()
         cimgui.SameLine()
     end
     if themes then
-        if button('    Theme##theme', app.themeOpen and P.save or P.btn) then
+        if button(themeLabel, app.themeOpen and P.save or P.btn) then
             app.themeOpening = true
             cimgui.OpenPopup_Str('##gcapp_theme', 0)
         end
@@ -648,11 +677,28 @@ end
 
 local function flags(...) return bit.bor(cimgui.ImGuiWindowFlags_NoSavedSettings, ...) end
 
+-- the theme's stitching under the strip (meeble), the width of the window
+local function draw_stitch()
+    local art = theme_art()
+    if (art == nil) or (art.stitch == nil) then return end
+    local w = love.graphics.getWidth()
+    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(0, strip_h()))
+    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, STITCH))
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(0, 0))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowBorderSize, 0)
+    cimgui.Begin('##stitch', nil, flags(cimgui.ImGuiWindowFlags_NoDecoration, cimgui.ImGuiWindowFlags_NoMove,
+        cimgui.ImGuiWindowFlags_NoFocusOnAppearing, cimgui.ImGuiWindowFlags_NoNav, cimgui.ImGuiWindowFlags_NoInputs,
+        cimgui.ImGuiWindowFlags_NoBackground))
+    stitch(cimgui.GetWindowDrawList(), 0, strip_h(), w, STITCH, art.stitch)
+    cimgui.End()
+    cimgui.PopStyleVar(2)
+end
+
 -- the bar under the strip while the open character's game is away
 local function draw_banner()
     if not offline_now() then return end
     local P, w, a = pal(), love.graphics.getWidth(), app.active
-    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(0, strip_h()))
+    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(0, strip_h() + stitch_h()))
     cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, BANNER))
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(12, 4))
     cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowBorderSize, 0)
@@ -725,10 +771,14 @@ local function draw_welcome()
             cimgui.TextUnformatted(t)
             cimgui.PopStyleColor(1)
         end
-        local goomy = textures.Own('goomy_wave.png') or textures.Own('goomy.png')
+        local art = theme_art()
+        local body = (art ~= nil) and art_image(art.body) or nil -- the theme's own (meeble), else Goomy waving
+        local goomy = body or textures.Own('goomy_wave.png') or textures.Own('goomy.png')
         if goomy ~= nil then
-            cimgui.SetCursorPosX(cimgui.GetCursorPosX() + math.max(0, (inner - goomy.w) / 2))
-            imgui.Image(goomy.id, { goomy.w, goomy.h })
+            local gh = (body ~= nil) and 150 or goomy.h
+            local gw = goomy.w * gh / goomy.h
+            cimgui.SetCursorPosX(cimgui.GetCursorPosX() + math.max(0, (inner - gw) / 2))
+            imgui.Image(goomy.id, { gw, gh })
         end
         centred('GoomSwap companion', P.sel)
         local online, seen = false, #L.order > 0
@@ -744,9 +794,17 @@ local function draw_welcome()
             centred('Waiting for the game' .. dots, P.dim)
         end
         cimgui.Spacing()
-        cimgui.Separator()
-        cimgui.Spacing()
         local dl = cimgui.GetWindowDrawList()
+        if (art ~= nil) and (art.stitch ~= nil) then -- the line as the theme's stitching, edge to edge
+            local p, wx, ww = cimgui.GetCursorScreenPos(), cimgui.GetWindowPos().x, cimgui.GetWindowWidth()
+            dl:PushClipRect(cimgui.ImVec2_Float(wx, p.y), cimgui.ImVec2_Float(wx + ww, p.y + STITCH), false)
+            stitch(dl, wx, p.y, ww, STITCH, art.stitch)
+            dl:PopClipRect()
+            cimgui.Dummy(cimgui.ImVec2_Float(0, STITCH))
+        else
+            cimgui.Separator()
+        end
+        cimgui.Spacing()
         local lineH = cimgui.GetTextLineHeight()
         local function step(done, t) -- a tick in a green disc when done, else an empty ring; its text beside
             local p = cimgui.GetCursorScreenPos()
@@ -850,27 +908,29 @@ local function draw_chars()
         end
         cimgui.Spacing()
         cimgui.PushTextWrapPos(0)
-        cimgui.TextDisabled('Drop a GearSwap job file on this window: it goes to the open character\'s folder and'
-            .. ' /gcimport runs in its game.')
+        cimgui.TextDisabled('Drop a GearSwap job file on this window: /gcimport makes a draft of it for the open'
+            .. ' character, here or in its game (no game: here).')
         cimgui.PopTextWrapPos()
     end)
 end
 
 -- A GearSwap job file dropped on the window: checked, then the app asks where its draft opens (here or in the
 -- game's set editor); then it goes into the open character's folder as <Name>_<JOB>.lua (as /gcimport's steps say)
--- and /gcimport runs in its game ('@app': the draft comes back here).
+-- and /gcimport runs in its game ('@app': the draft comes back here). No game: /gcimport's own code runs here.
+local import_go
 local function import_dropped(path)
     local c = app.active
     if c == nil then E.Note('Open a character first, then drop its GearSwap file here.', true) return end
-    if not c.online then E.Note(name_of(c) .. ' is offline: /gcimport needs its game running.', true) return end
     local base = string.match(tostring(path), '[^\\/]+$') or tostring(path)
     if not string.match(string.lower(base), '%.lua$') then E.Note(base .. ': not a .lua file.', true) return end
     local f = io.open(path, 'rb')
     if f == nil then E.Note('Cannot read ' .. base .. '.', true) return end
     local text = f:read('*a') or ''
     f:close()
-    if string.find(text, 'get_sets', 1, true) == nil then
-        E.Note(base .. ' is not a GearSwap job file (it has no get_sets).', true)
+    -- /gcimport reads any file that sets sets (a job file's get_sets, Mote's / Selindrile's init_gear_sets in a
+    -- _Gear.lua...): one that never names them is not a GearSwap file
+    if string.find(text, '%f[%w_]sets%f[^%w_]') == nil then
+        E.Note(base .. ' has no GearSwap sets in it.', true)
         return
     end
     local job = nil -- its job from its name (the last one there: Sam_RUN.lua is RUN), else the character's own
@@ -882,12 +942,50 @@ local function import_dropped(path)
         E.Note('Which job is ' .. base .. ' for? Name it <Name>_<JOB>.lua and drop it again.', true)
         return
     end
-    app.importAsk = { c = c, base = base, text = text, job = job }
+    local ask = { c = c, base = base, text = text, job = job, dir = string.match(tostring(path), '^(.*[\\/])') }
+    if c.online then app.importAsk = ask else import_go(ask, true) end -- no game: only here
 end
 
-local function import_go(ask, here)
+-- No game: /gcimport's own code (common\gcgsimport.lua) runs here, on the item data its game wrote last
+local function import_here(c, name, job)
+    if app.db == nil then E.Note('No item data yet: start the game once with this app open.', true) return end
+    local okG, G = pcall(gFunc.LoadFile, 'common\\gcgsimport.lua')
+    local okF, setFile = pcall(gFunc.LoadFile, 'common\\gcsetfile.lua')
+    if (not okG) or (type(G) ~= 'table') or (not okF) or (type(setFile) ~= 'table') then
+        E.Note('/gcimport did not load: ' .. tostring(okG and setFile or G), true)
+        return
+    end
+    local ok, job2, proposed = pcall(G.Run, { name, job }, function(t) E.Note(t, false) end,
+        function(t) E.Note(t, true) end, setFile)
+    if not ok then E.Note('/gcimport: ' .. tostring(job2), true) return end
+    if job2 == nil then return end -- (it said why)
+    local d, why = draft_spec(c, job2, proposed, true)
+    if d == nil then E.Note(why, true) return end
+    if open_draft(c, d, 'import') then
+        E.Note('The import opened as a draft: To fill shows what is missing; Save makes it the job\'s file.', false)
+    end
+end
+
+-- Selindrile's <Name>-Items.lua (its gear.X), from beside the dropped file into the character's folder, where
+-- /gcimport reads it (G.ItemsFile: <Name>-Items.lua beside the file). One there already is kept.
+local function copy_items_file(ask, dir, char)
+    if ask.dir == nil then return end
+    local prefix = string.match(ask.base, '^([^_]+)_')
+    if prefix == nil then return end
+    local src = io.open(ask.dir .. prefix .. '-Items.lua', 'rb')
+    if src == nil then return end
+    local text = src:read('*a') or ''
+    src:close()
+    local to = dir .. tostring(char) .. '-Items.lua'
+    local have = io.open(to, 'rb')
+    if have ~= nil then have:close() return end
+    local out = io.open(to, 'wb')
+    if out ~= nil then out:write(text); out:close() end
+end
+
+import_go = function(ask, here)
     local c = ask.c
-    if not c.online then E.Note(name_of(c) .. ' is offline: /gcimport needs its game running.', true) return end
+    if (not c.online) and (not here) then E.Note(name_of(c) .. ' is offline: In game needs its game.', true) return end
     if here and (app.editor ~= nil) and app.editor.IsOpen() and app.editor.Dirty() then
         E.Note('Save or undo your edits first, then drop the file again.', true)
         return
@@ -913,6 +1011,8 @@ local function import_go(ask, here)
         if same then name = try break end
     end
     if name == nil then E.Note('Too many imported files in ' .. name_of(c) .. '\'s folder: tidy it first.', true) return end
+    copy_items_file(ask, dir, h.char)
+    if not c.online then import_here(c, name, ask.job) return end
     if c.Send({ t = 'cmd', text = '/lac fwd gcimport ' .. (here and '@app ' or '') .. name .. ' ' .. ask.job }) then
         E.Note(name .. ' is in ' .. name_of(c) .. '\'s folder; /gcimport runs in its game: its draft opens '
             .. (here and 'here.' or 'in the game\'s set editor.'), false)
@@ -962,6 +1062,11 @@ local function draw_notes()
         if cimgui.Begin('##gcapp_note' .. i, nil, flags(cimgui.ImGuiWindowFlags_NoDecoration,
             cimgui.ImGuiWindowFlags_AlwaysAutoResize, cimgui.ImGuiWindowFlags_NoFocusOnAppearing,
             cimgui.ImGuiWindowFlags_NoNav, cimgui.ImGuiWindowFlags_NoMove)) then
+            local face = (theme_art() ~= nil) and art_image(theme_art().icon) or nil -- the theme's (meeble)
+            if face ~= nil then
+                imgui.Image(face.id, { 30, 30 })
+                cimgui.SameLine(0, 10)
+            end
             cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + 380)
             cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(n.bad and P.bad or P.text))
             cimgui.TextUnformatted(n.text)
@@ -1217,9 +1322,12 @@ function love.update(dt)
             follow(c)
             if c.online and (c.dbChecked == false) and (app.db ~= nil) and (app.dbLoad == nil) then
                 c.dbChecked = true
-                if not app.dbFresh and not app.dbAsked and db_misses(c) and c.Send({ t = 'resources', fresh = true }) then
+                local old = (app.dbVersion or 1) < DB_V -- written by an older GoomSwap: no log names (imports)
+                if not app.dbFresh and not app.dbAsked and (old or db_misses(c))
+                    and c.Send({ t = 'resources', fresh = true }) then
                     app.dbFresh, app.dbAsked = true, true
-                    E.Note('Items newer than the item data: the game makes it again (a few seconds).', false)
+                    E.Note(old and 'The item data is from an older GoomSwap: the game makes it again (a few seconds).'
+                        or 'Items newer than the item data: the game makes it again (a few seconds).', false)
                 end
             end
         end
@@ -1274,6 +1382,7 @@ function love.draw()
     love.graphics.clear(P.bg[1], P.bg[2], P.bg[3], 1)
     pcall(draw_backdrop, P)
     draw_strip()
+    draw_stitch()
     draw_banner()
     local ok, err = pcall(E.Fire, 'd3d_present')
     if not ok and (err ~= app.lastErr) then

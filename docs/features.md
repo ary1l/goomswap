@@ -6,8 +6,9 @@
 
 - The mode is what you return to; action sets naming weapons still swap them. Slot picks beat the mode for their slot until `/wm` changes mode: it clears picks for the slots its `Weapon_` set names (a `/rw` pick stays when the set has no Range).
 - Out of combat, idle sets' weapons win (`IdleWeapons`); Main+Sub and Range+Ammo move as pairs.
-- At `WeaponTPGuard`+ TP (examples: 0 on mages, 100 PLD) Main/Sub/Range stay, except songs, rolls, cures,
-  enfeebling, enhancing, geomancy. Aftermath holds them too (`AftermathHold`). Weapon commands always swap.
+- At `WeaponTPGuard`+ TP (examples: 0 on BLM BRD COR GEO RDM SCH SMN WHM, 100 on PLD) Main/Sub/Range stay, except
+  songs, rolls, cures, enfeebling, enhancing, geomancy. Aftermath holds them too (`AftermathHold`). Weapon commands
+  always swap.
 - `Weapon_<Mode>_1h` without DW (NIN 10+, DNC 20+, THF 83+, main or sub). `gcinclude.AlwaysDualWield = true` forces it.
   A Sub refused for lack of DW stays off 15s.
 - THF `/th`: `TH` weapons stay on; other jobs drop them at the tag.
@@ -48,7 +49,6 @@ needed (one still dresses the other slots). `/lock` or `/aminon` on Main stops i
   packer (`/packer`, `PackerItems`, `PackerPutAway`, `gcinclude.Packer`) is gone; Settings offers to move an old list
   into Packer.
 - **`/gce`:** waits the item's delay (`EnchantDelays`, `EnchantWindow`), retries 5x, then frees the slot. Rings: Ring2.
-- **Einherjar:** a separate Ashita addon, not part of this repository (`/ejenter`, `/ejlamps`, `/ejexit`).
 - Asleep under Stoneskin: `/cancel Stoneskin` (Ashita's `debuff` addon), twice at most per sleep.
 
 ## Action checks

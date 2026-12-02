@@ -1531,8 +1531,10 @@ local fill_list -- To fill's list (below): the picker's way back to it counts wh
 local function draw_picker(set)
     if (editorState.selection.slot == nil) or (set.code ~= nil) or set.extra then
         imgui.TextColored(palette.dim, 'Click a slot to pick gear for it.')
-        if editorState.selection.slot == nil then -- Goomy, centred in the empty panel
+        if editorState.selection.slot == nil then -- Goomy (or the theme's own: meeble), centred in the empty panel
+            local art = ctx.theme_art()
             local w, h = 52, 68
+            if art ~= nil then w = h * art.bodySize[1] / art.bodySize[2] end
             if (imgui.GetContentRegionAvail ~= nil) and (imgui.GetCursorPosX ~= nil) and (imgui.SetCursorPosX ~= nil)
                 and (imgui.GetCursorPosY ~= nil) and (imgui.SetCursorPosY ~= nil) then
                 local aw, ah = xy(imgui.GetContentRegionAvail())
@@ -1541,7 +1543,7 @@ local function draw_picker(set)
                     imgui.SetCursorPosY(imgui.GetCursorPosY() + math.max(0, (ah - h) / 2))
                 end
             end
-            if not draw_png('goomy_wave.png', w, h) then imgui.Dummy({ w, h }) end
+            if not draw_png(art and art.body or 'goomy_wave.png', w, h) then imgui.Dummy({ w, h }) end
         end
         return
     end
@@ -2037,7 +2039,7 @@ local function draw_fill()
     end
     imgui.BeginChild('##gcedit_fill', { 0, 0 }, 0)
     if F.n == 0 then
-        editorPanels.FillComplete(imgui, palette, draw_png)
+        editorPanels.FillComplete(imgui, palette, draw_png, ctx.theme_art())
         imgui.EndChild()
         return
     end

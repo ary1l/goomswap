@@ -7,7 +7,7 @@ local gctheme = {}
 
 gctheme.ORDER = { 'vivid', 'ember', 'ocean', 'synth', 'aurora', 'abyss', 'moss', 'frost', 'royal', 'sakura', 'dusk',
     'citrus', 'nord', 'dracula', 'candy', 'toxic', 'retro', 'matrix', 'sunset', 'mocha', 'duality', 'galaxy',
-    'vaporwave', 'desert', 'gems', 'gameboy', 'bloodmoon', 'crystal', 'mono', 'classic' }
+    'vaporwave', 'desert', 'gems', 'gameboy', 'bloodmoon', 'crystal', 'mono', 'classic', 'meeble' }
 gctheme.PRESETS = {
     vivid = { hp_full = { 95, 211, 106 }, hp_50 = { 242, 201, 76 }, hp_25 = { 240, 138, 60 }, hp_0 = { 229, 72, 77 },
         mp = { 76, 156, 255 }, tp = { 140, 124, 240 }, tp_rdy = { 180, 156, 255 }, tp_max = { 255, 207, 74 },
@@ -136,6 +136,19 @@ gctheme.PRESETS = {
         mp = { 63, 127, 232 }, tp = { 106, 99, 214 }, tp_rdy = { 150, 140, 255 }, tp_max = { 255, 208, 64 },
         spell = { 89, 158, 255 }, item = { 184, 117, 255 }, hit = { 0, 0, 237 }, crit = { 119, 119, 237 },
         ws = { 184, 117, 255 }, heal = { 102, 255, 7 }, counter = { 237, 0, 0 }, r3 = { 60, 220, 120 } },
+    -- GoomSwap's own (not goomui's): Adoulin's Meebles. Plum backgrounds of its own (base, when backgrounds take the
+    -- theme's colour), a Meeble in Goomy's places (art: beside gcedit.lua) and its belt's stitching under the
+    -- companion app's strip
+    meeble = { hp_full = { 141, 209, 140 }, hp_50 = { 232, 196, 110 }, hp_25 = { 229, 165, 75 }, hp_0 = { 226, 92, 98 },
+        mp = { 232, 135, 159 }, tp = { 190, 120, 160 }, tp_rdy = { 224, 160, 200 }, tp_max = { 240, 200, 120 },
+        spell = { 126, 190, 180 }, item = { 224, 160, 200 }, hit = { 232, 135, 159 }, crit = { 240, 200, 120 },
+        ws = { 224, 160, 200 }, heal = { 141, 209, 140 }, counter = { 226, 92, 98 }, r3 = { 201, 154, 106 },
+        base = { bg = { 31, 20, 24 }, panel = { 38, 26, 31 }, cell = { 45, 30, 36 }, edge = { 78, 52, 61 },
+            title = { 56, 35, 43 }, btn = { 62, 42, 49 }, btnHi = { 82, 55, 64 }, chipBg = { 50, 33, 40 },
+            grab = { 82, 55, 64 }, grabHi = { 104, 70, 81 }, section = { 229, 145, 154 }, text = { 236, 226, 229 },
+            dim = { 170, 146, 152 } },
+        art = { icon = 'meeble.png', body = 'meeble_sit.png', bodySize = { 150, 163 },
+            stitch = { band = { 74, 45, 36 }, mark = { 201, 154, 106 } } } },
 }
 
 -- Which preset: the setting, else goomui's saved one (its default 'vivid' when bar.lua names none), else nil.

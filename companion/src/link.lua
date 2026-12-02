@@ -260,7 +260,8 @@ function L.ReadResources(path, done)
                 if kind == 'I' then db.items[v.Id] = v
                 elseif kind == 'A' then db.abilities[v.Id] = v
                 elseif kind == 'S' then db.spells[v.Id] = v
-                elseif kind == 'T' then db.strings[v.name] = v.list end
+                elseif kind == 'T' then db.strings[v.name] = v.list
+                elseif kind == 'H' then db.version = tonumber(v.v) end -- its layout (gclink's DB_V)
             end
             n = n + 1
             if n % 2000 == 0 then coroutine.yield(false) end

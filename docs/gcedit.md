@@ -10,8 +10,8 @@ Edits your loaded job file. Nothing is written until you save. `/gcedit Savage B
 
 - **Top bar:** your character and job, the job file (click it for your other job files and **New job file**), the
   save state, then **GoomSwap settings**, **Editor** and **Save + reload**.
-- **Editor** menu: Spacing, theme, **Backups**, **Reload file**, **Remove /gcbuild notes** and Diagnostics (and
-  the file's tools on GoomSwap settings' Home).
+- **Editor** menu: Spacing, theme, the Bags tab, **Backups, Reload file...** (GoomSwap settings' Home, with Unused
+  gear and Rescan bags), **Remove /gcbuild notes** and Diagnostics.
 - **Three panes** of fixed width: your sets, the open set, and the tabs **What goes on**, **Gear**, **Stats**,
   **Compare** (while comparing), **Related**, **To fill** and **Bags** (every bag: move or drop items; unused gear). The Rules page uses the whole width.
 - **Window:** opens at about 43% of the screen's width (so the game stays in view) and 63% of its height. Drag the corner to resize it (smallest
@@ -20,10 +20,11 @@ Edits your loaded job file. Nothing is written until you save. `/gcedit Savage B
   - **Compact:** icon cards. Each shows the slot, its bag and the icon; hover for the name and stats. A card too
     narrow for both on one line shows the bag in its bottom-right corner.
   - **Comfortable:** named cards, with each piece's name and what is under it.
-- **Theme** (Editor menu): the bar's colours (default), **Match goomui**, GoomSwap's own, or one of 30 presets. A preset
-  themes the whole editor (backgrounds, panels, cards, edges, headings) unless **Backgrounds take the theme's colour**
-  is off (then only its accents); **Base**: Dark (GoomSwap's own) or Darker. Kept per character
-  (`gcedit-theme.txt`).
+- **Theme** (Editor menu): the bar's colours (default), **Match goomui**, GoomSwap's own, or one of 31 presets
+  (`meeble`: GoomSwap's own, plum, with a Meeble in Goomy's places and, in the companion app, its belt's stitching
+  under the strip). A preset themes the whole editor (backgrounds, panels, cards, edges, headings) unless
+  **Backgrounds take the theme's colour** is off (then only its accents); **Base**: Dark (GoomSwap's own) or Darker.
+  Kept per character (`gcedit-theme.txt`).
 
 ## Add a set or mode
 
@@ -283,7 +284,7 @@ in GearSwap or LuAshitacast. The editor's own look is in **Editor**.
   nothing.
 - Saving checks the file didn't change on disk and still loads, writes a dated backup, then reloads.
 - Only the sets, rules and settings you changed are rewritten. A set written as code is shown, not edited.
-- **Backups** (Editor menu): this file's backups, newest first, each with what differs. **Compare** or **Restore**
-  one. They are in the `backups` folder beside the file (`<Name>_<id>\backups\`); the newest 3 are kept
-  (`EditorBackupKeep`; `0` keeps all). Backups from before that folder, beside their files, move into it when the
-  editor opens.
+- **Backups** (GoomSwap settings' Home; the Editor menu goes there): this file's backups, newest first, each with what
+  differs. **Compare** or **Restore** one. They are in the `backups` folder beside the file (`<Name>_<id>\backups\`);
+  the newest 3 are kept (`EditorBackupKeep`; `0` keeps all). Backups from before that folder, beside their files, move
+  into it when the editor opens.
