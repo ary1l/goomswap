@@ -358,7 +358,9 @@ function panels.SameLineIfFits(imgui, required)
     if width < required then imgui.NewLine() end
 end
 
-function panels.Tabs(imgui, colors, selected, entries)
+-- padding: the frame padding in use ({ x, y }). One row when it can: each tab's side padding shrinks (to 3px) before
+-- a tab goes to a second row.
+function panels.Tabs(imgui, colors, selected, entries, padding)
     local available = imgui.GetContentRegionAvail()
     local width = type(available) == 'number' and available or (available.x or available[1])
     local found = false
@@ -366,11 +368,23 @@ function panels.Tabs(imgui, colors, selected, entries)
         if entry[2] == selected then found = true end
     end
     if not found then selected = entries[1][2] end
-    local used = 0
-    for _, entry in ipairs(entries) do
+    local texts, sum = {}, 0
+    for i, entry in ipairs(entries) do
         local size = imgui.CalcTextSize(entry[1])
-        local labelWidth = (type(size) == 'number' and size or (size.x or size[1])) + 18
-        if used > 0 and used + labelWidth + 4 <= width then
+        texts[i] = type(size) == 'number' and size or (size.x or size[1])
+        sum = sum + texts[i]
+    end
+    local px, py = (padding ~= nil) and padding[1] or 9, (padding ~= nil) and padding[2] or 4
+    local fit = math.floor((width - sum - (#entries - 1)) / (2 * #entries))
+    local squeezed = (fit < px) and (ImGuiStyleVar_FramePadding ~= nil)
+    if squeezed then
+        px = math.max(3, fit)
+        imgui.PushStyleVar(ImGuiStyleVar_FramePadding, { px, py })
+    end
+    local used = 0
+    for i, entry in ipairs(entries) do
+        local labelWidth = texts[i] + 2 * px
+        if used > 0 and used + labelWidth + 1 <= width then
             imgui.SameLine(0, 1) -- one segmented control
         else
             used = 0
@@ -381,8 +395,9 @@ function panels.Tabs(imgui, colors, selected, entries)
         imgui.PushStyleColor(ImGuiCol_Text, on and colors.blue or colors.dim)
         if imgui.Button(entry[1] .. '###gcedit_tab_' .. entry[2]) then selected = entry[2] end
         imgui.PopStyleColor(3)
-        used = used + labelWidth + 4
+        used = used + labelWidth + 1
     end
+    if squeezed then imgui.PopStyleVar() end
     return selected
 end
 

@@ -201,6 +201,8 @@ local function apply_theme(name)
             palette[key][1], palette[key][2], palette[key][3] = c[1] * shade, c[2] * shade, c[3] * shade
         end
         gctheme.KeepApart(palette, APART, ownPalette, 25)
+        local m = gctheme.Color(name, 'mp') -- info text and links: the focus colour, light enough to read
+        for i = 1, 3 do palette.blue[i] = m[i] + (1 - m[i]) * 0.4 end
     end
     -- a preset with backgrounds of its own (meeble), when backgrounds take the theme's colour: those, as they are
     local own = (name ~= nil) and (ctx.themeTint ~= false) and gctheme.PRESETS[name].base or nil
@@ -2152,7 +2154,7 @@ local function theme_load()
     local choice = 'bar'
     if (f ~= nil) then
         local v = string.lower(string.match(f:read('*l') or '', '^%s*([%w_]+)') or '')
-        ctx.themeTint = (f:read('*l') ~= 'plain') and nil or false -- (a full theme unless turned off)
+        if f:read('*l') == 'plain' then ctx.themeTint = false else ctx.themeTint = nil end -- (a full theme unless off)
         local base = f:read('*l')
         ctx.themeBase = (ctx.THEME_BASES[base or ''] ~= nil) and base or nil
         f:close()
@@ -2234,7 +2236,7 @@ ctx.theme_list = function(t)
     if imgui.IsItemHovered() then set_tip('What a theme sits on: Dark (GoomSwap\'s own) or Darker.') end
     local tintBox = { ctx.themeTint ~= false }
     if imgui.Checkbox('Backgrounds take the theme\'s colour##th_tint', tintBox) then
-        ctx.themeTint = (not tintBox[1]) and false or nil
+        if tintBox[1] then ctx.themeTint = nil else ctx.themeTint = false end -- (not `x and false or nil`: always nil)
         themeApplied = nil -- applied again with it
         theme_set(themeChoice, true)
     end
@@ -2758,7 +2760,8 @@ local function body()
     tabs[#tabs + 1] = { 'Related', 'over' }
     tabs[#tabs + 1] = { nf > 0 and ('To fill (' .. nf .. ')') or 'To fill', 'fill' }
     tabs[#tabs + 1] = { 'Bags', 'bags' }
-    local tab = editorPanels.Tabs(imgui, palette, editorState.selection.tab, tabs)
+    local tab = editorPanels.Tabs(imgui, palette, editorState.selection.tab, tabs,
+        editorPanels.Density(ctx.spacing()).padding)
     if tab ~= editorState.selection.tab then editorState.ui.fromFill = nil end -- a tab of your own choosing
     editorState.selection.tab = tab
     imgui.Separator()
@@ -3297,6 +3300,11 @@ function gcedit.Where() -- the open set and slot (the companion app reopens ther
     return editorState.selection and editorState.selection.setName, editorState.selection and editorState.selection.slot
 end
 
+function gcedit.FilePath() -- the open file (a draft: the file its Save writes) and whether it is a draft
+    local d = editorState.document
+    if d == nil then return nil, false end
+    return d.path, d.draft == true
+end
 function gcedit.IsOpen()
     return editorState.open == true
 end

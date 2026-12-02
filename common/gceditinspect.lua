@@ -1004,7 +1004,7 @@ local function badge(text, fg, bg)
     pill(text, fg, bg)
 end
 local function draw_set_actions(set)
-    if sbutton('More...##set_actions', 'ghost') then imgui.OpenPopup('##set_actions_menu') end
+    if sbutton('More...##set_actions', 'plain') then imgui.OpenPopup('##set_actions_menu') end
     local discarded = false
     if imgui.BeginPopup('##set_actions_menu') then
         discarded = set_action_entries(set)
@@ -1389,10 +1389,11 @@ local function draw_set(set)
     end
     if draw_set_actions(set) then return end
     if winfo ~= nil then draw_weapon_checks(set, winfo) end
-    -- its own label: help() on whatever came before (More..., a weapon check) would take over that one's hover
-    editorPanels.SameLineIfFits(imgui, text_w('Slot tips') + 12)
-    imgui.TextColored(palette.dim, 'Slot tips')
-    help(
+    -- its own button: hover for the tips, a click keeps them open (help() on whatever came before would take over
+    -- that one's hover)
+    editorPanels.SameLineIfFits(imgui, text_w('? Slot tips') + 24)
+    if sbutton('? Slot tips##gcedit_tips', 'ghost') then imgui.OpenPopup('##gcedit_slot_tips') end
+    local tips = (
         '- Click a slot: pick gear for it on the right.\n'
             .. '- Right-click a slot: inspect its item, choose gear, undo or clear.\n'
             .. 'Bag colour:\n'
@@ -1400,11 +1401,16 @@ local function draw_set(set)
             .. '- orange: move it to a wardrobe first\n'
             .. '- red: you do not own it\n'
             .. 'Aug / Path: the file lists augments (hover the slot).\n'
-            .. 'Blue outline: the slot being edited. Amber: unsaved changes. Violet: unfinished RP.\n'
+            .. 'Outline in the focus colour: the slot being edited. Amber: unsaved changes. Violet: unfinished RP.\n'
             .. 'if: the slot has a fallback (hover it). Displaced / Remove / Ignore: a slot word (hover it).\n'
             .. 'An unsaved card keeps its amber fill while selected. Path/rank has its own footer row.\n'
             .. 'Replaced labels (Unsaved > source on an edited slot) use the action selected on the right.'
     )
+    help(tips)
+    if imgui.BeginPopup('##gcedit_slot_tips') then
+        imgui.TextUnformatted(tips)
+        imgui.EndPopup()
+    end
     imgui.Spacing()
     -- a Weapon_ set: its weapon row only (Main, Sub, Range, Ammo: all a weapon mode puts on), the rest while old
     -- armor in it still needs clearing
