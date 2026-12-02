@@ -1,14 +1,58 @@
 # GoomSwap
 
-Gear swapping for Final Fantasy XI on **Ashita v4** with **LuAshitacast** (not Windower). One job file per job; the
-right sets go on by themselves for every action, mode and situation. Edit everything in the **companion app**, a
-window outside the game, even with the game closed.
+Gear swapping for Final Fantasy XI on **Ashita v4** with **LuAshitacast** (not Windower): the right gear goes on by
+itself for every action, mode and situation. Edit it all in the **companion app**, a window outside the game, even
+with the game closed.
 
 ![The companion app: a button per boxed character, a GEO's Idle set, and what its last actions wore (names pixelated)](docs/companion.png)
 
-> [!IMPORTANT]
-> Load GoomSwap's example job file (`examples/<JOB>.lua`) first. A GearSwap file or a plain LuAshitacast file doesn't
-> run GoomSwap: bring your gear in afterwards ([First use](#first-use)).
+**How it works:** your gear goes in **sets** (Idle, Tp_Default, Savage Blade, Cure...) in a **job file**,
+`<JOB>.lua`, one per job. GoomSwap wears the right set for whatever you do; you fill the sets (in the app) and switch
+modes with commands or keys.
+
+[Install](#install) · [First use](#first-use) · [What it does](#what-it-does) · [Commands](#common-commands) ·
+[Troubleshooting](#troubleshooting)
+
+## Install
+
+Needs Ashita v4 with the [LuAshitacast](https://github.com/ThornyFFXI/LuAshitacast) addon and Ashita's `debuff`
+addon.
+
+1. Download the zip of the newest [release](https://github.com/ary1l/goomswap/releases) (or **Code > Download ZIP**).
+   Copy its `common` and `examples` folders into `<Ashita>/config/addons/luashitacast/`:
+
+   ```
+   config/addons/luashitacast/
+   ├── common/          GoomSwap itself
+   ├── examples/        one job file per job, to start from
+   └── <Name>_<ID>/     your character folder
+       └── WAR.lua      a copy of examples/WAR.lua (one per job you play)
+   ```
+
+2. Copy `examples/<JOB>.lua` for your current job into your character folder (once per character: after that, a job
+   with no file of its own loads its example). No folder yet? `/lac newlua` makes it; replace its file with the
+   example.
+3. In game: `/addon load luashitacast`, `/addon load debuff`, `/lac load`. `/gchelp` lists GoomSwap's commands.
+4. Companion app: run `companion\app\GoomSwap.exe` from the download (the `app` folder can go anywhere). It finds
+   the game by itself.
+
+Optional: [Packer](https://github.com/ThornyFFXI/Packer) (`/lac gear`), [Multisend](https://github.com/ThornyFFXI/Multisend)
+(HUD clicks, `*_Received` sets), [Sequencer](https://github.com/ThornyFFXI/Sequencer),
+[PacketFlow](https://github.com/ThornyFFXI/PacketFlow).
+
+## First use
+
+A GearSwap file or a plain LuAshitacast file doesn't run GoomSwap: start from the example (Install step 2), then
+bring your gear in:
+
+- **From GearSwap:** drop your GearSwap file on the app's window; its sets become a draft job file
+  ([From GearSwap](docs/gcimport.md)). The app needs one Ashita login first (GoomSwap loaded, app open) to know your
+  character and items; after that the game can be closed.
+- **New to gear swapping:** `/gcbuild` drafts a job file from the example with only the gear you own.
+- **Your own LuAshitacast file:** keep it as `<JOB>.lua`; the editor's **Adopt** takes it over
+  ([Adopt](docs/rules.md#adopt-a-plain-luashitacast-file)).
+
+Then fill the empty slots (the **To fill** tab) and **Save + reload**. The old file goes to `<Name>_<ID>/backups/`.
 
 ## What it does
 
@@ -63,42 +107,6 @@ it already up: the old one is removed (Ashita's `debuff` addon) and the action g
 ![The status bar and, hovered, the other boxes' modes](docs/gcbar.png)
 
 ![Equip order: each layer's pieces, what it wore and why](docs/gcedit_order.png)
-
-## Install
-
-Needs Ashita v4, the LuAshitacast addon and Ashita's `debuff` addon.
-
-1. Download the zip of the newest [release](https://github.com/ary1l/goomswap/releases) (or **Code > Download ZIP**).
-   Copy its `common` and `examples` folders into `<Ashita>/config/addons/luashitacast/`:
-
-   ```
-   config/addons/luashitacast/
-   ├── common/          GoomSwap itself
-   ├── examples/        one job file per job, to start from
-   └── <Name>_<ID>/     your character folder
-       └── WAR.lua      a copy of examples/WAR.lua (one per job you play)
-   ```
-
-2. Copy `examples/<JOB>.lua` for your current job into your character folder (once per character: after that, a job
-   with no file of its own loads its example). No folder yet? `/lac newlua` makes it; replace its file with the
-   example.
-3. In game: `/addon load luashitacast`, `/addon load debuff`, `/lac load`. `/gchelp` lists GoomSwap's commands.
-4. Companion app: run `companion\app\GoomSwap.exe`. It finds the game by itself.
-
-Optional: [Packer](https://github.com/ThornyFFXI/Packer) (`/lac gear`), [Multisend](https://github.com/ThornyFFXI/Multisend)
-(HUD clicks, `*_Received` sets), [Sequencer](https://github.com/ThornyFFXI/Sequencer),
-[PacketFlow](https://github.com/ThornyFFXI/PacketFlow).
-
-## First use
-
-- **From GearSwap:** drop your GearSwap file on the app's window; its sets become a draft job file
-  ([From GearSwap](docs/gcimport.md)). The app needs one Ashita login first (GoomSwap loaded, app open) to know your
-  character and items; after that the game can be closed.
-- **New to gear swapping:** `/gcbuild` drafts a job file from the example with only the gear you own.
-- **Your own LuAshitacast file:** keep it as `<JOB>.lua`; the editor's **Adopt** takes it over
-  ([Adopt](docs/rules.md#adopt-a-plain-luashitacast-file)).
-
-Then fill the empty slots (the **To fill** tab) and **Save + reload**. The old file goes to `<Name>_<ID>/backups/`.
 
 ## Common commands
 
