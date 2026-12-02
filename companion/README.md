@@ -32,16 +32,18 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
 - **Characters** (on the strip): every character, its game (an amber dot: connected but quiet for 15 s, as a
   minimized or frozen game), its job file and what it needs (unsaved edits, a reload in game); Open, Reload in game,
   Forget. Esc closes it. Ctrl+F: the set list's find box.
-- Drop a GearSwap job file on the window: the app asks where its draft opens, **In the app** or **In game**; then it
-  is copied into the open character's folder as `<Name>_<JOB>.lua` (the job from its name, else the character's) and
-  `/gcimport` runs in its game ([From GearSwap](../docs/gcimport.md)). Either way Save makes it the job's file.
+- Drop a GearSwap file on the window (a job file, or Selindrile's `_Gear.lua`): it is copied into the open
+  character's folder as `<Name>_<JOB>.lua` (the job from its name, else the character's), with Selindrile's
+  `<Name>-Items.lua` if it is beside it, and `/gcimport` makes a draft of it ([From GearSwap](../docs/gcimport.md)).
+  With the game running the app asks where the draft opens, **In the app** or **In game**; with no game, the app
+  imports it itself. Save makes it the job's file.
 - Sets, rules, Bags, settings: everything works as in `/gcedit`. **Save** writes the file; the game reloads it and
   the app reopens where you were.
 - **No game running:** the app keeps each character's last game data, and with no game it opens the job file from
   that (grey strip buttons: not connected; an amber bar says so). Edit and Save as usual; the game uses the file from its next
   `/lac reload` or login. When the game connects and its files changed since it loaded them, the orange
   **Reload in game** button reloads them there. Moving gear and other things only the game can do say so.
-- The game writes its item data to `luashitacast\goomswap-cache` (again by itself when newer items show up) and
+- The game writes its item data to `luashitacast\goomswap-cache` (again by itself when newer items show up, or when a GoomSwap update changes what it holds) and
   item icons to `luashitacast\goomswap-icons`, as the app needs them.
 
 ## Good to know

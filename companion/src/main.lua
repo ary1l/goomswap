@@ -230,7 +230,8 @@ local function stale(c)
     return false
 end
 
--- the game's item data (its cache file), shared by every character
+-- the game's item data (its cache file), shared by every character; DB_V: the layout this app reads (gclink's)
+local DB_V = 2
 local function load_db(path)
     if (app.dbLoad ~= nil) or (type(path) ~= 'string') then return end
     app.dbState = 'Reading the game\'s item data...'
@@ -242,6 +243,7 @@ local function load_db(path)
         end
         local again = app.db ~= nil
         app.db = index_db(db)
+        app.dbVersion = db.version or 1
         E.DB = app.db
         app.dbState = nil
         if again then
@@ -850,27 +852,29 @@ local function draw_chars()
         end
         cimgui.Spacing()
         cimgui.PushTextWrapPos(0)
-        cimgui.TextDisabled('Drop a GearSwap job file on this window: it goes to the open character\'s folder and'
-            .. ' /gcimport runs in its game.')
+        cimgui.TextDisabled('Drop a GearSwap job file on this window: /gcimport makes a draft of it for the open'
+            .. ' character, here or in its game (no game: here).')
         cimgui.PopTextWrapPos()
     end)
 end
 
 -- A GearSwap job file dropped on the window: checked, then the app asks where its draft opens (here or in the
 -- game's set editor); then it goes into the open character's folder as <Name>_<JOB>.lua (as /gcimport's steps say)
--- and /gcimport runs in its game ('@app': the draft comes back here).
+-- and /gcimport runs in its game ('@app': the draft comes back here). No game: /gcimport's own code runs here.
+local import_go
 local function import_dropped(path)
     local c = app.active
     if c == nil then E.Note('Open a character first, then drop its GearSwap file here.', true) return end
-    if not c.online then E.Note(name_of(c) .. ' is offline: /gcimport needs its game running.', true) return end
     local base = string.match(tostring(path), '[^\\/]+$') or tostring(path)
     if not string.match(string.lower(base), '%.lua$') then E.Note(base .. ': not a .lua file.', true) return end
     local f = io.open(path, 'rb')
     if f == nil then E.Note('Cannot read ' .. base .. '.', true) return end
     local text = f:read('*a') or ''
     f:close()
-    if string.find(text, 'get_sets', 1, true) == nil then
-        E.Note(base .. ' is not a GearSwap job file (it has no get_sets).', true)
+    -- /gcimport reads any file that sets sets (a job file's get_sets, Mote's / Selindrile's init_gear_sets in a
+    -- _Gear.lua...): one that never names them is not a GearSwap file
+    if string.find(text, '%f[%w_]sets%f[^%w_]') == nil then
+        E.Note(base .. ' has no GearSwap sets in it.', true)
         return
     end
     local job = nil -- its job from its name (the last one there: Sam_RUN.lua is RUN), else the character's own
@@ -882,12 +886,50 @@ local function import_dropped(path)
         E.Note('Which job is ' .. base .. ' for? Name it <Name>_<JOB>.lua and drop it again.', true)
         return
     end
-    app.importAsk = { c = c, base = base, text = text, job = job }
+    local ask = { c = c, base = base, text = text, job = job, dir = string.match(tostring(path), '^(.*[\\/])') }
+    if c.online then app.importAsk = ask else import_go(ask, true) end -- no game: only here
 end
 
-local function import_go(ask, here)
+-- No game: /gcimport's own code (common\gcgsimport.lua) runs here, on the item data its game wrote last
+local function import_here(c, name, job)
+    if app.db == nil then E.Note('No item data yet: start the game once with this app open.', true) return end
+    local okG, G = pcall(gFunc.LoadFile, 'common\\gcgsimport.lua')
+    local okF, setFile = pcall(gFunc.LoadFile, 'common\\gcsetfile.lua')
+    if (not okG) or (type(G) ~= 'table') or (not okF) or (type(setFile) ~= 'table') then
+        E.Note('/gcimport did not load: ' .. tostring(okG and setFile or G), true)
+        return
+    end
+    local ok, job2, proposed = pcall(G.Run, { name, job }, function(t) E.Note(t, false) end,
+        function(t) E.Note(t, true) end, setFile)
+    if not ok then E.Note('/gcimport: ' .. tostring(job2), true) return end
+    if job2 == nil then return end -- (it said why)
+    local d, why = draft_spec(c, job2, proposed, true)
+    if d == nil then E.Note(why, true) return end
+    if open_draft(c, d, 'import') then
+        E.Note('The import opened as a draft: To fill shows what is missing; Save makes it the job\'s file.', false)
+    end
+end
+
+-- Selindrile's <Name>-Items.lua (its gear.X), from beside the dropped file into the character's folder, where
+-- /gcimport reads it (G.ItemsFile: <Name>-Items.lua beside the file). One there already is kept.
+local function copy_items_file(ask, dir, char)
+    if ask.dir == nil then return end
+    local prefix = string.match(ask.base, '^([^_]+)_')
+    if prefix == nil then return end
+    local src = io.open(ask.dir .. prefix .. '-Items.lua', 'rb')
+    if src == nil then return end
+    local text = src:read('*a') or ''
+    src:close()
+    local to = dir .. tostring(char) .. '-Items.lua'
+    local have = io.open(to, 'rb')
+    if have ~= nil then have:close() return end
+    local out = io.open(to, 'wb')
+    if out ~= nil then out:write(text); out:close() end
+end
+
+import_go = function(ask, here)
     local c = ask.c
-    if not c.online then E.Note(name_of(c) .. ' is offline: /gcimport needs its game running.', true) return end
+    if (not c.online) and (not here) then E.Note(name_of(c) .. ' is offline: In game needs its game.', true) return end
     if here and (app.editor ~= nil) and app.editor.IsOpen() and app.editor.Dirty() then
         E.Note('Save or undo your edits first, then drop the file again.', true)
         return
@@ -913,6 +955,8 @@ local function import_go(ask, here)
         if same then name = try break end
     end
     if name == nil then E.Note('Too many imported files in ' .. name_of(c) .. '\'s folder: tidy it first.', true) return end
+    copy_items_file(ask, dir, h.char)
+    if not c.online then import_here(c, name, ask.job) return end
     if c.Send({ t = 'cmd', text = '/lac fwd gcimport ' .. (here and '@app ' or '') .. name .. ' ' .. ask.job }) then
         E.Note(name .. ' is in ' .. name_of(c) .. '\'s folder; /gcimport runs in its game: its draft opens '
             .. (here and 'here.' or 'in the game\'s set editor.'), false)
@@ -1217,9 +1261,12 @@ function love.update(dt)
             follow(c)
             if c.online and (c.dbChecked == false) and (app.db ~= nil) and (app.dbLoad == nil) then
                 c.dbChecked = true
-                if not app.dbFresh and not app.dbAsked and db_misses(c) and c.Send({ t = 'resources', fresh = true }) then
+                local old = (app.dbVersion or 1) < DB_V -- written by an older GoomSwap: no log names (imports)
+                if not app.dbFresh and not app.dbAsked and (old or db_misses(c))
+                    and c.Send({ t = 'resources', fresh = true }) then
                     app.dbFresh, app.dbAsked = true, true
-                    E.Note('Items newer than the item data: the game makes it again (a few seconds).', false)
+                    E.Note(old and 'The item data is from an older GoomSwap: the game makes it again (a few seconds).'
+                        or 'Items newer than the item data: the game makes it again (a few seconds).', false)
                 end
             end
         end

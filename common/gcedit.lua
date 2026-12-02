@@ -1813,7 +1813,9 @@ ctx.draw_backups = function()
         return
     end
     imgui.TextUnformatted(editorState.document.file .. ' backups, newest first')
-    imgui.TextColored(palette.dim, 'Every Save keeps one (EditorBackupKeep: the newest 3). Compare: then -> now.')
+    local keep = fileWriter.Backups.Keep(((gearEngine or {}).settings or {}).EditorBackupKeep)
+    imgui.TextColored(palette.dim, 'Every Save keeps one (EditorBackupKeep: '
+        .. ((keep == 0) and 'all of them' or ('the newest ' .. keep)) .. '). Compare: then -> now.')
     local listH = math.min(380, 40 + #B.list * 26 + ((B.compare ~= nil) and 220 or 0))
     imgui.BeginChild('##gcedit_backups_list', { 560, listH }, CHILD_BORDERS)
     if #B.list == 0 then imgui.TextColored(palette.dim, 'None yet: the first Save makes one.') end
