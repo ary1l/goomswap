@@ -639,8 +639,8 @@ local function textw(t)
 end
 
 local colW, colUnit = {}, nil -- each column's widest text so far (px), until the text size changes
--- A pill's key (settings.BarKeys): short (A+F10), in smaller text, at its right end; the pill keeps its width and
--- its value is cut short where it would run into the key.
+-- A pill's key (settings.BarKeys): short (A+F10), in smaller text, at its right end; the pill grows to hold it
+-- beside its whole value (idle stays idle, not idl).
 local KEY_SCALE, KEY_GAP, KEY_TAIL, CAP_PAD = 0.65, 3, 2, 2 -- the key's text size; px at scale 1: before its
 -- keycap, after it, and inside it each side
 local COL_CAP, COL_CAP_TEXT = { 0.62, 0.68, 0.80 }, { 0.84, 0.88, 0.96, 1.0 }
@@ -666,6 +666,10 @@ local function columns(lines)
                 end
                 w = math.max(w, e.w)
             end
+        end
+        local mine = lines[1][id] -- this box's key in its pill: room for it after the whole value
+        if (mine ~= nil) and (mine.key ~= nil) and (mine.kw ~= nil) and (mine.w ~= nil) then
+            w = math.max(w, mine.w + (KEY_GAP + KEY_TAIL + 2 * CAP_PAD) * B.s + mine.kw)
         end
         colW[id] = w
         local lead = ((id == 'wpn') or MODE_PLAIN[id]) and gcdisplay.PILL_PLAIN_LEAD or gcdisplay.PILL_LEAD
@@ -968,11 +972,12 @@ local function layout(drop)
             e.kw = (e.key ~= nil) and key_font(textw, e.key) or nil
             e.cut = nil
         end
+        if (L.keys ~= keysOn) then colW = {} end -- keys on or off: the pills' widths again
         L.ver, L.drop, L.unit, L.keys, L.lines, L.names = version, drop or false, unit, keysOn, lines, names
         L.ksrc, L.kver = ksrc, kver
         L.cols = columns(lines)
-        for _, c in ipairs(L.cols) do -- the pill keeps its width: its value cut short for the key (no room: the key
-            local e = (c.id ~= '|') and lines[1][c.id] or nil -- alone; its hover names it)
+        for _, c in ipairs(L.cols) do -- the pill has room for both (cut only if a value outgrew it since)
+            local e = (c.id ~= '|') and lines[1][c.id] or nil
             if (e ~= nil) and (e.key ~= nil) then
                 local room, t = c.pw - (c.lead + KEY_GAP + KEY_TAIL + 2 * CAP_PAD) * B.s - e.kw, e.text
                 while (#t > 0) and (textw(t) > room) do t = string.sub(t, 1, -2) end

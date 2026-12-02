@@ -2264,7 +2264,12 @@ ctx.theme_list = function(t)
         end
         imgui.PushStyleColor(ImGuiCol_Text, { acc[1] + (1 - acc[1]) * 0.45, acc[2] + (1 - acc[2]) * 0.45,
             acc[3] + (1 - acc[3]) * 0.45, 1 }) -- lighter, so a dark accent still reads
-        if imgui.Selectable(pad .. name .. '##th_' .. name, themeChoice == name, 0, THEME_CELL) then
+        local art, size = t.PRESETS[name].art, THEME_CELL
+        if (art ~= nil) and draw_png(art.icon, THEME_CELL[2] - 4, THEME_CELL[2] - 4) then -- its picture first (meeble)
+            imgui.SameLine(0, 2)
+            size = { THEME_CELL[1] - THEME_CELL[2] - 2 + 4, THEME_CELL[2] }
+        end
+        if imgui.Selectable(pad .. name .. '##th_' .. name, themeChoice == name, 0, size) then
             choose(name)
         end
         imgui.PopStyleColor()
@@ -2478,6 +2483,14 @@ local function body()
     else
         pill('saved', palette.ok, palette.okBg)
     end
+    if editorState.document.inactive then -- another job's file: a tag here, what it means on its hover
+        imgui.SameLine(0, 8)
+        pill('not loaded', palette.warn, palette.warnBg)
+        if imgui.IsItemHovered() then
+            set_tip('Editing ' .. editorState.document.file .. ' only: Save writes it and does not load this job. '
+                .. 'Live modes, settings and action history are left out.')
+        end
+    end
     local d = editorPanels.Density(ctx.spacing())
     local saveLabel = editorState.document.inactive and 'Save file' or 'Save + reload'
     local need = text_w('GoomSwap settings') + text_w('Editor') + text_w(saveLabel)
@@ -2649,10 +2662,6 @@ local function body()
         end
         imgui.SameLine()
         if imgui.SmallButton('Keep editing##gcedit_cf') then editorState.ui.confirm = nil end
-    end
-    if editorState.document.inactive then
-        editorPanels.Text(imgui, palette.blue, 'Editing ' .. editorState.document.file
-            .. ' only. Save does not load this job. Live modes/settings and action history are excluded.', true)
     end
     if editorState.document.sourcePath ~= nil then
         editorState.ui.draftLine = editorState.ui.draftLine

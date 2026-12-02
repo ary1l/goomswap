@@ -10,7 +10,7 @@ HUD). Click a line to drive that box.
 - **Place:** centred at the top; with the drop on, at the right with room for the open drop (clear of status timers). Drag it
   anywhere (saved per character; within 8px of the top it snaps flush); `/gcbar reset` puts it back.
 - **Size:** `/gcbar scale 0.5`–`3` (text and pills; saved per character).
-- **Keys:** `/gcbar keys [on|off]` (or `BarKeys`): each mode's key in its pill, which keeps its size; on unless turned off (saved per character).
+- **Keys:** `/gcbar keys [on|off]` (or `BarKeys`): each mode's key in its pill, which grows to hold it beside the whole name; on unless turned off (saved per character).
 - **Sync:** each box shares its modes when they change (checked 4x/s); the box with the drop reads them twice a
   second (`luashitacast/hud/`).
 
@@ -40,9 +40,8 @@ HUD). Click a line to drive that box.
 - **Keys:** each pill shows its key at its right end, in a small keycap (`F7` in the weapon, `F9` in melee, `A+F9`
   for Alt+F9; `C+` Ctrl, `S+` Shift, `W+` Win; the first, a plain one if bound). Every key GoomSwap binds counts:
   `Keybinds` (char.lua, the shared file, a job's own), `/gckey`, and a command written any way (`mset`, `/mset`,
-  `/lac fwd mset`); a change shows at once. The `def` pill also shows `/dt` `/mdt` `/aminon` keys. Pills keep their
-  size: a value is cut short where the key needs the room (`idle` → `idl`), or left out when not a letter fits; its
-  hover names it and lists every key in full. `/gcbar keys off` (or `BarKeys = false`) leaves them out; `/gcbar keys
+  `/lac fwd mset`); a change shows at once. The `def` pill also shows `/dt` `/mdt` `/aminon` keys. A pill grows to
+  hold its key beside its whole name (`idle`, never `idl`); its hover lists every key in full. `/gcbar keys off` (or `BarKeys = false`) leaves them out; `/gcbar keys
   on` brings them back (saved per character; it wins over the setting).
 - **Set a key from the bar:** right-click one of your pills; its menu ends with **Key** (a pill without a menu, like
   `kite`, opens just that). **change**: pick Ctrl / Alt / Shift / Win, then F1–F12 (a key in use is dimmed; its hover

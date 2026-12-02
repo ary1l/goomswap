@@ -322,12 +322,18 @@ local function draw_cell(set, slot, compact)
     local other = cmp_of(set)
     local diff = (other ~= nil) and differs(set, other, slot)
     local lit = (editorState.ui.hoverShown == slot) -- hovered last frame, here or in What goes on
+    -- a slot this set leaves alone: a faint outline too (the edge halfway to the panel), so the eye goes to the gear
+    local edge = palette.edge
+    if (v == nil) and (cover == nil) then
+        local e, p = palette.edge, palette.panel
+        edge = { e[1] + (p[1] - e[1]) * 0.5, e[2] + (p[2] - e[2]) * 0.5, e[3] + (p[3] - e[3]) * 0.5, 1 }
+    end
     imgui.PushStyleColor(
         ImGuiCol_Border,
         (selected or drop or lit) and palette.sel
             or (
                 changed and palette.warn or diff and palette.aug
-                or ((rp and rp.unfinished) and palette.rp or ((cover ~= nil) and palette.override or palette.edge))
+                or ((rp and rp.unfinished) and palette.rp or ((cover ~= nil) and palette.override or edge))
             )
     )
     local focusBorder = selected and ImGuiStyleVar_ChildBorderSize ~= nil and imgui.PushStyleVar ~= nil

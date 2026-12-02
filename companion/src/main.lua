@@ -833,7 +833,7 @@ local function draw_welcome()
         cimgui.Spacing()
         cimgui.PushTextWrapPos(0)
         cimgui.TextDisabled('Characters seen before open here offline, from their last game data, with no game'
-            .. ' running.')
+            .. ' running. Coming from GearSwap? With a character open, drop its job file on this window.')
         cimgui.PopTextWrapPos()
     end)
 end
