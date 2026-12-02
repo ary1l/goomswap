@@ -1355,7 +1355,7 @@ local function caps_rows(model) -- { { label, total, parts, state, color, tip } 
     for _, c in ipairs(CAPS) do
         local v = t[c.stat] or 0
         if v ~= 0 then
-            local r = { label = c.label, total = fmt(v), tip = c.tip }
+            local r = { label = c.label, total = fmt(v), tip = c.tip, v = v, cap = c.cap, near = c.near or c.cap }
             if v > (c.near or c.cap) then -- haste: 25-26% as listed is the cap, so over by a range
                 local lo, hi = v - (c.near or c.cap), v - c.cap
                 r.state, r.color = ((lo ~= hi) and (string.format('%g', lo) .. '-') or '') .. string.format('%g', hi)
@@ -1384,7 +1384,8 @@ local function caps_rows(model) -- { { label, total, parts, state, color, tip } 
             if dt ~= 0 then parts[#parts + 1] = 'DT ' .. string.format('%g', dt) end
             if own ~= 0 then parts[#parts + 1] = d.short .. ' ' .. string.format('%g', own) end
             local r = { label = split and d.label or 'Damage taken', total = fmt(v), tip = DT_TIP,
-                parts = split and table.concat(parts, ' + ') or 'physical, magic, breath alike' }
+                parts = split and table.concat(parts, ' + ') or 'physical, magic, breath alike',
+                v = -v, cap = 50, near = 50 } -- (as sizes, for its gauge: -52 is 52 of 50)
             if v < -50 then
                 r.state, r.color = string.format('%g', -50 - v) .. '% over (cap -50%)', 'warn'
             elseif v == -50 then
@@ -1399,6 +1400,30 @@ local function caps_rows(model) -- { { label, total, parts, state, color, tip } 
     end
     model.caps = out
     return out
+end
+-- A cap's gauge, under its row: filled toward the cap mark (the focus colour, ok once there), past it in amber;
+-- 1.2 times the cap wide, so what is wasted shows. Drawn, then a gap its height: the rows don't move.
+local function gauge(imgui, colors, r, width)
+    if (r.v == nil) or (r.cap == nil) or (r.cap <= 0) or (r.v <= 0) or (imgui.GetWindowDrawList == nil)
+        or (imgui.GetCursorScreenPos == nil) or (imgui.GetColorU32 == nil) then return end
+    local gx, gy = imgui.GetCursorScreenPos()
+    if type(gx) == 'table' then gx, gy = gx.x or gx[1], gx.y or gx[2] end
+    local room = imgui.GetContentRegionAvail()
+    room = (type(room) == 'table') and (room.x or room[1]) or room
+    local w = math.max(40, math.min(tonumber(room) or width, width))
+    if (gx == nil) or (gy == nil) then return end
+    local scale, h = r.cap * 1.2, 4
+    local function c32(c, a) return imgui.GetColorU32({ c[1], c[2], c[3], a }) end
+    local capX = gx + w * r.cap / scale
+    local dl = imgui.GetWindowDrawList()
+    dl:AddRectFilled({ gx, gy }, { gx + w, gy + h }, c32(colors.edge, 0.55), 2)
+    dl:AddRectFilled({ gx, gy }, { gx + w * math.min(r.v, r.cap) / scale, gy + h },
+        c32((r.v >= r.cap) and colors.ok or colors.sel, 0.95), 2)
+    if r.v > r.near then -- past the cap (haste's 25-26% counts as at it)
+        dl:AddRectFilled({ capX, gy }, { gx + w * math.min(1, r.v / scale), gy + h }, c32(colors.warn, 0.95), 2)
+    end
+    dl:AddRectFilled({ capX - 1, gy - 2 }, { capX + 1, gy + h + 2 }, c32(colors.text, 0.85), 0)
+    imgui.Dummy({ w, h + 4 })
 end
 local function caps(imgui, colors, model, tw)
     local rows = caps_rows(model)
@@ -1428,6 +1453,7 @@ local function caps(imgui, colors, model, tw)
             imgui.TextColored(colors.dim, after)
             ui.Panels.Tip(imgui, colors, r.tip)
         end
+        gauge(imgui, colors, r, lw + 12 + vw + 14 + sw)
     end
     imgui.Spacing()
 end

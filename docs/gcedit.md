@@ -19,7 +19,9 @@ Edits your loaded job file. Nothing is written until you save. `/gcedit Savage B
 - **Spacing** (one setting for every job, `EditorSpacing`):
   - **Compact:** icon cards. Each shows the slot, its bag and the icon; hover for the name and stats. A card too
     narrow for both on one line shows the bag in its bottom-right corner.
-  - **Comfortable:** named cards, with each piece's name and what is under it.
+  - **Comfortable:** named cards, with each piece's name and what is under it; its rank as a bar (RP colour until done).
+  - Either way a thin stripe along a card's top shows its bag at a glance: green, you can equip it from there; amber,
+    move it first; red, not owned.
 - **Theme** (Editor menu): the bar's colours (default), **Match goomui**, GoomSwap's own, or one of 31 presets
   (`meeble`: GoomSwap's own, plum, with a Meeble in Goomy's places and, in the companion app, its belt's stitching
   under the strip). A preset themes the whole editor (backgrounds, panels, cards, edges, headings) unless
@@ -206,10 +208,13 @@ On Compact's icon cards the words are left out; hover a card for the rest.
 
 ## Right-side tabs
 
-- **What goes on:** what an action wore, slot by slot, and which set put each piece on. **Equip order** lists the
-  layers first to last, with why each went on.
+- **What goes on:** what an action wore, slot by slot, and which set put each piece on. Over the table, each layer
+  (numbered, first to last) in its own colour with how many slots it won, beside a small map of the 16 slots as the
+  equipment screen lays them out, each square in its winner's colour (hover one for its slot); each row's tag takes
+  the same colour. **Equip order** lists the layers first to last, with why each went on.
 - **Stats:** the set's totals, inherited layers included. Over them, the **caps**: haste, Fast Cast, Snapshot,
-  damage taken (physical, magic, breath), each with what is over or left.
+  damage taken (physical, magic, breath), each with what is over or left and a gauge under it: filled toward the cap
+  mark, ok once there, amber past it.
 - **Compare:** both sets' stats and the difference, or slot by slot. **Pinned** stats come first and always show, equal or not (DT, PDT, MDT, HP, MP, STR, Weapon skill damage to start): click a stat's name to pin or unpin it (saved in char.lua, `EditorComparePins`).
 - **BLU spell lists:** a rule's "in GoomSwap's spell list" tooltip lists the spells; change them in GoomSwap settings, BLU options (`BluMagDebuff`... written to BLU.lua).
 - **Related:** the sets that go on with this one, in order. The ones you don't have are listed with **make**.
