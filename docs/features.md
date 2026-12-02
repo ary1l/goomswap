@@ -5,7 +5,7 @@
 ## Weapons
 
 - The mode is what you return to; action sets naming weapons still swap them. Slot picks beat the mode for their slot until `/wm` changes mode: it clears picks for the slots its `Weapon_` set names (a `/rw` pick stays when the set has no Range).
-- Out of combat, idle sets' weapons win (`IdleWeapons`); Main+Sub and Range+Ammo move as pairs.
+- Out of combat, idle sets' weapons win (`IdleWeapons`); Main takes Sub with it (Sub alone, a shield: only Sub), Range takes Ammo (Ammo alone: only Ammo); the rest come from `/wm`.
 - At `WeaponTPGuard`+ TP (examples: 0 on BLM BRD COR GEO RDM SCH SMN WHM, 100 on PLD) Main/Sub/Range stay, except
   songs, rolls, cures, enfeebling, enhancing, geomancy. Aftermath holds them too (`AftermathHold`). Weapon commands
   always swap.
