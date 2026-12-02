@@ -1,10 +1,8 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 0.9.1 (unreleased)
 
-First release. What GoomSwap does and how to install it: [README](README.md).
-
-Since the last pre-release build:
+What GoomSwap does and how to install it: [README](README.md).
 
 - Companion app: a GearSwap file dropped on the window imports with no game running (the app runs `/gcimport`
   itself). Selindrile's `_Gear.lua` files are accepted, and their `<Name>-Items.lua` comes along.
