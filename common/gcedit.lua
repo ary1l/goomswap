@@ -1633,7 +1633,10 @@ ctx.draw_all_bags = function()
     end
     -- the bags: pick one to see it; each takes a dragged row
     local _, roomH = xy(imgui.GetContentRegionAvail())
-    local listW = math.max(170, text_w('Wardrobe 8  80/80  (not here)') + 24)
+    -- short names (W1..W8, as the slots' bag pills), dim when out of reach: room for the items beside them
+    local SHORT = { [0] = 'Inv', [8] = 'W1', [10] = 'W2', [11] = 'W3', [12] = 'W4', [13] = 'W5', [14] = 'W6', [15] = 'W7',
+        [16] = 'W8' }
+    local listW = text_w('Storage 80/80') + 24
     imgui.BeginChild('##gcb_list', { listW, math.max(220, (roomH or 0) - 4) }, CHILD_BORDERS)
     for _, c in ipairs(ctx.ALL_BAGS) do
         local max = gData.GetContainerMax(c) or 0
@@ -1641,8 +1644,8 @@ ctx.draw_all_bags = function()
             local reach = gcmove.Available(c)
             local used = #ctx.bag_rows(c)
             if not reach then imgui.PushStyleColor(ImGuiCol_Text, palette.dim) end
-            if imgui.Selectable(gcmove.BAG_NAMES[c] .. '  ' .. used .. '/' .. max .. (reach and '' or '  (not here)')
-                .. '##gcb_bag' .. c, B.bag == c) then
+            if imgui.Selectable((SHORT[c] or gcmove.BAG_NAMES[c]) .. ' ' .. used .. '/' .. max .. '##gcb_bag' .. c,
+                B.bag == c) then
                 B.bag, B.picked, B.dropAsk = c, {}, nil
             end
             if not reach then imgui.PopStyleColor() end
@@ -1698,7 +1701,9 @@ ctx.draw_all_bags = function()
         local hint = 'Tick items or drag one onto a bag.'
         local room = (imgui.GetContentRegionAvail ~= nil) and xy(imgui.GetContentRegionAvail()) or nil
         if (room ~= nil) and (room < text_w(hint)) then imgui.NewLine() end -- a narrow pane: on its own line
+        imgui.PushTextWrapPos(0) -- and wrapped there, not cut at the pane's edge
         imgui.TextColored(palette.dim, hint)
+        imgui.PopTextWrapPos()
     else
         if gcmove.Available(c) then
             ctx.bag_buttons('Move ' .. #ticked .. ' to:', ticked, { what = 'Moving', tip = 'Moves the ticked items '

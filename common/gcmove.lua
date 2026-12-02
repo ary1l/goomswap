@@ -29,7 +29,8 @@ local MOVE_GAP = 0.25 -- s between legs
 local LEG_WAIT = 6 -- s for a sent leg to land before it counts as refused
 local OFF_WAIT = 4 -- s for a piece taken off to leave its slot
 -- Flags the game sets on an item that can't move (Bellhop skips the same): equipped, in your bazaar, equipped LS
-local STUCK = { [5] = 'equipped', [19] = 'in your bazaar', [25] = 'an equipped linkshell' }
+-- (Windower packets/fields.lua enum itemstat: 0x05 Equipped, 0x13 Active linkshell, 0x19 Bazaaring)
+local STUCK = { [5] = 'equipped', [19] = 'an equipped linkshell', [25] = 'in your bazaar' }
 M.STUCK = STUCK
 
 local inc = nil -- gcinclude: Say / Err and the slot locks (M.SetEngine)
