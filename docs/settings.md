@@ -69,7 +69,7 @@ More, by area:
 
 | Area | Settings |
 |---|---|
-| Set editor | `EditorSpacing` `EditorBackupKeep` `EditorIgnoreSuggestions` `EditorGroups` `EditorHidden` `EditorSort` `EditorOrder` |
+| Set editor | `EditorSpacing` `EditorKeepSize` `EditorBackupKeep` `EditorIgnoreSuggestions` `EditorGroups` `EditorHidden` `EditorSort` `EditorOrder` `EditorComparePins` |
 | Weapons | `AftermathHold` `HoldExempt` `SmartSwap` `SmartSwapTP` `KeepWeaponsFor` |
 | Casting | `SIRSkip` `THSkip` `ElementGear` `ElementSkills` `OrpheusPoints` `MBWindow` `MBSkills` |
 | Idle | `AutoGear` `PetDTGearHPP` |
@@ -77,7 +77,7 @@ More, by area:
 | Items | `EnchantDelays` `EnchantWindow` (Packer: beside `settings`, see above) |
 | Hoxne | `HoxneItem` `HoxneLockSlots` `HoxneAutoUse` |
 | Received sets | `ReceivedSets` `ReceivedWindow` `MyBoxes` |
-| Bar and HUD | `DisplayBar` `DisplayBarX` `DisplayBarY` `HUDOwners` `HUDAbbr` `WeaponClass` `Theme` |
+| Bar and HUD | `DisplayBar` `DisplayBarX` `DisplayBarY` `BarKeys` `BarHide` `HUDOwners` `HUDAbbr` `WeaponClass` `Theme` ([Status bar and HUD](bar.md)) |
 | Other | `CombatWindow` `XIRollSet` `CapacityCapes` `JubileeSlot` `SleepCancelStoneskin` `ElementReport` `warp_Ring` `mea_Ring` `dem_Ring` `holla_Ring` |
 
 For example, to hide the Singing candidate on one character, put this in that character's `char.lua`:
