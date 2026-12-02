@@ -286,6 +286,7 @@ L.On.resources = function(_, path)
     app.dbFresh = false
     load_db(path)
 end
+L.On.refused = function(why) E.Note(why, true) end
 L.On.icons = function(_, ids, bad)
     textures.Written(ids)
     if bad ~= nil then E.Note('Item icons: ' .. tostring(bad), true) end
@@ -1278,9 +1279,7 @@ function love.load(args)
         end
     end
     if love.filesystem.read('pin.txt') == 'on' then pin(true) end
-    if not L.Start() then
-        E.Note('Port ' .. L.PORT .. ' is taken (' .. tostring(L.err) .. '): is GoomSwap.exe already open?', true)
-    end
+    if not L.Start() then E.Note('The link to the games is off: ' .. tostring(L.err), true) end
     -- the characters seen before: their files open now, offline, until their games connect
     local saved = L.LoadSaved()
     for _, c in ipairs(saved) do

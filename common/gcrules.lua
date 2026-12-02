@@ -15,7 +15,7 @@
 -- wear: a set by name, with its weapon and /mset versions as gcinclude.ByName wears them (exact = true: that set
 -- only, as gFunc.EquipSet). item: slot -> item. layer: 'job' (the default: where a job file's own `if` goes, under
 -- GoomSwap's layers) or 'top' (over them; still under /lock, holds, Incapacitated, Sleeping, Doomed, SmartSwap and
--- Dispelga's Daybreak). at: a spot in the job file's code (`gcinclude.RulesAt('Midcast 1')`, left by /gcedit's
+-- the item a spell needs, as Dispelga's Daybreak). at: a spot in the job file's code (`gcinclude.RulesAt('Midcast 1')`, left by /gcedit's
 -- Convert where `if`s were), so the rule goes on exactly there; layer is then not used. stop: cancel the action (Precast, Ability, Weaponskill, Item, Preshot only: LAC's
 -- CancelAction). off: kept, not used. note: your words, shown in /gcedit.
 --
@@ -647,7 +647,6 @@ end
 
 -- What the action is, for the sentence: 'Absorb-TP', 'Cure, Cura or Curaga (any tier, Healing Magic)',
 -- 'an Elemental Magic spell'; nil when the rule doesn't say.
-local SPELLS = { Precast = true, Midcast = true }
 local NOUN = { Precast = 'a spell', Midcast = 'a spell', Ability = 'a job ability', Weaponskill = 'a weapon skill',
     Item = 'an item', Pet = 'a move' }
 local function article(w) return (string.match(w, '^[AEIOUaeiou]') and 'an ' or 'a ') .. w end

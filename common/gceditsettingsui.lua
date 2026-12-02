@@ -6,7 +6,6 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local OPTIONAL = { 'EditorGroups', 'EditorHidden', 'EditorSort', 'EditorOrder', 'DisplayBarX', 'LockstyleSet',
         'EditorComparePins' }
     local LUA_TEXT = { Theme = true } -- false, or a preset's name: typed as Lua
-    local FROM = { own = 'this character', shared = 'every character', default = 'default', job = 'this job' }
     local DOCS = gFunc.LoadFile('common\\gceditsettingsdoc.lua')
     local DOC, JOB = DOCS.settings, DOCS.job -- [key] = { what it does, an example as typed }; job: its own list
     local ADVANCED, LIMITS, JOB_ONLY = DOCS.advanced, DOCS.limits, DOCS.jobOnly
@@ -677,7 +676,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         W.Pill((how == 'staged') and 'unsaved' or ((v ~= nil) and where_label('job') or 'default'),
                 tag_colors((how == 'staged') and 'staged' or ((v ~= nil) and 'job' or 'default')))
         local engine = ((files.Engine ~= nil) and files.Engine()) or gcinclude -- the gcinclude the editor runs with
-        local ready, why = false, nil
+        local ready, why = false
         if engine == nil then
             why = 'no GoomSwap job file is loaded (/lac load)'
         elseif engine.PackerReady == nil then
@@ -973,13 +972,6 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             if imgui.PopTextWrapPos ~= nil then imgui.PopTextWrapPos() end
         end
         imgui.Separator()
-    end
-    local function chips(list) -- read-only names, wrapping under the value column
-        if #list == 0 then imgui.TextColored(palette.dim, '(none yet)') end
-        for i, m in ipairs(list) do
-            if i > 1 then fit_line(pill_w(m)) end
-            W.Pill(tostring(m), palette.text, palette.chipBg)
-        end
     end
     local function job_pill(v, how)
         local text = (how == 'staged') and 'unsaved' or ((v ~= nil) and where_label('job') or 'default')

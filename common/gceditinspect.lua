@@ -1397,7 +1397,7 @@ local function draw_set(set)
     -- Redo holds what Undo took back; any other edit since (a new undo entry on top) empties it
     local redo = H.redo
     if (redo ~= nil) and ((#(H.entries or NONE) ~= redo.at) or ((H.entries or NONE)[redo.at] ~= redo.top)) then
-        H.redo, redo = nil, nil
+        H.redo = nil
     end
     local function put(u, value) -- a slot's pending edit back to value (nil: as saved)
         local doc = editorState.document

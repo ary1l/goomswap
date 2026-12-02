@@ -33,7 +33,8 @@ in the set editor, in game (`/gcedit`) or in the companion app.
 Needs Ashita v4, the LuAshitacast addon, and Ashita's `debuff` addon (its `/cancel` drops Sneak or Stoneskin before a
 recast).
 
-1. Download this repository (**Code > Download ZIP**). Copy its `common` and `examples` folders into
+1. Download this repository (**Code > Download ZIP**, or the zip of the newest
+   [release](https://github.com/ary1l/goomswap/releases)). Copy its `common` and `examples` folders into
    `<Ashita>/config/addons/luashitacast/` (make the `luashitacast` folder if it isn't there):
 
    ```
@@ -101,7 +102,7 @@ the editor's WEAPONS heading ([more](docs/gcedit.md#weapon-modes-wm)).
 | `/gcedit [set]` | Set editor |
 | `/gcbuild` `/gcimport <file> [JOB]` | Draft a job file from your gear / from a GearSwap file |
 | `/checksets` | Check sets for missing gear and bad names |
-| `/gcapp [on\|off]` | Companion app link (on by itself); `off` for this game session |
+| `/gcapp [on\|off\|drop]` | Companion app link (on by itself); `off` for this game session; `drop` confirms the app's Drop |
 | `/lac gear` | Fetch every set's gear (Packer plugin) |
 | `/gchelp` | In-game help |
 

@@ -3,13 +3,15 @@
 --
 -- The app listens on 127.0.0.1:PORT; this side connects to it without ever blocking the game: a non-blocking
 -- winsock socket over LuaJIT FFI, connect completion polled with getpeername, reads only what FIONREAD says is
--- waiting, a one-byte peek once a second to notice an app that closed, retries 3 s doubling to 30 s while it is
--- closed. The same way as AlexandriaAshita's link to its desktop app, whose lessons these follow.
+-- waiting (RX_FRAME a frame at most), a one-byte peek once a second to notice an app that closed, retries 3 s
+-- doubling to 10 s while it is closed. The same way as AlexandriaAshita's link to its desktop app, whose lessons
+-- these follow.
 --
--- The app runs GoomSwap's own editor files; this side tells it what the editor reads from the game, each part when
--- it changes, as one line of Lua text (gcserial): who (hello), player, each bag, equipment, modes, the action
--- records, the engine (gcinclude's data), moves; the game's resources go to a cache file once (resources), icons to
--- goomswap-icons\ on request. The app asks back: a chat command (Save's /lac reload...), bag moves, /lac gear.
+-- Nothing but the handshake (gclinkauth) crosses until the app has shown it holds the link key; then this side
+-- tells it what the editor reads from the game, each part when it changes, as one line of data (gcserial): who
+-- (hello), player, each bag, equipment, modes, the action records, the engine (gcinclude's data), moves; the
+-- game's resources go to a cache file once (resources), icons to goomswap-icons\ on request. The app asks back:
+-- its few chat commands (APP_CMDS: Save's /lac reload...), bag moves, /lac gear; a drop waits for /gcapp drop.
 local M = {}
 
 M.PORT = 24250
@@ -18,6 +20,7 @@ local LOADED_AT = os.time() -- when the job file loaded (this file loads with it
 
 local ffi = require('ffi')
 local serial = gFunc.LoadFile('common\\gcserial.lua')
+local auth = gFunc.LoadFile('common\\gclinkauth.lua')
 
 -- Declared once per Lua state: a /lac reload runs this file again in the same state (a redefinition errors).
 pcall(ffi.cdef, [[
@@ -40,6 +43,10 @@ local MSG_PEEK = 2
 local CONNECT_WAIT = 2 -- s a connect may stay pending before it counts as refused
 local RETRY_MIN, RETRY_MAX = 3, 10 -- s between tries while the app is closed: one quiet local connect each
 local TX_MAX = 16 * 1048576 -- an app that stopped reading: drop it rather than grow without end
+local RX_FRAME = 262144 -- bytes read a frame at most (the app sends little: commands, moves, icon asks)
+local RX_MAX = 1048576 -- a line this long without its end isn't the app's: the line is dropped
+local AUTH_WAIT = 5 -- s for the app to answer the handshake
+local DROP_WAIT = 60 -- s for /gcapp drop to confirm what the app asked to drop
 
 local ws2 = nil
 local rxbuf = ffi.new('char[16384]')
@@ -51,6 +58,8 @@ local inc = nil
 local state = {
     on = false,
     sock = nil, pending = false, connected = false, pendingSince = 0, greeted = false, peekAt = 0,
+    key = nil, auth = nil, authAt = 0, -- the link key and the handshake under way (gclinkauth); greeted once it passed
+    dropAsk = nil, -- what the app asked to drop: { pieces, untilT }, until /gcapp drop
     retry = RETRY_MIN, nextTry = 0,
     rx = '',
     -- what goes to the app: whole lines, sent from txq[txHead] at txOff (a big part is never copied again for each
@@ -73,7 +82,7 @@ local function tx_reset() state.txq, state.txHead, state.txOff, state.txBytes = 
 
 local function close_sock()
     if state.sock ~= nil then pcall(ws2.closesocket, state.sock) end
-    state.sock, state.pending, state.connected, state.greeted = nil, false, false, false
+    state.sock, state.pending, state.connected, state.greeted, state.auth = nil, false, false, false, nil
     state.rx, state.sent, state.icons, state.iconHead, state.bagNext = '', {}, {}, 1, nil
     tx_reset()
     bagPrint = {}
@@ -121,15 +130,18 @@ local function try_connect()
     end
 end
 
--- Only on a greeted line: hello always goes first, and nothing piles up while the app is closed.
-local function send(t)
-    if not state.greeted then return end
+local function queue(t)
     local ok, s = pcall(serial.Value, t)
     if ok then
         local q = state.txq
         q[#q + 1] = s .. '\n'
         state.txBytes = state.txBytes + #s + 1
     end
+end
+
+-- Only on a greeted line (the handshake passed, hello sent first), so nothing piles up while the app is closed.
+local function send(t)
+    if state.greeted then queue(t) end
 end
 
 local function flush()
@@ -156,7 +168,8 @@ local function flush()
 end
 
 local function pull() -- false: the app hung up
-    while true do
+    local got = 0
+    while got < RX_FRAME do
         avail[0] = 0
         if ws2.ioctlsocket(state.sock, FIONREAD, avail) ~= 0 then return false end
         local a = tonumber(avail[0])
@@ -176,7 +189,9 @@ local function pull() -- false: the app hung up
         if n == 0 then return false end
         if n < 0 then return ws2.WSAGetLastError() == WOULDBLOCK end
         state.rx = state.rx .. ffi.string(rxbuf, n)
+        got = got + n
     end
+    return true
 end
 
 -- == What the editor reads from the game ==
@@ -558,12 +573,45 @@ local function icons_step()
 end
 
 -- == What the app asks ==
+-- The chat commands the app sends (Save's /lac reload or load, Get gear's /lac pack) and the GoomSwap commands its
+-- buttons forward (/gcbuild, /gcbar on, /gcimport): those exactly, never another /lac command (/lac exec runs any
+-- Lua it is given), another addon's or the game's.
+local APP_CMDS = { ['/lac reload'] = true, ['/lac load'] = true, ['/lac pack'] = true }
+local APP_FWD = { gcbuild = true, gcbar = true, gcimport = true }
+function M.AppMayRun(text)
+    if (type(text) ~= 'string') or string.find(text, '%c') then return false end
+    if APP_CMDS[text] then return true end
+    local word = string.match(text, '^/lac fwd (%a+)$') or string.match(text, '^/lac fwd (%a+) ')
+    return APP_FWD[word] == true
+end
+
+-- A drop the app asked for waits for /gcapp drop here: dropped gear is gone for good.
+local function drop_now(pieces)
+    local n, skipped = gcmove.Drop(pieces)
+    if #skipped > 0 then send({ t = 'report', text = 'Not dropped: ' .. table.concat(skipped, '; '), bad = true }) end
+    if n == 0 and #skipped == 0 then send({ t = 'report', text = 'Nothing to drop.', bad = true }) end
+    return n, skipped
+end
+
+local function ask_drop(pieces)
+    if #pieces == 0 then send({ t = 'report', text = 'Nothing to drop.', bad = true }); return end
+    local names = {}
+    for i, p in ipairs(pieces) do
+        if i > 8 then names[#names + 1] = '+' .. (#pieces - 8) .. ' more'; break end
+        names[#names + 1] = ((p.count or 1) > 1) and (p.count .. ' ' .. p.name) or p.name
+    end
+    state.dropAsk = { pieces = pieces, untilT = now() + DROP_WAIT }
+    if inc ~= nil then
+        inc.Err('Companion asks to drop from Inventory: ' .. table.concat(names, ', ') .. '. /gcapp drop within '
+            .. DROP_WAIT .. 's drops them for good; anything else keeps them.')
+    end
+    send({ t = 'report', text = 'Confirm the drop in game: /gcapp drop (' .. DROP_WAIT .. ' s).' })
+end
+
 local function handle(m)
     if type(m) ~= 'table' then return end
     if m.t == 'cmd' and (type(m.text) == 'string') then
-        -- LuaAshitacast's own commands only (all the editor sends: /lac reload, /lac load, /lac fwd gcbuild...):
-        -- whatever else holds this port can't run other addons' or the game's commands here
-        if string.match(m.text, '^/lac%s') == nil then error('not a /lac command: ' .. m.text, 0) end
+        if not M.AppMayRun(m.text) then error('not a command the app may run here: ' .. m.text, 0) end
         AshitaCore:GetChatManager():QueueCommand(-1, m.text)
     elseif m.t == 'resources' then
         if state.db == nil then db_start(m.fresh == true) end
@@ -588,9 +636,7 @@ local function handle(m)
                 pieces[#pieces + 1] = { index = index, id = id, name = r.Name[1], extra = p.x, count = tonumber(p.n) }
             end
         end
-        local n, skipped = gcmove.Drop(pieces)
-        if #skipped > 0 then send({ t = 'report', text = 'Not dropped: ' .. table.concat(skipped, '; '), bad = true }) end
-        if n == 0 and #skipped == 0 then send({ t = 'report', text = 'Nothing to drop.', bad = true }) end
+        ask_drop(pieces)
     elseif m.t == 'cancel' and (gcmove ~= nil) then
         gcmove.Cancel()
     elseif m.t == 'release' and (gcmove ~= nil) then
@@ -622,6 +668,43 @@ local function due(name, every)
     return false
 end
 
+-- == The handshake (gclinkauth): the app shows it holds the link key before anything else crosses ==
+local function tell(key, text) -- once a game session each
+    if state.told[key] then return end
+    state.told[key] = true
+    if inc ~= nil then inc.Err('Companion: ' .. text) end
+end
+
+local function auth_begin()
+    local key = auth.ReadKey(auth.KeyPaths(os.getenv('APPDATA')))
+    if key == nil then
+        tell('nokey', 'something answers on 127.0.0.1:' .. M.PORT .. ' but there is no link key (%APPDATA%\\'
+            .. auth.APP_IDENTITY .. '\\' .. auth.KEY_FILE .. '): open the newest companion\\app\\GoomSwap.exe.')
+        return false
+    end
+    local first, kept = auth.GameStart()
+    if first == nil then
+        tell('norandom', 'no random numbers for the link handshake.')
+        return false
+    end
+    state.key, state.auth, state.authAt = key, kept, now()
+    queue(first)
+    return true
+end
+
+local function auth_answer(msg) -- true: the app holds the key; hello and everything else follow
+    local proof, why = auth.GameCheck(state.key, state.auth, msg)
+    if proof == nil then
+        tell('auth ' .. why, 'what answers on 127.0.0.1:' .. M.PORT .. ' failed the link handshake (' .. why
+            .. '): not GoomSwap.exe, or an older one. Nothing is sent to it.')
+        return false
+    end
+    queue(proof)
+    state.greeted, state.retry, state.at, state.bagsDirty = true, RETRY_MIN, {}, true
+    hello()
+    return true
+end
+
 local function pump()
     local t = now()
     if state.sock == nil then
@@ -639,10 +722,7 @@ local function pump()
             return
         end
     end
-    if not state.greeted then -- connected: who this is, then everything once
-        state.greeted, state.retry, state.at, state.bagsDirty = true, RETRY_MIN, {}, true
-        hello()
-    end
+    if (state.auth == nil) and not auth_begin() then close_sock(); backoff(); return end
     if not pull() then close_sock(); backoff(); return end
     while true do
         local nl = state.rx:find('\n', 1, true)
@@ -650,7 +730,9 @@ local function pump()
         local line = state.rx:sub(1, nl - 1)
         state.rx = state.rx:sub(nl + 1)
         local msg = serial.Read(line)
-        if msg ~= nil then
+        if not state.greeted then -- the app's handshake answer comes first
+            if not auth_answer(msg) then close_sock(); backoff(); return end
+        elseif msg ~= nil then
             local ok, e = pcall(handle, msg)
             if not ok then
                 local why = tostring((type(msg) == 'table') and msg.t or '?') .. ': ' .. tostring(e)
@@ -662,7 +744,17 @@ local function pump()
             end
         end
     end
-    if #state.rx > 1048576 then state.rx = '' end -- a runaway line: drop it
+    if #state.rx > RX_MAX then state.rx = '' end -- a runaway line: dropped
+    if not state.greeted then -- the handshake sent, its answer not here yet
+        if t - state.authAt > AUTH_WAIT then
+            tell('noanswer', 'the app on 127.0.0.1:' .. M.PORT .. ' didn\'t answer the link handshake: open the '
+                .. 'newest companion\\app\\GoomSwap.exe.')
+            close_sock(); backoff()
+        elseif not flush() then
+            close_sock(); backoff()
+        end
+        return
+    end
     -- the big work, one a frame at most (at connect it is all due at once): item data, player, engine, bags; icons
     -- in the frames left (a long queue of them never holds the bags back)
     local heavy = false
@@ -727,7 +819,7 @@ end
 function M.SetEngine(include) inc = include end
 function M.Report(text, bad) send({ t = 'report', text = tostring(text), bad = bad == true }) end -- (to the app)
 function M.Draft(d) send({ t = 'draft', value = d }) end -- a draft for the app's editor: { src, target, reload... }
-function M.Connected() return state.on and state.connected and not state.pending end
+function M.Connected() return state.on and state.greeted end -- (the handshake passed)
 
 -- /gcapp [on|off]: off for this game session (GcAppOn, a global: it outlives reloads and job changes), on again
 function M.Command(args)
@@ -736,6 +828,14 @@ function M.Command(args)
         GcAppOn = nil
         M.Start()
         say('Companion: on. It connects whenever the app (companion\\app\\GoomSwap.exe) is open (127.0.0.1:' .. M.PORT .. ').')
+    elseif args[2] == 'drop' then -- what the app asked to drop (ask_drop)
+        local ask = state.dropAsk
+        state.dropAsk = nil
+        if (ask == nil) or (now() > ask.untilT) or (gcmove == nil) then
+            say('Companion: no drop is waiting (the app asks first; the ask lasts ' .. DROP_WAIT .. 's).')
+        else
+            say('Companion: dropping ' .. drop_now(ask.pieces) .. ' of ' .. #ask.pieces .. ' asked.')
+        end
     elseif args[2] == 'off' then
         GcAppOn = false
         M.Stop()

@@ -83,6 +83,8 @@ function gcaction.Check()
     if (kind == 'Spell') then
         if has('Mute') then say(a.Name .. ': mute'); return true end
         if has('Silence') then say(a.Name .. ': silenced'); return true end
+        local missing = inc.SpellItemMissing(a)
+        if (missing ~= nil) then say(missing .. ' in Inventory or a Wardrobe'); return true end
         local timer = AshitaCore:GetMemoryManager():GetRecast():GetSpellTimer(a.Resource.Index) / 60
         if on_wait(a, 'Spell', timer) then return true end
     elseif (kind == 'Ability') then
