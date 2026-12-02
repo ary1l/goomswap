@@ -2,7 +2,7 @@
 -- hold the same link key (a random secret the app keeps in its save folder, which only this Windows user reads),
 -- without sending it: each side answers the other's fresh nonce with HMAC-SHA256(key, role:nonces). So a program
 -- that took the app's port can't run commands in the game, and one posing as a game can't steer the app.
--- (companion\src\linkauth.lua is a copy: keep them the same.)
+-- (The companion app's build puts this very file in the app: companion/build/build.sh.)
 --
 --   game -> app   { t = 'auth', v = 1, n = gameNonce }
 --   app -> game   { t = 'auth', v = 1, n = appNonce, mac = HMAC(key, 'app:' .. gameNonce .. ':' .. appNonce) }

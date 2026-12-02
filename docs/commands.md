@@ -39,7 +39,7 @@
 | `/gcbar keys [on\|off]` | Each mode's key in its pill on the bar (the pill grows for it; on unless turned off), saved per character |
 | `/gcgear [on\|off]` | Worn-gear grid: icons, ammo, encumbrance, locks, holds, RP, missed swaps; right-click a slot: edit its set; ctrl+click: lock, alt+click: take off, shift+click: pick gear ([gear grid](bar.md#gear-grid-gcgear)) |
 | `/gcgear scale <0.5-3>` `alpha <0.2-1>` `bg [on\|off]` `reset` | Its size, icon opacity, panel, first spot; saved per character |
-| `/gcapp [on\|off\|drop]` | The companion app's link, on by itself: the set editor in its own window outside the game ([Companion](../companion/README.md)). `off`: off for this game session (through reloads and job changes); `on`: on again; `drop`: drop what the app asked to drop (within 60 s); no word: whether it is connected |
+| `/gcapp [on\|off\|drop]` | The companion app's link, on by itself: the set editor in its own window outside the game ([Companion](../companion/README.md)). `off`: off for this game session (through reloads and job changes); `on`: on again; `drop`: drop what the app asked to drop (within 60 s; its window's **Drop** does the same); no word: whether it is connected |
 | `/gcmove [release\|cancel]` | Bag moves started in `/gcedit` ([Moving gear between bags](gcedit.md#moving-gear-between-bags)): what is left, `release` puts pieces taken off for a move back in their bags and lets those slots swap again, `cancel` stops |
 | `/gcperf` | Timings in chat every 10s: idle/engaged handler, bar, gear grid, engine tick; `/gcperf off` stops |
 | `/checksets [all]` | Empty sets, bad names, wrong ear/ring (Sortie/"Right ear:" → Ear2); gear you don't own, wrong bag, other augments |

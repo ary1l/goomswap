@@ -1,8 +1,11 @@
-# Set editor: `/gcedit`
+# Set editor (the companion app, and `/gcedit` in game)
 
 [Back to README](../README.md)
 
-Edits your loaded job file. Nothing is written until you save. `/gcedit Savage Blade` opens that set.
+The [companion app](../companion/README.md) and `/gcedit` are the same editor: the app in its own window outside the
+game, `/gcedit` as an in-game overlay for those who'd rather not run the app. This page covers both.
+
+It edits your loaded job file. Nothing is written until you save. `/gcedit Savage Blade` opens that set.
 
 ![The main view in game (Compact): the set list, the open set as icon cards, and What goes on: each slot's piece and the set that put it there (character name pixelated; JOB ABILITIES' count is lower now)](gcedit_list.png)
 

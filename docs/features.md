@@ -57,7 +57,10 @@ Inventory or a Wardrobe):
   `'stack'`, which becomes the item's stack size. `/gcedit` Settings edits the lists (**Get gear now**). The Bellhop
   packer (`/packer`, `PackerItems`, `PackerPutAway`, `gcinclude.Packer`) is gone; Settings offers to move an old list
   into Packer.
-- **`/gce`:** waits the item's delay (`EnchantDelays`, `EnchantWindow`), retries 5x, then frees the slot. Rings: Ring2.
+- **`/gce <item>`:** puts on an enchanted item you can wear (`/gce Warp Ring`, `/gce Reraise Earring`), waits its
+  equip delay (`EnchantDelays` to set your own, `EnchantWindow`), uses it, retries up to 5 times, then frees the
+  slot so your gear comes back. Rings go in Ring2. `/gce cancel` stops. `/warpring` `/mea` `/holla` `/dem` do the
+  same for the Warp Ring and the Dimensional rings.
 - Asleep under Stoneskin: `/cancel Stoneskin` (Ashita's `debuff` addon), twice at most per sleep.
 
 ## Action checks

@@ -2,8 +2,8 @@
 -- character gets a world: what its game sent of itself (hello, player, bags, equipment, modes, records, engine,
 -- moves), as GoomSwap's editor reads the game (shim\ashita.lua). Lines of Lua text (serial) both ways.
 local socket = require('socket')
-local serial = require('serial')
-local auth = require('linkauth')
+local serial = require('gcserial') -- (common\gcserial.lua, as the game reads it)
+local auth = require('gclinkauth')
 
 local L = {}
 L.PORT = 24250 -- gclink.lua's M.PORT

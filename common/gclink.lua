@@ -11,7 +11,7 @@
 -- tells it what the editor reads from the game, each part when it changes, as one line of data (gcserial): who
 -- (hello), player, each bag, equipment, modes, the action records, the engine (gcinclude's data), moves; the
 -- game's resources go to a cache file once (resources), icons to goomswap-icons\ on request. The app asks back:
--- its few chat commands (APP_CMDS: Save's /lac reload...), bag moves, /lac gear; a drop waits for /gcapp drop.
+-- its few chat commands (APP_CMDS: Save's /lac reload...), bag moves, /lac gear; a drop waits for Drop in game.
 local M = {}
 
 M.PORT = 24250
@@ -19,6 +19,7 @@ M.VERSION = 2
 local LOADED_AT = os.time() -- when the job file loaded (this file loads with it): the app compares its save time
 
 local ffi = require('ffi')
+local imgui = require('imgui')
 local serial = gFunc.LoadFile('common\\gcserial.lua')
 local auth = gFunc.LoadFile('common\\gclinkauth.lua')
 
@@ -585,7 +586,8 @@ function M.AppMayRun(text)
     return APP_FWD[word] == true
 end
 
--- A drop the app asked for waits for /gcapp drop here: dropped gear is gone for good.
+-- == A drop the app asked for: dropped gear is gone for good, so it waits here for DROP_WAIT seconds, for Drop in
+-- its window (drop_window) or /gcapp drop ==
 local function drop_now(pieces)
     local n, skipped = gcmove.Drop(pieces)
     if #skipped > 0 then send({ t = 'report', text = 'Not dropped: ' .. table.concat(skipped, '; '), bad = true }) end
@@ -600,12 +602,63 @@ local function ask_drop(pieces)
         if i > 8 then names[#names + 1] = '+' .. (#pieces - 8) .. ' more'; break end
         names[#names + 1] = ((p.count or 1) > 1) and (p.count .. ' ' .. p.name) or p.name
     end
-    state.dropAsk = { pieces = pieces, untilT = now() + DROP_WAIT }
+    state.dropAsk = { pieces = pieces, names = names, untilT = now() + DROP_WAIT }
     if inc ~= nil then
-        inc.Err('Companion asks to drop from Inventory: ' .. table.concat(names, ', ') .. '. /gcapp drop within '
-            .. DROP_WAIT .. 's drops them for good; anything else keeps them.')
+        inc.Err('Companion asks to drop from Inventory: ' .. table.concat(names, ', ') .. '. Drop in its window (or '
+            .. '/gcapp drop) within ' .. DROP_WAIT .. 's drops them for good.')
     end
-    send({ t = 'report', text = 'Confirm the drop in game: /gcapp drop (' .. DROP_WAIT .. ' s).' })
+    send({ t = 'report', text = 'Confirm the drop in game: its window, or /gcapp drop (' .. DROP_WAIT .. ' s).' })
+end
+
+-- Settles the ask: go drops what it named, else it is kept. Returns what to say.
+local function settle_drop(go)
+    local ask = state.dropAsk
+    state.dropAsk = nil
+    if (ask == nil) or (now() > ask.untilT) or (gcmove == nil) then
+        return 'no drop is waiting (the app asks first; the ask lasts ' .. DROP_WAIT .. 's).'
+    end
+    if not go then
+        send({ t = 'report', text = 'Kept in game: nothing dropped.' })
+        return 'kept: nothing dropped.'
+    end
+    return 'dropping ' .. drop_now(ask.pieces) .. ' of ' .. #ask.pieces .. ' asked.'
+end
+
+local DROP_FLAGS = nil
+local dropOpen = { true } -- the window's close box: closing it keeps the gear
+local function drop_window()
+    local ask = state.dropAsk
+    if now() > ask.untilT then
+        state.dropAsk = nil
+        send({ t = 'report', text = 'Not confirmed in game in time: nothing dropped.', bad = true })
+        return
+    end
+    DROP_FLAGS = DROP_FLAGS or bit.bor(ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoCollapse,
+        ImGuiWindowFlags_NoSavedSettings)
+    dropOpen[1] = true
+    local choice, ok, why = nil, true, nil
+    if imgui.Begin('GoomSwap: drop for good?##gclink_drop', dropOpen, DROP_FLAGS) then
+        ok, why = pcall(function()
+            imgui.TextUnformatted('The companion app asks to drop from Inventory:')
+            for _, name in ipairs(ask.names) do
+                imgui.Bullet()
+                imgui.SameLine()
+                imgui.TextUnformatted(name)
+            end
+            imgui.TextUnformatted(string.format('Dropped gear is gone for good (%ds left).',
+                math.ceil(ask.untilT - now())))
+            if imgui.Button('Drop##gclink_drop_go') then choice = true end
+            imgui.SameLine()
+            if imgui.Button('Keep##gclink_drop_keep') then choice = false end
+        end)
+    end
+    imgui.End()
+    if not ok then error(why, 0) end
+    if not dropOpen[1] then choice = false end
+    if choice ~= nil then
+        local say = (inc ~= nil) and inc.Say or print
+        say('Companion: ' .. settle_drop(choice))
+    end
 end
 
 local function handle(m)
@@ -799,6 +852,10 @@ function M.Start()
             close_sock(); backoff()
             if inc ~= nil then inc.Err('Companion link: ' .. tostring(e)) end
         end
+        if state.dropAsk ~= nil then
+            local dok, derr = pcall(drop_window)
+            if (not dok) and (inc ~= nil) then inc.Err('Companion drop window: ' .. tostring(derr)) end
+        end
     end)
     ashita.events.register('packet_in', 'gclink_packet', function(e) pcall(on_packet, e) end)
     if gcmove ~= nil then
@@ -828,14 +885,8 @@ function M.Command(args)
         GcAppOn = nil
         M.Start()
         say('Companion: on. It connects whenever the app (companion\\app\\GoomSwap.exe) is open (127.0.0.1:' .. M.PORT .. ').')
-    elseif args[2] == 'drop' then -- what the app asked to drop (ask_drop)
-        local ask = state.dropAsk
-        state.dropAsk = nil
-        if (ask == nil) or (now() > ask.untilT) or (gcmove == nil) then
-            say('Companion: no drop is waiting (the app asks first; the ask lasts ' .. DROP_WAIT .. 's).')
-        else
-            say('Companion: dropping ' .. drop_now(ask.pieces) .. ' of ' .. #ask.pieces .. ' asked.')
-        end
+    elseif args[2] == 'drop' then -- what the app asked to drop (ask_drop), as its window's Drop
+        say('Companion: ' .. settle_drop(true))
     elseif args[2] == 'off' then
         GcAppOn = false
         M.Stop()

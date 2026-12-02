@@ -1,7 +1,7 @@
--- Lua values as one line of Lua text, and back: GoomSwap's companion link (gclink.lua) and the companion app
--- (companion\serial.lua is a copy: keep them the same). Unlike JSON it keeps a table's keys as they are (numbers,
--- strings, mixed), binary strings (item extra data) and booleans. Functions and cycles are left out. Reading parses
--- the text itself (serial.Read): data only, nothing in it ever runs.
+-- Lua values as one line of Lua text, and back: GoomSwap's companion link (gclink.lua) and the companion app (its
+-- build puts this very file in the app: companion/build/build.sh). Unlike JSON it keeps a table's keys as they are
+-- (numbers, strings, mixed), binary strings (item extra data) and booleans. Functions and cycles are left out.
+-- Reading parses the text itself (serial.Read): data only, nothing in it ever runs.
 local serial = {}
 
 local function key_text(k)
