@@ -3514,6 +3514,16 @@ function gcinclude.InitStep(tries)
     gcauto.Start()
     ashita.events.register('d3d_present', 'gcinclude_tick', gcinclude.Tick)
     gcinclude.FillPacker() -- what /lac gear gets on top of the sets
+    -- a job change (not a reload: the same job): /lac gear and /lac pack when asked (AutoGearOnJob, AutoPackOnJob);
+    -- GcLastJob outlives the profile (a global), so the first load after logging in runs neither
+    local job = gcinclude.ActiveJobId
+    if (GcLastJob ~= nil) and (job ~= nil) and (job ~= GcLastJob) then
+        local function gear() if gcinclude.settings.AutoGearOnJob == true then gcinclude.GetGear() end end
+        local function pack() if gcinclude.settings.AutoPackOnJob == true then gcinclude.Queue('/lac pack') end end
+        gear:once(6)
+        pack:once(9)
+    end
+    if job ~= nil then GcLastJob = job end
     if (gchud ~= nil) then gchud.Start() end
     if (gcgear ~= nil) then gcgear.Start() end
     if (gclink ~= nil) and (GcAppOn ~= false) then gclink.Start() end -- the app link: on unless /gcapp off

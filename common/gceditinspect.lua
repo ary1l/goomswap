@@ -1490,6 +1490,22 @@ local function draw_set(set)
         set_tip('/lac pack: the Porter addon stores items not in this job file on the porter moogle (stand by one, Porter '
             .. 'loaded). It reads the loaded job file: Save first.')
     end
+    -- both, by themselves after a job change (char.lua: every job of this character)
+    if ctx.settingsFiles ~= nil then
+        for _, t in ipairs({ { 'AutoGearOnJob', 'Auto gear', '/lac gear' }, { 'AutoPackOnJob', 'Auto pack', '/lac pack' } }) do
+            editorPanels.SameLineIfFits(imgui, 140)
+            local box = { ctx.settingsFiles.Get(t[1]) == true }
+            if imgui.Checkbox(t[2] .. '##gcedit_' .. t[1], box) then
+                local ok, err = ctx.settingsFiles.Write('own', { [t[1]] = box[1] })
+                feedback(ok and (t[3] .. (box[1] and ' runs' or ' no longer runs') .. ' by itself after a job change.')
+                    or ('Not saved: ' .. tostring(err) .. '.'))
+            end
+            if imgui.IsItemHovered() then
+                set_tip(t[3] .. ' by itself about ' .. ((t[1] == 'AutoGearOnJob') and 6 or 9) .. 's after a job change '
+                    .. '(not a reload). Saved in char.lua (every job).\n\nKey: ' .. t[1])
+            end
+        end
+    end
     editorPanels.SameLineIfFits(imgui, 140)
     local wmode = (ctx.weapon_set_mode ~= nil) and ctx.weapon_set_mode(set) or nil
     if wmode ~= nil then -- a /wm mode's set: its _1h and /mset weapon sets, and the layers over Tp_Default...

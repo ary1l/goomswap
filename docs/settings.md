@@ -75,6 +75,7 @@ More, by area:
 | Idle | `AutoGear` `PetDTGearHPP` |
 | Weapon skills | `WScheck` `WSdistance` `MoonshadeSlot` `MoonshadeSkip` `ElementalWS` |
 | Items | `EnchantDelays` `EnchantWindow` (Packer: beside `settings`, see above) |
+| Job change | `AutoGearOnJob` `AutoPackOnJob` |
 | Hoxne | `HoxneItem` `HoxneLockSlots` `HoxneAutoUse` |
 | Received sets | `ReceivedSets` `ReceivedWindow` `MyBoxes` |
 | Bar and HUD | `DisplayBar` `DisplayBarX` `DisplayBarY` `BarKeys` `BarHide` `HUDOwners` `HUDAbbr` `WeaponClass` `Theme` ([Status bar and HUD](bar.md)) |
