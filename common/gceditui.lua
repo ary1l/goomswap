@@ -1436,6 +1436,8 @@ local function caps(imgui, colors, model, tw)
     for _, r in ipairs(rows) do
         local x0 = (imgui.GetCursorPosX ~= nil) and imgui.GetCursorPosX() or nil
         local at = (x0 ~= nil) and (imgui.SetCursorPosX ~= nil)
+        local full = imgui.GetContentRegionAvail() -- the line's room, for what makes the total up
+        full = (type(full) == 'table') and (full.x or full[1]) or full
         imgui.TextColored(colors.text, r.label)
         ui.Panels.Tip(imgui, colors, r.tip) -- where the cap comes from, and what counts toward it
         imgui.SameLine()
@@ -1447,13 +1449,21 @@ local function caps(imgui, colors, model, tw)
         ui.Panels.Tip(imgui, colors, r.tip)
         local after = ((r.parts ~= nil) and r.parts or '') .. ((r.two ~= nil) and (((r.parts ~= nil) and '; ' or '')
             .. r.two) or '')
-        if after ~= '' then
+        -- what makes it up: beside the row when it fits, else under the gauge, wrapped (a narrow panel cut it off)
+        local below = (after ~= '') and (tonumber(full) ~= nil) and (lw + 12 + vw + 14 + sw + 14 + tw(after) > full)
+        if (after ~= '') and not below then
             imgui.SameLine()
             if at then imgui.SetCursorPosX(x0 + lw + 12 + vw + 14 + sw + 14) end
             imgui.TextColored(colors.dim, after)
             ui.Panels.Tip(imgui, colors, r.tip)
         end
         gauge(imgui, colors, r, lw + 12 + vw + 14 + sw)
+        if below then
+            imgui.PushTextWrapPos(0)
+            imgui.TextColored(colors.dim, after)
+            imgui.PopTextWrapPos()
+            ui.Panels.Tip(imgui, colors, r.tip)
+        end
     end
     imgui.Spacing()
 end
