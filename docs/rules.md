@@ -28,7 +28,8 @@ this, then that*.
 - The green box reads the rule back as a sentence. **More** holds:
   - **Layer:** **Job layer** (default: where a job file's own code goes, GoomSwap's layers on top) or **Over
     everything** (over weapons, TH, Hoxne, buff sets, obi, SIR; still under `/lock`, the TP and Aftermath holds,
-    the Incapacitated, Sleeping and Doomed sets, SmartSwap's weapon keep and Dispelga's Daybreak).
+    the Incapacitated, Sleeping and Doomed sets, SmartSwap's weapon keep and the item a spell needs, such as
+    Dispelga's Daybreak).
   - **Cancel it instead:** stop the action. Only when it starts: a spell (precast), a job ability, a weapon skill,
     an item, a shot (preshot).
   - **Note:** for yourself.

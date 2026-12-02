@@ -32,10 +32,19 @@
 `Burst` goes on when a nuke lands in a live skillchain of its element within `MBWindow` (10s). You cast; GoomSwap
 dresses. `/burst` = every nuke. `MBSkills` = skills that get it.
 
-## Dispelga
+## Spells that need an item
 
-Dispelga needs Daybreak in Main: GoomSwap puts it there for precast and midcast on any job, so no Dispelga set is
-needed (one still dresses the other slots). `/lock` or `/aminon` on Main stops it.
+Some spells can only be cast with an item on. GoomSwap puts it on for precast and midcast on any job, so no set for
+the spell is needed (one still dresses the other slots), and cancels the spell if you don't carry the item (in
+Inventory or a Wardrobe):
+
+- Dispelga: Daybreak in Main.
+- Impact: Crepuscular Cloak or Twilight Cloak (Body; Head goes empty, as neither takes headgear). A cloak your
+  Impact set names stays; else the first you carry, in that order.
+- Honor March: Marsyas (Range).
+- Aria of Passion: Loughnashade (Range).
+
+`/lock` or `/aminon` on that slot stops it. `gcinclude.SpellItems` holds the list.
 
 ## Items
 

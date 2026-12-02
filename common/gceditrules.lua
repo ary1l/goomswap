@@ -46,7 +46,7 @@ return function(o)
         'forcestring' }
     local TOP_NOTE = 'Goes on last, over everything GoomSwap adds by itself (weapon mode, TH, Hoxne, buff sets, obi, '
         .. 'SIR). Only these still win over it: /lock, the TP and Aftermath weapon holds, the Incapacitated, Sleeping and '
-        .. 'Doomed sets, SmartSwap keeping your weapons, and Daybreak for Dispelga.'
+        .. 'Doomed sets, SmartSwap keeping your weapons, and the item a spell needs (Daybreak for Dispelga...).'
     local JOB_NOTE = 'Goes on right after your job file\'s own gear for this moment (as if it were one more line of it). '
         .. 'What GoomSwap adds by itself (weapon mode, TH, Hoxne, buff sets, obi, SIR) still goes on after it and wins '
         .. 'the slots both use.'

@@ -904,14 +904,49 @@ function gcinclude.StripWeaponSwaps()
     gFunc.Equip('Range', 'ignore')
 end
 
--- Dispelga can only be cast with Daybreak in the main hand (BG-Wiki Dispelga: "Mainhand: Daybreak", on WHM BLM RDM
--- BRD SMN SCH GEO), so its precast and midcast end with Daybreak in Main whatever the job's sets put there: a job
--- file needs no Dispelga set for the spell to go off. A Sub that can't go with it is dropped (SubFits); a /lock or
--- /aminon on Main still wins.
-function gcinclude.CheckDaybreak()
-    local action = gData.GetAction()
-    if (action ~= nil) and (action.Name == 'Dispelga') then gFunc.Equip('Main', 'Daybreak') end
+-- Spells only an item makes castable (FFXIclopedia): Dispelga, Daybreak in the main hand; Impact, Crepuscular or
+-- Twilight Cloak (Body; neither takes headgear, so Head goes empty); Honor March, Marsyas; Aria of Passion,
+-- Loughnashade (instruments: Range). Precast and midcast end with the item on whatever the job's sets put there, so
+-- a job file needs no set for them: one of the list the sets already put on stays, else the first carried. Carried
+-- nowhere gear is equipped from: the spell is cancelled before any gear moves (SpellItemMissing, gcaction.Check). A
+-- Sub that can't go with Daybreak is dropped (SubFits); a /lock or /aminon on the slot still wins.
+gcinclude.SpellItems = T{
+    ['Dispelga'] = { Slot = 'Main', Items = { 'Daybreak' } },
+    ['Impact'] = { Slot = 'Body', Items = { 'Crepuscular Cloak', 'Twilight Cloak' }, Empty = 'Head' },
+    ['Honor March'] = { Slot = 'Range', Items = { 'Marsyas' } },
+    ['Aria of Passion'] = { Slot = 'Range', Items = { 'Loughnashade' } },
+}
+
+-- The item of need to wear: the one the sets put in its slot if it is on the list, else the first carried (nil: none).
+local function spellItemPick(need)
+    local put = gcinclude.BufferedItem(slotOf(need.Slot))
+    local putName = (type(put) == 'table') and put.Name or nil
+    for _, name in ipairs(need.Items) do
+        if (putName ~= nil) and (string.lower(name) == string.lower(putName)) then return name end
+    end
+    for _, name in ipairs(need.Items) do
+        if (gcinclude.CarriedName(name) ~= nil) then return name end
+    end
+    return nil
 end
+
+-- 'Impact needs Crepuscular Cloak or Twilight Cloak' when the action is such a spell and none is carried, else nil.
+function gcinclude.SpellItemMissing(action)
+    local need = (action ~= nil) and gcinclude.SpellItems[action.Name] or nil
+    if (need == nil) or (spellItemPick(need) ~= nil) then return nil end
+    return action.Name .. ' needs ' .. table.concat(need.Items, ' or ')
+end
+
+function gcinclude.CheckSpellItem()
+    local action = gData.GetAction()
+    local need = (action ~= nil) and gcinclude.SpellItems[action.Name] or nil
+    if (need == nil) then return end
+    local item = spellItemPick(need)
+    if (item == nil) then return end
+    gFunc.Equip(need.Slot, item)
+    if (need.Empty ~= nil) then gFunc.Equip(need.Empty, 'remove') end
+end
+gcinclude.CheckDaybreak = gcinclude.CheckSpellItem -- (its old name, for job files that call it)
 
 -- == Rules (gcinclude.Rules, gcrules.lua): the job file's "when this, wear that" as data. Compiled at Initialize and
 -- run from the wrappers below: 'job' rules where a job file's own code goes (under GoomSwap's layers), 'top' rules
@@ -1087,13 +1122,13 @@ function gcinclude.WrapHoldHandlers()
                 elseif (name == 'HandlePrecast') then
                     gcinclude.CheckBuffSets('Buffs_Precast') -- Buffs_Precast['Spontaneity']: no fast cast needed
                 end
-                -- top rules: over GoomSwap's layers; SmartSwap's weapon keep and Dispelga's Daybreak still win
+                -- top rules: over GoomSwap's layers; SmartSwap's weapon keep and a spell's own item still win
                 if gcinclude.RunRules(phase, 'top') then return result end
                 if (gcinclude.SmartKeep == true) and ((name == 'HandlePrecast') or (name == 'HandleMidcast')) then
                     gcinclude.StripWeaponSwaps()
                 end
-                -- last: nothing above may take Daybreak off a Dispelga
-                if (name ~= 'HandleAbility') then gcinclude.CheckDaybreak() end
+                -- last: nothing above may take off the item a spell needs (Dispelga's Daybreak, Impact's cloak...)
+                if (name ~= 'HandleAbility') then gcinclude.CheckSpellItem() end
                 return result
             end
         end

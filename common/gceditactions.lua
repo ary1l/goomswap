@@ -136,7 +136,7 @@ function actionModel.New(context)
         CheckXIRoll = { 'Roll of 11', 'the XIRoll set (else GoomSwap settings, Idle & defense: Set at a roll of 11)' },
         CheckLockingRings = { 'Ring in use', nil },
         CheckHoxne = { 'Hoxne Ampulla', '/hoxne' },
-        CheckDaybreak = { 'Daybreak for Dispelga', nil },
+        CheckSpellItem = { 'Item the spell needs', nil },
         StripWeaponSwaps = { 'SmartSwap', 'GoomSwap settings, Weapons: SmartSwap, Never swap weapons for' },
         CheckCommonDebuffs = { 'Status effect', 'the Sleeping and Doomed sets' },
         CheckMDT = { 'MDT / Aminon', '/mdt, /aminon; the mdt and Aminon sets' },
@@ -266,8 +266,9 @@ function actionModel.New(context)
                 return 'Healing Magic: LightBonus set'
             end, CheckAbsorb = function()
                 return 'an Absorb- spell'
-            end, CheckDaybreak = function()
-                return 'Dispelga needs Daybreak in Main'
+            end, CheckSpellItem = function()
+                return 'only this item makes the spell castable (Dispelga: Daybreak, Impact: a cloak, Honor March: '
+                    .. 'Marsyas, Aria of Passion: Loughnashade)'
             end, StripWeaponSwaps = function()
                 return 'SmartSwap: a light spell keeps your weapons'
             end, wearHoxneCombos = function()
