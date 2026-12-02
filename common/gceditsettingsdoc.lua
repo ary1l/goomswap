@@ -32,7 +32,7 @@ local settings = {
     dem_Ring = { '/dem: held in Ring2, used once its equip delay is up, then your normal ring comes back.', 'Dim. Ring (Dem)' },
     holla_Ring = { '/holla: held in Ring2, used once its equip delay is up, then your normal ring comes back.', 'Dim. Ring (Holla)' },
     WeaponTPGuard = { 'At or above this TP, Main/Sub/Range stay on against automatic swaps; /wm, /mw... still swap. 0 = action sets always get their weapons.', '1000' },
-    IdleWeapons = { 'Not engaged: weapons your idle sets name (Idle, Town, Dt...) beat the weapon mode. Off = the weapon mode always.' },
+    IdleWeapons = { 'Not engaged: weapons your idle sets name (Idle, Town, Dt...) beat the weapon mode; engaging puts the mode\'s on, at any TP. Off = the weapon mode always.' },
     AftermathHold = { 'Aftermath up: Main/Sub/Range stay on against idle/engaged swaps; spells still get theirs; /wm still swaps.' },
     HoldExempt = { 'Spell skills (every spell of it) and ability types (Corsair Roll: every roll, not Corsair\'s Roll '
         .. 'alone) that always get their weapon swaps; a spell or ability name works '
