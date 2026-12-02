@@ -37,7 +37,9 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
   character's folder as `<Name>_<JOB>.lua` (the job from its name, else the character's), with Selindrile's
   `<Name>-Items.lua` if it is beside it, and `/gcimport` makes a draft of it ([From GearSwap](../docs/gcimport.md)).
   With the game running the app asks where the draft opens, **In the app** or **In game**; with no game, the app
-  imports it itself. Save makes it the job's file.
+  imports it itself. Save makes it the job's file. The character needs one Ashita login first, with a GoomSwap job
+  file loaded and the app open: that gives the app the character, its folder and the game's item data, which an
+  import checks the gear against. From then on, no game is needed.
 - Sets, rules, Bags, settings: everything works as in `/gcedit`. **Save** writes the file; the game reloads it and
   the app reopens where you were.
 - **No game running:** the app keeps each character's last game data, and with no game it opens the job file from
@@ -55,8 +57,8 @@ sort. It is the in-game editor itself: the app runs GoomSwap's own editor files 
   challenge. A program that isn't GoomSwap gets nothing from the game and can't steer it or the app. Update the app
   and `common\` together: an older one on either side fails the check and says so.
 - From the app the game runs only the app's own commands (`/lac reload`, `/lac load`, `/lac pack`, and `/gcbuild`,
-  `/gcbar on`, `/gcimport`), never others. A **Drop** waits for `/gcapp drop` in game (60 s): dropped gear is gone
-  for good.
+  `/gcbar on`, `/gcimport`), never others. A **Drop** waits for its OK in game (60 s), in a small window (**Drop** or
+  **Keep**) or `/gcapp drop`: dropped gear is gone for good.
 - Closing with unsaved edits warns once; close again to quit without them. Switching character with unsaved edits
   is blocked: save or undo first.
 - A rule's "conditions hold now" says "checked in game" here: the app can't test them live.
