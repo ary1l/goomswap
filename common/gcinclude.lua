@@ -1,5 +1,6 @@
 -- Shared gear engine and lifecycle.
 local gcinclude = T{}
+gcinclude.Version = '1.0.0' -- GoomSwap's release (CHANGELOG.md); /gchelp's first line
 local enchantRuntime, equippedId
 function gcinclude.Relay(msg, isErr) -- also shown on the box with the HUD open (gchud)
     if (gchud ~= nil) and (gchud.Relay ~= nil) then pcall(gchud.Relay, msg, isErr) end
@@ -2431,6 +2432,7 @@ function gcinclude.Help()
         'idle   : /idleset [default|refresh|regen|regain|reraise] (Idle_<mode> over Idle while idle); /mset acc also wears Midshot_Acc (COR RNG PLD)',
         'every box: /mss /<command> (Multisend), one box: /ms sendto <name> /<command>',
     }
+    table.insert(lines, 1, 'GoomSwap ' .. gcinclude.Version .. ': commands below; docs: github.com/ary1l/goomswap')
     for _, line in ipairs(lines) do
         print(chat.header('GoomSwap'):append(chat.message(line)))
     end
