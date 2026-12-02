@@ -1124,7 +1124,9 @@ do
             -- runs on every HandleDefault out of combat: no helper closures, a table only when something is dropped
             local buffered = gcinclude.BufferedItem
             local drop = nil
-            if (buffered(1) ~= nil) or (buffered(2) ~= nil) then drop = { [1] = true, [2] = true } end
+            -- Main named: Main and Sub (a staff or 2h with the mode's Sub won't do); Sub alone (a shield): only Sub,
+            -- the mode's Main still goes on
+            if buffered(1) ~= nil then drop = { [1] = true, [2] = true } elseif buffered(2) ~= nil then drop = { [2] = true } end
             if buffered(3) ~= nil then
                 drop = drop or {}
                 drop[3], drop[4] = true, true

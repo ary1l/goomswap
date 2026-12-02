@@ -2576,8 +2576,8 @@ function gcinclude.BufferedItem(slot)
 end
 
 -- Not engaged (settings.IdleWeapons): weapons your idle sets named in this handler (Idle, Idle_Regen/Refresh,
--- Town, Dt...) beat the weapon mode; slots they leave alone still get the mode's. Main and Sub go as a pair, so
--- do Range and Ammo (Ammo alone: only Ammo). The TP hold keeps them on at WeaponTPGuard+ TP while idle; engaging
+-- Town, Dt...) beat the weapon mode; slots they leave alone still get the mode's. Main takes Sub with it (Sub alone:
+-- only Sub), Range takes Ammo (Ammo alone: only Ammo). The TP hold keeps them on at WeaponTPGuard+ TP while idle; engaging
 -- lets go of those slots once, so the mode's weapons go on (WearWeaponLayer).
 gcinclude.IdleWeaponSlots = nil -- slots left to the idle sets in the last handler (ApplyWeapons)
 
