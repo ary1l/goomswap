@@ -45,14 +45,23 @@ local function cmp_of(set)
     if (editorState.ui.cmp == nil) or (editorState.ui.cmp.set ~= set.name) then return nil end
     return editorState.document.model.byName[editorState.ui.cmp.with]
 end
+local logNames = {} -- item id -> its log name (false: none)
 local function item_model(value, owned)
     local bag, accessible = where(value.name)
-    return itemTooltip.Model(value, owned, {
+    local model = itemTooltip.Model(value, owned, {
         description = describe(value.name),
         bag = bag,
         equippable = bag and accessible,
         rule = is_slot_word(value),
     })
+    model.id = model.id or item_id(value.name) -- the stats' hidden amounts (gceditstats HIDDEN) go by id
+    if (model.id ~= nil) and (logNames[model.id] == nil) then -- or by log name (the short name is abbreviated)
+        local ok, r = pcall(function() return AshitaCore:GetResourceManager():GetItemById(model.id) end)
+        logNames[model.id] = (ok and (r ~= nil) and (r.LogNameSingular ~= nil)
+            and (type(r.LogNameSingular[1]) == 'string') and r.LogNameSingular[1]) or false
+    end
+    model.longName = (model.id ~= nil) and logNames[model.id] or nil -- "pair of Theophany pantaloons +1"
+    return model
 end
 
 local function exact_owned(value)
