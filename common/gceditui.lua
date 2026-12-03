@@ -1349,6 +1349,11 @@ local reasons = {
     ['Base stats only'] = 'Augments unknown: ',
 }
 local function notes(imgui, colors, model, id, name)
+    if #(model.grants or {}) > 0 then -- spells only an item makes castable: no bonus, not a note
+        imgui.Spacing()
+        text(imgui, colors.blue, (name and (name .. ': ') or '') .. 'Spells')
+        for _, grant in ipairs(model.grants) do text(imgui, colors.text, grant) end
+    end
     local n = #model.notes + model.code
     if n == 0 then return end
     do -- always shown, after the totals: every effect the totals leave out

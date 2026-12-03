@@ -123,7 +123,14 @@ local generic = {} -- quoted bonuses with no stat of their own, by normalized na
 local MA_ENHANCE = { ['Cirque Necklace'] = 10, ['Shaolin Belt'] = 10, ['Cirq. Pantaloni +1'] = 5,
     ['Cirque Pantaloni +1'] = 5, ['Cirq. Pantaloni +2'] = 10, ['Cirque Pantaloni +2'] = 10, ['Tantra Cyclas +2'] = 5 }
 -- "Enhances "<x>" effect" with no number: the amount from BG-Wiki's notes for that item.
-local ENHANCE_ITEM = { ['Witful Belt'] = { ['fast cast'] = '"Fast Cast"+3%' } } -- BG-Wiki, Witful Belt: Fast Cast 3%
+local ENHANCE_ITEM = { -- BG-Wiki, Witful Belt: Fast Cast 3%; Loquacious earring (Notes): 2% Fast Cast
+    ['Witful Belt'] = { ['fast cast'] = '"Fast Cast"+3%' },
+    ['Loquac. Earring'] = { ['fast cast'] = '"Fast Cast"+2%' },
+    ['Loquacious Earring'] = { ['fast cast'] = '"Fast Cast"+2%' },
+}
+-- Spells only an item makes castable (gcinclude.SpellItems): its line is no bonus, shown as "Ability to cast <spell>".
+local SPELL_ITEMS = { ['Daybreak'] = 'Dispelga', ['Crepuscular Cloak'] = 'Impact', ['Twilight Cloak'] = 'Impact',
+    ['Marsyas'] = 'Honor March', ['Loughnashade'] = 'Aria of Passion' }
 -- Chances BG-Wiki gives for an item's "Occasionally ..." line (Notes): Shadow Mantle 'Annuls damage 6% of the time',
 -- Shadow Ring 'Annuls magic damage 12% of the time'.
 local ITEM_CHANCE = {
@@ -375,10 +382,10 @@ end
 -- conditions: { [key] = true } for the toggles that are on (model.conditions lists each one's key).
 function stats.Build(items, coverage, conditions)
     coverage, conditions = coverage or {}, conditions or {}
-    local model = { values = {}, rows = {}, notes = {}, noteGroups = {}, pieces = #items,
+    local model = { values = {}, rows = {}, notes = {}, noteGroups = {}, grants = {}, pieces = #items,
         unchanged = coverage.unchanged or 0,
         rules = coverage.rules or 0, code = coverage.code or 0, baseOnly = 0, pending = coverage.pending }
-    local noted, noteGroups = {}, {}
+    local noted, noteGroups, granted = {}, {}, {}
     local function note(item, line, reason)
         local key = item.slot .. '\0' .. line .. '\0' .. reason
         if noted[key] then return end
@@ -424,9 +431,10 @@ function stats.Build(items, coverage, conditions)
     -- unclear).
     local function accumulate(item, line, scope, values, conditional)
         line = line:gsub('([Ss]pell interruption rate down)%s*(%d+%.?%d*%%)', '%1+%2')
-        local enh = line:match('^%s*Enhances "([^"]+)" effect%s*$')
-        if enh and ENHANCE_ITEM[item.name] and ENHANCE_ITEM[item.name][enh:lower()] then
-            line = ENHANCE_ITEM[item.name][enh:lower()]
+        if ENHANCE_ITEM[item.name] then -- (also after a bonus: 'MP+30 Enhances "Fast Cast" effect')
+            line = line:gsub('Enhances "([^"]+)" effect', function(enh)
+                return ENHANCE_ITEM[item.name][enh:lower()]
+            end)
         end
         -- "Converts 8% of physical damage taken to MP": its own row, '"Converts physical damage taken to MP"+8%' (quoted: not MP)
         line = line:gsub('[Cc]onverts%s+(%d+%.?%d*)%%%s+of%s+(.-)%s+to%s+(%u%u)%s*$', function(v, what, to)
@@ -564,7 +572,14 @@ function stats.Build(items, coverage, conditions)
             line = line:gsub('^[Oo]cc%.%s*quickens spellcasting', 'Quick Magic') -- the game's words for Quick Magic
             local chance = ITEM_CHANCE[item.name] and ITEM_CHANCE[item.name][(string.gsub(line:lower(), '%s+', ' '))]
             if chance then line = chance end
-            if line == '' then scope, condition = '', nil
+            local spell = SPELL_ITEMS[item.name]
+            if spell and line:lower():find(spell:lower(), 1, true) then
+                local grant = item.slot .. ': ' .. item.name .. ': Ability to cast ' .. spell
+                if not granted[grant] then granted[grant], model.grants[#model.grants + 1] = true, grant end
+                if line:find('%d') then spell = nil end -- a bonus on the same line still counts
+            else spell = nil end
+            if spell then -- (the grant alone: not a note)
+            elseif line == '' then scope, condition = '', nil
             elseif item.knownSet and item.knownSet.lines[(string.gsub(line:lower(), '%s+', ' '))] then -- counted below
             elseif line:lower():match('^unity ranking:') or (condition and condition.unity) then
                 local text = line:match('^[Uu]nity [Rr]anking:%s*(.*)$') or line
