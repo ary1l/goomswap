@@ -119,6 +119,16 @@ define('Guard skill', 'Skills', '', 1, { 'Guarding skill' }, true) -- GUARD; "Gu
 define('Weapon damage', 'Weapons', '', 1, { 'DMG' }, true)
 define('Weapon delay', 'Weapons', '', 0, { 'Delay' }, true)
 local generic = {} -- quoted bonuses with no stat of their own, by normalized name
+-- Anch. Gaiters +4 words its +3's '"Kick Attacks" attack', '"Kick Attacks"' and '"Dodge" effect' as '"Kicks"
+-- Attack', '"Kicks"' and 'Evasion effect' (bg-wiki; "Kick Attacks" attack is base kick damage).
+local function generic_row(label)
+    local entry = { name = label, group = 'Abilities', unit = '', direction = 0, order = #definitions + 1 }
+    generic[normalize(label)] = entry
+    return entry
+end
+generic[normalize('"Kicks" Attack')] = generic_row('"Kick Attacks" attack')
+aliases[normalize('Evasion effect')] = generic_row('"Dodge" effect')
+aliases[normalize('Kicks')] = aliases[normalize('Kick Attacks')]
 local weaponSlots = { Main = true, Sub = true, Range = true, Ammo = true }
 local owners = { pet = 'Pet', avatar = 'Avatar', automaton = 'Automaton', wyvern = 'Wyvern',
     luopan = 'Luopan', ['song effects'] = 'Song effects', player = '', master = '', you = '' }
