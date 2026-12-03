@@ -144,8 +144,6 @@ local HIDDEN = {
     [10394] = { hidden('"Fast Cast"+5%', 'fast cast') }, -- Orunmila's Torque
     [10325] = { hidden('"Cursna"+10', 'cursna') }, -- Hieros Mittens
     [27136] = { hidden('"Cursna"+15', 'cursna') }, -- Fanatic Gloves
-    [28092] = { hidden('"Cursna"+13', 'cursna') }, -- Theophany Pantaloons
-    [28335] = { hidden('"Cursna"+5', 'cursna') }, -- Gendewitha Galoshes
     [10392] = { hidden('"Cursna"+10', 'cursna') }, -- Malison Medallion
     [10393] = { hidden('"Cursna"+15', 'cursna') }, -- Debilis Medallion
     [10790] = { hidden('"Cursna"+10', 'cursna') }, -- Ephedra Ring
@@ -169,11 +167,22 @@ local HIDDEN = {
     [25827] = { hidden('Aquaveil interruptions+2', 'aquaveil') }, -- Regal Cuffs
     [21699] = { hidden('Aquaveil interruptions+1', 'aquaveil') }, -- Nibiru Faussar
 }
--- The same by name, for items with no id above: BG-Wiki, Stoneskin (Equipment Modifying Spell).
+-- The same by name (lower case; the game's short name or its log name), for items with no id above: BG-Wiki, Stoneskin
+-- and Cursna (Equipment Modifying Spell / Ability). Theophany Pantaloons and Gendewitha Galoshes (NQ): BG-Wiki gives no
+-- amount, so none. Gambanteinn: its stages share the name, so none.
+local function cursna(v) return { hidden('"Cursna"+' .. v, 'cursna') } end
+local function cursnaReceived(v) return { hidden('"Cursna" received+' .. v, 'cursna') } end
 local HIDDEN_NAMED = {
-    ['Umuthi Hat'] = { hidden('Stoneskin casting time-15%', 'stoneskin') },
-    ['Doyen Pants'] = { hidden('Stoneskin casting time-10%', 'stoneskin') },
-    ['Querkening Brais'] = { hidden('Stoneskin casting time-10%', 'stoneskin') },
+    ['umuthi hat'] = { hidden('Stoneskin casting time-15%', 'stoneskin') },
+    ['doyen pants'] = { hidden('Stoneskin casting time-10%', 'stoneskin') },
+    ['querkening brais'] = { hidden('Stoneskin casting time-10%', 'stoneskin') },
+    ['theophany pantaloons +1'] = cursna(15), ['theophany pantaloons +2'] = cursna(17),
+    ['theophany pantaloons +3'] = cursna(21), ['gende. galosh. +1'] = cursna(10),
+    ['gendewitha galoshes +1'] = cursna(10), ['vanya clogs'] = cursna(5), ["menelaus's ring"] = cursna(20),
+    ["oretania's cape +1"] = cursna(5), ["alaunus's cape"] = cursna(25),
+    ["nicander's necklace"] = cursnaReceived(20), ['purity ring'] = cursnaReceived(7),
+    ['gishdubar sash'] = cursnaReceived(10), ['shabti cuisses'] = cursnaReceived(10),
+    ['shabti cuisses +1'] = cursnaReceived(15),
 }
 -- Spells only an item makes castable (gcinclude.SpellItems): its line is no bonus, shown as "Ability to cast <spell>".
 local SPELL_ITEMS = { ['Daybreak'] = 'Dispelga', ['Crepuscular Cloak'] = 'Impact', ['Twilight Cloak'] = 'Impact',
@@ -746,7 +755,8 @@ function stats.Build(items, coverage, conditions)
         end
     end
     for _, item in ipairs(items) do
-        local extra, before = (item.id and HIDDEN[item.id]) or HIDDEN_NAMED[item.name or ''], {}
+        local extra, before = (item.id and HIDDEN[item.id]) or HIDDEN_NAMED[string.lower(item.name or '')]
+            or HIDDEN_NAMED[string.lower(item.longName or '')], {}
         if extra then for key, row in pairs(model.values) do before[key] = row.value end end
         if item.description and item.description ~= '' then parse(item, item.description)
         else note(item, 'Base description unavailable', 'Unknown base stats') end

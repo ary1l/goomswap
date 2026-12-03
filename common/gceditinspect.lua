@@ -54,6 +54,12 @@ local function item_model(value, owned)
         rule = is_slot_word(value),
     })
     model.id = model.id or item_id(value.name) -- the stats' hidden amounts (gceditstats HIDDEN) go by id
+    if model.id ~= nil then -- or by log name ("Theophany pantaloons +1"; the short name is abbreviated)
+        local ok, r = pcall(function() return AshitaCore:GetResourceManager():GetItemById(model.id) end)
+        if ok and (r ~= nil) and (r.LogNameSingular ~= nil) and (type(r.LogNameSingular[1]) == 'string') then
+            model.longName = r.LogNameSingular[1]
+        end
+    end
     return model
 end
 
