@@ -52,11 +52,10 @@ function M.Available(bag)
     return (gData.GetContainerAvailable(bag) == true)
 end
 
--- Usable slots in a bag: Ashita's size (as atom0s' invmon shows it), less the gil slot for Inventory only (a full
--- Inventory reads 81; other bags read their slots: a full Wardrobe reads 80, seen in game). Not gData.GetContainerMax
--- for Inventory: it clamps to 80, so a 79-slot Inventory read as 80 (one free slot too many).
+-- Usable slots in a bag: Ashita's size as is, for every bag (as atom0s' invmon shows it; seen in game: a full
+-- Inventory and a full Wardrobe both read 80). Capped at 80.
 function M.Size(bag)
-    local n = (inventory():GetContainerCountMax(bag) or 0) - ((bag == 0) and 1 or 0)
+    local n = inventory():GetContainerCountMax(bag) or 0
     if (n < 0) then return 0 end
     return (n > 80) and 80 or n
 end
