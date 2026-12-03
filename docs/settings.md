@@ -69,7 +69,7 @@ More, by area:
 
 | Area | Settings |
 |---|---|
-| Set editor | `EditorSpacing` `EditorKeepSize` `EditorBackupKeep` `EditorIgnoreSuggestions` `EditorGroups` `EditorHidden` `EditorSort` `EditorOrder` `EditorComparePins` |
+| Set editor | `EditorSpacing` `EditorKeepSize` `EditorBackupKeep` `EditorIgnoreSuggestions` `EditorGroups` `EditorHidden` `EditorSort` `EditorOrder` `EditorComparePins` `EditorTPOptions` |
 | Weapons | `AftermathHold` `HoldExempt` `SmartSwap` `SmartSwapTP` `KeepWeaponsFor` |
 | Casting | `SIRSkip` `THSkip` `ElementGear` `ElementSkills` `OrpheusPoints` `MBWindow` `MBSkills` |
 | Idle | `AutoGear` `PetDTGearHPP` |

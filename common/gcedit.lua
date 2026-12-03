@@ -2981,6 +2981,39 @@ local function body()
         end
         return statModel.PinsFor(editorState.ui.comparePins or nil, job_abbr())
     end
+    -- The TP meter's: this job, its level and your sub job (when you are on this job: else 99, no sub job), and the
+    -- gifts, job points and merits set for it (EditorTPOptions in char.lua: { MNK = { gift1200 = false } }).
+    local function stat_tp(model)
+        local job = job_abbr()
+        if job == nil then return nil end
+        if editorState.ui.tpOptions == nil then
+            local saved = settingsFiles.Get('EditorTPOptions')
+            editorState.ui.tpOptions = (type(saved) == 'table') and saved or {}
+        end
+        local all = editorState.ui.tpOptions
+        local opts = (type(all[job]) == 'table') and all[job] or {}
+        local who, note = { job = job, level = 99, opts = opts }, nil
+        local player = AshitaCore:GetMemoryManager():GetPlayer()
+        if (player ~= nil) and (editorState.profile ~= nil) and (player:GetMainJob() == editorState.profile.job) then
+            who.level = player:GetMainJobLevel()
+            local sub = player:GetSubJob()
+            if (sub ~= nil) and (sub > 0) then who.sub, who.subLevel = job_abbr_of(sub), player:GetSubJobLevel() end
+        else
+            note = 'You are not on ' .. job .. ' now: counted at level 99 with no sub job.'
+        end
+        return { result = statModel.TP(model, who), job = job, extras = statModel.TP_EXTRAS[job], opts = opts,
+            note = note, set = function(key, value)
+                local copy = {}
+                for k, v in pairs(all) do copy[k] = v end
+                local mine = {}
+                for k, v in pairs(opts) do mine[k] = v end
+                mine[key] = value
+                copy[job] = (next(mine) ~= nil) and mine or nil
+                editorState.ui.tpOptions = copy
+                local ok, err = settingsFiles.Write('own', { EditorTPOptions = copy })
+                if not ok then feedback('TP options not saved: ' .. tostring(err) .. '.') end
+            end }
+    end
     if editorState.selection.tab == 'compare' then
         if set then
             editorUI.Stats.Controls(imgui, palette, editorState)
@@ -3015,7 +3048,7 @@ local function body()
             local model = set_stats(set)
             editorUI.Stats.Conditions(imgui, palette, editorState, { model })
             editorUI.Stats.DrawSummary(imgui, palette, set.name, model, statModel.Pinned(model, stat_pins()),
-                editorState.ui.toggleComparePin)
+                editorState.ui.toggleComparePin, stat_tp(model))
         elseif editorState.selection.tab == 'action' then
             imgui.PushTextWrapPos(0)
             draw_layers(set)

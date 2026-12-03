@@ -119,6 +119,10 @@ define('Guard skill', 'Skills', '', 1, { 'Guarding skill' }, true) -- GUARD; "Gu
 define('Weapon damage', 'Weapons', '', 1, { 'DMG' }, true)
 define('Weapon delay', 'Weapons', '', 0, { 'Delay' }, true)
 local generic = {} -- quoted bonuses with no stat of their own, by normalized name
+-- 'Enhances "Martial Arts" effect' as Hand-to-Hand Delay -N (BG-Wiki: Martial Arts); Kenkonken by its tier.
+local MA_ENHANCE = { ['Cirque Necklace'] = 10, ['Shaolin Belt'] = 10, ['Cirq. Pantaloni +1'] = 5,
+    ['Cirque Pantaloni +1'] = 5, ['Cirq. Pantaloni +2'] = 10, ['Cirque Pantaloni +2'] = 10, ['Tantra Cyclas +2'] = 5 }
+local MA_KENKONKEN = { [''] = 20, II = 30, III = 40, IV = 45, V = 50 }
 -- Anch. Gaiters +4 words its +3's '"Kick Attacks" attack', '"Kick Attacks"' and '"Dodge" effect' as '"Kicks"
 -- Attack', '"Kicks"' and 'Evasion effect' (bg-wiki; "Kick Attacks" attack is base kick damage).
 local function generic_row(label)
@@ -267,6 +271,17 @@ function stats.Build(items, coverage, conditions)
     -- unclear).
     local function accumulate(item, line, scope, values, conditional)
         line = line:gsub('([Ss]pell interruption rate down)%s*(%d+%.?%d*%%)', '%1+%2')
+        local rest = line:match('^%s*Enhances "Martial Arts" effect(.*)$') -- Kenkonken: 'effect V Suppresses ...'
+        if rest ~= nil then
+            local tier, after = rest:match('^%s+([IV]+)(.*)$')
+            if (tier == nil) or ((after ~= '') and not after:find('^%s')) then tier, after = '', rest end
+            local ma = (item.name == 'Kenkonken') and MA_KENKONKEN[tier] or MA_ENHANCE[item.name]
+            if ma then line = '"Martial Arts"+' .. ma .. after end
+        end
+        -- 'Delay:+138' (a few: 'DMG+181 Delay+116'): hand-to-hand, its delay written over the round's own; every
+        -- hand-to-hand weapon in the game's item texts reads so, and nothing else does.
+        if (item.slot == 'Main') and not conditional and (line:find('Delay:%s*%+%s*%d')
+            or line:find('^%s*DMG:?%s*%+?%d+%s+Delay%+%d')) then model.h2h = true end
         local recognized, fragments, cursor = false, {}, 1
         local function fragment(value)
             if value:find('[%w]') then fragments[#fragments + 1] = value:match('^%s*(.-)%s*$') end
@@ -482,6 +497,103 @@ function stats.TogglePin(saved, job, name)
     end
     if not found then list[#list + 1] = name end
     out[job or 'all'] = list
+    return out
+end
+-- == TP per hit (BG-Wiki: Tactical Points, Dual Wield, Martial Arts, Store TP, Merit Points; LandSandBoat
+-- scripts/combat/basic/tp.lua) ==
+-- Traits by job: { level, value }, the best one reached counts (main job, or sub job at its level).
+stats.TP_TRAITS = {
+    dw = { NIN = { { 10, 10 }, { 25, 15 }, { 45, 25 }, { 65, 30 }, { 85, 35 } },
+        DNC = { { 20, 10 }, { 40, 15 }, { 60, 25 }, { 80, 30 } },
+        THF = { { 83, 10 }, { 90, 15 }, { 98, 25 } } },
+    ma = { MNK = { { 1, 400 }, { 16, 380 }, { 31, 360 }, { 46, 340 }, { 61, 320 }, { 75, 300 }, { 82, 280 } },
+        PUP = { { 25, 400 }, { 50, 380 }, { 75, 360 }, { 87, 340 }, { 97, 320 } } },
+    stp = { SAM = { { 10, 10 }, { 30, 15 }, { 50, 20 }, { 70, 25 }, { 90, 30 } } },
+}
+-- Main job only, at 99: job point gifts (on unless turned off), job point categories and merits (at most unless
+-- set). key: the option's name in EditorTPOptions.
+stats.TP_EXTRAS = {
+    MNK = { { key = 'gift100', label = '100 JP gift (Martial Arts VIII: 275)', kind = 'gift' },
+        { key = 'gift1200', label = '1200 JP gift (Martial Arts IX: 270)', kind = 'gift' } },
+    PUP = { { key = 'maEffect', label = 'Martial Arts Effect job points (-2 delay each)', kind = 'rank', max = 20 },
+        { key = 'gift550', label = '550 JP gift (Martial Arts Effect: delay -5)', kind = 'gift' } },
+    THF = { { key = 'gift550', label = '550 JP gift (Dual Wield IV: 30%)', kind = 'gift' } },
+    DNC = { { key = 'gift550', label = '550 JP gift (Dual Wield V: 35%)', kind = 'gift' } },
+    SAM = { { key = 'stpMerit', label = 'Store TP Effect merits (+2 each)', kind = 'rank', max = 5 } },
+}
+local function trait(kind, job, level)
+    local best
+    for _, t in ipairs((stats.TP_TRAITS[kind][job or ''] or {})) do
+        if (level or 0) >= t[1] then best = t[2] end
+    end
+    return best
+end
+function stats.TPOption(opts, e) -- the option's value: a gift true unless false, a rank its max unless set
+    local v = (opts or {})[e.key]
+    if e.kind == 'gift' then return v ~= false end
+    return math.max(0, math.min(e.max, tonumber(v) or e.max))
+end
+-- TP gained per hit at this delay (floored), before Store TP.
+function stats.BaseTP(delay)
+    local tp
+    if delay <= 180 then tp = 61 + (delay - 180) * 63 / 360
+    elseif delay <= 540 then tp = 61 + (delay - 180) * 88 / 360
+    elseif delay <= 630 then tp = 149 + (delay - 540) * 20 / 360
+    elseif delay <= 720 then tp = 154 + (delay - 630) * 28 / 360
+    elseif delay <= 900 then tp = 161 + (delay - 720) * 24 / 360
+    else tp = 173 + (delay - 900) * 28 / 360 end
+    return math.floor(tp)
+end
+-- who: { job, level, sub, subLevel, opts } (job abbreviations). nil without a main weapon's delay.
+function stats.TP(model, who)
+    local t = {}
+    for _, row in ipairs(model.rows) do t[row.name] = (t[row.name] or 0) + row.value end
+    local main, sub = t['Main: Weapon delay'], t['Sub: Weapon delay']
+    if (main == nil) or (main <= 0) then return nil end
+    who = who or {}
+    local opts, isMain99 = who.opts or {}, (who.level or 0) >= 99
+    local function extra(key)
+        for _, e in ipairs(stats.TP_EXTRAS[who.job or ''] or {}) do
+            if e.key == key then return isMain99 and stats.TPOption(opts, e) or false end
+        end
+        return false
+    end
+    local out = { parts = {} }
+    local stpGear, stpTrait = t['Store TP'] or 0, 0
+    stpTrait = math.max(trait('stp', who.job, who.level) or 0, trait('stp', who.sub, who.subLevel) or 0)
+    local stpMerit = (who.job == 'SAM') and ((extra('stpMerit') or 0) * 2) or 0
+    out.stp = stpGear + stpTrait + stpMerit
+    local delay
+    if model.h2h then
+        local ma = math.min(trait('ma', who.job, who.level) or 480, trait('ma', who.sub, who.subLevel) or 480)
+        if who.job == 'MNK' then
+            if extra('gift100') then ma = 275 end
+            if extra('gift1200') then ma = 270 end
+        elseif (who.job == 'PUP') and isMain99 then
+            ma = ma - 2 * (extra('maEffect') or 0) - (extra('gift550') and 5 or 0)
+        end
+        local gear = t['Martial Arts'] or 0
+        local round = ma + main - gear
+        delay = math.max(math.floor(round / 2), 48) -- a fist: half the round (96 at least)
+        out.hands, out.how = 2, 'a fist: (' .. ma .. ' Martial Arts + ' .. main .. ' weapon'
+            .. ((gear ~= 0) and (' - ' .. gear .. ' gear') or '') .. ') / 2 = ' .. delay
+    elseif (sub ~= nil) and (sub > 0) then
+        local dwTrait = math.max(trait('dw', who.job, who.level) or 0, trait('dw', who.sub, who.subLevel) or 0)
+        if (who.job == 'THF') and extra('gift550') then dwTrait = math.max(dwTrait, 30) end
+        if (who.job == 'DNC') and extra('gift550') then dwTrait = math.max(dwTrait, 35) end
+        local dw = dwTrait + (t['Dual Wield'] or 0)
+        delay = math.floor((main + sub) * (100 - dw) / 100 / 2)
+        out.hands, out.how = 2, 'a hand: (' .. main .. ' + ' .. sub .. ') x (1 - ' .. dw .. '% Dual Wield'
+            .. ((dwTrait > 0) and (': trait ' .. dwTrait) or '') .. ') / 2 = ' .. delay
+    else
+        delay, out.hands, out.how = main, 1, 'delay ' .. main
+    end
+    out.delay, out.base = delay, stats.BaseTP(delay)
+    out.perHit = math.floor(out.base * (100 + out.stp) / 100)
+    out.hits = math.ceil(1000 / out.perHit)
+    out.rounds = math.ceil(1000 / (out.perHit * out.hands))
+    out.stpText = 'Store TP ' .. out.stp .. ' (gear ' .. stpGear .. ((stpTrait > 0) and (', trait ' .. stpTrait) or '')
+        .. ((stpMerit > 0) and (', merits ' .. stpMerit) or '') .. ')'
     return out
 end
 -- The picker's stat search. A stat by what was typed: its name, a short name the game's texts use (DT, MAB, PDL...)

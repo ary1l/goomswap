@@ -1564,9 +1564,55 @@ local function caps(imgui, colors, model, tw)
     end
     imgui.Spacing()
 end
+-- The TP meter, under the caps: TP a hit and the hits and rounds to 1000 TP, with the job's gifts, job points and
+-- merits to set. tp: { result (gceditstats TP), job, extras (TP_EXTRAS[job]), opts, set(key, value), note }.
+local function tp_meter(imgui, colors, tp, tw)
+    local r = tp.result
+    if r == nil then return end
+    local label, total = 'TP a hit', tostring(r.perHit)
+    local state = r.hits .. ' hits to 1000 TP' .. ((r.hands > 1) and (', ' .. r.rounds .. ' rounds') or '')
+    local tip = 'TP a hit from the delay a hit uses, then Store TP (BG-Wiki: Tactical Points; LandSandBoat tp.lua).\n'
+        .. 'Dual Wield: each hand uses (main + sub delay) x (1 - Dual Wield) / 2. Hand-to-hand: each fist uses half of '
+        .. 'the round (Martial Arts trait, weapon, Martial Arts gear).\nTraits count from your job and sub job at their '
+        .. 'levels; gifts, job points and merits from the main job only. Blue magic traits, Zanshin, multi-attack, '
+        .. 'Regain and "Delay -%" gear are not counted; a round is one swing a hand.' .. ((tp.note ~= nil) and ('\n' .. tp.note) or '')
+    imgui.TextColored(colors.text, label)
+    ui.Panels.Tip(imgui, colors, tip)
+    imgui.SameLine()
+    imgui.TextColored(colors.text, total)
+    imgui.SameLine()
+    imgui.TextColored(colors.blue, state)
+    ui.Panels.Tip(imgui, colors, tip)
+    imgui.PushTextWrapPos(0)
+    imgui.TextColored(colors.dim, r.how .. ' (base ' .. r.base .. ' TP); ' .. r.stpText)
+    imgui.PopTextWrapPos()
+    local segs, per, left, i = {}, r.perHit * r.hands / 10, 100, 0 -- a round's share of 1000, round after round
+    while (left > 0) and (i < 40) do
+        i = i + 1
+        segs[#segs + 1] = { math.min(per, left), (i % 2 == 1) and 'ok' or 'blue' }
+        left = left - per
+    end
+    gauge(imgui, colors, { segments = segs }, 260)
+    if (tp.extras ~= nil) and (#tp.extras > 0)
+        and ui.Panels.Section(imgui, colors, tp.job .. ': gifts, job points, merits##stats_tp') then
+        for i, e in ipairs(tp.extras) do
+            if e.kind == 'gift' then
+                local box = { tp.opts[e.key] ~= false }
+                if imgui.Checkbox(e.label .. '##stats_tp' .. i, box) then tp.set(e.key, box[1] and nil or false) end
+            else
+                local v = { math.max(0, math.min(e.max, tonumber(tp.opts[e.key]) or e.max)) }
+                if (imgui.SetNextItemWidth ~= nil) then imgui.SetNextItemWidth(120) end
+                if imgui.SliderInt(e.label .. '##stats_tp' .. i, v, 0, e.max) then
+                    tp.set(e.key, (v[1] ~= e.max) and v[1] or nil)
+                end
+            end
+        end
+        imgui.TextColored(colors.dim, 'Main job only. Gifts count unless turned off; ranks count at most unless set.')
+    end
+end
 -- pinned: this job's pinned stats' rows (gceditstats Pinned), first and always shown; onPin(name): a click on a
--- stat's name pins or unpins it (the same pins as Compare's).
-function views.DrawSummary(imgui, colors, name, model, pinned, onPin)
+-- stat's name pins or unpins it (the same pins as Compare's). tp: the TP meter's (tp_meter).
+function views.DrawSummary(imgui, colors, name, model, pinned, onPin, tp)
     local fs = imgui.GetFontSize() or 16
     local function tw(t)
         local w = imgui.CalcTextSize(t)
@@ -1588,6 +1634,7 @@ function views.DrawSummary(imgui, colors, name, model, pinned, onPin)
             .. ' base stats only; exact augments are unknown.') end
     imgui.Separator()
     caps(imgui, colors, model, tw) -- against their caps: over (wasted) or room left
+    if tp ~= nil then tp_meter(imgui, colors, tp, tw) end
     imgui.BeginChild('##summary_rows', { 0, 0 }, 0)
     local available = imgui.GetContentRegionAvail()
     local width = type(available) == 'number' and available or (available.x or available[1])

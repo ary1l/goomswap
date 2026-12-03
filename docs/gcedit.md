@@ -220,8 +220,11 @@ On Compact's icon cards the words are left out; hover a card for the rest.
 - **Stats:** the set's totals, inherited layers included. Over them, the **caps**: haste, Fast Cast, Snapshot,
   damage taken (physical, magic, breath), each with what is over or left and a gauge under it: filled toward the cap
   mark, ok once there, amber past it. **Multi-attack**: the chance a swing hits more than once from the gear's
-  Double, Triple and Quadruple Attack, and its 4, 3 and 2 hits as one bar. **Pinned** stats come first and always
-  show: click a stat's name to pin or unpin it (the same pins as Compare's).
+  Double, Triple and Quadruple Attack, and its 4, 3 and 2 hits as one bar. **TP a hit**: the TP each hit gives and
+  the hits and rounds to 1000 TP, from the weapons' delay, Dual Wield or Martial Arts, and Store TP (gear, your job's
+  and sub job's traits at their levels, and the main job's gifts, job points and merits: counted unless you turn
+  them off under it; saved in char.lua, `EditorTPOptions`). Not on your current job: counted at 99 with no sub job.
+  **Pinned** stats come first and always show: click a stat's name to pin or unpin it (the same pins as Compare's).
 - **Compare:** both sets' stats and the difference, or slot by slot. **Pinned** stats come first and always show, equal or not (DT, PDT, MDT, HP, MP, STR, Weapon skill damage to start): click a stat's name to pin or unpin it (Stats too). Pins are each job's own (saved in char.lua, `EditorComparePins`: `{ MNK = { 'Kick Attacks', 'HP' } }`; a job with no list of its own uses `all`, else the start list).
 - **BLU spell lists:** a rule's "in GoomSwap's spell list" tooltip lists the spells; change them in GoomSwap settings, BLU options (`BluMagDebuff`... written to BLU.lua).
 - **Related:** the sets that go on with this one, in order. The ones you don't have are listed with **make**.
