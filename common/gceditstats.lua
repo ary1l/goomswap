@@ -146,13 +146,92 @@ local envConditions = { nighttime = true, daytime = true, ['dusk to dawn'] = tru
     ["in areas outside own nation's control"] = true, ['all jumps'] = true, grimoire = true }
 local numericStat = "([%a][%a%s%.'\"/()%-]-)%s*([+%-:])%s*([+%-]?)%s*(%d+%.?%d*)%s*(%%?)"
 
+-- Set bonuses whose amount the item text leaves out ("Set: Increases Accuracy"), by how many pieces are worn.
+-- member(item): a piece of the set; lines: its set lines, lower case (not notes then: counted by the pieces worn);
+-- bonus(n): what n pieces give (nil: none).
+local function has_line(item, lines) -- a set line in the item's text (joined over its newlines)
+    local text = string.lower(string.gsub(item.description or '', '%s+', ' '))
+    for line in pairs(lines) do
+        if string.find(text, line, 1, true) then return true end
+    end
+    return false
+end
+local AF_LINES = { ['set: increases accuracy, ranged accuracy, and magic accuracy'] = true,
+    ['set: accuracy+ ranged accuracy+ magic accuracy+'] = true } -- +2 and +3 / +4 (June 2025) wording
+local KNOWN_SETS = {
+    { -- BG-Wiki, Carmine Mask +1 (Notes): 2-5 pieces, Accuracy +20/+30/+40/+50
+        member = function(item) return string.match(item.name, '^Carm[%a.]* .+ %+1$') ~= nil end, -- Carm. Sc. Mail +1
+        lines = { ['set: increases accuracy'] = true },
+        bonus = function(n) return (n >= 2) and ('Accuracy+' .. (10 * math.min(n, 5))) or nil end,
+        label = 'Carmine +1 set',
+    },
+    { -- BG-Wiki, Category:Reforged Artifact Armor +2: +2 and +3 pieces mixed, and the Regal accessories (Regal
+      -- Earring: +4 too), 2/3/4/5+ pieces: Accuracy, Ranged Accuracy and Magic Accuracy +15/+30/+45/+60.
+      -- (Regal Belt's "Set (avatar only)" is not counted: what it gives the avatar is not written there.)
+        member = function(item) return has_line(item, AF_LINES) end,
+        lines = AF_LINES,
+        bonus = function(n)
+            if n < 2 then return nil end
+            local v = 15 * (math.min(n, 5) - 1)
+            return 'Accuracy+' .. v .. ' Ranged Accuracy+' .. v .. ' Magic Accuracy+' .. v
+        end,
+        label = 'Reforged Artifact set',
+    },
+    { -- BG-Wiki, Moliones's Ring (Notes): with Moliones's Sickle, Accuracy+5 (and Souleater 10% -> 12%: not counted)
+        member = function(item) return (item.name == "Moliones's Ring") or (item.name == "Moliones's Sickle") end,
+        lines = { ['set: increases accuracy'] = true },
+        bonus = function(n) return (n >= 2) and 'Accuracy+5' or nil end,
+        label = "Moliones's set",
+    },
+    { -- BG-Wiki, Denali set (Notes): "The set bonus gives Accuracy +20" (here from 2 pieces on, as set bonuses start)
+        member = function(item) return string.match(item.name, '^Denali ') ~= nil end,
+        lines = { ['set: increases accuracy'] = true },
+        bonus = function(n) return (n >= 2) and 'Accuracy+20' or nil end,
+        label = 'Denali set',
+    },
+    { -- BG-Wiki, Regal Belt (Notes): with Reforged Artifact +2/+3/+4, an additional +15, for the avatar only
+        member = function(item) return item.name == 'Regal Belt' end,
+        lines = { ['set (avatar only): increases accuracy, ranged accuracy, and magic accuracy'] = true },
+        bonus = function() return nil end, -- counted with the Artifact set's pieces (below)
+        label = 'Regal Belt',
+        avatar = true,
+    },
+}
+
+-- Ambuscade +2 armor and its ring (BG-Wiki, Ambuscade: Armor): one step for 2 pieces, one more for each piece after,
+-- up to 4 steps at 5 pieces (a 6th adds nothing). NQ and +1 pieces have no set line, so they are not members.
+local function ambuscade(lines, step)
+    local set = {}
+    for _, l in ipairs(lines) do set[l] = true end
+    KNOWN_SETS[#KNOWN_SETS + 1] = {
+        member = function(item) return has_line(item, set) end,
+        lines = set,
+        bonus = function(n)
+            if n < 2 then return nil end
+            return (string.gsub(step, '#(%d+)', function(v) return tostring(tonumber(v) * (math.min(n, 5) - 1)) end))
+        end,
+        label = 'Ambuscade +2 set',
+    }
+end
+ambuscade({ 'set: enhances "subtle blow" effect' }, '"Subtle Blow"+#5')              -- Sulevia's: +5~20
+ambuscade({ 'set: enhances "counter" effect' }, '"Counter"+#4%')                      -- Hizamaru: +4~16%
+ambuscade({ 'set: enhances "refresh" effect' }, '"Refresh"+#1')                       -- Inyanga: +1~4
+ambuscade({ 'set: enhances "regen" effect' }, '"Regen"+#3')                           -- Meghanada: +3~12
+ambuscade({ 'set: enhances "fast cast"', 'set: enhances "fast cast" effect' }, '"Fast Cast"+#3%') -- Jhakri: +3~12%
+ambuscade({ 'set: increases strength, dexterity, and vitality' }, 'STR+#8 DEX+#8 VIT+#8') -- Flamma: +8~32
+ambuscade({ "set: increases dexterity, vitality, and charisma", "set: increases vitality, dexterity, and charisma" },
+    'DEX+#8 VIT+#8 CHR+#8')                                                                -- Tali'ah (its ring: VIT first)
+ambuscade({ 'set: increases dexterity, agility, and charisma' }, 'DEX+#8 AGI+#8 CHR+#8') -- Mummu
+ambuscade({ 'set: increases strength, vitality, and mind' }, 'STR+#8 VIT+#8 MND+#8')    -- Ayanmo
+ambuscade({ 'set: increases vitality, intelligence, and mind' }, 'VIT+#8 INT+#8 MND+#8') -- Mallquis
+
 local function context_start(line)
     local lower = line:lower()
     local owner = lower:match('^(.-):')
     return (owner and (owners[owner] ~= nil or (not owner:find('%d') and not aliases[normalize(owner)])))
         or lower:match('^set:') or lower:match('^latent') or lower:match('^unity')
         or lower:match('^occasionally') or lower:match('^occ%.') or lower:match('^augments ')
-        or lower:match('^enhances ') or lower:match('^grants ')
+        or lower:match('^enhances ') or lower:match('^grants ') or lower:match('^converts ')
         or lower:match('^while .-:') or lower:match('^during .-:') or lower:match('^when .-:')
 end
 
@@ -273,6 +352,9 @@ function stats.Build(items, coverage, conditions)
     -- unclear).
     local function accumulate(item, line, scope, values, conditional)
         line = line:gsub('([Ss]pell interruption rate down)%s*(%d+%.?%d*%%)', '%1+%2')
+        -- "Converts 150 MP to HP" (Tuisto Earring): HP+150 MP-150 (only as much as your MP, which is not known here)
+        line = line:gsub('[Cc]onverts%s+(%d+)%s+MP%s+to%s+HP', 'HP+%1 MP-%1')
+            :gsub('[Cc]onverts%s+(%d+)%s+HP%s+to%s+MP', 'MP+%1 HP-%1')
         local rest = line:match('^%s*Enhances "Martial Arts" effect(.*)$') -- Kenkonken: 'effect V Suppresses ...'
         if rest ~= nil then
             local tier, after = rest:match('^%s+([IV]+)(.*)$')
@@ -367,6 +449,7 @@ function stats.Build(items, coverage, conditions)
         local scope, condition = '', nil
         for _, line in ipairs(description_lines(text)) do
             if line == '' then scope, condition = '', nil
+            elseif item.knownSet and item.knownSet.lines[(string.gsub(line:lower(), '%s+', ' '))] then -- counted below
             elseif line:lower():match('^unity ranking:') or (condition and condition.unity) then
                 local text = line:match('^[Uu]nity [Rr]anking:%s*(.*)$') or line
                 if text == '' then condition = { toggle = false, unity = true } -- the bonus is on the next line
@@ -429,6 +512,16 @@ function stats.Build(items, coverage, conditions)
             end
         end
     end
+    local setPieces = {} -- KNOWN_SETS entry -> { pieces }
+    for _, item in ipairs(items) do
+        for _, set in ipairs(KNOWN_SETS) do
+            if item.name and set.member(item) then
+                item.knownSet = set
+                setPieces[set] = setPieces[set] or {}
+                table.insert(setPieces[set], item)
+            end
+        end
+    end
     for _, item in ipairs(items) do
         if item.description and item.description ~= '' then parse(item, item.description)
         else note(item, 'Base description unavailable', 'Unknown base stats') end
@@ -437,6 +530,13 @@ function stats.Build(items, coverage, conditions)
             note(item, 'Exact augment bonuses are unavailable or ambiguous', 'Base stats only')
         else
             for _, augment in ipairs(item.augments or {}) do parse(item, augment) end
+        end
+    end
+    for set, pieces in pairs(setPieces) do
+        local bonus = set.bonus(#pieces)
+        if bonus then count(pieces[1], bonus, '', set.label .. ' (' .. #pieces .. ' pieces): ' .. bonus) end
+        if set.avatar and (setPieces[KNOWN_SETS[2]] ~= nil) then -- Regal Belt with an Artifact piece on
+            count(pieces[1], 'Accuracy+15 Ranged Accuracy+15 Magic Accuracy+15', 'Avatar', 'Regal Belt set (avatar)')
         end
     end
     model.rows = sorted(model.values)
@@ -522,10 +622,16 @@ stats.DefaultPins = { 'Damage taken', 'Physical damage taken', 'Magic damage tak
     'Weapon skill damage' }
 function stats.Pinned(pair, names)
     local out, byName = {}, {}
-    for _, row in ipairs(pair.rows or {}) do byName[string.lower(row.name)] = row end
+    for _, row in ipairs(pair.rows or {}) do -- (HP and HP %: both rows, by name)
+        local l = string.lower(row.name)
+        byName[l] = byName[l] or {}
+        table.insert(byName[l], row)
+    end
     for _, n in ipairs(names or {}) do
         local e = aliases[normalize(n)] -- DT, PDT: the stat's own name
-        local row = byName[string.lower((e ~= nil) and e.name or n)]
+        local rows = byName[string.lower((e ~= nil) and e.name or n)] or {}
+        local row = rows[1] -- the stat's own unit first: HP +1200, not Plat. Mog. Belt's HP +10%
+        for _, r in ipairs(rows) do if (e ~= nil) and (r.unit == e.unit) then row = r end end
         if row == nil then
             if e ~= nil then
                 local zero = stats.Format(0, e.unit)
