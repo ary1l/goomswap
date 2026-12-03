@@ -5,18 +5,24 @@
 --     /lac unpack (those pieces off the slips), then /lac gear (Packer: into the wardrobes). Elsewhere, /lac gear.
 --   Pack: by a Porter Moogle, /lac preppack (the pieces this job does not use that a slip can hold, and their slips,
 --     into Inventory), then /lac pack (onto the slips). /lac pack alone stores only what is already in Inventory.
--- Packer raises packer_finished, packer_failed or packer_interrupted when /lac gear ends. Porter raises nothing: its
--- run is over once its moogle traffic (trades 0x36, the moogle's menu 0x34, menu answers 0x5B) is quiet for QUIET
--- seconds (Porter retries a trade every 6 s by default). While Packer runs it blocks NPC trades (0x36), so the two
--- never run at once here.
+-- Packer raises packer_finished, packer_failed or packer_interrupted when /lac gear ends. A Porter that raises
+-- porter_finished / porter_failed when pack or unpack ends is followed at once; otherwise its run is over once its
+-- moogle traffic (trades 0x36, the moogle's menu 0x34, menu answers 0x5B) is quiet for QUIET seconds (Porter retries
+-- a trade every 6 s by default). While Packer runs it blocks NPC trades (0x36), so the two
+-- never run at once here. Porter's prep sends its bag moves (0x29) at once and waits on nothing; the server answers
+-- with item updates (0x1E ITEM_NUM, 0x1F ITEM_LIST, 0x20 ITEM_ATTR: XiPackets). The prep step ends PREP_SETTLE s after
+-- the last of them, or at PREP_WAIT if none come (nothing to move).
 local M = {}
-M.PREP_WAIT = 3 -- Porter's prep sends its bag moves at once; their answers land well inside this
+M.PREP_WAIT = 3
+M.PREP_SETTLE = 0.5
 M.QUIET = 8
 M.PORTER_TIMEOUT = 180
 M.PACKER_TIMEOUT = 300
 M.PORTER_TRAFFIC_OUT = { [0x36] = true, [0x5B] = true }
 M.PORTER_TRAFFIC_IN = { [0x34] = true }
+M.ITEM_TRAFFIC_IN = { [0x1E] = true, [0x1F] = true, [0x20] = true }
 M.PACKER_END = { packer_finished = 'finished', packer_failed = 'failed', packer_interrupted = 'interrupted' }
+M.PORTER_END = { porter_finished = 'finished', porter_failed = 'failed' }
 
 -- deps: queue(cmd), now() -> seconds, porterNear() -> bool, refresh() (the Packer list again: what you own now),
 --       say(msg), err(msg), listen(bool) (start / stop feeding Tick, Traffic and PluginEvent).
@@ -30,7 +36,7 @@ function M.New(deps)
     local function lac(word) return { kind = 'cmd', cmd = '/lac ' .. word } end
     local function pack_steps(out)
         out[#out + 1] = lac('preppack')
-        out[#out + 1] = { kind = 'wait', secs = M.PREP_WAIT }
+        out[#out + 1] = { kind = 'prep' }
         out[#out + 1] = lac('pack')
         out[#out + 1] = { kind = 'porter' }
     end
@@ -47,7 +53,7 @@ function M.New(deps)
         local list = {}
         if deps.porterNear() then
             list[#list + 1] = lac('prepunpack')
-            list[#list + 1] = { kind = 'wait', secs = M.PREP_WAIT }
+            list[#list + 1] = { kind = 'prep' }
             list[#list + 1] = lac('unpack')
             list[#list + 1] = { kind = 'porter' }
         end
@@ -70,9 +76,14 @@ function M.New(deps)
     function r.Traffic() -- a Porter packet (see PORTER_TRAFFIC_*)
         if (current ~= nil) and (current.kind == 'porter') then current.last = deps.now() end
     end
+    function r.ItemTraffic() -- an item update (see ITEM_TRAFFIC_IN)
+        if (current ~= nil) and (current.kind == 'prep') then current.last = deps.now() end
+    end
     function r.PluginEvent(name)
         local how = M.PACKER_END[name]
         if (how ~= nil) and (current ~= nil) and (current.kind == 'packer') then current.ended = how end
+        how = M.PORTER_END[name]
+        if (how ~= nil) and (current ~= nil) and (current.kind == 'porter') then current.ended = how end
     end
     function r.Tick()
         if steps == nil then return end
@@ -87,10 +98,14 @@ function M.New(deps)
             deps.refresh()
             deps.queue(s.cmd)
             current = nil
-        elseif s.kind == 'wait' then
-            if now - s.at >= s.secs then current = nil end
+        elseif s.kind == 'prep' then
+            local settled = (s.last ~= nil) and (now - s.last >= M.PREP_SETTLE)
+            if settled or (now - s.at >= M.PREP_WAIT) then current = nil end
         elseif s.kind == 'porter' then
-            if now - (s.last or s.at) >= M.QUIET then current = nil
+            if s.ended == 'failed' then
+                deps.err(label .. ': Porter failed; the steps after it were not run.')
+                stop()
+            elseif (s.ended == 'finished') or (now - (s.last or s.at) >= M.QUIET) then current = nil
             elseif now - s.at >= M.PORTER_TIMEOUT then
                 deps.err(label .. ': Porter is still busy after ' .. M.PORTER_TIMEOUT .. ' s; stopped here.')
                 stop()
@@ -143,7 +158,8 @@ function M.Install(engine)
             if M.PORTER_TRAFFIC_OUT[e.id] then runner.Traffic() end
         end)
         ashita.events.register('packet_in', 'gcporter_in', function(e)
-            if M.PORTER_TRAFFIC_IN[e.id] then runner.Traffic() end
+            if M.PORTER_TRAFFIC_IN[e.id] then runner.Traffic()
+            elseif M.ITEM_TRAFFIC_IN[e.id] then runner.ItemTraffic() end
         end)
         ashita.events.register('plugin_event', 'gcporter_plugin', function(e) runner.PluginEvent(e.name) end)
     end
