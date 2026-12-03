@@ -177,7 +177,53 @@ local KNOWN_SETS = {
         end,
         label = 'Reforged Artifact set',
     },
+    { -- BG-Wiki, Moliones's Ring (Notes): with Moliones's Sickle, Accuracy+5 (and Souleater 10% -> 12%: not counted)
+        member = function(item) return (item.name == "Moliones's Ring") or (item.name == "Moliones's Sickle") end,
+        lines = { ['set: increases accuracy'] = true },
+        bonus = function(n) return (n >= 2) and 'Accuracy+5' or nil end,
+        label = "Moliones's set",
+    },
+    { -- BG-Wiki, Denali set (Notes): "The set bonus gives Accuracy +20" (here from 2 pieces on, as set bonuses start)
+        member = function(item) return string.match(item.name, '^Denali ') ~= nil end,
+        lines = { ['set: increases accuracy'] = true },
+        bonus = function(n) return (n >= 2) and 'Accuracy+20' or nil end,
+        label = 'Denali set',
+    },
+    { -- BG-Wiki, Regal Belt (Notes): with Reforged Artifact +2/+3/+4, an additional +15, for the avatar only
+        member = function(item) return item.name == 'Regal Belt' end,
+        lines = { ['set (avatar only): increases accuracy, ranged accuracy, and magic accuracy'] = true },
+        bonus = function() return nil end, -- counted with the Artifact set's pieces (below)
+        label = 'Regal Belt',
+        avatar = true,
+    },
 }
+
+-- Ambuscade +2 armor and its ring (BG-Wiki, Ambuscade: Armor): one step for 2 pieces, one more for each piece after,
+-- up to 4 steps at 5 pieces (a 6th adds nothing). NQ and +1 pieces have no set line, so they are not members.
+local function ambuscade(lines, step)
+    local set = {}
+    for _, l in ipairs(lines) do set[l] = true end
+    KNOWN_SETS[#KNOWN_SETS + 1] = {
+        member = function(item) return has_line(item, set) end,
+        lines = set,
+        bonus = function(n)
+            if n < 2 then return nil end
+            return (string.gsub(step, '#(%d+)', function(v) return tostring(tonumber(v) * (math.min(n, 5) - 1)) end))
+        end,
+        label = 'Ambuscade +2 set',
+    }
+end
+ambuscade({ 'set: enhances "subtle blow" effect' }, '"Subtle Blow"+#5')              -- Sulevia's: +5~20
+ambuscade({ 'set: enhances "counter" effect' }, '"Counter"+#4%')                      -- Hizamaru: +4~16%
+ambuscade({ 'set: enhances "refresh" effect' }, '"Refresh"+#1')                       -- Inyanga: +1~4
+ambuscade({ 'set: enhances "regen" effect' }, '"Regen"+#3')                           -- Meghanada: +3~12
+ambuscade({ 'set: enhances "fast cast"', 'set: enhances "fast cast" effect' }, '"Fast Cast"+#3%') -- Jhakri: +3~12%
+ambuscade({ 'set: increases strength, dexterity, and vitality' }, 'STR+#8 DEX+#8 VIT+#8') -- Flamma: +8~32
+ambuscade({ "set: increases dexterity, vitality, and charisma", "set: increases vitality, dexterity, and charisma" },
+    'DEX+#8 VIT+#8 CHR+#8')                                                                -- Tali'ah (its ring: VIT first)
+ambuscade({ 'set: increases dexterity, agility, and charisma' }, 'DEX+#8 AGI+#8 CHR+#8') -- Mummu
+ambuscade({ 'set: increases strength, vitality, and mind' }, 'STR+#8 VIT+#8 MND+#8')    -- Ayanmo
+ambuscade({ 'set: increases vitality, intelligence, and mind' }, 'VIT+#8 INT+#8 MND+#8') -- Mallquis
 
 local function context_start(line)
     local lower = line:lower()
@@ -403,7 +449,7 @@ function stats.Build(items, coverage, conditions)
         local scope, condition = '', nil
         for _, line in ipairs(description_lines(text)) do
             if line == '' then scope, condition = '', nil
-            elseif item.knownSet and item.knownSet.lines[line:lower()] then -- counted below, by the pieces worn
+            elseif item.knownSet and item.knownSet.lines[(string.gsub(line:lower(), '%s+', ' '))] then -- counted below
             elseif line:lower():match('^unity ranking:') or (condition and condition.unity) then
                 local text = line:match('^[Uu]nity [Rr]anking:%s*(.*)$') or line
                 if text == '' then condition = { toggle = false, unity = true } -- the bonus is on the next line
@@ -489,6 +535,9 @@ function stats.Build(items, coverage, conditions)
     for set, pieces in pairs(setPieces) do
         local bonus = set.bonus(#pieces)
         if bonus then count(pieces[1], bonus, '', set.label .. ' (' .. #pieces .. ' pieces): ' .. bonus) end
+        if set.avatar and (setPieces[KNOWN_SETS[2]] ~= nil) then -- Regal Belt with an Artifact piece on
+            count(pieces[1], 'Accuracy+15 Ranged Accuracy+15 Magic Accuracy+15', 'Avatar', 'Regal Belt set (avatar)')
+        end
     end
     model.rows = sorted(model.values)
     -- "When" totals: each stat's total on that day, time, weather or area, e.g. VIT +192 (+212 On Darksdays).
