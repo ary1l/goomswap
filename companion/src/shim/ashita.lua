@@ -246,6 +246,7 @@ function E.NewEngine(char) -- char: the link's record of that character (its wor
             return false, 'the Packer plugin: /load packer'
         end,
         GetGear = function() return E.Send({ t = 'getgear' }) end,
+        Pack = function() return E.Send({ t = 'pack' }) end, -- the game's gcinclude.Pack (Porter: by a porter moogle)
         FillPacker = function(again) E.Send({ t = 'fillpacker', again = again == true }) end,
         StackOf = function(name)
             local r = resources.GetItemByName(nil, name, 0)

@@ -1476,25 +1476,33 @@ local function draw_set(set)
         if (engine == nil) or (engine.GetGear == nil) then
             feedback('Get gear needs a GoomSwap job file loaded (/lac load).')
         elseif engine.GetGear() then
-            feedback('/lac gear: the Packer plugin is fetching your sets\' gear and the Packer lists.')
+            feedback('Get gear: the Packer plugin is fetching your sets\' gear and the Packer lists.')
         end
     end
     if imgui.IsItemHovered() then
         set_tip('/lac gear: the Packer plugin gathers this job file\'s gear, its Packer list, char.lua\'s Packer and '
-            .. 'the items GoomSwap wears into your wardrobes and inventory. It reads the loaded job file: Save first.')
+            .. 'the items GoomSwap wears into your wardrobes and inventory.\n\nBy a Porter Moogle (the Porter addon '
+            .. 'loaded), those pieces come off its storage slips first (/lac prepunpack, /lac unpack).\n\n'
+            .. 'It reads the loaded job file: Save first.')
     end
     editorPanels.SameLineIfFits(imgui, 140)
     if sbutton('Pack##gcedit_pack', 'plain') then
-        AshitaCore:GetChatManager():QueueCommand(1, '/lac pack')
-        feedback('/lac pack: the Porter addon stores what this job file does not use on the porter moogle.')
+        local engine = (ctx.settingsFiles ~= nil) and ctx.settingsFiles.Engine() or nil
+        if (engine == nil) or (engine.Pack == nil) then
+            feedback('Pack needs a GoomSwap job file loaded (/lac load).')
+        elseif engine.Pack() then
+            feedback('Pack: the Porter addon is storing what this job file does not use on the porter moogle.')
+        end
     end
     if imgui.IsItemHovered() then
-        set_tip('/lac pack: the Porter addon stores items not in this job file on the porter moogle (stand by one, Porter '
-            .. 'loaded). It reads the loaded job file: Save first.')
+        set_tip('By a Porter Moogle, with the Porter addon loaded: /lac preppack (pieces this job file does not use '
+            .. 'that a storage slip can hold, and their slips, into your inventory), then /lac pack (onto the slips). '
+            .. 'The safe and locker are only reached in your Mog House or by a Nomad Moogle.\n\n'
+            .. 'It reads the loaded job file: Save first.')
     end
     -- both, by themselves after a job change (char.lua: every job of this character)
     if ctx.settingsFiles ~= nil then
-        for _, t in ipairs({ { 'AutoGearOnJob', 'Auto gear', '/lac gear' }, { 'AutoPackOnJob', 'Auto pack', '/lac pack' } }) do
+        for _, t in ipairs({ { 'AutoGearOnJob', 'Auto gear', 'Get gear' }, { 'AutoPackOnJob', 'Auto pack', 'Pack' } }) do
             editorPanels.SameLineIfFits(imgui, 140)
             local box = { ctx.settingsFiles.Get(t[1]) == true }
             if imgui.Checkbox(t[2] .. '##gcedit_' .. t[1], box) then
@@ -1503,8 +1511,10 @@ local function draw_set(set)
                     or ('Not saved: ' .. tostring(err) .. '.'))
             end
             if imgui.IsItemHovered() then
-                set_tip(t[3] .. ' by itself about ' .. ((t[1] == 'AutoGearOnJob') and 6 or 9) .. 's after a job change '
-                    .. '(not a reload). Saved in char.lua (every job).\n\nKey: ' .. t[1])
+                set_tip(((t[1] == 'AutoGearOnJob') and 'Get gear by itself about 6s after a job change (not a reload).'
+                    or 'Pack by itself after a job change (not a reload), by a Porter Moogle only: once Get gear is '
+                    .. 'done when Auto gear is on too, else about 6s after.')
+                    .. ' Saved in char.lua (every job).\n\nKey: ' .. t[1])
             end
         end
     end
