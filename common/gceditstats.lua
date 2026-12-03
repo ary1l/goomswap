@@ -94,7 +94,7 @@ for _, entry in ipairs({ {'Damage taken', {'DT'}}, {'Physical damage taken', {'P
 end
 define('Spell interruption rate down', 'Defense', '%', 1, { 'Spell interruption rate' })
 define('Status ailment resistance', 'Defense', '', 1, { 'Resistance to all status ailments' })
-define('Stoneskin casting time', 'Magic', '%', -1)
+define('Stoneskin casting time', 'Magic', '%', -1, { 'Stoneskin spellcasting time' })
 define('Aquaveil interruptions', 'Magic')
 define('fTP', 'Physical')
 for _, name in ipairs({ 'Sleep', 'Poison', 'Paralyze', 'Blind', 'Silence', 'Petrify', 'Virus',
@@ -132,7 +132,7 @@ local ENHANCE_ITEM = { -- BG-Wiki, Witful Belt: Fast Cast 3%; Loquacious earring
     ['Loquacious Earring'] = { ['fast cast'] = '"Fast Cast"+2%' },
 }
 -- Amounts the item text leaves out ("Enhances "Cursna" effect"), by item id: GearInfo's data/misc.lua (Voliathon,
--- from BG-Wiki; not each checked here). Added unless the item's own text or augments already give that stat; its
+-- from BG-Wiki; Stoneskin and Aquaveil checked on BG-Wiki: Stoneskin, Siegel Sash, Shedir Seraweels). Added unless the item's own text or augments already give that stat; its
 -- note lines naming the effect (find, lower case) are then dropped. Loquac. Earring and Witful Belt: ENHANCE_ITEM.
 local function hidden(line, find) return { line = line, find = find } end
 local HIDDEN = {
@@ -158,7 +158,7 @@ local HIDDEN = {
     [11949] = { hidden('"Stoneskin"+20', 'stoneskin') }, -- Haven Hose
     [11037] = { hidden('"Stoneskin"+10', 'stoneskin') }, -- Earthcry Earring
     [27524] = { hidden('"Stoneskin"+30', 'stoneskin') }, -- Nodens Gorget
-    [15960] = { hidden('"Stoneskin"+20', 'stoneskin'), hidden('Stoneskin casting time-8%', 'stoneskin') }, -- Siegel Sash
+    [15960] = { hidden('"Stoneskin"+20', 'stoneskin') }, -- Siegel Sash (its -8% is the text's Enhancing magic casting time)
     [11917] = { hidden('Stoneskin casting time-15%', 'stoneskin') }, -- Carapacho Cuffs
     [11753] = { hidden('Aquaveil interruptions+1', 'aquaveil') }, -- Emphatikos Rope
     [10329] = { hidden('"Stoneskin"+35', 'stoneskin'), hidden('Aquaveil interruptions+1', 'aquaveil') }, -- Shedir Seraweels
@@ -168,6 +168,12 @@ local HIDDEN = {
     [25616] = { hidden('Aquaveil interruptions+2', 'aquaveil') }, -- Amalric Coif +1
     [25827] = { hidden('Aquaveil interruptions+2', 'aquaveil') }, -- Regal Cuffs
     [21699] = { hidden('Aquaveil interruptions+1', 'aquaveil') }, -- Nibiru Faussar
+}
+-- The same by name, for items with no id above: BG-Wiki, Stoneskin (Equipment Modifying Spell).
+local HIDDEN_NAMED = {
+    ['Umuthi Hat'] = { hidden('Stoneskin casting time-15%', 'stoneskin') },
+    ['Doyen Pants'] = { hidden('Stoneskin casting time-10%', 'stoneskin') },
+    ['Querkening Brais'] = { hidden('Stoneskin casting time-10%', 'stoneskin') },
 }
 -- Spells only an item makes castable (gcinclude.SpellItems): its line is no bonus, shown as "Ability to cast <spell>".
 local SPELL_ITEMS = { ['Daybreak'] = 'Dispelga', ['Crepuscular Cloak'] = 'Impact', ['Twilight Cloak'] = 'Impact',
@@ -533,6 +539,25 @@ function stats.Build(items, coverage, conditions)
             local keyName = normalize(name)
             local definition = aliases[keyName]
             if not definition and name:find('"', 1, true) then
+                -- a known stat after the quoted words ('Enhances "Stoneskin" effect Enhancing magic casting time -8%',
+                -- Siegel Sash): that stat, the words before it a note
+                local words = {}
+                for w in (name:match('"([^"]*)$') or ''):gmatch('%S+') do words[#words + 1] = w end
+                local before, quoted = name:match('^(.-%S)%s+("[^"]+")%s*$') -- ...effect "Store TP"+1 (Brutal Earring)
+                if quoted and aliases[normalize(quoted)] then
+                    fragment(before)
+                    definition, keyName, words = aliases[normalize(quoted)], normalize(quoted), {}
+                end
+                for k = 2, #words do
+                    local tail = table.concat(words, ' ', k)
+                    if words[k]:find('^%u') and words[k - 1]:find('%l$') and aliases[normalize(tail)] then
+                        fragment(name:match('^(.*")') .. ' ' .. table.concat(words, ' ', 1, k - 1))
+                        definition, keyName = aliases[normalize(tail)], normalize(tail)
+                        break
+                    end
+                end
+            end
+            if not definition and name:find('"', 1, true) then
                 -- A bonus to a named ability or spell ("Zanshin"+5, "Samba" duration +45): its own row,
                 -- named as written, not rated.
                 local label = name:match('^%s*(.-)%s*$')
@@ -721,7 +746,7 @@ function stats.Build(items, coverage, conditions)
         end
     end
     for _, item in ipairs(items) do
-        local extra, before = item.id and HIDDEN[item.id], {}
+        local extra, before = (item.id and HIDDEN[item.id]) or HIDDEN_NAMED[item.name or ''], {}
         if extra then for key, row in pairs(model.values) do before[key] = row.value end end
         if item.description and item.description ~= '' then parse(item, item.description)
         else note(item, 'Base description unavailable', 'Unknown base stats') end
