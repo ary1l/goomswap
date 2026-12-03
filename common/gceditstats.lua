@@ -453,11 +453,35 @@ function stats.Pinned(pair, names)
             if e ~= nil then
                 local zero = stats.Format(0, e.unit)
                 row = { key = e.name, name = e.name, group = e.group, unit = e.unit, direction = e.direction,
-                    value = 0, before = zero, after = zero, delta = 0, deltaText = zero }
+                    value = 0, text = zero, before = zero, after = zero, delta = 0, deltaText = zero }
             end
         end
         if row ~= nil then out[#out + 1] = row end
     end
+    return out
+end
+-- The saved pins (EditorComparePins): a list, every job's (as first saved), or { all = list, WAR = list }: a job's
+-- own list (empty: none) else all, else the list, else DefaultPins.
+function stats.PinsFor(saved, job)
+    if type(saved) ~= 'table' then return stats.DefaultPins end
+    if (job ~= nil) and (type(saved[job]) == 'table') then return saved[job] end
+    if type(saved.all) == 'table' then return saved.all end
+    if (saved[1] ~= nil) or (next(saved) == nil) then return saved end
+    return stats.DefaultPins
+end
+-- name pinned or unpinned on this job: a new saved table, the job's own list ({ all = the old list } kept).
+function stats.TogglePin(saved, job, name)
+    local out = {}
+    if type(saved) == 'table' then
+        if (saved[1] ~= nil) or (next(saved) == nil) then out.all = saved
+        else for k, v in pairs(saved) do out[k] = v end end
+    end
+    local list, found = {}, false
+    for _, n in ipairs(stats.PinsFor(saved, job)) do
+        if string.lower(n) == string.lower(name) then found = true else list[#list + 1] = n end
+    end
+    if not found then list[#list + 1] = name end
+    out[job or 'all'] = list
     return out
 end
 -- The picker's stat search. A stat by what was typed: its name, a short name the game's texts use (DT, MAB, PDL...)

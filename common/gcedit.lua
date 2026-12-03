@@ -2967,6 +2967,20 @@ local function body()
     if tab ~= editorState.selection.tab then editorState.ui.fromFill = nil end -- a tab of your own choosing
     editorState.selection.tab = tab
     imgui.Separator()
+    -- Pinned stats (Stats and Compare), this job's: EditorComparePins in char.lua (gceditstats PinsFor).
+    local function stat_pins()
+        if editorState.ui.comparePins == nil then
+            local saved = settingsFiles.Get('EditorComparePins')
+            editorState.ui.comparePins = (type(saved) == 'table') and saved or false -- false: none saved
+            editorState.ui.toggleComparePin = function(name)
+                local list = statModel.TogglePin(editorState.ui.comparePins or nil, job_abbr(), name)
+                editorState.ui.comparePins = list
+                local ok, err = settingsFiles.Write('own', { EditorComparePins = list })
+                if not ok then feedback('Pins not saved: ' .. tostring(err) .. '.') end
+            end
+        end
+        return statModel.PinsFor(editorState.ui.comparePins or nil, job_abbr())
+    end
     if editorState.selection.tab == 'compare' then
         if set then
             editorUI.Stats.Controls(imgui, palette, editorState)
@@ -2986,21 +3000,7 @@ local function body()
                 end
                 editorState.cache.statPair = pair
             end
-            if (pair ~= nil) and (editorState.ui.comparePins == nil) then -- Compare's pinned stats, every job
-                local saved = settingsFiles.Get('EditorComparePins')
-                editorState.ui.comparePins = (type(saved) == 'table') and saved or statModel.DefaultPins
-                editorState.ui.toggleComparePin = function(name)
-                    local list, found = {}, false
-                    for _, n in ipairs(editorState.ui.comparePins) do
-                        if string.lower(n) == string.lower(name) then found = true else list[#list + 1] = n end
-                    end
-                    if not found then list[#list + 1] = name end
-                    editorState.ui.comparePins = list
-                    local ok, err = settingsFiles.Write('own', { EditorComparePins = list })
-                    if not ok then feedback('Pins not saved: ' .. tostring(err) .. '.') end
-                end
-            end
-            if pair ~= nil then pair.pinned = statModel.Pinned(pair, editorState.ui.comparePins) end
+            if pair ~= nil then pair.pinned = statModel.Pinned(pair, stat_pins()) end
             editorInspect.DrawComparison(
                 imgui, palette, editorState, set, other, SCREEN, current, copy_from, leftStats, rightStats, pair
             )
@@ -3014,7 +3014,8 @@ local function body()
             editorUI.Stats.Controls(imgui, palette, editorState)
             local model = set_stats(set)
             editorUI.Stats.Conditions(imgui, palette, editorState, { model })
-            editorUI.Stats.DrawSummary(imgui, palette, set.name, model)
+            editorUI.Stats.DrawSummary(imgui, palette, set.name, model, statModel.Pinned(model, stat_pins()),
+                editorState.ui.toggleComparePin)
         elseif editorState.selection.tab == 'action' then
             imgui.PushTextWrapPos(0)
             draw_layers(set)

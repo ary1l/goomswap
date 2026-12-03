@@ -219,8 +219,10 @@ On Compact's icon cards the words are left out; hover a card for the rest.
   the same colour. **Equip order** lists the layers first to last, with why each went on.
 - **Stats:** the set's totals, inherited layers included. Over them, the **caps**: haste, Fast Cast, Snapshot,
   damage taken (physical, magic, breath), each with what is over or left and a gauge under it: filled toward the cap
-  mark, ok once there, amber past it.
-- **Compare:** both sets' stats and the difference, or slot by slot. **Pinned** stats come first and always show, equal or not (DT, PDT, MDT, HP, MP, STR, Weapon skill damage to start): click a stat's name to pin or unpin it (saved in char.lua, `EditorComparePins`).
+  mark, ok once there, amber past it. **Multi-attack**: the chance a swing hits more than once from the gear's
+  Double, Triple and Quadruple Attack, and its 4, 3 and 2 hits as one bar. **Pinned** stats come first and always
+  show: click a stat's name to pin or unpin it (the same pins as Compare's).
+- **Compare:** both sets' stats and the difference, or slot by slot. **Pinned** stats come first and always show, equal or not (DT, PDT, MDT, HP, MP, STR, Weapon skill damage to start): click a stat's name to pin or unpin it (Stats too). Pins are each job's own (saved in char.lua, `EditorComparePins`: `{ MNK = { 'Kick Attacks', 'HP' } }`; a job with no list of its own uses `all`, else the start list).
 - **BLU spell lists:** a rule's "in GoomSwap's spell list" tooltip lists the spells; change them in GoomSwap settings, BLU options (`BluMagDebuff`... written to BLU.lua).
 - **Related:** the sets that go on with this one, in order. The ones you don't have are listed with **make**.
 - **To fill:** slots left out, missing or in a bag you can't equip from. Click one, pick the item, and you are back

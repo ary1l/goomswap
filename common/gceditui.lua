@@ -1564,7 +1564,9 @@ local function caps(imgui, colors, model, tw)
     end
     imgui.Spacing()
 end
-function views.DrawSummary(imgui, colors, name, model)
+-- pinned: this job's pinned stats' rows (gceditstats Pinned), first and always shown; onPin(name): a click on a
+-- stat's name pins or unpins it (the same pins as Compare's).
+function views.DrawSummary(imgui, colors, name, model, pinned, onPin)
     local fs = imgui.GetFontSize() or 16
     local function tw(t)
         local w = imgui.CalcTextSize(t)
@@ -1596,24 +1598,42 @@ function views.DrawSummary(imgui, colors, name, model)
         end
         model.colW = { nw + fs, vw }
     end
+    pinned = pinned or {}
+    local isPinned, colW = {}, { model.colW[1], model.colW[2] }
+    for _, row in ipairs(pinned) do
+        isPinned[string.lower(row.name)] = true
+        colW[1], colW[2] = math.max(colW[1], tw(row.name) + fs), math.max(colW[2], tw(row.text))
+    end
     local gap = fs * 2 -- between one stat's value and the next stat's name
-    local pairW = model.colW[1] + model.colW[2] + gap
+    local pairW = colW[1] + colW[2] + gap
     local pairs = math.max(1, math.min(3, math.floor(width / pairW)))
-    if #model.rows == 0 then text(imgui, colors.dim, 'No nonzero listed bonuses in these definitions.')
-    elseif imgui.BeginTable('##summary_stats', pairs * 2,
+    local list = {} -- pinned (under 'Pinned'), then the rest by group
+    for _, row in ipairs(pinned) do list[#list + 1] = { row = row, group = 'Pinned', pin = true } end
+    for _, row in ipairs(model.rows) do
+        if not isPinned[string.lower(row.name)] then list[#list + 1] = { row = row, group = row.group } end
+    end
+    if #model.rows == 0 then text(imgui, colors.dim, 'No nonzero listed bonuses in these definitions.') end
+    if (#list > 0) and imgui.BeginTable('##summary_stats', pairs * 2,
         (ImGuiTableFlags_RowBg or 0) + (ImGuiTableFlags_SizingStretchProp or 0), { math.min(width, pairs * pairW), 0 }) then
         for _ = 1, pairs do
-            imgui.TableSetupColumn('Stat', 0, model.colW[1])
-            imgui.TableSetupColumn('Total', 0, model.colW[2] + gap)
+            imgui.TableSetupColumn('Stat', 0, colW[1])
+            imgui.TableSetupColumn('Total', 0, colW[2] + gap)
         end
         local group, index = nil, 0
-        for _, row in ipairs(model.rows) do
-            if row.group ~= group then -- the group's name heads its rows (no header row: it said Stat / Total)
-                group, index = row.group, 0
+        for _, entry in ipairs(list) do
+            local row = entry.row
+            if entry.group ~= group then -- the group's name heads its rows (no header row: it said Stat / Total)
+                group, index = entry.group, 0
                 imgui.TableNextRow(); imgui.TableNextColumn(); imgui.TextColored(colors.blue, group)
             end
             if index % pairs == 0 then imgui.TableNextRow() end
             imgui.TableNextColumn(); stat_name(imgui, colors, row.name)
+            if onPin ~= nil then
+                if imgui.IsItemHovered() then
+                    imgui.SetTooltip(entry.pin and 'Click: unpin' or 'Click: pin to the top (always shown; Compare too)')
+                end
+                if imgui.IsItemClicked() then onPin(row.name) end
+            end
             imgui.TableNextColumn()
             local room = imgui.GetContentRegionAvail() -- the value at the column's right, short of the gap
             room = (type(room) == 'number') and room or (room.x or room[1])
@@ -1667,7 +1687,7 @@ function views.DrawComparison(imgui, colors, leftName, rightName, pair, differen
             imgui.TableNextRow(); imgui.TableNextColumn(); stat_name(imgui, colors, row.name)
             if onPin ~= nil then
                 if imgui.IsItemHovered() then
-                    imgui.SetTooltip(isPinned and 'Click: unpin' or 'Click: pin to the top (always shown)')
+                    imgui.SetTooltip(isPinned and 'Click: unpin' or 'Click: pin to the top (always shown; Stats too)')
                 end
                 if imgui.IsItemClicked() then onPin(row.name) end
             end
