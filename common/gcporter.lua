@@ -5,9 +5,10 @@
 --     /lac unpack (those pieces off the slips), then /lac gear (Packer: into the wardrobes). Elsewhere, /lac gear.
 --   Pack: by a Porter Moogle, /lac preppack (the pieces this job does not use that a slip can hold, and their slips,
 --     into Inventory), then /lac pack (onto the slips). /lac pack alone stores only what is already in Inventory.
--- Packer raises packer_finished, packer_failed or packer_interrupted when /lac gear ends. Porter raises nothing: its
--- run is over once its moogle traffic (trades 0x36, the moogle's menu 0x34, menu answers 0x5B) is quiet for QUIET
--- seconds (Porter retries a trade every 6 s by default). While Packer runs it blocks NPC trades (0x36), so the two
+-- Packer raises packer_finished, packer_failed or packer_interrupted when /lac gear ends. A Porter that raises
+-- porter_finished / porter_failed when pack or unpack ends is followed at once; otherwise its run is over once its
+-- moogle traffic (trades 0x36, the moogle's menu 0x34, menu answers 0x5B) is quiet for QUIET seconds (Porter retries
+-- a trade every 6 s by default). While Packer runs it blocks NPC trades (0x36), so the two
 -- never run at once here. Porter's prep sends its bag moves (0x29) at once and waits on nothing; the server answers
 -- with item updates (0x1E ITEM_NUM, 0x1F ITEM_LIST, 0x20 ITEM_ATTR: XiPackets). The prep step ends PREP_SETTLE s after
 -- the last of them, or at PREP_WAIT if none come (nothing to move).
@@ -21,6 +22,7 @@ M.PORTER_TRAFFIC_OUT = { [0x36] = true, [0x5B] = true }
 M.PORTER_TRAFFIC_IN = { [0x34] = true }
 M.ITEM_TRAFFIC_IN = { [0x1E] = true, [0x1F] = true, [0x20] = true }
 M.PACKER_END = { packer_finished = 'finished', packer_failed = 'failed', packer_interrupted = 'interrupted' }
+M.PORTER_END = { porter_finished = 'finished', porter_failed = 'failed' }
 
 -- deps: queue(cmd), now() -> seconds, porterNear() -> bool, refresh() (the Packer list again: what you own now),
 --       say(msg), err(msg), listen(bool) (start / stop feeding Tick, Traffic and PluginEvent).
@@ -80,6 +82,8 @@ function M.New(deps)
     function r.PluginEvent(name)
         local how = M.PACKER_END[name]
         if (how ~= nil) and (current ~= nil) and (current.kind == 'packer') then current.ended = how end
+        how = M.PORTER_END[name]
+        if (how ~= nil) and (current ~= nil) and (current.kind == 'porter') then current.ended = how end
     end
     function r.Tick()
         if steps == nil then return end
@@ -98,7 +102,10 @@ function M.New(deps)
             local settled = (s.last ~= nil) and (now - s.last >= M.PREP_SETTLE)
             if settled or (now - s.at >= M.PREP_WAIT) then current = nil end
         elseif s.kind == 'porter' then
-            if now - (s.last or s.at) >= M.QUIET then current = nil
+            if s.ended == 'failed' then
+                deps.err(label .. ': Porter failed; the steps after it were not run.')
+                stop()
+            elseif (s.ended == 'finished') or (now - (s.last or s.at) >= M.QUIET) then current = nil
             elseif now - s.at >= M.PORTER_TIMEOUT then
                 deps.err(label .. ': Porter is still busy after ' .. M.PORTER_TIMEOUT .. ' s; stopped here.')
                 stop()
