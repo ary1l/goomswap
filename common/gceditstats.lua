@@ -668,7 +668,27 @@ function stats.Build(items, coverage, conditions)
     local function parse(item, text)
         -- condition: nil (counts), { toggle = info } (counts when that toggle is on) or { toggle = false } (a note)
         local scope, condition = '', nil
-        for _, line in ipairs(description_lines(text)) do
+        local lines = description_lines(text)
+        -- Ultimate weapons: a weapon skill's name heads its Aftermath ('"Exudation"' or 'Imperator' on its own line, or
+        -- '"Expiacion"' joined to the line before): the name goes on the Aftermath note, not a note of its own.
+        if weaponSlots[item.slot] then
+            for i = 1, #lines - 1 do
+                if lines[i + 1]:match('^[Aa]ftermath') and not lines[i]:find('%d') then
+                    local name = lines[i]:match('^"([^"]+)"$') -- the line is the name: dropped
+                        or lines[i]:match("^(%u[%a'%-]*)$") or lines[i]:match("^(%u[%a'%-]* %u[%a'%-]*)$")
+                    if name then lines[i] = false
+                    else -- the name joined to the line before it: taken off
+                        local before, quoted = lines[i]:match('^(.-%S)%s+"([^"]+)"$')
+                        if quoted then lines[i], name = before, quoted end
+                    end
+                    if name then lines[i + 1] = lines[i + 1] .. ' (' .. name .. ')' end
+                end
+            end
+            local kept = {}
+            for _, line in ipairs(lines) do if line then kept[#kept + 1] = line end end
+            lines = kept
+        end
+        for _, line in ipairs(lines) do
             line = line:gsub('^[Oo]cc%.%s*quickens spellcasting', 'Quick Magic') -- the game's words for Quick Magic
             local chance = ITEM_CHANCE[item.name] and ITEM_CHANCE[item.name][(string.gsub(line:lower(), '%s+', ' '))]
             if chance then line = chance end
@@ -693,6 +713,21 @@ function stats.Build(items, coverage, conditions)
                 local original = line
                 local owner, rest = line:match('^(.-):%s*(.*)$')
                 local toggle = owner and toggle_of(item, owner)
+                -- "Exudation: DMG:+15%" (ultimate weapons): that weapon skill's damage, shown beside Weapon skill
+                -- damage as a day's bonus is: +X% (+X+15% Exudation). Main and ranged weapons only: a Sub's weapon
+                -- skills are not used.
+                local wsDmg = owner and (toggle == nil) and ((item.slot == 'Main') or (item.slot == 'Range'))
+                    and (aliases[normalize(owner)] == nil) and (owners[owner:lower()] == nil)
+                    and rest:match('^DMG:?%s*%+%s*(%d+%.?%d*)%%%s*$')
+                if wsDmg then
+                    local key = 'ws:' .. normalize(owner)
+                    toggle = toggles[key]
+                    if not toggle then
+                        toggle = { key = key, label = owner, kind = 'Condition', lines = {} }
+                        toggles[key] = toggle
+                    end
+                    rest = 'Weapon skill damage+' .. wsDmg .. '%'
+                end
                 if toggle then condition, line = { toggle = toggle }, rest
                 elseif lower:match('^set[%s:(]') or lower:match('^latent') or lower:match('^unity')
                     or lower:match('^weather:') or lower:match('^day:')
