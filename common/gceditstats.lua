@@ -344,11 +344,36 @@ function stats.Build(items, coverage, conditions)
         if not recognized then note(item, original, 'Other or unrecognized effect')
         elseif #fragments > 0 then note(item, table.concat(fragments, '; '), 'Other or unrecognized effect') end
     end
+    -- "Unity Ranking: DEF:+10~15": the bonus grows with your Unity's rank, which the game does not give here. The
+    -- bottom counts; the top shows beside the stat, as a day's does: DEF +690 (+695 at top Unity rank).
+    local function unity(item, line, scope) -- line: the bonus after "Unity Ranking:" (on its line or the next)
+        local owner, after = line:match('^(%a[%a ]-):%s*(.*)$') -- 'Avatar: "Magic Atk. Bonus"+25~30'
+        if owner and owners[owner:lower()] then scope, line = owners[owner:lower()], after end
+        local text = line:gsub('(%a)%s*:%s*([+%-])', '%1%2') -- 'DEF:+10' as 'DEF+10'
+        local range = '(%d+%.?%d*)%s*~%s*(%d+%.?%d*)'
+        count(item, (text:gsub(range, '%1')), scope, 'Unity Ranking: ' .. line)
+        if not text:find(range) then return end
+        local info = toggles['env:unity']
+        if info == nil then
+            info = { key = 'env:unity', label = 'at top Unity rank', kind = 'Condition', lines = {}, values = {} }
+            toggles['env:unity'] = info
+        end
+        info.lines[#info.lines + 1] = 'Unity Ranking: ' .. line
+        accumulate(item, (text:gsub(range, function(a, b) return tostring(tonumber(b) - tonumber(a)) end)), scope,
+            info.values)
+    end
     local function parse(item, text)
         -- condition: nil (counts), { toggle = info } (counts when that toggle is on) or { toggle = false } (a note)
         local scope, condition = '', nil
         for _, line in ipairs(description_lines(text)) do
             if line == '' then scope, condition = '', nil
+            elseif line:lower():match('^unity ranking:') or (condition and condition.unity) then
+                local text = line:match('^[Uu]nity [Rr]anking:%s*(.*)$') or line
+                if text == '' then condition = { toggle = false, unity = true } -- the bonus is on the next line
+                else
+                    unity(item, text, scope)
+                    condition = { toggle = false }
+                end
             else
                 local lower = line:lower()
                 local original = line

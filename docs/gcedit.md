@@ -229,7 +229,8 @@ On Compact's icon cards the words are left out; hover a card for the rest.
   WEAPONS, tick Include inherited gear and set **Base** to the armor set it fights in (`Weapon_Godhands`, Base
   `Tp_Default`); a blue line under the meter says when that is still to do. Not on your current job: counted at 99
   with no sub job. A day, time, weather or area bonus shows beside its stat, the total then in brackets:
-  `VIT +192 (+212 On Darksdays)`; Conditions lists only Latent effects, Set bonuses and Enchantments.
+  `VIT +192 (+212 On Darksdays)`. A Unity Ranking bonus counts at its bottom, its top in brackets:
+  `DEF +695 (+700 at top Unity rank)`; Conditions lists only Latent effects, Set bonuses and Enchantments.
   **Pinned** stats come first and always show: click a stat's name to pin or unpin it (the same pins as Compare's).
 - **Compare:** both sets' stats and the difference, or slot by slot. **Pinned** stats come first and always show, equal or not (DT, PDT, MDT, HP, MP, STR, Weapon skill damage to start): click a stat's name to pin or unpin it (Stats too). Pins are each job's own (saved in char.lua, `EditorComparePins`: `{ MNK = { 'Kick Attacks', 'HP' } }`; a job with no list of its own uses `all`, else the start list).
 - **BLU spell lists:** a rule's "in GoomSwap's spell list" tooltip lists the spells; change them in GoomSwap settings, BLU options (`BluMagDebuff`... written to BLU.lua).
