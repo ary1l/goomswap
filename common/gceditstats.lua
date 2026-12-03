@@ -21,7 +21,7 @@ define('Ranged attack', 'Physical', '', 1, { 'Ranged Atk.', 'Rng. Atk.', 'R. Atk
 define('Evasion', 'Defense', '', 1, { 'Eva.' })
 define('Magic accuracy', 'Magic', '', 1, { 'Magic Acc.', 'Mag. Acc.', 'M.Acc.' })
 define('Magic attack bonus', 'Magic', '', 1, { 'Magic Atk. Bonus', 'Mag. Atk. Bns.', 'MAB' })
-define('Magic defense bonus', 'Defense', '', 1, { 'Magic Def. Bonus', 'Mag. Def. Bns.', 'MDB' })
+define('Magic defense bonus', 'Defense', '', 1, { 'Magic Def. Bonus', 'Mag. Def. Bns.', 'MDB', 'M. Def. B.' })
 define('Magic evasion', 'Defense', '', 1, { 'M.Eva.', 'Magic Eva.', 'Mag. Eva.', 'Mag. Evasion', 'MEVA' })
 define('Magic damage', 'Magic', '', 1, { 'Magic Dmg.', 'Mag. Dmg.' })
 for _, name in ipairs({ 'Haste', 'Fast Cast', 'Snapshot', 'Rapid Shot', 'Double Attack', 'Triple Attack',
@@ -33,14 +33,28 @@ aliases[normalize('Crit. hit damage')] = aliases[normalize('Critical hit damage'
 aliases[normalize('WS damage')] = aliases[normalize('Weapon skill damage')]
 aliases[normalize('Dbl. Atk.')] = aliases[normalize('Double Attack')]
 aliases[normalize('Quad. Atk.')] = aliases[normalize('Quadruple Attack')]
+aliases[normalize('Slow')] = aliases[normalize('Haste')] -- "Slow"+5%: LandSandBoat HASTE_GEAR -500, so Haste-5%
 for _, name in ipairs({ 'Store TP', 'Subtle Blow', 'Subtle Blow II', 'Save TP',
     'Conserve TP' }) do define(name, 'Physical') end
 for _, name in ipairs({ 'TP Bonus', 'Martial Arts', 'Fencer' }) do define(name, 'Physical') end
 for _, name in ipairs({ 'Physical damage limit', 'Counter', 'Kick Attacks' }) do define(name, 'Physical', '%') end
 aliases[normalize('PDL')] = aliases[normalize('Physical damage limit')]
 for _, name in ipairs({ 'Magic burst damage', 'Magic burst damage II', 'Cure potency', 'Cure potency II',
-    'Cure potency received', 'Enhancing magic duration', 'Enfeebling magic duration', 'Conserve MP' }) do define(name,
+    'Enhancing magic duration', 'Enfeebling magic duration', 'Conserve MP' }) do define(name,
         'Magic', '%') end
+-- LandSandBoat CURE_POTENCY_RCVD on items with either wording.
+define('Cure potency received', 'Magic', '%', 1, { 'Potency of "Cure" effect received',
+    'Potency of "Cure" effects received' })
+define('Magic critical hit rate', 'Magic', '%') -- MAGIC_CRITHITRATE
+define('Magic critical hit damage', 'Magic', '%') -- MAGIC_CRIT_DMG_INCREASE
+define('Sword enhancement spell damage', 'Magic') -- ENSPELL_DMG_BONUS
+for _, name in ipairs({ 'Elemental', 'Healing', 'Enhancing', 'Enfeebling', 'Dark' }) do
+    define(name .. ' magic casting time', 'Magic', '%', -1)
+end
+define('Elemental magic recast delay', 'Magic', '%', -1)
+define('Song recast delay', 'Magic', '', -1) -- SONG_RECAST_DELAY: seconds
+define('Avatar perpetuation cost', 'Pet', '', -1) -- PERPETUATION_REDUCTION
+define('Geomancy', 'Magic') -- "Geomancy +5": GEOMANCY_BONUS, not the skill
 aliases[normalize('Magic burst dmg.')] = aliases[normalize('Magic burst damage')]
 aliases[normalize('Magic burst dmg. II')] = aliases[normalize('Magic burst damage II')]
 aliases[normalize('Skillchain dmg.')] = aliases[normalize('Skillchain damage')]
@@ -61,7 +75,7 @@ define('Quick Magic', 'Magic', '%')
 define('Blue magic recast delay', 'Magic', '%', -1)
 define('Chain Affinity', 'Abilities')
 define('Efflux: TP Bonus', 'Abilities', '', 1, { 'Efflux TP Bonus' })
-define('Shield block rate', 'Defense', '%')
+define('Shield block rate', 'Defense', '%', 1, { 'Chance of successful block' }) -- SHIELDBLOCKRATE
 define('Blood Pact damage', 'Pet', '%')
 define('Blood Pact delay', 'Pet', '', -1)
 define('Blood Pact delay II', 'Pet', '', -1)
@@ -99,9 +113,11 @@ for _, name in ipairs({ 'Divine magic', 'Healing magic', 'Enhancing magic', 'Enf
 for _, name in ipairs({ 'Hand-to-hand', 'Dagger', 'Sword', 'Great sword', 'Axe', 'Great axe', 'Scythe',
     'Polearm', 'Katana', 'Great katana', 'Club', 'Staff', 'Archery', 'Marksmanship', 'Throwing',
     'Parrying', 'Magic accuracy' }) do define(name .. ' skill', 'Skills', '', 1, nil, true) end
-for _, name in ipairs({ 'Shield', 'Guard', 'Evasion', 'Fishing' }) do define(name .. ' skill', 'Skills') end
+for _, name in ipairs({ 'Shield', 'Evasion', 'Fishing' }) do define(name .. ' skill', 'Skills') end
+define('Guard skill', 'Skills', '', 1, { 'Guarding skill' }, true) -- GUARD; "Guarding skill +242" on weapons
 define('Weapon damage', 'Weapons', '', 1, { 'DMG' }, true)
 define('Weapon delay', 'Weapons', '', 0, { 'Delay' }, true)
+local generic = {} -- quoted bonuses with no stat of their own, by normalized name
 local weaponSlots = { Main = true, Sub = true, Range = true, Ammo = true }
 local owners = { pet = 'Pet', avatar = 'Avatar', automaton = 'Automaton', wyvern = 'Wyvern',
     luopan = 'Luopan', ['song effects'] = 'Song effects', player = '', master = '', you = '' }
@@ -245,9 +261,21 @@ function stats.Build(items, coverage)
                         fragment(line:sub(cursor, first - 1))
                         local keyName = normalize(name)
                         local definition = aliases[keyName]
+                        if not definition and name:find('"', 1, true) then
+                            -- A bonus to a named ability or spell ("Zanshin"+5, "Samba" duration +45): its own row,
+                            -- named as written, not rated.
+                            local label = name:match('^%s*(.-)%s*$')
+                            if select(2, label:gsub('"', '')) % 2 == 1 then label = '"' .. label end
+                            definition = generic[keyName]
+                            if not definition then
+                                definition = { name = label, group = 'Abilities', unit = '', direction = 0,
+                                    order = #definitions + 1 }
+                                generic[keyName] = definition
+                            end
+                        end
                         if definition then
                             local value = tonumber(number) * ((sign == '-' or innerSign == '-') and -1 or 1)
-                            if keyName == 'spellinterruptionrate' then value = -value end
+                            if keyName == 'spellinterruptionrate' or keyName == 'slow' then value = -value end
                             local unit = percent ~= '' and '%' or definition.unit
                             local group, label = definition.group, definition.name
                             if scope ~= '' then group, label = scope == 'Song effects' and 'Magic' or 'Pet',
