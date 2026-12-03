@@ -1444,12 +1444,61 @@ local function caps_rows(model) -- { { label, total, parts, state, color, tip } 
             out[#out + 1] = r
         end
     end
+    -- Multi-attack: each swing rolls Quadruple Attack first, then Triple only when that fails, then Double
+    -- (LandSandBoat attackround.cpp, each clamped to 0-100%), so a swing's chances are QA, (1 - QA) x TA and
+    -- (1 - QA)(1 - TA) x DA.
+    local q = math.max(0, math.min(100, t['Quadruple Attack'] or 0))
+    local tr = math.max(0, math.min(100, t['Triple Attack'] or 0))
+    local d = math.max(0, math.min(100, t['Double Attack'] or 0))
+    if (q + tr + d) > 0 then
+        local Q = q
+        local T = (100 - q) * tr / 100
+        local D = (100 - q) * (100 - tr) * d / 10000
+        local function pc(x) return (string.gsub(string.format('%.1f', x), '%.0$', '')) .. '%' end
+        local listed = {}
+        if d > 0 then listed[#listed + 1] = 'DA ' .. string.format('%g', d) end
+        if tr > 0 then listed[#listed + 1] = 'TA ' .. string.format('%g', tr) end
+        if q > 0 then listed[#listed + 1] = 'QA ' .. string.format('%g', q) end
+        local hits = 1 + D / 100 + 2 * T / 100 + 3 * Q / 100
+        out[#out + 1] = { label = 'Multi-attack', total = pc(Q + T + D),
+            state = string.format('%.2f', hits) .. ' hits a swing', color = 'dim',
+            parts = 'a swing: 4 hits ' .. pc(Q) .. ', 3 hits ' .. pc(T) .. ', 2 hits ' .. pc(D) .. ' (gear: '
+                .. table.concat(listed, ', ') .. ')',
+            segments = { { Q, 'ok' }, { T, 'blue' }, { D, 'sel' } },
+            tip = 'Gear only: traits, merits and job abilities (Warrior\'s Double Attack, Ambush...) are not counted.\n'
+                .. 'Each swing rolls Quadruple Attack first, then Triple Attack only when that fails, then Double '
+                .. 'Attack (LandSandBoat: attackround.cpp). So the chance a swing hits more than once is the total '
+                .. 'here, and the meter shows each part of 100%: 4 hits, 3 hits, 2 hits.' }
+    end
     model.caps = out
     return out
 end
 -- A cap's gauge, under its row: filled toward the cap mark (the focus colour, ok once there), past it in amber;
 -- 1.2 times the cap wide, so what is wasted shows. Drawn, then a gap its height: the rows don't move.
 local function gauge(imgui, colors, r, width)
+    if (r.segments ~= nil) and (imgui.GetWindowDrawList ~= nil) and (imgui.GetCursorScreenPos ~= nil)
+        and (imgui.GetColorU32 ~= nil) then -- parts of 100% side by side (Multi-attack: 4, 3, 2 hits a swing)
+        local gx, gy = imgui.GetCursorScreenPos()
+        if type(gx) == 'table' then gx, gy = gx.x or gx[1], gx.y or gx[2] end
+        local room = imgui.GetContentRegionAvail()
+        room = (type(room) == 'table') and (room.x or room[1]) or room
+        local w, h = math.max(40, math.min(tonumber(room) or width, width)), 4
+        if (gx == nil) or (gy == nil) then return end
+        local dl = imgui.GetWindowDrawList()
+        local function c32(c, a) return imgui.GetColorU32({ c[1], c[2], c[3], a }) end
+        dl:AddRectFilled({ gx, gy }, { gx + w, gy + h }, c32(colors.edge, 0.55), 2)
+        local x = gx
+        for _, seg in ipairs(r.segments) do
+            local sw = w * math.max(0, seg[1]) / 100
+            if sw > 0 then
+                dl:AddRectFilled({ x, gy }, { math.min(gx + w, x + sw), gy + h },
+                    c32(colors[seg[2]] or colors.sel, 0.95), 0)
+                x = x + sw
+            end
+        end
+        imgui.Dummy({ w, h + 4 })
+        return
+    end
     if (r.v == nil) or (r.cap == nil) or (r.cap <= 0) or (r.v <= 0) or (imgui.GetWindowDrawList == nil)
         or (imgui.GetCursorScreenPos == nil) or (imgui.GetColorU32 == nil) then return end
     local gx, gy = imgui.GetCursorScreenPos()
@@ -1478,7 +1527,9 @@ local function caps(imgui, colors, model, tw)
     for _, r in ipairs(rows) do
         lw, vw, sw = math.max(lw, tw(r.label)), math.max(vw, tw(r.total)), math.max(sw, tw(r.state))
     end
-    imgui.TextColored(colors.blue, 'Caps')
+    local capped = false -- Multi-attack alone is no cap: no heading then
+    for _, r in ipairs(rows) do if r.cap ~= nil then capped = true end end
+    if capped then imgui.TextColored(colors.blue, 'Caps') end
     for _, r in ipairs(rows) do
         local x0 = (imgui.GetCursorPosX ~= nil) and imgui.GetCursorPosX() or nil
         local at = (x0 ~= nil) and (imgui.SetCursorPosX ~= nil)
