@@ -1457,15 +1457,17 @@ local function caps_rows(model) -- { { label, total, parts, state, color, tip } 
         local T = (100 - q) * tr / 100
         local D = (100 - q) * (100 - tr) * d / 10000
         local function pc(x) return (string.gsub(string.format('%.1f', x), '%.0$', '')) .. '%' end
-        local listed = {}
-        if d > 0 then listed[#listed + 1] = 'DA ' .. string.format('%g', d) end
-        if tr > 0 then listed[#listed + 1] = 'TA ' .. string.format('%g', tr) end
-        if q > 0 then listed[#listed + 1] = 'QA ' .. string.format('%g', q) end
+        local listed, odds = {}, {} -- 'Double Attack 4%'; '3% of swings hit 4 times', in the bar's order
+        if d > 0 then listed[#listed + 1] = 'Double Attack ' .. string.format('%g', d) .. '%' end
+        if tr > 0 then listed[#listed + 1] = 'Triple Attack ' .. string.format('%g', tr) .. '%' end
+        if q > 0 then listed[#listed + 1] = 'Quadruple Attack ' .. string.format('%g', q) .. '%' end
+        for _, o in ipairs({ { Q, '4 times' }, { T, '3 times' }, { D, 'twice' } }) do
+            if o[1] > 0 then odds[#odds + 1] = pc(o[1]) .. ((#odds == 0) and ' of swings hit ' or ' ') .. o[2] end
+        end
         local hits = 1 + D / 100 + 2 * T / 100 + 3 * Q / 100
         out[#out + 1] = { label = 'Multi-attack', total = pc(Q + T + D),
-            state = string.format('%.2f', hits) .. ' hits a swing', color = 'dim',
-            parts = 'a swing: 4 hits ' .. pc(Q) .. ', 3 hits ' .. pc(T) .. ', 2 hits ' .. pc(D) .. ' (gear: '
-                .. table.concat(listed, ', ') .. ')',
+            state = 'avg ' .. string.format('%.2f', hits) .. ' hits a swing', color = 'dim',
+            parts = table.concat(odds, ', ') .. '. Gear: ' .. table.concat(listed, ', ') .. '.',
             segments = { { Q, 'ok' }, { T, 'blue' }, { D, 'sel' } },
             tip = 'Gear only: traits, merits and job abilities (Warrior\'s Double Attack, Ambush...) are not counted.\n'
                 .. 'Each swing rolls Quadruple Attack first, then Triple Attack only when that fails, then Double '
