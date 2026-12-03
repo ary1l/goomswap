@@ -246,6 +246,7 @@ function E.NewEngine(char) -- char: the link's record of that character (its wor
             return false, 'the Packer plugin: /load packer'
         end,
         GetGear = function() return E.Send({ t = 'getgear' }) end,
+        Pack = function() return E.Send({ t = 'pack' }) end, -- the game's gcinclude.Pack (Porter: by a porter moogle)
         FillPacker = function(again) E.Send({ t = 'fillpacker', again = again == true }) end,
         StackOf = function(name)
             local r = resources.GetItemByName(nil, name, 0)
@@ -312,6 +313,10 @@ gcmove = {
     TO_BAGS = { 5, 6, 7, 1, 9, 4, 2, 0, 8, 10, 11, 12, 13, 14, 15, 16 },
     OnChange = nil,
     Available = function(b) return gData.GetContainerAvailable(b) end,
+    Size = function(b) -- the game sends each bag's usable slots as its max (gclink bag_part, gcmove.Size)
+        local bag = (W().bags or {})[b]
+        return bag and bag.max or 0
+    end,
     Free = function(b)
         local bag = (W().bags or {})[b]
         if bag == nil then return 0 end

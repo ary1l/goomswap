@@ -1171,6 +1171,114 @@ local function item_lookup()
     end
 end
 
+-- == Augments ==
+-- GearSwap (Windower's extdata.lua) writes each of an item's augments as one text: 'Accuracy+20 Attack+20', a stat
+-- twice when two augments add to it ('STR+20' and the dye's 'STR+10'). LuAshitacast (data.lua GetAugment) gives
+-- each stat once, summed ('STR+30'), in its own spelling ('Phys. dmg. taken -10%', '"Mag. Atk. Bns."+10'), and
+-- equips a piece only when each text listed is one of those (equip.lua CheckAugments). Both decode the same augment
+-- IDs with the same numbers; the names differ only in spaces and dots, but for one ID each in Ambuscade capes'
+-- dusts (0x050 '/Mag. Dmg.': 'Magic Damage'; 0x051 'Eva.' '/Mag. Eva.': 'Evasion' 'Mag. Evasion').
+local AUG_SAME = { magdmg = 'magicdamage', eva = 'evasion', mageva = 'magevasion' }
+-- A list of augment texts as { [stat key] = total }, the keys in first-seen order, and each key's texts; nil when a
+-- text isn't stats (a number on its own).
+local function aug_stats(list)
+    local total, order, texts = {}, {}, {}
+    for _, a in ipairs(list) do
+        local rest = tostring(a)
+        while string.find(rest, '%S') do
+            local stat, num, pct, after = string.match(rest, '^%s*/?%s*(.-)%s*([+-]%d+%.?%d*)(%%?)()')
+            if stat == nil then stat, num, pct, after = string.match(rest, '^%s*/?%s*(.-)%s*$'), '0', '', #rest + 1 end
+            local key = string.gsub(string.lower(stat), '[^%w]', '')
+            if key == '' then return nil end
+            key = (AUG_SAME[key] or key) .. pct
+            if total[key] == nil then total[key], order[#order + 1], texts[key] = 0, key, {} end
+            total[key] = total[key] + tonumber((string.gsub(num, '^%+', '')))
+            texts[key][#texts[key] + 1] = { stat = stat, pct = pct, text = a }
+            rest = string.sub(rest, after)
+        end
+    end
+    return total, order, texts
+end
+G.AugStats = aug_stats
+-- LuAshitacast's own spelling of each stat key (gData.Constants.BasicAugments), where LuAshitacast is loaded.
+local function lac_names()
+    local ok, t = pcall(function() return gData.Constants.BasicAugments end)
+    if (not ok) or (type(t) ~= 'table') then return nil end
+    local out = {}
+    for _, r in pairs(t) do
+        for _, s in ipairs(r.Multi and r or { r }) do
+            if type(s.Stat) == 'string' then
+                local key = string.gsub(string.lower(s.Stat), '[^%w]', '') .. (s.Percent and '%' or '')
+                out[key] = out[key] or s.Stat
+            end
+        end
+    end
+    return out
+end
+-- Each augmented piece's augments as LuAshitacast reads them: the texts of the one copy you own whose stats are
+-- those (every stat listed, each the same total); else summed, in LuAshitacast's spelling where it is known.
+-- copies: the gear you own ({ lname, augs (LuAshitacast's texts), key }, gceditbags ScanOwned).
+function G.FixAugments(imported, copies, names)
+    local byName = {}
+    for _, c in ipairs(copies or {}) do
+        if (type(c.augs) == 'table') and (#c.augs > 0) then
+            byName[c.lname] = byName[c.lname] or {}
+            table.insert(byName[c.lname], c)
+        end
+    end
+    local matched, guessed, seen = 0, {}, {}
+    local function fix(v)
+        if (type(v) ~= 'table') or (type(v.Augment) ~= 'table') or (#v.Augment == 0) then return end
+        local want, order = aug_stats(v.Augment)
+        if want == nil then return end
+        local fits, keys = nil, {}
+        for _, c in ipairs(byName[string.lower(tostring(v.Name))] or {}) do
+            local have, _, texts = aug_stats(c.augs)
+            local ok = have ~= nil
+            for _, k in ipairs(ok and order or {}) do
+                if have[k] ~= want[k] then ok = false break end
+            end
+            if ok and (keys[c.key or c] == nil) then
+                keys[c.key or c] = true
+                fits = (fits == nil) and { texts = texts } or false -- two different copies fit: neither
+            end
+        end
+        local out = {}
+        if fits then
+            for _, k in ipairs(order) do
+                for _, t in ipairs(fits.texts[k]) do out[#out + 1] = t.text end
+            end
+            matched = matched + 1
+        else
+            local _, _, texts = aug_stats(v.Augment)
+            for _, k in ipairs(order) do
+                local n, stat = want[k], (names ~= nil) and names[k] or texts[k][1].stat
+                out[#out + 1] = stat .. ((n > 0) and ('+' .. n) or ((n < 0) and tostring(n) or ''))
+                    .. texts[k][1].pct
+            end
+            if not seen[v.Name] then seen[v.Name] = true; guessed[#guessed + 1] = v.Name end
+        end
+        v.Augment = out
+    end
+    for _, group in ipairs({ { imported.order, imported.sets }, { imported.buffOrder, imported.buffs },
+        { imported.idleBuffOrder or {}, imported.idleBuffs or {} } }) do
+        for _, n in ipairs(group[1]) do
+            for _, v in pairs(group[2][n] or {}) do fix(v) end
+        end
+    end
+    if matched > 0 then
+        imported.notes[#imported.notes + 1] = matched .. ' augmented piece' .. ((matched == 1) and '' or 's')
+            .. ' written with the augments of the copy you own, as LuAshitacast reads them (GearSwap\'s '
+            .. '\'STR+20\', \'STR+10\' is one \'STR+30\')'
+    end
+    if #guessed > 0 then
+        table.sort(guessed)
+        imported.notes[#imported.notes + 1] = 'augments not matched to a copy you own (summed, LuAshitacast\'s '
+            .. 'spelling where known; check in /gcedit): ' .. table.concat(guessed, ', ')
+    end
+    return matched, #guessed
+end
+
 -- == Writing ==
 -- A set as Lua text (one line), slots in the equipment screen's order.
 function G.SetText(set, quote, key)
@@ -1554,6 +1662,12 @@ function G.Run(args, say, err, setFile)
     local okNames, whyNames = pcall(G.FixNames, imported, item_lookup())
     if not okNames then
         imported.notes[#imported.notes + 1] = 'item names not checked against the game (' .. tostring(whyNames) .. ')'
+    end
+    local okAugs, whyAugs = pcall(function()
+        return G.FixAugments(imported, gFunc.LoadFile('common\\gceditbags.lua').ScanOwned(), lac_names())
+    end)
+    if not okAugs then
+        imported.notes[#imported.notes + 1] = 'augments left as GearSwap wrote them (' .. tostring(whyAugs) .. ')'
     end
     local ef = io.open(root .. 'examples\\' .. job .. '.lua', 'rb')
     if ef == nil then err('/gcimport: no luashitacast\\examples\\' .. job .. '.lua: copy GoomSwap\'s examples folder there.') return end

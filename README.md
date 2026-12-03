@@ -36,7 +36,8 @@ addon.
 4. Companion app: run `companion\app\GoomSwap.exe` from the download (the `app` folder can go anywhere). It finds
    the game by itself.
 
-Optional: [Packer](https://github.com/ThornyFFXI/Packer) (`/lac gear`), [Multisend](https://github.com/ThornyFFXI/Multisend)
+Optional: [Packer](https://github.com/ThornyFFXI/Packer) (`/lac gear`, **Get gear**),
+[Porter](https://github.com/ThornyFFXI/Porter) (**Pack**, and **Get gear** from a porter moogle's slips), [Multisend](https://github.com/ThornyFFXI/Multisend)
 (HUD clicks, `*_Received` sets), [Sequencer](https://github.com/ThornyFFXI/Sequencer),
 [PacketFlow](https://github.com/ThornyFFXI/PacketFlow).
 
@@ -92,7 +93,7 @@ it already up: the old one is removed (Ashita's `debuff` addon) and the action g
 | `/capacity` `/jubilee` `/dynamisrp` | Keeps your best capacity cape / Jubilee Ring / Dynamis neck on |
 | `/hoxne` | Hoxne Ampulla kept in Ammo and used 3 s after Enchantment wears |
 | `/lock [slots]` `/unlock` | Holds slots |
-| `/lac gear` | With the [Packer](https://github.com/ThornyFFXI/Packer) plugin: every set's gear (and the rings, obis... GoomSwap uses) into your bags |
+| `/lac gear` | With the [Packer](https://github.com/ThornyFFXI/Packer) plugin: every set's gear (and the rings, obis... GoomSwap uses) into your bags. `/gcedit`'s **Get gear** also takes them off a porter moogle's slips first, with the [Porter](https://github.com/ThornyFFXI/Porter) addon |
 | `/checksets` | Gear your sets name that you don't have, bad names, wrong ear or ring |
 
 **Shows you**

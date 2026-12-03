@@ -251,7 +251,7 @@ end
 local augCache = {} -- Extra -> decoded
 local function bag_part(c)
     local inv = AshitaCore:GetMemoryManager():GetInventory()
-    local max = gData.GetContainerMax(c) or 0
+    local max = (gcmove ~= nil) and gcmove.Size(c) or (gData.GetContainerMax(c) or 0) -- usable slots
     local reach = (c ~= 3) and (gData.GetContainerAvailable(c) == true)
     local fp = { max, tostring(reach) }
     for i = 1, max do
@@ -574,9 +574,9 @@ local function icons_step()
 end
 
 -- == What the app asks ==
--- The chat commands the app sends (Save's /lac reload or load, Get gear's /lac pack) and the GoomSwap commands its
--- buttons forward (/gcbuild, /gcbar on, /gcimport): those exactly, never another /lac command (/lac exec runs any
--- Lua it is given), another addon's or the game's.
+-- The chat commands the app sends (Save's /lac reload or load; an older app's Pack: /lac pack) and the GoomSwap
+-- commands its buttons forward (/gcbuild, /gcbar on, /gcimport): those exactly, never another /lac command (/lac exec
+-- runs any Lua it is given), another addon's or the game's.
 local APP_CMDS = { ['/lac reload'] = true, ['/lac load'] = true, ['/lac pack'] = true }
 local APP_FWD = { gcbuild = true, gcbar = true, gcimport = true }
 function M.AppMayRun(text)
@@ -677,6 +677,8 @@ local function handle(m)
         state.sent, state.bagsDirty = {}, true
     elseif m.t == 'getgear' and (inc ~= nil) and (inc.GetGear ~= nil) then
         inc.GetGear()
+    elseif m.t == 'pack' and (inc ~= nil) and (inc.Pack ~= nil) then
+        inc.Pack()
     elseif m.t == 'fillpacker' and (inc ~= nil) and (inc.FillPacker ~= nil) then
         inc.FillPacker(m.again == true)
     elseif m.t == 'drop' and (gcmove ~= nil) and (gcmove.Drop ~= nil) and (type(m.pieces) == 'table') then

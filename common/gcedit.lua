@@ -1435,6 +1435,11 @@ end
 -- == All bags: what is in each bag (any item, not only gear); move by dragging a row onto a bag or by ticking rows
 -- (Move to), drop (throw away) from Inventory. Safe, Storage, Locker and Safe 2 move in your Mog House (gcmove). ==
 ctx.ALL_BAGS = { 0, 8, 10, 11, 12, 13, 14, 15, 16, 5, 6, 7, 1, 9, 2, 4 } -- (not Temporary: its items can't move)
+-- A bag's usable slots (gcmove.Size; an app built before it: its link already sends that size as the bag's max).
+ctx.bag_size = function(c)
+    if (gcmove ~= nil) and (gcmove.Size ~= nil) then return gcmove.Size(c) end
+    return gData.GetContainerMax(c) or 0
+end
 ctx.bag_rows = function(c) -- bag c's items { container, index, id, name, count, flags, extra }, read twice a second
     local cache = editorState.cache.bagRows
     local now = os.clock()
@@ -1640,7 +1645,7 @@ ctx.draw_all_bags = function()
     local listW = text_w('Storage 80/80') + 24
     imgui.BeginChild('##gcb_list', { listW, math.max(220, (roomH or 0) - 4) }, CHILD_BORDERS)
     for _, c in ipairs(ctx.ALL_BAGS) do
-        local max = gData.GetContainerMax(c) or 0
+        local max = ctx.bag_size(c)
         if max > 0 then -- (a bag you have)
             local reach = gcmove.Available(c)
             local used = #ctx.bag_rows(c)
@@ -1679,7 +1684,7 @@ ctx.draw_all_bags = function()
     imgui.BeginChild('##gcb_items', { 0, math.max(220, (roomH or 0) - 4) }, CHILD_BORDERS)
     local c = B.bag
     local rows = ctx.bag_rows(c)
-    local max = gData.GetContainerMax(c) or 0
+    local max = ctx.bag_size(c)
     imgui.TextColored(palette.section, string.upper(gcmove.BAG_NAMES[c] or '?') .. ': ' .. #rows .. ' of ' .. max)
     if not gcmove.Available(c) then
         imgui.SameLine()
@@ -2967,6 +2972,7 @@ local function body()
             editorUI.Stats.Controls(imgui, palette, editorState)
             local other = cmp_of(set)
             local leftStats, rightStats = set_stats(set), other and set_stats(other)
+            editorUI.Stats.Conditions(imgui, palette, editorState, { leftStats, rightStats })
             local pair = editorState.cache.statPair
             if rightStats and (not pair or pair.left ~= leftStats or pair.right ~= rightStats) then
                 pair = statModel.Compare(leftStats, rightStats)
@@ -3006,7 +3012,9 @@ local function body()
     elseif set ~= nil then
         if editorState.selection.tab == 'summary' then
             editorUI.Stats.Controls(imgui, palette, editorState)
-            editorUI.Stats.DrawSummary(imgui, palette, set.name, set_stats(set))
+            local model = set_stats(set)
+            editorUI.Stats.Conditions(imgui, palette, editorState, { model })
+            editorUI.Stats.DrawSummary(imgui, palette, set.name, model)
         elseif editorState.selection.tab == 'action' then
             imgui.PushTextWrapPos(0)
             draw_layers(set)

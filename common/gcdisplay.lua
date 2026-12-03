@@ -223,6 +223,23 @@ function gcdisplay.ApplyTheme(name)
     return name
 end
 
+-- Following goomui (Theme unset or false, no /gcbar theme <preset> this session): goomui's saved preset is read
+-- again every GOOMUI_POLL s, so a preset picked in goomui (Look page, /goomui look, Apply to all) shows here without
+-- a reload. goomui saves bar.lua as soon as the preset changes.
+local GOOMUI_POLL = 2
+local followGoomui, goomuiNext = false, 0
+local function follow_goomui()
+    local now = os.clock()
+    if (now < goomuiNext) then return end
+    goomuiNext = now + GOOMUI_POLL
+    local t = gctheme()
+    local text = t.GoomuiText()
+    -- no file (no goomui, not logged in) or one read mid-save: keep the colours shown
+    if (text == nil) or (string.match(text, '%[%s*["\']theme["\']%s*%]%s*=') == nil) then return end
+    local name = t.Resolve(nil, text)
+    if (name ~= gcdisplay.Theme) then gcdisplay.ApplyTheme(name) end
+end
+
 -- A cycle value's pill: 'plain' (weapons, element...: always something), 'def' (nothing laid over) or 'set', and its
 -- colour.
 function gcdisplay.ModeKind(k, v)
@@ -1479,6 +1496,7 @@ function gcdisplay.BarCommand(args)
             err('No theme ' .. want .. ' (/gcbar theme lists them)')
             return
         end
+        followGoomui = (want == 'goomui')
         gcdisplay.ApplyTheme(name)
         say('Theme: ' .. (name or 'goomswap'))
         return
@@ -1513,9 +1531,11 @@ function gcdisplay.Initialize(settings, include)
     barPlaced = false
     pcall(bar_load)
     pcall(function() gcdisplay.ApplyTheme(gctheme().Resolve(settings.Theme or nil, gctheme().GoomuiText())) end)
+    followGoomui, goomuiNext = (type(settings.Theme) ~= 'string'), 0
     gcdisplay.Update()
     ashita.events.register('d3d_present', 'gcdisplay_bar', function ()
         local t0 = (inc ~= nil) and (inc.Perf ~= nil) and inc.PerfNow() or nil -- /gcperf
+        if followGoomui then pcall(follow_goomui) end
         local ok, why = pcall(render_bar)
         if (t0 ~= nil) then inc.PerfAdd('bar', t0) end
         if (not ok) and (cfg ~= nil) and (cfg.DisplayBar == true) then
