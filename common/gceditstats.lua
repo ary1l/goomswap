@@ -240,13 +240,23 @@ empyrean({ 'set: occ. absorbs damage taken', 'set: occasionally absorbs damage t
     'Absorbs damage taken')                                                         -- PLD (Creed/Chev.), RUN
 empyrean({ 'set: occ. augments blue magic spells', 'set: occasionally augments blue magic' },
     'Augments Blue magic spells')                                                   -- BLU (Mavi/Hashishin)
-empyrean({ 'set: occ. casts geomancy spells without using mp' }, 'Geomancy spells without MP') -- GEO
+empyrean({ 'set: occ. casts geomancy spells without using mp',
+    'set: mp occasionally not depleted when using geomancy spells' }, 'Geomancy spells without MP') -- GEO (NQ/+1)
 empyrean({ 'set: attack occ. varies with hp', 'set: attack occasionally varies with hp' },
     'Attack varies with HP')                                                        -- DRK (Bale/Heathen's)
 empyrean({ "set: attack occ. varies with pet's hp" }, "Attack varies with pet's HP")             -- BST
 empyrean({ "set: attack occ. varies with wyvern's hp" }, "Attack varies with wyvern's HP")       -- DRG
 empyrean({ "set: attack occ. varies with automaton's hp" }, "Attack varies with automaton's HP") -- PUP
 empyrean({ 'set: augments "double attack"' }, 'Doubled hits deal double damage')       -- WAR (Ravager's/Boii)
+-- The other "Augments" sets: the same 2-5% (the user, from BG-Wiki's set pages: "like WAR and PLD")
+for _, e in ipairs({ { 'kick attacks', 'MNK' }, { 'conserve mp', 'BLM' }, { 'composure', 'RDM' },
+    { 'triple attack', 'THF' }, { 'blood boon', 'SMN' }, { 'rapid shot', 'RNG' }, { 'zanshin', 'SAM' },
+    { 'dual wield', 'NIN' }, { 'quick draw', 'COR' }, { 'samba', 'DNC' } }) do
+    local name = string.gsub(' ' .. e[1], ' (%l)', function(c) return ' ' .. c:upper() end):sub(2)
+    empyrean({ 'set: augments "' .. e[1] .. '"' }, 'Augments ' .. name:gsub('Mp$', 'MP'))
+end
+empyrean({ 'set: augments elemental resistance spells' }, 'Augments elemental resistance spells') -- WHM
+empyrean({ 'set: augments grimoire' }, 'Augments grimoire')                                       -- SCH
 -- BRD (Aoidos'/Fili), BG-Wiki, Fili set (Notes): songs give recipients, by the song's element, 2/3/4/5 pieces: +1/+2/+3/
 -- +5 of a stat or +10/+20/+30/+50 MP.
 KNOWN_SETS[#KNOWN_SETS + 1] = {
@@ -604,6 +614,10 @@ function stats.Build(items, coverage, conditions)
     end
     local setPieces = {} -- KNOWN_SETS entry -> { pieces }
     for _, item in ipairs(items) do
+        -- Karagoz Scarpe +1 prints its "Automaton: INT+20 MND+20" after "Set:" (the NQ has it as a stat, before the set line)
+        if (item.name == 'Karagoz Scarpe +1') and item.description then
+            item.description = item.description:gsub('Set:%s*(Automaton: INT%+20 MND%+20)%s*\n', '%1\nSet: ')
+        end
         for _, set in ipairs(KNOWN_SETS) do
             if item.name and set.member(item) then
                 item.knownSet = set
