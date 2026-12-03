@@ -235,7 +235,9 @@ On Compact's icon cards the words are left out; hover a card for the rest.
   Carmine +1 (Accuracy +20/+30/+40/+50), the Ambuscade +2 sets with their rings (one step at 2 pieces, one more
   a piece up to 5: Sulevia's Subtle Blow +5, Hizamaru Counter +4%, Inyanga Refresh +1, Meghanada Regen +3, Jhakri
   Fast Cast +3%, the Nyzul/Limbus ones' three stats +8), Denali (Accuracy +20), Moliones's (Accuracy +5) and Regal Belt
-  (avatar Accuracy, Ranged and Magic Accuracy +15 with an Artifact piece); Conditions lists only Latent effects, Set bonuses and Enchantments.
+  (avatar Accuracy, Ranged and Magic Accuracy +15 with an Artifact piece). Empyrean +2 and Reforged Empyrean sets
+  whose effect is a chance ("Set: Occ. absorbs damage taken", Blue magic, geomancy, "Attack occ. varies with HP")
+  count as that chance: 2% at 2 pieces, +1% a piece, up to 5%. Conditions lists only Latent effects, Set bonuses and Enchantments.
   **Pinned** stats come first and always show: click a stat's name to pin or unpin it (the same pins as Compare's).
 - **Compare:** both sets' stats and the difference, or slot by slot. **Pinned** stats come first and always show, equal or not (DT, PDT, MDT, HP, MP, STR, Weapon skill damage to start): click a stat's name to pin or unpin it (Stats too). Pins are each job's own (saved in char.lua, `EditorComparePins`: `{ MNK = { 'Kick Attacks', 'HP' } }`; a job with no list of its own uses `all`, else the start list).
 - **BLU spell lists:** a rule's "in GoomSwap's spell list" tooltip lists the spells; change them in GoomSwap settings, BLU options (`BluMagDebuff`... written to BLU.lua).

@@ -124,6 +124,7 @@ local MA_ENHANCE = { ['Cirque Necklace'] = 10, ['Shaolin Belt'] = 10, ['Cirq. Pa
     ['Cirque Pantaloni +1'] = 5, ['Cirq. Pantaloni +2'] = 10, ['Cirque Pantaloni +2'] = 10, ['Tantra Cyclas +2'] = 5 }
 -- "Enhances "<x>" effect" with no number: the amount from BG-Wiki's notes for that item.
 local ENHANCE_ITEM = { ['Witful Belt'] = { ['fast cast'] = '"Fast Cast"+3%' } } -- BG-Wiki, Witful Belt: Fast Cast 3%
+local AEGIS_BASH = { [''] = 200, II = 215, III = 230, IV = 250, V = 275, VI = 300 }
 local MA_KENKONKEN = { [''] = 20, II = 30, III = 40, IV = 45, V = 50 }
 -- Anch. Gaiters +4 words its +3's '"Kick Attacks" attack', '"Kick Attacks"' and '"Dodge" effect' as '"Kicks"
 -- Attack', '"Kicks"' and 'Evasion effect' (bg-wiki; "Kick Attacks" attack is base kick damage).
@@ -215,6 +216,29 @@ local function ambuscade(lines, step)
         label = 'Ambuscade +2 set',
     }
 end
+-- Empyrean +2 and Reforged Empyrean armor (any tier, mixed), BG-Wiki, Chevalier's Armor Set (Notes): 2 or more
+-- pieces; +1% chance of activation for each piece (2% for two), up to 5%. Only the sets whose line is a chance
+-- ("Occ.") are counted, as the chance of that effect; what the effect does each time is not in the totals.
+local function empyrean(lines, effect)
+    local set = {}
+    for _, l in ipairs(lines) do set[l] = true end
+    KNOWN_SETS[#KNOWN_SETS + 1] = {
+        member = function(item) return has_line(item, set) end,
+        lines = set,
+        bonus = function(n) return (n >= 2) and (effect .. ' chance+' .. math.min(n, 5) .. '%') or nil end,
+        label = 'Empyrean set',
+    }
+end
+empyrean({ 'set: occ. absorbs damage taken', 'set: occasionally absorbs damage taken' },
+    'Absorbs damage taken')                                                         -- PLD (Creed/Chev.), RUN
+empyrean({ 'set: occ. augments blue magic spells', 'set: occasionally augments blue magic' },
+    'Augments Blue magic spells')                                                   -- BLU (Mavi/Hashishin)
+empyrean({ 'set: occ. casts geomancy spells without using mp' }, 'Geomancy spells without MP') -- GEO
+empyrean({ 'set: attack occ. varies with hp', 'set: attack occasionally varies with hp' },
+    'Attack varies with HP')                                                        -- DRK (Bale/Heathen's)
+empyrean({ "set: attack occ. varies with pet's hp" }, "Attack varies with pet's HP")             -- BST
+empyrean({ "set: attack occ. varies with wyvern's hp" }, "Attack varies with wyvern's HP")       -- DRG
+empyrean({ "set: attack occ. varies with automaton's hp" }, "Attack varies with automaton's HP") -- PUP
 ambuscade({ 'set: enhances "subtle blow" effect' }, '"Subtle Blow"+#5')              -- Sulevia's: +5~20
 ambuscade({ 'set: enhances "counter" effect' }, '"Counter"+#4%')                      -- Hizamaru: +4~16%
 ambuscade({ 'set: enhances "refresh" effect' }, '"Refresh"+#1')                       -- Inyanga: +1~4
@@ -359,8 +383,15 @@ function stats.Build(items, coverage, conditions)
         if enh and ENHANCE_ITEM[item.name] and ENHANCE_ITEM[item.name][enh:lower()] then
             line = ENHANCE_ITEM[item.name][enh:lower()]
         end
-        -- "Converts 8% of physical damage taken to MP": its own row, 'Converts physical damage taken to MP +8%'
-        line = line:gsub('[Cc]onverts%s+(%d+%.?%d*)%%%s+of%s+(.-)%s+to%s+(%u%u)%s*$', 'Converts %2 to %3+%1%%')
+        -- "Converts 8% of physical damage taken to MP": its own row, '"Converts physical damage taken to MP"+8%' (quoted: not MP)
+        line = line:gsub('[Cc]onverts%s+(%d+%.?%d*)%%%s+of%s+(.-)%s+to%s+(%u%u)%s*$', function(v, what, to)
+            what = what:gsub('"', ''):gsub('magic elemental', 'elemental magic') -- Seidr: the other order
+            return '"Converts ' .. what .. ' to ' .. to .. '"+' .. v .. '%'
+        end)
+        -- Aegis's "Augments "Shield Bash"" step: BG-Wiki, Shield Bash (Equipment Modifying Ability), Aegis level 75/80/
+        -- 85/90/95/99 = Bash Damage +200/215/230/250/275/300 (the Aegis page's Notes say +240 for V; the table is used)
+        local bash = (item.name == 'Aegis') and line:match('^%s*Augments "Shield Bash"%s*(%u*)%s*$')
+        if bash and AEGIS_BASH[bash] then line = '"Shield Bash"+' .. AEGIS_BASH[bash] end -- the gauntlets' row
         -- "Converts 150 MP to HP" (Tuisto Earring): HP+150 MP-150 (only as much as your MP, which is not known here)
         line = line:gsub('[Cc]onverts%s+(%d+)%s+MP%s+to%s+HP', 'HP+%1 MP-%1')
             :gsub('[Cc]onverts%s+(%d+)%s+HP%s+to%s+MP', 'MP+%1 HP-%1')
