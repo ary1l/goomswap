@@ -47,12 +47,14 @@ local function cmp_of(set)
 end
 local function item_model(value, owned)
     local bag, accessible = where(value.name)
-    return itemTooltip.Model(value, owned, {
+    local model = itemTooltip.Model(value, owned, {
         description = describe(value.name),
         bag = bag,
         equippable = bag and accessible,
         rule = is_slot_word(value),
     })
+    model.id = model.id or item_id(value.name) -- the stats' hidden amounts (gceditstats HIDDEN) go by id
+    return model
 end
 
 local function exact_owned(value)

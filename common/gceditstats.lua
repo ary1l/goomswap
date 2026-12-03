@@ -94,6 +94,9 @@ for _, entry in ipairs({ {'Damage taken', {'DT'}}, {'Physical damage taken', {'P
 end
 define('Spell interruption rate down', 'Defense', '%', 1, { 'Spell interruption rate' })
 define('Status ailment resistance', 'Defense', '', 1, { 'Resistance to all status ailments' })
+define('Stoneskin casting time', 'Magic', '%', -1)
+define('Aquaveil interruptions', 'Magic')
+define('fTP', 'Physical')
 for _, name in ipairs({ 'Sleep', 'Poison', 'Paralyze', 'Blind', 'Silence', 'Petrify', 'Virus',
     'Stun', 'Amnesia', 'Bind', 'Slow', 'Gravity', 'Charm', 'Curse', 'Death', 'Terror' }) do
     define('Resist ' .. name, 'Defense')
@@ -127,6 +130,44 @@ local ENHANCE_ITEM = { -- BG-Wiki, Witful Belt: Fast Cast 3%; Loquacious earring
     ['Witful Belt'] = { ['fast cast'] = '"Fast Cast"+3%' },
     ['Loquac. Earring'] = { ['fast cast'] = '"Fast Cast"+2%' },
     ['Loquacious Earring'] = { ['fast cast'] = '"Fast Cast"+2%' },
+}
+-- Amounts the item text leaves out ("Enhances "Cursna" effect"), by item id: GearInfo's data/misc.lua (Voliathon,
+-- from BG-Wiki; not each checked here). Added unless the item's own text or augments already give that stat; its
+-- note lines naming the effect (find, lower case) are then dropped. Loquac. Earring and Witful Belt: ENHANCE_ITEM.
+local function hidden(line, find) return { line = line, find = find } end
+local HIDDEN = {
+    [27510] = { hidden('fTP+0.1', 'weapon skill') }, -- Fotia Gorget
+    [28420] = { hidden('fTP+0.1', 'weapon skill') }, -- Fotia Belt
+    [14813] = { hidden('"Double Attack"+5%', 'double attack') }, -- Brutal Earring
+    [11051] = { hidden('Status ailment resistance+5', 'ailment') }, -- Hearty Earring
+    [14739] = { hidden('"Dual Wield"+5%', 'dual wield') }, -- Suppanomimi
+    [10394] = { hidden('"Fast Cast"+5%', 'fast cast') }, -- Orunmila's Torque
+    [10325] = { hidden('"Cursna"+10', 'cursna') }, -- Hieros Mittens
+    [27136] = { hidden('"Cursna"+15', 'cursna') }, -- Fanatic Gloves
+    [28092] = { hidden('"Cursna"+13', 'cursna') }, -- Theophany Pantaloons
+    [28335] = { hidden('"Cursna"+5', 'cursna') }, -- Gendewitha Galoshes
+    [10392] = { hidden('"Cursna"+10', 'cursna') }, -- Malison Medallion
+    [10393] = { hidden('"Cursna"+15', 'cursna') }, -- Debilis Medallion
+    [10790] = { hidden('"Cursna"+10', 'cursna') }, -- Ephedra Ring
+    [10791] = { hidden('"Cursna"+15', 'cursna') }, -- Haoma's Ring
+    [28619] = { hidden('"Cursna"+15', 'cursna') }, -- Mending Cape
+    [10792] = { hidden('"Cursna" received+15', 'cursna') }, -- Saida Ring
+    [10793] = { hidden('"Cursna" received+20', 'cursna') }, -- Eshmun's Ring
+    [13177] = { hidden('"Stoneskin"+30', 'stoneskin') }, -- Stone Gorget
+    [15034] = { hidden('"Stoneskin"+30', 'stoneskin') }, -- Stone Mufflers
+    [11949] = { hidden('"Stoneskin"+20', 'stoneskin') }, -- Haven Hose
+    [11037] = { hidden('"Stoneskin"+10', 'stoneskin') }, -- Earthcry Earring
+    [27524] = { hidden('"Stoneskin"+30', 'stoneskin') }, -- Nodens Gorget
+    [15960] = { hidden('"Stoneskin"+20', 'stoneskin'), hidden('Stoneskin casting time-8%', 'stoneskin') }, -- Siegel Sash
+    [11917] = { hidden('Stoneskin casting time-15%', 'stoneskin') }, -- Carapacho Cuffs
+    [11753] = { hidden('Aquaveil interruptions+1', 'aquaveil') }, -- Emphatikos Rope
+    [10329] = { hidden('"Stoneskin"+35', 'stoneskin'), hidden('Aquaveil interruptions+1', 'aquaveil') }, -- Shedir Seraweels
+    [21103] = { hidden('Aquaveil interruptions+1', 'aquaveil') }, -- Vadose Rod
+    [25644] = { hidden('Aquaveil interruptions+1', 'aquaveil') }, -- Chironic Hat
+    [25615] = { hidden('Aquaveil interruptions+1', 'aquaveil') }, -- Amalric Coif
+    [25616] = { hidden('Aquaveil interruptions+2', 'aquaveil') }, -- Amalric Coif +1
+    [25827] = { hidden('Aquaveil interruptions+2', 'aquaveil') }, -- Regal Cuffs
+    [21699] = { hidden('Aquaveil interruptions+1', 'aquaveil') }, -- Nibiru Faussar
 }
 -- Spells only an item makes castable (gcinclude.SpellItems): its line is no bonus, shown as "Ability to cast <spell>".
 local SPELL_ITEMS = { ['Daybreak'] = 'Dispelga', ['Crepuscular Cloak'] = 'Impact', ['Twilight Cloak'] = 'Impact',
@@ -407,6 +448,22 @@ function stats.Build(items, coverage, conditions)
         end
         group.entries[#group.entries + 1] = entry
     end
+    local function unnote(item, find) -- drops the item's notes naming find (a lower-case word)
+        local kept = {}
+        for _, entry in ipairs(model.notes) do
+            if (entry.slot == item.slot) and (entry.item == item.name) and entry.text:lower():find(find, 1, true) then
+                local group = noteGroups[item.slot .. '\0' .. item.name]
+                for i = #group.entries, 1, -1 do if group.entries[i] == entry then table.remove(group.entries, i) end end
+                if #group.entries == 0 then
+                    noteGroups[item.slot .. '\0' .. item.name] = nil
+                    for i = #model.noteGroups, 1, -1 do
+                        if model.noteGroups[i] == group then table.remove(model.noteGroups, i) end
+                    end
+                end
+            else kept[#kept + 1] = entry end
+        end
+        model.notes = kept
+    end
     -- Toggleable conditions (Stats panel, off by default). Latent, Set and Enchantment are each item's own; days,
     -- time, weather and areas are shared by every item that names them.
     local toggles, setSeen, weaponBase = {}, {}, {}
@@ -664,6 +721,8 @@ function stats.Build(items, coverage, conditions)
         end
     end
     for _, item in ipairs(items) do
+        local extra, before = item.id and HIDDEN[item.id], {}
+        if extra then for key, row in pairs(model.values) do before[key] = row.value end end
         if item.description and item.description ~= '' then parse(item, item.description)
         else note(item, 'Base description unavailable', 'Unknown base stats') end
         if item.unknownAugments then
@@ -671,6 +730,18 @@ function stats.Build(items, coverage, conditions)
             note(item, 'Exact augment bonuses are unavailable or ambiguous', 'Base stats only')
         else
             for _, augment in ipairs(item.augments or {}) do parse(item, augment) end
+        end
+        for _, h in ipairs(extra or {}) do
+            local own = {}
+            accumulate(item, h.line, '', own)
+            local given = false -- the item's own text or augments already have it
+            for key in pairs(own) do
+                if model.values[key] and (model.values[key].value ~= (before[key] or 0)) then given = true end
+            end
+            if not given then
+                accumulate(item, h.line, '', model.values)
+                unnote(item, h.find)
+            end
         end
     end
     for set, pieces in pairs(setPieces) do
