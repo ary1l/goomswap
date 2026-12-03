@@ -2972,6 +2972,7 @@ local function body()
             editorUI.Stats.Controls(imgui, palette, editorState)
             local other = cmp_of(set)
             local leftStats, rightStats = set_stats(set), other and set_stats(other)
+            editorUI.Stats.Conditions(imgui, palette, editorState, { leftStats, rightStats })
             local pair = editorState.cache.statPair
             if rightStats and (not pair or pair.left ~= leftStats or pair.right ~= rightStats) then
                 pair = statModel.Compare(leftStats, rightStats)
@@ -3011,7 +3012,9 @@ local function body()
     elseif set ~= nil then
         if editorState.selection.tab == 'summary' then
             editorUI.Stats.Controls(imgui, palette, editorState)
-            editorUI.Stats.DrawSummary(imgui, palette, set.name, set_stats(set))
+            local model = set_stats(set)
+            editorUI.Stats.Conditions(imgui, palette, editorState, { model })
+            editorUI.Stats.DrawSummary(imgui, palette, set.name, model)
         elseif editorState.selection.tab == 'action' then
             imgui.PushTextWrapPos(0)
             draw_layers(set)

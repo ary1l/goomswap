@@ -65,6 +65,14 @@ else
     gclink = nil
     gcinclude.Err('Companion link disabled: gclink.lua failed to load: ' .. tostring(linkModule))
 end
+-- Get gear / Pack step by step (Packer plugin, Porter addon): gcinclude.GetGear, gcinclude.Pack
+local porterOk, porterModule = pcall(gFunc.LoadFile, 'common\\gcporter.lua')
+if (porterOk == true) and (type(porterModule) == 'table') then
+    gcporter = porterModule
+else
+    gcporter = nil
+    gcinclude.Err('Porter steps disabled: gcporter.lua failed to load: ' .. tostring(porterModule))
+end
 local gearOk, gearModule = pcall(gFunc.LoadFile, 'common\\gcgear.lua') -- /gcgear, the worn-gear grid
 if (gearOk == true) and (type(gearModule) == 'table') then
     gcgear = gearModule
@@ -1447,11 +1455,28 @@ function gcinclude.PackerReady()
     if (pm == nil) or (not pm:IsLoaded('Packer')) then return false, 'the Packer plugin: /load packer' end
     return true
 end
-function gcinclude.GetGear()
+-- By a Porter Moogle (the Porter addon), this job's pieces come off its slips first (gcporter.lua). thenPack: Pack
+-- once the gear is in (the job change's Auto pack).
+local porterRunner = nil
+local function porter_runner()
+    if (porterRunner == nil) and (gcporter ~= nil) then porterRunner = gcporter.Install(gcinclude) end
+    return porterRunner
+end
+function gcinclude.GetGear(thenPack)
     local ok, why = gcinclude.PackerReady()
     if not ok then gcinclude.Err('/lac gear needs ' .. why); return false end
+    local runner = porter_runner()
+    if runner ~= nil then return runner.GetGear(thenPack) end
     gcinclude.FillPacker(true) -- again: what you own now (gear bought or moved since the job file loaded)
     AshitaCore:GetChatManager():QueueCommand(1, '/lac gear')
+    return true
+end
+-- Pack: by a Porter Moogle, /lac preppack then /lac pack (the Porter addon). quiet: nothing said away from one.
+function gcinclude.Pack(quiet)
+    local runner = porter_runner()
+    if runner ~= nil then return runner.Pack(quiet) end
+    gcinclude.FillPacker(true)
+    AshitaCore:GetChatManager():QueueCommand(1, '/lac pack')
     return true
 end
 
@@ -3256,6 +3281,8 @@ function gcinclude.Unload()
     if (gchud ~= nil) then gchud.Stop() end
     if (gcgear ~= nil) then gcgear.Stop() end
     if (gcmove ~= nil) then gcmove.Cancel(); ashita.events.unregister('d3d_present', 'gcmove_pump') end
+    if porterRunner ~= nil then porterRunner.Cancel() end
+    if gcporter ~= nil then gcporter.Uninstall() end
     if (gclink ~= nil) then gclink.Stop() end
     gcinclude.UnlockSlots(nil)
     gcinclude.UnlockWeapons()
@@ -3544,14 +3571,17 @@ function gcinclude.InitStep(tries)
     gcauto.Start()
     ashita.events.register('d3d_present', 'gcinclude_tick', gcinclude.Tick)
     gcinclude.FillPacker() -- what /lac gear gets on top of the sets
-    -- a job change (not a reload: the same job): /lac gear and /lac pack when asked (AutoGearOnJob, AutoPackOnJob);
-    -- GcLastJob outlives the profile (a global), so the first load after logging in runs neither
+    -- a job change (not a reload: the same job): Get gear and Pack when asked (AutoGearOnJob, AutoPackOnJob), Pack
+    -- after the gear is in (Packer blocks Porter's trades while it runs); GcLastJob outlives the profile (a global),
+    -- so the first load after logging in runs neither
     local job = gcinclude.ActiveJobId
     if (GcLastJob ~= nil) and (job ~= nil) and (job ~= GcLastJob) then
-        local function gear() if gcinclude.settings.AutoGearOnJob == true then gcinclude.GetGear() end end
-        local function pack() if gcinclude.settings.AutoPackOnJob == true then gcinclude.Queue('/lac pack') end end
-        gear:once(6)
-        pack:once(9)
+        local function auto()
+            local gear, pack = gcinclude.settings.AutoGearOnJob == true, gcinclude.settings.AutoPackOnJob == true
+            if gear and gcinclude.GetGear(pack) then return end
+            if pack then gcinclude.Pack(true) end
+        end
+        auto:once(6)
     end
     if job ~= nil then GcLastJob = job end
     if (gchud ~= nil) then gchud.Start() end

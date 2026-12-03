@@ -27,6 +27,7 @@
 | `/burst` | `Burst` on every nuke |
 | `/weapon` `/death` | BLM/SCH: Club/Staff mode / BLM Death set |
 | `/lac gear` | LuAshitacast + the Packer plugin: every set's gear, the Packer lists and the items GoomSwap wears, into your bags (`/gcedit` Settings: **Get gear now**) |
+| `/lac pack` | LuAshitacast + the [Porter](https://github.com/ThornyFFXI/Porter) addon, by a porter moogle: items in your Inventory that no set or Packer list names, onto its storage slips (the slips in Inventory too: `/lac preppack` first). `/lac unpack` gets the job's items back (`/lac prepunpack` first). `/gcedit`'s **Get gear** and **Pack** run these in order ([Get gear and Pack](features.md#items)) |
 | `/hoxne [off\|use]` | Hoxne Ampulla in Ammo, used |
 | `/gce <item>` `/gce cancel` | Equip enchanted item, wait, use, free the slot |
 | `/warpring` `/mea` `/holla` `/dem` `/ontic` `/shard` | Warp/dim rings, exit items |

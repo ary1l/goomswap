@@ -1276,6 +1276,51 @@ function views.Controls(imgui, colors, editor)
             .. 'Custom job code and live weapon-hold rules are not simulated.')
     end
 end
+-- Conditions the gear's texts name (Latent effect, Set, Nighttime, Reives...): a ticked one's bonuses count in the
+-- totals. All off at first. Latent, Set and Enchantment are each item's own; the rest are shared by every item.
+function views.Conditions(imgui, colors, editor, models)
+    local list, seen = {}, {}
+    for _, model in ipairs(models) do
+        for _, c in ipairs((model or {}).conditions or {}) do
+            local e = seen[c.key]
+            if e == nil then
+                e = { key = c.key, label = c.label, kind = c.kind, lines = {}, has = {} }
+                seen[c.key], list[#list + 1] = e, e
+            end
+            for _, line in ipairs(c.lines) do
+                if not e.has[line] then e.has[line], e.lines[#e.lines + 1] = true, line end
+            end
+        end
+    end
+    if #list == 0 then return end
+    table.sort(list, function(a, b)
+        if (a.kind == 'Condition') ~= (b.kind == 'Condition') then return a.kind == 'Condition' end
+        if a.kind ~= b.kind then return a.kind < b.kind end
+        return a.label < b.label
+    end)
+    editor.ui.statConditions = editor.ui.statConditions or {}
+    local on, n = editor.ui.statConditions, 0
+    for _, e in ipairs(list) do if on[e.key] then n = n + 1 end end
+    if not ui.Panels.Section(imgui, colors, 'Conditions (' .. n .. ' of ' .. #list .. ' on)##stats_conditions') then
+        return
+    end
+    local kind
+    for i, e in ipairs(list) do
+        if e.kind ~= kind then
+            kind = e.kind
+            imgui.TextColored(colors.blue, (kind == 'Condition') and 'When / where' or kind)
+            if kind == 'Set' then
+                ui.Panels.Tip(imgui, colors, 'The same set bonus on several pieces counts once.')
+            end
+        end
+        local box = { on[e.key] == true }
+        if imgui.Checkbox(e.label .. '##stats_cond' .. i, box) then
+            on[e.key] = box[1] or nil
+            editor.ui.statConditionsRev = (editor.ui.statConditionsRev or 0) + 1
+        end
+        ui.Panels.Tip(imgui, colors, table.concat(e.lines, '\n'))
+    end
+end
 local function layers(imgui, colors, model, name)
     if model.layered then
         text(imgui, colors.blue, (name and (name .. ': ') or 'Layers: ') .. table.concat(model.layers, ' > '))
@@ -1292,7 +1337,8 @@ local previewHelp = 'Change subtracts the left set from the right set. A positiv
     .. 'Totals add listed gear bonuses. Zero means no listed numeric contribution, not that an unknown slot is empty.\n'
     .. 'Live modes/settings, current worn gear, custom logic, buffs and combat formulas are not simulated; caps are '
     .. 'shown over the totals (over: wasted), not applied to them.\n'
-    .. 'Conditional and unsupported effects are under Other effects / not totaled below the table.'
+    .. 'Conditional and unsupported effects are under Other effects / not totaled below the table.\n'
+    .. 'Tick a condition under Conditions (Latent effect, Set, Nighttime...) to count its bonuses.'
 local reasons = {
     ['Conditional or variable effect'] = 'Conditional: ',
     ['Other or unrecognized effect'] = 'Other: ',

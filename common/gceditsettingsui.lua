@@ -692,7 +692,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         if imgui.EndDisabled ~= nil and not ready then imgui.EndDisabled() end
         if imgui.IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled or 0) then
             set_tip(ready and ('/lac gear: every set\'s gear, this list, char.lua\'s Packer and the items GoomSwap '
-                .. 'wears, into your wardrobes and inventory.' .. ((how == 'staged') and ' Save first: the list here '
+                .. 'wears, into your wardrobes and inventory. By a Porter Moogle (the Porter addon loaded), they come '
+                .. 'off its storage slips first.' .. ((how == 'staged') and ' Save first: the list here '
                 .. 'is not saved yet.' or '')) or ('Get gear now needs ' .. tostring(why) .. '.'))
         end
         if (how == 'code') or string.match(how or '', '^set in') then
