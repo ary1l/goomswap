@@ -2,7 +2,7 @@
 local stats = {}
 local aliases, definitions = {}, {}
 local groups = { Core = 1, Attributes = 2, Physical = 3, Magic = 4, Defense = 5, Utility = 6, Skills = 7, Weapons = 8,
-    Pet = 9, Abilities = 10 }
+    Pet = 9, Abilities = 10, Other = 11 }
 local function normalize(value) return (value:lower():gsub('[%s%p]', '')) end -- one value, not gsub's count too
 local function define(name, group, unit, direction, names, weapon)
     local entry = { name = name, group = group, unit = unit or '', direction = direction or 1,
@@ -16,13 +16,13 @@ define('Defense', 'Core', '', 1, { 'DEF' })
 for _, name in ipairs({ 'STR', 'DEX', 'VIT', 'AGI', 'INT', 'MND', 'CHR' }) do define(name, 'Attributes') end
 define('Accuracy', 'Physical', '', 1, { 'Acc.' })
 define('Attack', 'Physical', '', 1, { 'Atk.' })
-define('Ranged accuracy', 'Physical', '', 1, { 'Ranged Acc.', 'Rng. Acc.', 'R. Acc.' })
+define('Ranged accuracy', 'Physical', '', 1, { 'Ranged Acc.', 'Rng. Acc.', 'R. Acc.', 'R. Accuracy' })
 define('Ranged attack', 'Physical', '', 1, { 'Ranged Atk.', 'Rng. Atk.', 'R. Atk.' })
 define('Evasion', 'Defense', '', 1, { 'Eva.' })
-define('Magic accuracy', 'Magic', '', 1, { 'Magic Acc.', 'Mag. Acc.', 'M.Acc.' })
+define('Magic accuracy', 'Magic', '', 1, { 'Magic Acc.', 'Mag. Acc.', 'M.Acc.', 'M. Accuracy' })
 define('Magic attack bonus', 'Magic', '', 1, { 'Magic Atk. Bonus', 'Mag. Atk. Bns.', 'MAB' })
 define('Magic defense bonus', 'Defense', '', 1, { 'Magic Def. Bonus', 'Mag. Def. Bns.', 'MDB', 'M. Def. B.' })
-define('Magic evasion', 'Defense', '', 1, { 'M.Eva.', 'Magic Eva.', 'Mag. Eva.', 'Mag. Evasion', 'MEVA' })
+define('Magic evasion', 'Defense', '', 1, { 'M.Eva.', 'Magic Eva.', 'Mag. Eva.', 'Mag. Evasion', 'MEVA', 'Magic Evastion' }) -- (Foire Tobe +1's typo)
 define('Magic damage', 'Magic', '', 1, { 'Magic Dmg.', 'Mag. Dmg.' })
 for _, name in ipairs({ 'Haste', 'Fast Cast', 'Snapshot', 'Rapid Shot', 'Double Attack', 'Triple Attack',
     'Quadruple Attack', 'Dual Wield', 'Critical hit rate', 'Critical hit damage', 'Weapon skill damage',
@@ -122,6 +122,15 @@ local generic = {} -- quoted bonuses with no stat of their own, by normalized na
 -- 'Enhances "Martial Arts" effect' as Hand-to-Hand Delay -N (BG-Wiki: Martial Arts); Kenkonken by its tier.
 local MA_ENHANCE = { ['Cirque Necklace'] = 10, ['Shaolin Belt'] = 10, ['Cirq. Pantaloni +1'] = 5,
     ['Cirque Pantaloni +1'] = 5, ['Cirq. Pantaloni +2'] = 10, ['Cirque Pantaloni +2'] = 10, ['Tantra Cyclas +2'] = 5 }
+-- "Enhances "<x>" effect" with no number: the amount from BG-Wiki's notes for that item.
+local ENHANCE_ITEM = { ['Witful Belt'] = { ['fast cast'] = '"Fast Cast"+3%' } } -- BG-Wiki, Witful Belt: Fast Cast 3%
+-- Chances BG-Wiki gives for an item's "Occasionally ..." line (Notes): Shadow Mantle 'Annuls damage 6% of the time',
+-- Shadow Ring 'Annuls magic damage 12% of the time'.
+local ITEM_CHANCE = {
+    ['Shadow Mantle'] = { ['occasionally annuls damage from physical attacks'] = 'Annuls physical damage chance+6%' },
+    ['Shadow Ring'] = { ['occasionally annuls magic damage taken'] = 'Annuls magic damage chance+12%' },
+}
+local AEGIS_BASH = { [''] = 200, II = 215, III = 230, IV = 250, V = 275, VI = 300 }
 local MA_KENKONKEN = { [''] = 20, II = 30, III = 40, IV = 45, V = 50 }
 -- Anch. Gaiters +4 words its +3's '"Kick Attacks" attack', '"Kick Attacks"' and '"Dodge" effect' as '"Kicks"
 -- Attack', '"Kicks"' and 'Evasion effect' (bg-wiki; "Kick Attacks" attack is base kick damage).
@@ -213,6 +222,68 @@ local function ambuscade(lines, step)
         label = 'Ambuscade +2 set',
     }
 end
+-- Empyrean +2 and Reforged Empyrean armor (any tier, mixed), BG-Wiki, Chevalier's Armor Set (Notes): 2 or more
+-- pieces; +1% chance of activation for each piece (2% for two), up to 5%. Only the sets whose line is a chance
+-- ("Occ.") are counted, as the chance of that effect; what the effect does each time is not in the totals.
+local function empyrean(lines, effect)
+    local set = {}
+    for _, l in ipairs(lines) do set[l] = true end
+    KNOWN_SETS[#KNOWN_SETS + 1] = {
+        member = function(item) return has_line(item, set) end,
+        lines = set,
+        bonus = function(n) return (n >= 2) and (effect .. ' chance+' .. math.min(n, 5) .. '%') or nil end,
+        label = 'Empyrean set',
+    }
+end
+empyrean({ 'set: occ. absorbs damage taken', 'set: occasionally absorbs damage taken' },
+    'Absorbs damage taken')                                                         -- PLD (Creed/Chev.), RUN
+empyrean({ 'set: occ. augments blue magic spells', 'set: occasionally augments blue magic' },
+    'Augments Blue magic spells')                                                   -- BLU (Mavi/Hashishin)
+empyrean({ 'set: occ. casts geomancy spells without using mp',
+    'set: mp occasionally not depleted when using geomancy spells' }, 'Geomancy spells without MP') -- GEO (NQ/+1)
+empyrean({ 'set: attack occ. varies with hp', 'set: attack occasionally varies with hp' },
+    'Attack varies with HP')                                                        -- DRK (Bale/Heathen's)
+empyrean({ "set: attack occ. varies with pet's hp" }, "Attack varies with pet's HP")             -- BST
+empyrean({ "set: attack occ. varies with wyvern's hp" }, "Attack varies with wyvern's HP")       -- DRG
+empyrean({ "set: attack occ. varies with automaton's hp" }, "Attack varies with automaton's HP") -- PUP
+empyrean({ 'set: augments "double attack"' }, 'Doubled hits deal double damage')       -- WAR (Ravager's/Boii)
+-- The other "Augments" sets: the same 2-5% (the user, from BG-Wiki's set pages: "like WAR and PLD")
+for _, e in ipairs({ { 'kick attacks', 'MNK' }, { 'conserve mp', 'BLM' }, { 'composure', 'RDM' },
+    { 'triple attack', 'THF' }, { 'blood boon', 'SMN' }, { 'rapid shot', 'RNG' }, { 'zanshin', 'SAM' },
+    { 'dual wield', 'NIN' }, { 'quick draw', 'COR' }, { 'samba', 'DNC' } }) do
+    local name = string.gsub(' ' .. e[1], ' (%l)', function(c) return ' ' .. c:upper() end):sub(2)
+    empyrean({ 'set: augments "' .. e[1] .. '"' }, 'Augments ' .. name:gsub('Mp$', 'MP'))
+end
+empyrean({ 'set: augments elemental resistance spells' }, 'Augments elemental resistance spells') -- WHM
+empyrean({ 'set: augments grimoire' }, 'Augments grimoire')                                       -- SCH
+-- BRD (Aoidos'/Fili), BG-Wiki, Fili set (Notes): songs give recipients, by the song's element, 2/3/4/5 pieces: +1/+2/+3/
+-- +5 of a stat or +10/+20/+30/+50 MP.
+KNOWN_SETS[#KNOWN_SETS + 1] = {
+    member = function(item) return has_line(item, { ['set: augments songs'] = true }) end,
+    lines = { ['set: augments songs'] = true },
+    bonus = function(n)
+        local v = ({ 0, 1, 2, 3, 5 })[math.min(n, 5)]
+        return (v > 0) and ('Song recipients stat bonus+' .. v .. ' Song recipients MP bonus+' .. (10 * v)) or nil
+    end,
+    label = 'Empyrean set (stat or MP, by the song)',
+}
+-- BG-Wiki, Rao Armor Set (Notes): Rao +1 only, 2/3/4/5 pieces: Martial Arts II +8/+12/+16/+20 (its own row: how
+-- Martial Arts II adds to Martial Arts is not written there, so the TP meter does not use it)
+KNOWN_SETS[#KNOWN_SETS + 1] = {
+    member = function(item) return (string.match(item.name, '^Rao .+ %+1$') ~= nil)
+        and has_line(item, { ['set: augments "martial arts"'] = true }) end,
+    lines = { ['set: augments "martial arts"'] = true },
+    bonus = function(n) return (n >= 2) and ('"Martial Arts II"+' .. (4 * math.min(n, 5))) or nil end,
+    label = 'Rao +1 set',
+}
+-- BG-Wiki, Warder's Charm +1 and Engulfer Cape (Notes): ~5% absorb rate each, and they do not stack: 5% with either
+-- or both. (Engulfer Cape +1 and Warder's Charm: no rate given, so not members.)
+KNOWN_SETS[#KNOWN_SETS + 1] = {
+    member = function(item) return (item.name == "Warder's Charm +1") or (item.name == 'Engulfer Cape') end,
+    lines = { ['occasionally absorbs magic damage taken'] = true },
+    bonus = function(n) return 'Absorbs magic damage taken chance+5%' end,
+    label = 'Magic damage absorb (does not stack)',
+}
 ambuscade({ 'set: enhances "subtle blow" effect' }, '"Subtle Blow"+#5')              -- Sulevia's: +5~20
 ambuscade({ 'set: enhances "counter" effect' }, '"Counter"+#4%')                      -- Hizamaru: +4~16%
 ambuscade({ 'set: enhances "refresh" effect' }, '"Refresh"+#1')                       -- Inyanga: +1~4
@@ -268,6 +339,7 @@ local function description_lines(text)
                 continuation = (not hasNumber and not pending:match('[%d%%]$')) or line:match('^[+%-:]')
                     or line:match('^%d')
                     or pending:match('[:+%-]%s*$') or (tail and head and aliases[normalize(tail .. head)] ~= nil)
+                    or pending:match('^%a+ elemental$') -- Weatherspoon Ring: 'Light elemental' / '"Magic Atk. Bonus"+10'
             end
             if continuation then pending = pending .. ' ' .. line
             else flush(); pending = line end
@@ -352,6 +424,19 @@ function stats.Build(items, coverage, conditions)
     -- unclear).
     local function accumulate(item, line, scope, values, conditional)
         line = line:gsub('([Ss]pell interruption rate down)%s*(%d+%.?%d*%%)', '%1+%2')
+        local enh = line:match('^%s*Enhances "([^"]+)" effect%s*$')
+        if enh and ENHANCE_ITEM[item.name] and ENHANCE_ITEM[item.name][enh:lower()] then
+            line = ENHANCE_ITEM[item.name][enh:lower()]
+        end
+        -- "Converts 8% of physical damage taken to MP": its own row, '"Converts physical damage taken to MP"+8%' (quoted: not MP)
+        line = line:gsub('[Cc]onverts%s+(%d+%.?%d*)%%%s+of%s+(.-)%s+to%s+(%u%u)%s*$', function(v, what, to)
+            what = what:gsub('"', ''):gsub('magic elemental', 'elemental magic') -- Seidr: the other order
+            return '"Converts ' .. what .. ' to ' .. to .. '"+' .. v .. '%'
+        end)
+        -- Aegis's "Augments "Shield Bash"" step: BG-Wiki, Shield Bash (Equipment Modifying Ability), Aegis level 75/80/
+        -- 85/90/95/99 = Bash Damage +200/215/230/250/275/300 (the Aegis page's Notes say +240 for V; the table is used)
+        local bash = (item.name == 'Aegis') and line:match('^%s*Augments "Shield Bash"%s*(%u*)%s*$')
+        if bash and AEGIS_BASH[bash] then line = '"Shield Bash"+' .. AEGIS_BASH[bash] end -- the gauntlets' row
         -- "Converts 150 MP to HP" (Tuisto Earring): HP+150 MP-150 (only as much as your MP, which is not known here)
         line = line:gsub('[Cc]onverts%s+(%d+)%s+MP%s+to%s+HP', 'HP+%1 MP-%1')
             :gsub('[Cc]onverts%s+(%d+)%s+HP%s+to%s+MP', 'MP+%1 HP-%1')
@@ -386,6 +471,34 @@ function stats.Build(items, coverage, conditions)
                     definition = { name = label, group = 'Abilities', unit = '', direction = 0,
                         order = #definitions + 1 }
                     generic[keyName] = definition
+                end
+            end
+            if not definition and (sign ~= ':') and not name:find(':', 1, true) then
+                -- Any other "<words> +N" ("Monster correlation effects +10"): its own row, named as written, when
+                -- nothing but another bonus follows the number (not prose like "Adds 5% of current HP to DEF").
+                local nextFirst = line:find(numericStat, last + 1)
+                local gap = line:sub(last + 1, (nextFirst or (#line + 1)) - 1)
+                local label = name:match('^%s*(.-)%s*$')
+                -- a known stat at its end ("Avatar: Enhances accuracy Enmity-2"): that stat, the words before it a note
+                local words = {}
+                for w in label:gmatch('%S+') do words[#words + 1] = w end
+                for k = 2, #words do -- (only a capital after a lower-case word: "Magic Defense" is not DEF)
+                    local tail = table.concat(words, ' ', k)
+                    if words[k]:find('^%u') and words[k - 1]:find('%l$') and not words[k - 1]:find('^%u')
+                        and aliases[normalize(tail)] then
+                        fragment(table.concat(words, ' ', 1, k - 1))
+                        definition, keyName = aliases[normalize(tail)], normalize(tail)
+                        break
+                    end
+                end
+                if definition then -- (found at its end)
+                elseif (not gap:find('%a')) and (#label > 2) and not label:lower():find('^lv') then
+                    label = label:sub(1, 1):upper() .. label:sub(2)
+                    definition = generic[keyName]
+                    if not definition then
+                        definition = { name = label, group = 'Other', unit = '', direction = 0, order = #definitions + 1 }
+                        generic[keyName] = definition
+                    end
                 end
             end
             local value = definition and tonumber(number) * ((sign == '-' or innerSign == '-') and -1 or 1)
@@ -448,6 +561,9 @@ function stats.Build(items, coverage, conditions)
         -- condition: nil (counts), { toggle = info } (counts when that toggle is on) or { toggle = false } (a note)
         local scope, condition = '', nil
         for _, line in ipairs(description_lines(text)) do
+            line = line:gsub('^[Oo]cc%.%s*quickens spellcasting', 'Quick Magic') -- the game's words for Quick Magic
+            local chance = ITEM_CHANCE[item.name] and ITEM_CHANCE[item.name][(string.gsub(line:lower(), '%s+', ' '))]
+            if chance then line = chance end
             if line == '' then scope, condition = '', nil
             elseif item.knownSet and item.knownSet.lines[(string.gsub(line:lower(), '%s+', ' '))] then -- counted below
             elseif line:lower():match('^unity ranking:') or (condition and condition.unity) then
@@ -514,6 +630,10 @@ function stats.Build(items, coverage, conditions)
     end
     local setPieces = {} -- KNOWN_SETS entry -> { pieces }
     for _, item in ipairs(items) do
+        -- Karagoz Scarpe +1 prints its "Automaton: INT+20 MND+20" after "Set:" (the NQ has it as a stat, before the set line)
+        if (item.name == 'Karagoz Scarpe +1') and item.description then
+            item.description = item.description:gsub('Set:%s*(Automaton: INT%+20 MND%+20)%s*\n', '%1\nSet: ')
+        end
         for _, set in ipairs(KNOWN_SETS) do
             if item.name and set.member(item) then
                 item.knownSet = set
