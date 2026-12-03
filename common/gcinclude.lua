@@ -85,7 +85,7 @@ gcinclude.AliasList = T{'gcmessages','wsdistance','dt','mdt','th','kite','mset',
     'death','sir','tankset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','gchud','lock','unlock',
     'hoxne','gchelp','gckey','def','gce','checksets','gcperf','smartswap','autogear','gcbar','forcestring','songlock',
     'siphon','warpring','mea','holla','dem','capacity','jubilee','abyproc','dw','dynamisrp','gcbuild','gcimport','gcedit',
-    'gcconfig','idleset','gcgear','gcmove','gcapp'}
+    'gcconfig','idleset','gcgear','gcmove','gcapp','gcswap'}
 -- Exit/use-on-self items: key = /command, value = exact /item name. Add a line, /lac reload.
 gcinclude.ExitItems = { ontic = 'ontic extremity', shard = 'v. con. shard', }
 for k in pairs(gcinclude.ExitItems) do
@@ -1471,6 +1471,20 @@ function gcinclude.GetGear(thenPack)
     AshitaCore:GetChatManager():QueueCommand(1, '/lac gear')
     return true
 end
+-- /gcswap (Windower PorterPacker's //po swap): by a Porter Moogle, this job's pieces off its slips, /lac gear, then what
+-- this job does not use onto the slips: Get gear then Pack, as the job change's Auto pack does. /gcswap gear or pack:
+-- one of them.
+function gcinclude.SwapCommand(word)
+    word = string.lower(tostring(word or ''))
+    if word == 'gear' then return gcinclude.GetGear() end
+    if word == 'pack' then return gcinclude.Pack() end
+    if word ~= '' then gcinclude.Err('/gcswap [gear|pack]'); return false end
+    if (gcporter == nil) or not gcporter.PorterNear() then
+        gcinclude.Err('/gcswap: stand by a Porter Moogle (the Porter addon). /gcswap gear: /lac gear alone.')
+        return false
+    end
+    return gcinclude.GetGear(true)
+end
 -- Pack: by a Porter Moogle, /lac preppack then /lac pack (the Porter addon). quiet: nothing said away from one.
 function gcinclude.Pack(quiet)
     local runner = porter_runner()
@@ -2476,6 +2490,7 @@ function gcinclude.Help()
         'gear   : /autogear [on|off|regen N|refresh N|dt N|petdt N], /gcbuild [JOB] (the example with your gear, as <JOB>.proposed.lua), /gcimport <file> [JOB] (a GearSwap file\'s sets, the same way), /gcedit [set|last [slot]] (set editor window, Ashita; last: the set your last action used)',
         'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
         'grid   : /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off] (worn gear 4x4: locks, holds, RP)',
+        'porter : /gcswap [gear|pack] (by a porter moogle: this job\'s gear off the slips and into your bags, then the rest onto the slips; //po swap)',
         'moves  : /gcmove [release|cancel] (bag moves from /gcedit: put taken-off pieces back and let their slots swap, or stop moving)',
         'app    : /gcapp [on|off|drop] (the companion app\'s link, on by itself: off for this game session or on again; drop: confirm the app\'s Drop; no word: its state)',
         'on/off : every toggle takes on|off (no arg flips it, but /wsdistance shows); /def off|dt|mdt|aminon',
