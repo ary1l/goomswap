@@ -165,6 +165,25 @@ local function scan_table(s, open)
     end
 end
 
+-- Augment's strings ('a', or { [1] = 'a', 'b' }) in [i, stop), each as LAC compares it: escapes undone, its own
+-- quotes kept ('"Dbl.Atk."+10'). nil: not only strings (a variable, a call).
+local function augment_list(s, i, stop)
+    local list = {}
+    while true do
+        i = skip_ws(s, i)
+        if i >= stop then return list end
+        local c = string.sub(s, i, i)
+        if (c == "'") or (c == '"') then
+            list[#list + 1], i = read_string(s, i)
+        elseif (c == '{') or (c == '}') or (c == ',') or (c == ';') then
+            i = i + 1
+        else
+            i = string.match(s, '^%[%s*%d+%s*%]%s*=()', i)
+            if i == nil then return nil end
+        end
+    end
+end
+
 -- A slot's value text: { name, augs (text), path, kind } where kind is 'item' (a name or { Name = ... }), or 'code'
 -- (anything else: a variable, a call, a priority list), shown as written and never edited.
 local function read_slot(s, e)
@@ -189,10 +208,14 @@ local function read_slot(s, e)
                 out.when = string.sub(s, f.vstart, f.vend - 1)
             elseif (k == 'else') and ((fc == "'") or (fc == '"')) then
                 out.els = read_string(s, f.vstart)
-            elseif k == 'augment' then
-                local a = string.sub(s, f.vstart, f.vend - 1)
-                a = string.gsub(string.gsub(a, '%[%d+%]%s*=%s*', ''), '[{}\'"]', '')
-                out.augs = string.gsub(string.gsub(a, '%s+', ' '), '^%s*(.-)%s*$', '%1')
+            elseif k == 'augment' then -- ', '-joined, as an edit joins them
+                local list = augment_list(s, f.vstart, f.vend)
+                if list ~= nil then
+                    out.augs = table.concat(list, ', ')
+                else -- code: as written, matching no copy (its augments unknown)
+                    local a = string.gsub(string.sub(s, f.vstart, f.vend - 1), '%s+', ' ')
+                    out.augs = string.match(a, '^%s*(.-)%s*$')
+                end
             end
         end
         if out.name ~= nil then return out end

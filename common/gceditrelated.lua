@@ -509,8 +509,8 @@ end
 -- Put in other sets: one slot's piece, exactly as written (path, augments), into the same slot of the sets ticked.
 -- Each is a pending edit (as Copy from makes them: Undo slot per set; Save writes them). Sets written as code, a
 -- table of sets, deleted, or with that slot written as code can't take it.
--- A piece's augments: { key, text } each, key in lower case without spaces or quotes (the file drops the quotes of
--- "Fast Cast"+10, the bags keep them), text as shown.
+-- A piece's augments: { key, text } each, key in lower case without spaces or quotes (any spelling of a list),
+-- text as shown.
 local function aug_items(v)
     local out = {}
     for a in string.gmatch(tostring((v ~= nil) and v.augs or ''), '[^,]+') do
