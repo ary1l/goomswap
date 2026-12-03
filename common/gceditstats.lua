@@ -131,9 +131,10 @@ local ENHANCE_ITEM = { -- BG-Wiki, Witful Belt: Fast Cast 3%; Loquacious earring
     ['Loquac. Earring'] = { ['fast cast'] = '"Fast Cast"+2%' },
     ['Loquacious Earring'] = { ['fast cast'] = '"Fast Cast"+2%' },
 }
--- Amounts the item text leaves out ("Enhances "Cursna" effect"), by item id: GearInfo's data/misc.lua (Voliathon,
--- each checked on BG-Wiki: Stoneskin, Cursna, Aquaveil, and the item pages). Added unless the item's own text or augments already give that stat; its
--- note lines naming the effect (find, lower case) are then dropped. Loquac. Earring and Witful Belt: ENHANCE_ITEM.
+-- Amounts the item text leaves out ("Enhances "Cursna" effect"), by item id: from GearInfo's data/misc.lua (Voliathon),
+-- each checked on BG-Wiki (Stoneskin, Cursna, Aquaveil and the item pages). Added unless the item's own text or
+-- augments already give that stat; its note lines naming the effect (find, lower case) are then dropped. Loquac.
+-- Earring and Witful Belt: ENHANCE_ITEM.
 local function hidden(line, find) return { line = line, find = find } end
 local HIDDEN = {
     [14813] = { hidden('"Double Attack"+5%', 'double attack') }, -- Brutal Earring
