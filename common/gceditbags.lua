@@ -35,6 +35,18 @@ local function augments_of(it) -- Keep equip selectors separate from decoded dis
         out.rank, out.cap = ranked.rank, ranked.cap
         out.displayAugs = ranked.resolved and ranked.augs or nil
         out.unreadable = not ranked.resolved
+    else
+        local missing = augmentInfo.Missing(it.Extra) -- shown and counted; not in out.augs (the selectors)
+        if missing then
+            out.displayAugs = {}
+            for _, a in ipairs(out.augs) do out.displayAugs[#out.displayAugs + 1] = a end
+            for _, a in ipairs(missing) do -- (unless a later LAC already gives it)
+                local have = false
+                local stat = a:gsub('[%-%d%%]+$', '')
+                for _, b in ipairs(out.augs) do have = have or (b:gsub('[%-%d%%]+$', '') == stat) end
+                if not have then out.displayAugs[#out.displayAugs + 1] = a end
+            end
+        end
     end
     return out
 end

@@ -82,6 +82,31 @@ function augmentInfo.Match(value, owned)
     return best
 end
 
+-- Basic (Oseem/Magian) augment IDs LuAshitacast's constants.BasicAugments lacks, so gData.GetAugment drops them.
+-- From Windower's extdata.lua augment_values[1] (offset 1, multiplier -2, percent). Display and stats only: never a
+-- selector, since LAC cannot see them when it equips.
+local LAC_MISSING = { [0x4DE] = 'Pet: Phys. dmg. taken', [0x4DF] = 'Pet: Magic dmg. taken' }
+function augmentInfo.Missing(extra)
+    if (type(extra) ~= 'string') or (#extra < 12) then return nil end
+    local augType, flag = extra:byte(1, 2)
+    if ((augType ~= 2) and (augType ~= 3)) or (flag == 131) then return nil end
+    for _, bitFlag in ipairs({ 0x20, 0x08, 0x80 }) do -- Delve, shield, Evolith: not this layout (as data.lua)
+        if (math.floor(flag / bitFlag) % 2) == 1 then return nil end
+    end
+    local slots = ((math.floor(flag / 0x40) % 2) == 1) and 4 or 5 -- Magian: 4
+    local out
+    for i = 1, slots do -- each a little-endian uint16: 11-bit ID, 5-bit value
+        local lo, hi = extra:byte(2 * i + 1, 2 * i + 2)
+        local word = (lo or 0) + (hi or 0) * 256
+        local stat = LAC_MISSING[word % 2048]
+        if stat then
+            out = out or {}
+            out[#out + 1] = stat .. '-' .. (2 * (math.floor(word / 2048) + 1)) .. '%'
+        end
+    end
+    return out
+end
+
 -- Rank decoding shares the inventory/selector module; generated data stays separate.
 do
 -- Decode display stats from the item's system-4 bundle ID, rank, and cap tier.
