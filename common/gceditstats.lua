@@ -2,7 +2,7 @@
 local stats = {}
 local aliases, definitions = {}, {}
 local groups = { Core = 1, Attributes = 2, Physical = 3, Magic = 4, Defense = 5, Utility = 6, Skills = 7, Weapons = 8,
-    Pet = 9, Abilities = 10 }
+    Pet = 9, Abilities = 10, Other = 11 }
 local function normalize(value) return (value:lower():gsub('[%s%p]', '')) end -- one value, not gsub's count too
 local function define(name, group, unit, direction, names, weapon)
     local entry = { name = name, group = group, unit = unit or '', direction = direction or 1,
@@ -16,13 +16,13 @@ define('Defense', 'Core', '', 1, { 'DEF' })
 for _, name in ipairs({ 'STR', 'DEX', 'VIT', 'AGI', 'INT', 'MND', 'CHR' }) do define(name, 'Attributes') end
 define('Accuracy', 'Physical', '', 1, { 'Acc.' })
 define('Attack', 'Physical', '', 1, { 'Atk.' })
-define('Ranged accuracy', 'Physical', '', 1, { 'Ranged Acc.', 'Rng. Acc.', 'R. Acc.' })
+define('Ranged accuracy', 'Physical', '', 1, { 'Ranged Acc.', 'Rng. Acc.', 'R. Acc.', 'R. Accuracy' })
 define('Ranged attack', 'Physical', '', 1, { 'Ranged Atk.', 'Rng. Atk.', 'R. Atk.' })
 define('Evasion', 'Defense', '', 1, { 'Eva.' })
-define('Magic accuracy', 'Magic', '', 1, { 'Magic Acc.', 'Mag. Acc.', 'M.Acc.' })
+define('Magic accuracy', 'Magic', '', 1, { 'Magic Acc.', 'Mag. Acc.', 'M.Acc.', 'M. Accuracy' })
 define('Magic attack bonus', 'Magic', '', 1, { 'Magic Atk. Bonus', 'Mag. Atk. Bns.', 'MAB' })
 define('Magic defense bonus', 'Defense', '', 1, { 'Magic Def. Bonus', 'Mag. Def. Bns.', 'MDB', 'M. Def. B.' })
-define('Magic evasion', 'Defense', '', 1, { 'M.Eva.', 'Magic Eva.', 'Mag. Eva.', 'Mag. Evasion', 'MEVA' })
+define('Magic evasion', 'Defense', '', 1, { 'M.Eva.', 'Magic Eva.', 'Mag. Eva.', 'Mag. Evasion', 'MEVA', 'Magic Evastion' }) -- (Foire Tobe +1's typo)
 define('Magic damage', 'Magic', '', 1, { 'Magic Dmg.', 'Mag. Dmg.' })
 for _, name in ipairs({ 'Haste', 'Fast Cast', 'Snapshot', 'Rapid Shot', 'Double Attack', 'Triple Attack',
     'Quadruple Attack', 'Dual Wield', 'Critical hit rate', 'Critical hit damage', 'Weapon skill damage',
@@ -122,6 +122,8 @@ local generic = {} -- quoted bonuses with no stat of their own, by normalized na
 -- 'Enhances "Martial Arts" effect' as Hand-to-Hand Delay -N (BG-Wiki: Martial Arts); Kenkonken by its tier.
 local MA_ENHANCE = { ['Cirque Necklace'] = 10, ['Shaolin Belt'] = 10, ['Cirq. Pantaloni +1'] = 5,
     ['Cirque Pantaloni +1'] = 5, ['Cirq. Pantaloni +2'] = 10, ['Cirque Pantaloni +2'] = 10, ['Tantra Cyclas +2'] = 5 }
+-- "Enhances "<x>" effect" with no number: the amount from BG-Wiki's notes for that item.
+local ENHANCE_ITEM = { ['Witful Belt'] = { ['fast cast'] = '"Fast Cast"+3%' } } -- BG-Wiki, Witful Belt: Fast Cast 3%
 local MA_KENKONKEN = { [''] = 20, II = 30, III = 40, IV = 45, V = 50 }
 -- Anch. Gaiters +4 words its +3's '"Kick Attacks" attack', '"Kick Attacks"' and '"Dodge" effect' as '"Kicks"
 -- Attack', '"Kicks"' and 'Evasion effect' (bg-wiki; "Kick Attacks" attack is base kick damage).
@@ -268,6 +270,7 @@ local function description_lines(text)
                 continuation = (not hasNumber and not pending:match('[%d%%]$')) or line:match('^[+%-:]')
                     or line:match('^%d')
                     or pending:match('[:+%-]%s*$') or (tail and head and aliases[normalize(tail .. head)] ~= nil)
+                    or pending:match('^%a+ elemental$') -- Weatherspoon Ring: 'Light elemental' / '"Magic Atk. Bonus"+10'
             end
             if continuation then pending = pending .. ' ' .. line
             else flush(); pending = line end
@@ -352,6 +355,12 @@ function stats.Build(items, coverage, conditions)
     -- unclear).
     local function accumulate(item, line, scope, values, conditional)
         line = line:gsub('([Ss]pell interruption rate down)%s*(%d+%.?%d*%%)', '%1+%2')
+        local enh = line:match('^%s*Enhances "([^"]+)" effect%s*$')
+        if enh and ENHANCE_ITEM[item.name] and ENHANCE_ITEM[item.name][enh:lower()] then
+            line = ENHANCE_ITEM[item.name][enh:lower()]
+        end
+        -- "Converts 8% of physical damage taken to MP": its own row, 'Converts physical damage taken to MP +8%'
+        line = line:gsub('[Cc]onverts%s+(%d+%.?%d*)%%%s+of%s+(.-)%s+to%s+(%u%u)%s*$', 'Converts %2 to %3+%1%%')
         -- "Converts 150 MP to HP" (Tuisto Earring): HP+150 MP-150 (only as much as your MP, which is not known here)
         line = line:gsub('[Cc]onverts%s+(%d+)%s+MP%s+to%s+HP', 'HP+%1 MP-%1')
             :gsub('[Cc]onverts%s+(%d+)%s+HP%s+to%s+MP', 'MP+%1 HP-%1')
@@ -386,6 +395,34 @@ function stats.Build(items, coverage, conditions)
                     definition = { name = label, group = 'Abilities', unit = '', direction = 0,
                         order = #definitions + 1 }
                     generic[keyName] = definition
+                end
+            end
+            if not definition and (sign ~= ':') and not name:find(':', 1, true) then
+                -- Any other "<words> +N" ("Monster correlation effects +10"): its own row, named as written, when
+                -- nothing but another bonus follows the number (not prose like "Adds 5% of current HP to DEF").
+                local nextFirst = line:find(numericStat, last + 1)
+                local gap = line:sub(last + 1, (nextFirst or (#line + 1)) - 1)
+                local label = name:match('^%s*(.-)%s*$')
+                -- a known stat at its end ("Avatar: Enhances accuracy Enmity-2"): that stat, the words before it a note
+                local words = {}
+                for w in label:gmatch('%S+') do words[#words + 1] = w end
+                for k = 2, #words do -- (only a capital after a lower-case word: "Magic Defense" is not DEF)
+                    local tail = table.concat(words, ' ', k)
+                    if words[k]:find('^%u') and words[k - 1]:find('%l$') and not words[k - 1]:find('^%u')
+                        and aliases[normalize(tail)] then
+                        fragment(table.concat(words, ' ', 1, k - 1))
+                        definition, keyName = aliases[normalize(tail)], normalize(tail)
+                        break
+                    end
+                end
+                if definition then -- (found at its end)
+                elseif (not gap:find('%a')) and (#label > 2) and not label:lower():find('^lv') then
+                    label = label:sub(1, 1):upper() .. label:sub(2)
+                    definition = generic[keyName]
+                    if not definition then
+                        definition = { name = label, group = 'Other', unit = '', direction = 0, order = #definitions + 1 }
+                        generic[keyName] = definition
+                    end
                 end
             end
             local value = definition and tonumber(number) * ((sign == '-' or innerSign == '-') and -1 or 1)
@@ -448,6 +485,7 @@ function stats.Build(items, coverage, conditions)
         -- condition: nil (counts), { toggle = info } (counts when that toggle is on) or { toggle = false } (a note)
         local scope, condition = '', nil
         for _, line in ipairs(description_lines(text)) do
+            line = line:gsub('^[Oo]cc%.%s*quickens spellcasting', 'Quick Magic') -- the game's words for Quick Magic
             if line == '' then scope, condition = '', nil
             elseif item.knownSet and item.knownSet.lines[(string.gsub(line:lower(), '%s+', ' '))] then -- counted below
             elseif line:lower():match('^unity ranking:') or (condition and condition.unity) then
