@@ -132,12 +132,10 @@ local ENHANCE_ITEM = { -- BG-Wiki, Witful Belt: Fast Cast 3%; Loquacious earring
     ['Loquacious Earring'] = { ['fast cast'] = '"Fast Cast"+2%' },
 }
 -- Amounts the item text leaves out ("Enhances "Cursna" effect"), by item id: GearInfo's data/misc.lua (Voliathon,
--- from BG-Wiki; Stoneskin and Aquaveil checked on BG-Wiki: Stoneskin, Siegel Sash, Shedir Seraweels). Added unless the item's own text or augments already give that stat; its
+-- each checked on BG-Wiki: Stoneskin, Cursna, Aquaveil, and the item pages). Added unless the item's own text or augments already give that stat; its
 -- note lines naming the effect (find, lower case) are then dropped. Loquac. Earring and Witful Belt: ENHANCE_ITEM.
 local function hidden(line, find) return { line = line, find = find } end
 local HIDDEN = {
-    [27510] = { hidden('fTP+0.1', 'weapon skill') }, -- Fotia Gorget
-    [28420] = { hidden('fTP+0.1', 'weapon skill') }, -- Fotia Belt
     [14813] = { hidden('"Double Attack"+5%', 'double attack') }, -- Brutal Earring
     [11051] = { hidden('Status ailment resistance+5', 'ailment') }, -- Hearty Earring
     [14739] = { hidden('"Dual Wield"+5%', 'dual wield') }, -- Suppanomimi
@@ -509,6 +507,10 @@ function stats.Build(items, coverage, conditions)
     -- unclear).
     local function accumulate(item, line, scope, values, conditional)
         line = line:gsub('([Ss]pell interruption rate down)%s*(%d+%.?%d*%%)', '%1+%2')
+        -- Fotia Gorget / Belt: the latent's "Weapon skill damage +10%" is fTP +25/256, about 0.1 (BG-Wiki, Latent Effect)
+        if (item.name == 'Fotia Gorget') or (item.name == 'Fotia Belt') then
+            line = line:gsub('[Ww]eapon skill damage%s*%+10%%', 'fTP+0.1')
+        end
         if ENHANCE_ITEM[item.name] then -- (also after a bonus: 'MP+30 Enhances "Fast Cast" effect')
             line = line:gsub('Enhances "([^"]+)" effect', function(enh)
                 return ENHANCE_ITEM[item.name][enh:lower()]
