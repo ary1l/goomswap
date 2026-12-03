@@ -4,7 +4,7 @@
 return function(imgui, palette, set_tip, files, groups, setFile, editorState, feedback, version)
     -- Not in the defaults table (nil there) but read when set.
     local OPTIONAL = { 'EditorGroups', 'EditorHidden', 'EditorSort', 'EditorOrder', 'DisplayBarX', 'LockstyleSet',
-        'EditorComparePins' }
+        'EditorComparePins', 'EditorTPOptions' }
     local LUA_TEXT = { Theme = true } -- false, or a preset's name: typed as Lua
     local DOCS = gFunc.LoadFile('common\\gceditsettingsdoc.lua')
     local DOC, JOB = DOCS.settings, DOCS.job -- [key] = { what it does, an example as typed }; job: its own list

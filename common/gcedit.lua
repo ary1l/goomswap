@@ -2967,6 +2967,81 @@ local function body()
     if tab ~= editorState.selection.tab then editorState.ui.fromFill = nil end -- a tab of your own choosing
     editorState.selection.tab = tab
     imgui.Separator()
+    -- Pinned stats (Stats and Compare), this job's: EditorComparePins in char.lua (gceditstats PinsFor).
+    local function stat_pins()
+        if editorState.ui.comparePins == nil then
+            local saved = settingsFiles.Get('EditorComparePins')
+            editorState.ui.comparePins = (type(saved) == 'table') and saved or false -- false: none saved
+            editorState.ui.toggleComparePin = function(name)
+                local list = statModel.TogglePin(editorState.ui.comparePins or nil, job_abbr(), name)
+                editorState.ui.comparePins = list
+                local ok, err = settingsFiles.Write('own', { EditorComparePins = list })
+                if not ok then feedback('Pins not saved: ' .. tostring(err) .. '.') end
+            end
+        end
+        return statModel.PinsFor(editorState.ui.comparePins or nil, job_abbr())
+    end
+    -- The TP meter's: this job, its level and your sub job (when you are on this job: else 99, no sub job), and the
+    -- gifts, job points and merits set for it (EditorTPOptions in char.lua: { MNK = { gift1200 = false } }).
+    local function stat_tp(model)
+        local job = job_abbr()
+        if job == nil then return nil end
+        if editorState.ui.tpOptions == nil then
+            local saved = settingsFiles.Get('EditorTPOptions')
+            editorState.ui.tpOptions = (type(saved) == 'table') and saved or {}
+        end
+        local all = editorState.ui.tpOptions
+        local opts = (type(all[job]) == 'table') and all[job] or {}
+        local who, note = { job = job, level = 99, opts = opts }, nil
+        local player = AshitaCore:GetMemoryManager():GetPlayer()
+        if (player ~= nil) and (editorState.profile ~= nil) and (player:GetMainJob() == editorState.profile.job) then
+            who.level = player:GetMainJobLevel()
+            local sub = player:GetSubJob()
+            if (sub ~= nil) and (sub > 0) then who.sub, who.subLevel = job_abbr_of(sub), player:GetSubJobLevel() end
+        else
+            note = 'You are not on ' .. job .. ' now: counted at level 99 with no sub job.'
+        end
+        local worn, wornNames = nil, nil
+        if not model.rowsByName then -- (once a model) the set's own Main, else the weapons you wear
+            model.rowsByName = {}
+            for _, r in ipairs(model.rows) do model.rowsByName[r.name] = true end
+        end
+        if not model.rowsByName['Main: Weapon delay'] and (ctx.worn_weapon_stats ~= nil) then
+            local c = editorState.ui.tpWorn -- read again each second at most (a frame each otherwise)
+            if (c == nil) or (os.clock() - c.at > 1) then
+                local m, names = ctx.worn_weapon_stats()
+                c = { at = os.clock(), model = m, names = names }
+                editorState.ui.tpWorn = c
+            end
+            worn, wornNames = c.model, c.names
+        end
+        local result = statModel.TP(model, who, worn)
+        if (result ~= nil) and result.worn then
+            result.how = 'your weapons (' .. wornNames .. ', base stats): ' .. result.how
+        end
+        local hint -- the way to a weapon set's TP: its set, then the armor it fights in as Base
+        local layers = (editorState.ui.statLayers == nil) or editorState.ui.statLayers[1]
+        if (result ~= nil) and result.worn then
+            hint = 'For a weapon set\'s TP: select it under WEAPONS, then set Base (top of this tab) to the armor '
+                .. 'set it fights in.'
+        elseif (result ~= nil) and not layers then
+            hint = 'Store TP from this set only: tick Include inherited gear and set Base to the armor set it fights in.'
+        elseif (result ~= nil) and (editorState.ui.statBase == nil) then
+            hint = 'Base is Auto: set Base (top of this tab) to the armor set this weapon fights in.'
+        end
+        return { result = result, job = job, extras = statModel.TP_EXTRAS[job], opts = opts,
+            note = note, hint = hint, set = function(key, value)
+                local copy = {}
+                for k, v in pairs(all) do copy[k] = v end
+                local mine = {}
+                for k, v in pairs(opts) do mine[k] = v end
+                mine[key] = value
+                copy[job] = (next(mine) ~= nil) and mine or nil
+                editorState.ui.tpOptions = copy
+                local ok, err = settingsFiles.Write('own', { EditorTPOptions = copy })
+                if not ok then feedback('TP options not saved: ' .. tostring(err) .. '.') end
+            end }
+    end
     if editorState.selection.tab == 'compare' then
         if set then
             editorUI.Stats.Controls(imgui, palette, editorState)
@@ -2986,21 +3061,7 @@ local function body()
                 end
                 editorState.cache.statPair = pair
             end
-            if (pair ~= nil) and (editorState.ui.comparePins == nil) then -- Compare's pinned stats, every job
-                local saved = settingsFiles.Get('EditorComparePins')
-                editorState.ui.comparePins = (type(saved) == 'table') and saved or statModel.DefaultPins
-                editorState.ui.toggleComparePin = function(name)
-                    local list, found = {}, false
-                    for _, n in ipairs(editorState.ui.comparePins) do
-                        if string.lower(n) == string.lower(name) then found = true else list[#list + 1] = n end
-                    end
-                    if not found then list[#list + 1] = name end
-                    editorState.ui.comparePins = list
-                    local ok, err = settingsFiles.Write('own', { EditorComparePins = list })
-                    if not ok then feedback('Pins not saved: ' .. tostring(err) .. '.') end
-                end
-            end
-            if pair ~= nil then pair.pinned = statModel.Pinned(pair, editorState.ui.comparePins) end
+            if pair ~= nil then pair.pinned = statModel.Pinned(pair, stat_pins()) end
             editorInspect.DrawComparison(
                 imgui, palette, editorState, set, other, SCREEN, current, copy_from, leftStats, rightStats, pair
             )
@@ -3014,7 +3075,8 @@ local function body()
             editorUI.Stats.Controls(imgui, palette, editorState)
             local model = set_stats(set)
             editorUI.Stats.Conditions(imgui, palette, editorState, { model })
-            editorUI.Stats.DrawSummary(imgui, palette, set.name, model)
+            editorUI.Stats.DrawSummary(imgui, palette, set.name, model, statModel.Pinned(model, stat_pins()),
+                editorState.ui.toggleComparePin, stat_tp(model))
         elseif editorState.selection.tab == 'action' then
             imgui.PushTextWrapPos(0)
             draw_layers(set)
@@ -3146,8 +3208,28 @@ local function guarded(fn)
     end
     return fine, err
 end
+-- Bag changes from outside the editor (Porter, trades, the auction house, another addon): the server's item packets
+-- (atom0s XiPackets: 0x001E ITEM_NUM, 0x001F ITEM_LIST, 0x0020 ITEM_ATTR) mark the scan stale; it runs again once
+-- they have stopped for a second.
+ctx.watch_bags = function(on) -- (a ctx field: this file is at Lua's 200 locals)
+    if on then
+        local bagPackets = { [0x001E] = true, [0x001F] = true, [0x0020] = true }
+        ashita.events.register('packet_in', 'gcedit_bags', function(e)
+            if bagPackets[e.id] and editorState.open then editorState.inventory.changedAt = os.clock() end
+        end)
+    else
+        ashita.events.unregister('packet_in', 'gcedit_bags')
+    end
+end
+
 local function render()
     if not editorState.open then return end
+    local changedAt = editorState.inventory.changedAt
+    if (changedAt ~= nil) and (os.clock() - changedAt > 1) then
+        editorState.inventory.changedAt = nil
+        rescan()
+        editorState.ui.bagsC, editorState.ui.tpWorn = nil, nil -- the Bags tab's Unused gear, the worn weapons
+    end
     if (AshitaCore:GetFontManager():GetVisible() == false) or (AshitaCore:GetGuiManager():GetVisible() == false) then
         return
     end
@@ -3306,6 +3388,7 @@ function gcedit.Open(include, setName, slot, draft)
             rescan()
             gearEngine.Say('/gcedit: unsaved edits restored.')
             ashita.events.register('d3d_present', 'gcedit_render', render)
+            ctx.watch_bags(true)
             return
         end
         if draft ~= nil then
@@ -3363,6 +3446,7 @@ function gcedit.Open(include, setName, slot, draft)
     editorState.selection.setName = want or (model.byName.Idle and 'Idle') or (model.list[1] and model.list[1].name)
     editorState.selection.slot = slot
     ashita.events.register('d3d_present', 'gcedit_render', render)
+    ctx.watch_bags(true)
 end
 
 -- Only entries from the character's job picker are accepted. Parse first so a
@@ -3470,6 +3554,7 @@ end
 
 function gcedit.Close()
     ashita.events.unregister('d3d_present', 'gcedit_render')
+    ctx.watch_bags(false)
     set_state(nil)
 end
 

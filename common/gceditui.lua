@@ -1276,8 +1276,9 @@ function views.Controls(imgui, colors, editor)
             .. 'Custom job code and live weapon-hold rules are not simulated.')
     end
 end
--- Conditions the gear's texts name (Latent effect, Set, Nighttime, Reives...): a ticked one's bonuses count in the
--- totals. All off at first. Latent, Set and Enchantment are each item's own; the rest are shared by every item.
+-- Conditions the gear's texts name (Latent effect, Set, Enchantment): a ticked one's bonuses count in the totals.
+-- All off at first; each is its item's own. Days, times, weather and areas are not here: each stat shows its total
+-- then in brackets (gceditstats: model.display).
 function views.Conditions(imgui, colors, editor, models)
     local list, seen = {}, {}
     for _, model in ipairs(models) do
@@ -1337,8 +1338,10 @@ local previewHelp = 'Change subtracts the left set from the right set. A positiv
     .. 'Totals add listed gear bonuses. Zero means no listed numeric contribution, not that an unknown slot is empty.\n'
     .. 'Live modes/settings, current worn gear, custom logic, buffs and combat formulas are not simulated; caps are '
     .. 'shown over the totals (over: wasted), not applied to them.\n'
-    .. 'Conditional and unsupported effects are under Other effects / not totaled below the table.\n'
-    .. 'Tick a condition under Conditions (Latent effect, Set, Nighttime...) to count its bonuses.'
+    .. 'Effects that cannot be added up (Occasionally..., ranges, unticked conditions) are listed under Not in the '
+    .. 'totals, below.\n'
+    .. 'Tick a condition under Conditions (Latent effect, Set...) to count its bonuses. A day, time, weather or area '
+    .. 'bonus shows beside its stat: the total then, in brackets (+212 On Darksdays).'
 local reasons = {
     ['Conditional or variable effect'] = 'Conditional: ',
     ['Other or unrecognized effect'] = 'Other: ',
@@ -1348,11 +1351,12 @@ local reasons = {
 local function notes(imgui, colors, model, id, name)
     local n = #model.notes + model.code
     if n == 0 then return end
-    if ui.Panels.Section(imgui, colors, (name and (name .. ': ') or '') .. 'Other effects / not totaled (' .. n .. ')##'
-        .. id) then
+    do -- always shown, after the totals: every effect the totals leave out
+        imgui.Spacing()
+        text(imgui, colors.blue, (name and (name .. ': ') or '') .. 'Not in the totals (' .. n .. ')')
         if model.code > 0 then text(imgui, colors.warn, model.code .. ' code-defined slots were not evaluated.') end
         for _, group in ipairs(model.noteGroups) do
-            text(imgui, colors.blue, group.slot .. ': ' .. group.item)
+            text(imgui, colors.text, group.slot .. ': ' .. group.item)
             for _, entry in ipairs(group.entries) do
                 text(imgui, colors.dim, (reasons[entry.reason] or '') .. entry.text)
             end
@@ -1444,12 +1448,63 @@ local function caps_rows(model) -- { { label, total, parts, state, color, tip } 
             out[#out + 1] = r
         end
     end
+    -- Multi-attack: each swing rolls Quadruple Attack first, then Triple only when that fails, then Double
+    -- (LandSandBoat attackround.cpp, each clamped to 0-100%), so a swing's chances are QA, (1 - QA) x TA and
+    -- (1 - QA)(1 - TA) x DA.
+    local q = math.max(0, math.min(100, t['Quadruple Attack'] or 0))
+    local tr = math.max(0, math.min(100, t['Triple Attack'] or 0))
+    local d = math.max(0, math.min(100, t['Double Attack'] or 0))
+    if (q + tr + d) > 0 then
+        local Q = q
+        local T = (100 - q) * tr / 100
+        local D = (100 - q) * (100 - tr) * d / 10000
+        local function pc(x) return (string.gsub(string.format('%.1f', x), '%.0$', '')) .. '%' end
+        local listed, odds = {}, {} -- 'Double Attack 4%'; '3% of swings hit 4 times', in the bar's order
+        if d > 0 then listed[#listed + 1] = 'Double Attack ' .. string.format('%g', d) .. '%' end
+        if tr > 0 then listed[#listed + 1] = 'Triple Attack ' .. string.format('%g', tr) .. '%' end
+        if q > 0 then listed[#listed + 1] = 'Quadruple Attack ' .. string.format('%g', q) .. '%' end
+        for _, o in ipairs({ { Q, '4 times' }, { T, '3 times' }, { D, 'twice' } }) do
+            if o[1] > 0 then odds[#odds + 1] = pc(o[1]) .. ((#odds == 0) and ' of swings hit ' or ' ') .. o[2] end
+        end
+        local hits = 1 + D / 100 + 2 * T / 100 + 3 * Q / 100
+        out[#out + 1] = { label = 'Multi-attack', total = pc(Q + T + D),
+            state = 'avg ' .. string.format('%.2f', hits) .. ' hits a swing', color = 'dim',
+            parts = table.concat(odds, ', ') .. '. Gear: ' .. table.concat(listed, ', ') .. '.',
+            segments = { { Q, 'ok' }, { T, 'blue' }, { D, 'sel' } },
+            tip = 'Gear only: traits, merits and job abilities (Warrior\'s Double Attack, Ambush...) are not counted.\n'
+                .. 'Each swing rolls Quadruple Attack first, then Triple Attack only when that fails, then Double '
+                .. 'Attack (LandSandBoat: attackround.cpp). So the chance a swing hits more than once is the total '
+                .. 'here, and the meter shows each part of 100%: 4 hits, 3 hits, 2 hits.' }
+    end
     model.caps = out
     return out
 end
 -- A cap's gauge, under its row: filled toward the cap mark (the focus colour, ok once there), past it in amber;
 -- 1.2 times the cap wide, so what is wasted shows. Drawn, then a gap its height: the rows don't move.
 local function gauge(imgui, colors, r, width)
+    if (r.segments ~= nil) and (imgui.GetWindowDrawList ~= nil) and (imgui.GetCursorScreenPos ~= nil)
+        and (imgui.GetColorU32 ~= nil) then -- parts of 100% side by side (Multi-attack: 4, 3, 2 hits a swing)
+        local gx, gy = imgui.GetCursorScreenPos()
+        if type(gx) == 'table' then gx, gy = gx.x or gx[1], gx.y or gx[2] end
+        local room = imgui.GetContentRegionAvail()
+        room = (type(room) == 'table') and (room.x or room[1]) or room
+        local w, h = math.max(40, math.min(tonumber(room) or width, width)), 4
+        if (gx == nil) or (gy == nil) then return end
+        local dl = imgui.GetWindowDrawList()
+        local function c32(c, a) return imgui.GetColorU32({ c[1], c[2], c[3], a }) end
+        dl:AddRectFilled({ gx, gy }, { gx + w, gy + h }, c32(colors.edge, 0.55), 2)
+        local x = gx
+        for _, seg in ipairs(r.segments) do
+            local sw = w * math.max(0, seg[1]) / 100
+            if sw > 0 then
+                dl:AddRectFilled({ x, gy }, { math.min(gx + w, x + sw), gy + h },
+                    c32(colors[seg[2]] or colors.sel, 0.95), 0)
+                x = x + sw
+            end
+        end
+        imgui.Dummy({ w, h + 4 })
+        return
+    end
     if (r.v == nil) or (r.cap == nil) or (r.cap <= 0) or (r.v <= 0) or (imgui.GetWindowDrawList == nil)
         or (imgui.GetCursorScreenPos == nil) or (imgui.GetColorU32 == nil) then return end
     local gx, gy = imgui.GetCursorScreenPos()
@@ -1478,7 +1533,9 @@ local function caps(imgui, colors, model, tw)
     for _, r in ipairs(rows) do
         lw, vw, sw = math.max(lw, tw(r.label)), math.max(vw, tw(r.total)), math.max(sw, tw(r.state))
     end
-    imgui.TextColored(colors.blue, 'Caps')
+    local capped = false -- Multi-attack alone is no cap: no heading then
+    for _, r in ipairs(rows) do if r.cap ~= nil then capped = true end end
+    if capped then imgui.TextColored(colors.blue, 'Caps') end
     for _, r in ipairs(rows) do
         local x0 = (imgui.GetCursorPosX ~= nil) and imgui.GetCursorPosX() or nil
         local at = (x0 ~= nil) and (imgui.SetCursorPosX ~= nil)
@@ -1513,7 +1570,63 @@ local function caps(imgui, colors, model, tw)
     end
     imgui.Spacing()
 end
-function views.DrawSummary(imgui, colors, name, model)
+-- The TP meter, under the caps: TP a hit and the hits and rounds to 1000 TP, with the job's gifts, job points and
+-- merits to set. tp: { result (gceditstats TP), job, extras (TP_EXTRAS[job]), opts, set(key, value), note }.
+local function tp_meter(imgui, colors, tp, tw)
+    local r = tp.result
+    if r == nil then return end
+    local label, total = 'TP a hit', tostring(r.perHit)
+    local state = r.hits .. ' hits to 1000 TP' .. ((r.hands > 1) and (', ' .. r.rounds .. ' rounds') or '')
+    local tip = 'TP a hit from the delay a hit uses, then Store TP (BG-Wiki: Tactical Points; LandSandBoat tp.lua).\n'
+        .. 'Dual Wield: each hand uses (main + sub delay) x (1 - Dual Wield) / 2. Hand-to-hand: each fist uses half of '
+        .. 'the round (Martial Arts trait, weapon, Martial Arts gear).\nTraits count from your job and sub job at their '
+        .. 'levels; gifts, job points and merits from the main job only; BLU\'s from the tiers you set. Zanshin, multi-attack, '
+        .. 'Regain and "Delay -%" gear are not counted; a round is one swing a hand.' .. ((tp.note ~= nil) and ('\n' .. tp.note) or '')
+    imgui.TextColored(colors.text, label)
+    ui.Panels.Tip(imgui, colors, tip)
+    imgui.SameLine()
+    imgui.TextColored(colors.text, total)
+    imgui.SameLine()
+    imgui.TextColored(colors.blue, state)
+    ui.Panels.Tip(imgui, colors, tip)
+    imgui.PushTextWrapPos(0)
+    imgui.TextColored(colors.dim, r.how .. ' (base ' .. r.base .. ' TP); ' .. r.stpText)
+    if tp.hint ~= nil then imgui.TextColored(colors.blue, tp.hint) end
+    imgui.PopTextWrapPos()
+    local segs, per, left, i = {}, r.perHit * r.hands / 10, 100, 0 -- a round's share of 1000, round after round
+    while (left > 0) and (i < 40) do
+        i = i + 1
+        segs[#segs + 1] = { math.min(per, left), (i % 2 == 1) and 'ok' or 'blue' }
+        left = left - per
+    end
+    gauge(imgui, colors, { segments = segs }, 260)
+    if (tp.extras ~= nil) and (#tp.extras > 0)
+        and ui.Panels.Section(imgui, colors, tp.job .. ': gifts, job points, merits##stats_tp') then
+        for i, e in ipairs(tp.extras) do
+            if e.kind == 'gift' then
+                local box = { tp.opts[e.key] ~= false }
+                if imgui.Checkbox(e.label .. '##stats_tp' .. i, box) then tp.set(e.key, box[1] and nil or false) end
+            else -- a rank (at most unless set) or a tier (none unless set)
+                local default = (e.kind == 'tier') and 0 or e.max
+                local v = math.max(0, math.min(e.max, tonumber(tp.opts[e.key]) or default))
+                local n = v -- - and + buttons (the app's imgui has no SliderInt)
+                if imgui.SmallButton('-##stats_tp_dn' .. i) and (v > 0) then n = v - 1 end
+                imgui.SameLine()
+                imgui.TextColored(colors.text, v .. '/' .. e.max)
+                imgui.SameLine()
+                if imgui.SmallButton('+##stats_tp_up' .. i) and (v < e.max) then n = v + 1 end
+                imgui.SameLine()
+                imgui.TextColored(colors.text, e.label)
+                if n ~= v then tp.set(e.key, (n ~= default) and n or nil) end
+            end
+        end
+        imgui.TextColored(colors.dim, 'Main job only. Gifts count unless turned off; ranks count at most unless set; '
+            .. 'blue magic tiers count only once set.')
+    end
+end
+-- pinned: this job's pinned stats' rows (gceditstats Pinned), first and always shown; onPin(name): a click on a
+-- stat's name pins or unpins it (the same pins as Compare's). tp: the TP meter's (tp_meter).
+function views.DrawSummary(imgui, colors, name, model, pinned, onPin, tp)
     local fs = imgui.GetFontSize() or 16
     local function tw(t)
         local w = imgui.CalcTextSize(t)
@@ -1535,40 +1648,65 @@ function views.DrawSummary(imgui, colors, name, model)
             .. ' base stats only; exact augments are unknown.') end
     imgui.Separator()
     caps(imgui, colors, model, tw) -- against their caps: over (wasted) or room left
+    if tp ~= nil then tp_meter(imgui, colors, tp, tw) end
     imgui.BeginChild('##summary_rows', { 0, 0 }, 0)
     local available = imgui.GetContentRegionAvail()
     local width = type(available) == 'number' and available or (available.x or available[1])
     if model.colW == nil then -- the widest stat name (room for an element dot) and value: columns that fit them
         local nw, vw = 0, 0
-        for _, row in ipairs(model.rows) do
-            nw, vw = math.max(nw, tw(row.name)), math.max(vw, tw(row.text))
+        for _, row in ipairs(model.display or model.rows) do
+            nw = math.max(nw, tw(row.name))
+            vw = math.max(vw, tw(row.text .. ((row.whenText ~= nil) and (' ' .. row.whenText) or '')))
         end
         model.colW = { nw + fs, vw }
     end
+    pinned = pinned or {}
+    local isPinned, colW = {}, { model.colW[1], model.colW[2] }
+    for _, row in ipairs(pinned) do
+        isPinned[string.lower(row.name)] = true
+        colW[1], colW[2] = math.max(colW[1], tw(row.name) + fs), math.max(colW[2], tw(row.text))
+    end
     local gap = fs * 2 -- between one stat's value and the next stat's name
-    local pairW = model.colW[1] + model.colW[2] + gap
+    local pairW = colW[1] + colW[2] + gap
     local pairs = math.max(1, math.min(3, math.floor(width / pairW)))
-    if #model.rows == 0 then text(imgui, colors.dim, 'No nonzero listed bonuses in these definitions.')
-    elseif imgui.BeginTable('##summary_stats', pairs * 2,
+    local list = {} -- pinned (under 'Pinned'), then the rest by group
+    for _, row in ipairs(pinned) do list[#list + 1] = { row = row, group = 'Pinned', pin = true } end
+    for _, row in ipairs(model.display or model.rows) do
+        if not isPinned[string.lower(row.name)] then list[#list + 1] = { row = row, group = row.group } end
+    end
+    if #list == 0 then text(imgui, colors.dim, 'No nonzero listed bonuses in these definitions.') end
+    if (#list > 0) and imgui.BeginTable('##summary_stats', pairs * 2,
         (ImGuiTableFlags_RowBg or 0) + (ImGuiTableFlags_SizingStretchProp or 0), { math.min(width, pairs * pairW), 0 }) then
         for _ = 1, pairs do
-            imgui.TableSetupColumn('Stat', 0, model.colW[1])
-            imgui.TableSetupColumn('Total', 0, model.colW[2] + gap)
+            imgui.TableSetupColumn('Stat', 0, colW[1])
+            imgui.TableSetupColumn('Total', 0, colW[2] + gap)
         end
         local group, index = nil, 0
-        for _, row in ipairs(model.rows) do
-            if row.group ~= group then -- the group's name heads its rows (no header row: it said Stat / Total)
-                group, index = row.group, 0
+        for _, entry in ipairs(list) do
+            local row = entry.row
+            if entry.group ~= group then -- the group's name heads its rows (no header row: it said Stat / Total)
+                group, index = entry.group, 0
                 imgui.TableNextRow(); imgui.TableNextColumn(); imgui.TextColored(colors.blue, group)
             end
             if index % pairs == 0 then imgui.TableNextRow() end
             imgui.TableNextColumn(); stat_name(imgui, colors, row.name)
+            if onPin ~= nil then
+                if imgui.IsItemHovered() then
+                    imgui.SetTooltip(entry.pin and 'Click: unpin' or 'Click: pin to the top (always shown; Compare too)')
+                end
+                if imgui.IsItemClicked() then onPin(row.name) end
+            end
             imgui.TableNextColumn()
             local room = imgui.GetContentRegionAvail() -- the value at the column's right, short of the gap
             room = (type(room) == 'number') and room or (room.x or room[1])
-            local push = room - tw(row.text) - gap
+            local when = (row.whenText ~= nil) and (' ' .. row.whenText) or ''
+            local push = room - tw(row.text .. when) - gap
             if (push > 0) and (imgui.SetCursorPosX ~= nil) then imgui.SetCursorPosX(imgui.GetCursorPosX() + push) end
             ui.Panels.Text(imgui, colors.text, row.text)
+            if when ~= '' then -- its total on that day, time, weather or area
+                imgui.SameLine(0, 0)
+                ui.Panels.Text(imgui, colors.dim, when)
+            end
             index = index + 1
         end
         imgui.EndTable()
@@ -1616,7 +1754,7 @@ function views.DrawComparison(imgui, colors, leftName, rightName, pair, differen
             imgui.TableNextRow(); imgui.TableNextColumn(); stat_name(imgui, colors, row.name)
             if onPin ~= nil then
                 if imgui.IsItemHovered() then
-                    imgui.SetTooltip(isPinned and 'Click: unpin' or 'Click: pin to the top (always shown)')
+                    imgui.SetTooltip(isPinned and 'Click: unpin' or 'Click: pin to the top (always shown; Stats too)')
                 end
                 if imgui.IsItemClicked() then onPin(row.name) end
             end

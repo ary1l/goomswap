@@ -33,6 +33,7 @@ aliases[normalize('Crit. hit damage')] = aliases[normalize('Critical hit damage'
 aliases[normalize('WS damage')] = aliases[normalize('Weapon skill damage')]
 aliases[normalize('Dbl. Atk.')] = aliases[normalize('Double Attack')]
 aliases[normalize('Quad. Atk.')] = aliases[normalize('Quadruple Attack')]
+aliases[normalize('Quad Attack')] = aliases[normalize('Quadruple Attack')] -- Niqmaddu Ring: QUAD_ATTACK 3
 aliases[normalize('Slow')] = aliases[normalize('Haste')] -- "Slow"+5%: LandSandBoat HASTE_GEAR -500, so Haste-5%
 for _, name in ipairs({ 'Store TP', 'Subtle Blow', 'Subtle Blow II', 'Save TP',
     'Conserve TP' }) do define(name, 'Physical') end
@@ -118,6 +119,20 @@ define('Guard skill', 'Skills', '', 1, { 'Guarding skill' }, true) -- GUARD; "Gu
 define('Weapon damage', 'Weapons', '', 1, { 'DMG' }, true)
 define('Weapon delay', 'Weapons', '', 0, { 'Delay' }, true)
 local generic = {} -- quoted bonuses with no stat of their own, by normalized name
+-- 'Enhances "Martial Arts" effect' as Hand-to-Hand Delay -N (BG-Wiki: Martial Arts); Kenkonken by its tier.
+local MA_ENHANCE = { ['Cirque Necklace'] = 10, ['Shaolin Belt'] = 10, ['Cirq. Pantaloni +1'] = 5,
+    ['Cirque Pantaloni +1'] = 5, ['Cirq. Pantaloni +2'] = 10, ['Cirque Pantaloni +2'] = 10, ['Tantra Cyclas +2'] = 5 }
+local MA_KENKONKEN = { [''] = 20, II = 30, III = 40, IV = 45, V = 50 }
+-- Anch. Gaiters +4 words its +3's '"Kick Attacks" attack', '"Kick Attacks"' and '"Dodge" effect' as '"Kicks"
+-- Attack', '"Kicks"' and 'Evasion effect' (bg-wiki; "Kick Attacks" attack is base kick damage).
+local function generic_row(label)
+    local entry = { name = label, group = 'Abilities', unit = '', direction = 0, order = #definitions + 1 }
+    generic[normalize(label)] = entry
+    return entry
+end
+generic[normalize('"Kicks" Attack')] = generic_row('"Kick Attacks" attack')
+aliases[normalize('Evasion effect')] = generic_row('"Dodge" effect')
+aliases[normalize('Kicks')] = aliases[normalize('Kick Attacks')]
 local weaponSlots = { Main = true, Sub = true, Range = true, Ammo = true }
 local owners = { pet = 'Pet', avatar = 'Avatar', automaton = 'Automaton', wyvern = 'Wyvern',
     luopan = 'Luopan', ['song effects'] = 'Song effects', player = '', master = '', you = '' }
@@ -190,11 +205,13 @@ function stats.Format(value, unit)
     return (value > 0 and '+' or '') .. number .. (unit or '')
 end
 
-local function sorted(values)
+local function sorted(values, keepWhen) -- keepWhen: also rows at 0 with a "when" total (the Stats tab's list)
     local rows = {}
     for _, row in pairs(values) do
         row.value = math.floor(row.value * 100 + 0.5) / 100
-        if row.value ~= 0 then row.text = stats.Format(row.value, row.unit); rows[#rows + 1] = row end
+        if (row.value ~= 0) or (keepWhen and (row.whenText ~= nil)) then
+            row.text = stats.Format(row.value, row.unit); rows[#rows + 1] = row
+        end
     end
     table.sort(rows, function(a, b)
         if a.group ~= b.group then return groups[a.group] < groups[b.group] end
@@ -256,6 +273,17 @@ function stats.Build(items, coverage, conditions)
     -- unclear).
     local function accumulate(item, line, scope, values, conditional)
         line = line:gsub('([Ss]pell interruption rate down)%s*(%d+%.?%d*%%)', '%1+%2')
+        local rest = line:match('^%s*Enhances "Martial Arts" effect(.*)$') -- Kenkonken: 'effect V Suppresses ...'
+        if rest ~= nil then
+            local tier, after = rest:match('^%s+([IV]+)(.*)$')
+            if (tier == nil) or ((after ~= '') and not after:find('^%s')) then tier, after = '', rest end
+            local ma = (item.name == 'Kenkonken') and MA_KENKONKEN[tier] or MA_ENHANCE[item.name]
+            if ma then line = '"Martial Arts"+' .. ma .. after end
+        end
+        -- 'Delay:+138' (a few: 'DMG+181 Delay+116'): hand-to-hand, its delay written over the round's own; every
+        -- hand-to-hand weapon in the game's item texts reads so, and nothing else does.
+        if (item.slot == 'Main') and not conditional and (line:find('Delay:%s*%+%s*%d')
+            or line:find('^%s*DMG:?%s*%+?%d+%s+Delay%+%d')) then model.h2h = true end
         local recognized, fragments, cursor = false, {}, 1
         local function fragment(value)
             if value:find('[%w]') then fragments[#fragments + 1] = value:match('^%s*(.-)%s*$') end
@@ -316,11 +344,36 @@ function stats.Build(items, coverage, conditions)
         if not recognized then note(item, original, 'Other or unrecognized effect')
         elseif #fragments > 0 then note(item, table.concat(fragments, '; '), 'Other or unrecognized effect') end
     end
+    -- "Unity Ranking: DEF:+10~15": the bonus grows with your Unity's rank, which the game does not give here. The
+    -- bottom counts; the top shows beside the stat, as a day's does: DEF +690 (+695 at top Unity rank).
+    local function unity(item, line, scope) -- line: the bonus after "Unity Ranking:" (on its line or the next)
+        local owner, after = line:match('^(%a[%a ]-):%s*(.*)$') -- 'Avatar: "Magic Atk. Bonus"+25~30'
+        if owner and owners[owner:lower()] then scope, line = owners[owner:lower()], after end
+        local text = line:gsub('(%a)%s*:%s*([+%-])', '%1%2') -- 'DEF:+10' as 'DEF+10'
+        local range = '(%d+%.?%d*)%s*~%s*(%d+%.?%d*)'
+        count(item, (text:gsub(range, '%1')), scope, 'Unity Ranking: ' .. line)
+        if not text:find(range) then return end
+        local info = toggles['env:unity']
+        if info == nil then
+            info = { key = 'env:unity', label = 'at top Unity rank', kind = 'Condition', lines = {}, values = {} }
+            toggles['env:unity'] = info
+        end
+        info.lines[#info.lines + 1] = 'Unity Ranking: ' .. line
+        accumulate(item, (text:gsub(range, function(a, b) return tostring(tonumber(b) - tonumber(a)) end)), scope,
+            info.values)
+    end
     local function parse(item, text)
         -- condition: nil (counts), { toggle = info } (counts when that toggle is on) or { toggle = false } (a note)
         local scope, condition = '', nil
         for _, line in ipairs(description_lines(text)) do
             if line == '' then scope, condition = '', nil
+            elseif line:lower():match('^unity ranking:') or (condition and condition.unity) then
+                local text = line:match('^[Uu]nity [Rr]anking:%s*(.*)$') or line
+                if text == '' then condition = { toggle = false, unity = true } -- the bonus is on the next line
+                else
+                    unity(item, text, scope)
+                    condition = { toggle = false }
+                end
             else
                 local lower = line:lower()
                 local original = line
@@ -331,8 +384,9 @@ function stats.Build(items, coverage, conditions)
                     or lower:match('^weather:') or lower:match('^day:')
                     or lower:match('^while ') or lower:match('^during ') or lower:match('^after ')
                         or lower:match('^when ')
-                    or lower:match('^additional effect:') or lower:match('^augments ')
+                    or lower:match('^additional effect:')
                     or lower:match('^enchantment') or lower:match('^aftermath:') then condition = { toggle = false } end
+                -- 'Augments "Impetus"' is an effect of its own, not a condition: the lines after it count as usual
                 local slotOnly = owner and slotOwners[owner:lower()]
                 if toggle then -- the condition's own words are not an inline condition
                 elseif slotOnly and slotOnly == item.slot and not condition then line = rest
@@ -350,7 +404,13 @@ function stats.Build(items, coverage, conditions)
                 local variable = line:find('~', 1, true) or line:find('%d%s*%-%s*%d')
                     or lower:find('occasionally', 1, true) or lower:find('occ%.')
                 local info = condition and condition.toggle
-                if info and not inlineConditional and not variable then
+                if info and (info.kind == 'Condition') and not inlineConditional and not variable then
+                    -- a day, time, weather or area: not a toggle; each stat shows its total then, in brackets
+                    info.lines[#info.lines + 1] = original
+                    info.values = info.values or {}
+                    local ok, rest2 = accumulate(item, line, scope, info.values, true)
+                    if (not ok) or (#rest2 > 0) then note(item, original, 'Conditional or variable effect') end
+                elseif info and not inlineConditional and not variable then
                     info.lines[#info.lines + 1] = original
                     if info.on then
                         local once = info.kind == 'Set' and normalize(line) -- the same set bonus on several pieces
@@ -380,8 +440,37 @@ function stats.Build(items, coverage, conditions)
         end
     end
     model.rows = sorted(model.values)
+    -- "When" totals: each stat's total on that day, time, weather or area, e.g. VIT +192 (+212 On Darksdays).
+    -- model.display: the rows plus those only a condition gives (at 0), for the Stats tab's list.
+    local whenRows, envs = {}, {}
     for _, info in pairs(toggles) do
-        if info.useful then model.conditions[#model.conditions + 1] = info end
+        if (info.kind == 'Condition') and (info.values ~= nil) then envs[#envs + 1] = info end
+    end
+    table.sort(envs, function(a, b) return a.label < b.label end)
+    for _, info in ipairs(envs) do
+        for key, v in pairs(info.values) do
+            local base = model.values[key]
+            local row = whenRows[key]
+            if row == nil then
+                row = {}
+                for k, x in pairs(base or v) do row[k] = x end
+                if base == nil then row.value = 0 end
+                whenRows[key] = row
+            end
+            local total = math.floor(((base and base.value) or 0) * 100 + v.value * 100 + 0.5) / 100
+            row.whenText = ((row.whenText ~= nil) and (row.whenText .. ', ') or '')
+                .. stats.Format(total, row.unit) .. ' ' .. info.label
+        end
+    end
+    for _, row in pairs(whenRows) do row.whenText = '(' .. row.whenText .. ')' end
+    do -- the rows with no "when" join them, in order
+        local all = {}
+        for _, row in ipairs(model.rows) do if whenRows[row.key] == nil then all[row.key] = row end end
+        for key, row in pairs(whenRows) do all[key] = row end
+        model.display = sorted(all, true)
+    end
+    for _, info in pairs(toggles) do
+        if info.useful and (info.kind ~= 'Condition') then model.conditions[#model.conditions + 1] = info end
     end
     table.sort(model.conditions, function(a, b)
         if (a.kind == 'Condition') ~= (b.kind == 'Condition') then return a.kind == 'Condition' end
@@ -441,11 +530,169 @@ function stats.Pinned(pair, names)
             if e ~= nil then
                 local zero = stats.Format(0, e.unit)
                 row = { key = e.name, name = e.name, group = e.group, unit = e.unit, direction = e.direction,
-                    value = 0, before = zero, after = zero, delta = 0, deltaText = zero }
+                    value = 0, text = zero, before = zero, after = zero, delta = 0, deltaText = zero }
             end
         end
         if row ~= nil then out[#out + 1] = row end
     end
+    return out
+end
+-- The saved pins (EditorComparePins): a list, every job's (as first saved), or { all = list, WAR = list }: a job's
+-- own list (empty: none) else all, else the list, else DefaultPins.
+function stats.PinsFor(saved, job)
+    if type(saved) ~= 'table' then return stats.DefaultPins end
+    if (job ~= nil) and (type(saved[job]) == 'table') then return saved[job] end
+    if type(saved.all) == 'table' then return saved.all end
+    if (saved[1] ~= nil) or (next(saved) == nil) then return saved end
+    return stats.DefaultPins
+end
+-- name pinned or unpinned on this job: a new saved table, the job's own list ({ all = the old list } kept).
+function stats.TogglePin(saved, job, name)
+    local out = {}
+    if type(saved) == 'table' then
+        if (saved[1] ~= nil) or (next(saved) == nil) then out.all = saved
+        else for k, v in pairs(saved) do out[k] = v end end
+    end
+    local list, found = {}, false
+    for _, n in ipairs(stats.PinsFor(saved, job)) do
+        if string.lower(n) == string.lower(name) then found = true else list[#list + 1] = n end
+    end
+    if not found then list[#list + 1] = name end
+    out[job or 'all'] = list
+    return out
+end
+-- == TP per hit (BG-Wiki: Tactical Points, Dual Wield, Martial Arts, Store TP, Merit Points; LandSandBoat
+-- scripts/combat/basic/tp.lua) ==
+-- Traits by job: { level, value }, the best one reached counts (main job, or sub job at its level).
+stats.TP_TRAITS = {
+    dw = { NIN = { { 10, 10 }, { 25, 15 }, { 45, 25 }, { 65, 30 }, { 85, 35 } },
+        DNC = { { 20, 10 }, { 40, 15 }, { 60, 25 }, { 80, 30 } },
+        THF = { { 83, 10 }, { 90, 15 }, { 98, 25 } } },
+    ma = { MNK = { { 1, 400 }, { 16, 380 }, { 31, 360 }, { 46, 340 }, { 61, 320 }, { 75, 300 }, { 82, 280 } },
+        PUP = { { 25, 400 }, { 50, 380 }, { 75, 360 }, { 87, 340 }, { 97, 320 } } },
+    stp = { SAM = { { 10, 10 }, { 30, 15 }, { 50, 20 }, { 70, 25 }, { 90, 30 } } },
+}
+-- Main job only, at 99: job point gifts (on unless turned off), job point categories and merits (at most unless
+-- set). key: the option's name in EditorTPOptions.
+stats.TP_EXTRAS = {
+    -- MNK and SAM gifts: BG-Wiki Monk / Samurai job pages; MNK has no Martial Arts Effect job point category.
+    MNK = { { key = 'gift100', label = '100 JP gift (Martial Arts VIII: 275)', kind = 'gift' },
+        { key = 'gift1200', label = '1200 JP gift (Martial Arts IX: 270)', kind = 'gift' } },
+    PUP = { { key = 'maEffect', label = 'Martial Arts Effect job points (-2 delay each)', kind = 'rank', max = 20 },
+        { key = 'gift550', label = '550 JP gift (Martial Arts Effect: delay -5)', kind = 'gift' } },
+    THF = { { key = 'gift550', label = '550 JP gift (Dual Wield IV: 30%)', kind = 'gift' } },
+    DNC = { { key = 'gift550', label = '550 JP gift (Dual Wield V: 35%)', kind = 'gift' } },
+    -- BLU: the traits its set spells give (BG-Wiki: Dual Wield I-VI 10/15/25/30/35/40%, Store TP I-V 10/15/20/25/30):
+    -- a tier you set, none unless set.
+    BLU = { { key = 'dwTier', label = 'Dual Wield tier from your blue magic (I-VI)', kind = 'tier', max = 6,
+            values = { 10, 15, 25, 30, 35, 40 } },
+        { key = 'stpTier', label = 'Store TP tier from your blue magic (I-V)', kind = 'tier', max = 5,
+            values = { 10, 15, 20, 25, 30 } } },
+    SAM = { { key = 'stpMerit', label = 'Store TP Effect merits (+2 each)', kind = 'rank', max = 5 },
+        { key = 'gift125', label = '125 JP gift (Store TP Effect +2)', kind = 'gift' },
+        { key = 'gift450', label = '450 JP gift (Store TP Effect +2)', kind = 'gift' },
+        { key = 'gift1050', label = '1050 JP gift (Store TP Effect +2)', kind = 'gift' },
+        { key = 'gift1900', label = '1900 JP gift (Store TP Effect +2)', kind = 'gift' } },
+}
+local function trait(kind, job, level)
+    local best
+    for _, t in ipairs((stats.TP_TRAITS[kind][job or ''] or {})) do
+        if (level or 0) >= t[1] then best = t[2] end
+    end
+    return best
+end
+function stats.TPOption(opts, e) -- the option's value: a gift true unless false, a rank its max unless set
+    local v = (opts or {})[e.key]
+    if e.kind == 'gift' then return v ~= false end
+    if e.kind == 'tier' then return math.max(0, math.min(e.max, tonumber(v) or 0)) end
+    return math.max(0, math.min(e.max, tonumber(v) or e.max))
+end
+-- TP gained per hit at this delay (floored), before Store TP.
+function stats.BaseTP(delay)
+    local tp
+    if delay <= 180 then tp = 61 + (delay - 180) * 63 / 360
+    elseif delay <= 540 then tp = 61 + (delay - 180) * 88 / 360
+    elseif delay <= 630 then tp = 149 + (delay - 540) * 20 / 360
+    elseif delay <= 720 then tp = 154 + (delay - 630) * 28 / 360
+    elseif delay <= 900 then tp = 161 + (delay - 720) * 24 / 360
+    else tp = 173 + (delay - 900) * 28 / 360 end
+    return math.floor(tp)
+end
+-- who: { job, level, sub, subLevel, opts } (job abbreviations). worn: the weapons you wear (a model), for a set that
+-- leaves Main unchanged. nil without a main weapon's delay.
+function stats.TP(model, who, worn)
+    local t = {}
+    for _, row in ipairs(model.rows) do t[row.name] = (t[row.name] or 0) + row.value end
+    local h2h, usedWorn = model.h2h, false
+    if (t['Main: Weapon delay'] == nil) and (worn ~= nil) then -- the set's other slots, your weapons'
+        for _, row in ipairs(worn.rows) do t[row.name] = (t[row.name] or 0) + row.value end
+        h2h, usedWorn = worn.h2h, true
+    end
+    local main, sub = t['Main: Weapon delay'], t['Sub: Weapon delay']
+    if (main == nil) or (main <= 0) then return nil end
+    who = who or {}
+    local opts, isMain99 = who.opts or {}, (who.level or 0) >= 99
+    local function extra(key)
+        for _, e in ipairs(stats.TP_EXTRAS[who.job or ''] or {}) do
+            if e.key == key then return isMain99 and stats.TPOption(opts, e) or false end
+        end
+        return false
+    end
+    local function blu(key) -- a BLU tier's value (main job: blue magic is set on BLU only)
+        if who.job ~= 'BLU' then return 0 end
+        for _, e in ipairs(stats.TP_EXTRAS.BLU) do
+            if e.key == key then
+                local n = stats.TPOption(opts, e)
+                return (n > 0) and e.values[n] or 0
+            end
+        end
+        return 0
+    end
+    local out = { parts = {}, worn = usedWorn }
+    local stpGear, stpTrait = t['Store TP'] or 0, 0
+    stpTrait = math.max(trait('stp', who.job, who.level) or 0, trait('stp', who.sub, who.subLevel) or 0,
+        blu('stpTier'))
+    local stpMerit, stpGift = 0, 0
+    if who.job == 'SAM' then
+        stpMerit = (extra('stpMerit') or 0) * 2
+        for _, k in ipairs({ 'gift125', 'gift450', 'gift1050', 'gift1900' }) do
+            if extra(k) then stpGift = stpGift + 2 end
+        end
+    end
+    out.stp = stpGear + stpTrait + stpMerit + stpGift
+    local delay
+    if h2h then
+        local ma = math.min(trait('ma', who.job, who.level) or 480, trait('ma', who.sub, who.subLevel) or 480)
+        if who.job == 'MNK' then
+            if extra('gift100') then ma = 275 end
+            if extra('gift1200') then ma = 270 end
+        elseif (who.job == 'PUP') and isMain99 then
+            ma = ma - 2 * (extra('maEffect') or 0) - (extra('gift550') and 5 or 0)
+        end
+        local gear = t['Martial Arts'] or 0
+        local round = ma + main - gear
+        delay = math.max(math.floor(round / 2), 48) -- a fist: half the round (96 at least)
+        out.hands, out.how = 2, 'a fist: (' .. ma .. ' Martial Arts + ' .. main .. ' weapon'
+            .. ((gear ~= 0) and (' - ' .. gear .. ' gear') or '') .. ') / 2 = ' .. delay
+    elseif (sub ~= nil) and (sub > 0) then
+        local dwTrait = math.max(trait('dw', who.job, who.level) or 0, trait('dw', who.sub, who.subLevel) or 0)
+        if (who.job == 'THF') and extra('gift550') then dwTrait = math.max(dwTrait, 30) end
+        if (who.job == 'DNC') and extra('gift550') then dwTrait = math.max(dwTrait, 35) end
+        dwTrait = math.max(dwTrait, blu('dwTier'))
+        local dw = dwTrait + (t['Dual Wield'] or 0)
+        delay = math.floor((main + sub) * (100 - dw) / 100 / 2)
+        out.hands, out.how = 2, 'a hand: (' .. main .. ' + ' .. sub .. ') x (1 - ' .. dw .. '% Dual Wield'
+            .. ((dwTrait > 0) and (': trait ' .. dwTrait) or '') .. ') / 2 = ' .. delay
+    else
+        delay, out.hands, out.how = main, 1, 'delay ' .. main
+    end
+    out.delay, out.base = delay, stats.BaseTP(delay)
+    out.perHit = math.floor(out.base * (100 + out.stp) / 100)
+    out.hits = math.ceil(1000 / out.perHit)
+    out.rounds = math.ceil(1000 / (out.perHit * out.hands))
+    out.stpText = 'Store TP ' .. out.stp .. ' (gear ' .. stpGear .. ((stpTrait > 0) and (', trait ' .. stpTrait) or '')
+        .. ((stpMerit > 0) and (', merits ' .. stpMerit) or '') .. ((stpGift > 0) and (', gifts ' .. stpGift) or '')
+        .. ')'
     return out
 end
 -- The picker's stat search. A stat by what was typed: its name, a short name the game's texts use (DT, MAB, PDL...)

@@ -14,7 +14,8 @@ It edits your loaded job file. Nothing is written until you save. `/gcedit Savag
 - **Top bar:** your character and job, the job file (click it for your other job files and **New job file**), the
   save state, then **GoomSwap settings**, **Editor** and **Save + reload**.
 - **Editor** menu: Spacing, theme, the Bags tab, **Backups, Reload file...** (GoomSwap settings' Home, with Unused
-  gear and Rescan bags), **Remove /gcbuild notes** and Diagnostics.
+  gear and Rescan bags), **Remove /gcbuild notes** and Diagnostics. The bags are scanned again on their own a
+  second after the game changes them (Porter, trades, the auction house), so Rescan bags is seldom needed.
 - **Three panes** of fixed width: your sets, the open set, and the tabs **What goes on**, **Gear**, **Stats**,
   **Compare** (while comparing), **Related**, **To fill** and **Bags** (every bag: move or drop items; unused gear). The Rules page uses the whole width.
 - **Window:** opens at about 43% of the screen's width (so the game stays in view) and 63% of its height. Drag the corner to resize it (smallest
@@ -219,8 +220,19 @@ On Compact's icon cards the words are left out; hover a card for the rest.
   the same colour. **Equip order** lists the layers first to last, with why each went on.
 - **Stats:** the set's totals, inherited layers included. Over them, the **caps**: haste, Fast Cast, Snapshot,
   damage taken (physical, magic, breath), each with what is over or left and a gauge under it: filled toward the cap
-  mark, ok once there, amber past it.
-- **Compare:** both sets' stats and the difference, or slot by slot. **Pinned** stats come first and always show, equal or not (DT, PDT, MDT, HP, MP, STR, Weapon skill damage to start): click a stat's name to pin or unpin it (saved in char.lua, `EditorComparePins`).
+  mark, ok once there, amber past it. **Multi-attack**: the chance a swing hits more than once from the gear's
+  Double, Triple and Quadruple Attack, and its 4, 3 and 2 hits as one bar. **TP a hit**: the TP each hit gives and
+  the hits and rounds to 1000 TP, from the weapons' delay, Dual Wield or Martial Arts, and Store TP (gear, your job's
+  and sub job's traits at their levels, and the main job's gifts, job points and merits: counted unless you turn
+  them off under it; BLU's from the Dual Wield and Store TP tiers you set there; saved in char.lua, `EditorTPOptions`).
+  A set that leaves Main unchanged uses the weapons you wear (it says so). For a weapon set's TP: select it under
+  WEAPONS, tick Include inherited gear and set **Base** to the armor set it fights in (`Weapon_Godhands`, Base
+  `Tp_Default`); a blue line under the meter says when that is still to do. Not on your current job: counted at 99
+  with no sub job. A day, time, weather or area bonus shows beside its stat, the total then in brackets:
+  `VIT +192 (+212 On Darksdays)`. A Unity Ranking bonus counts at its bottom, its top in brackets:
+  `DEF +695 (+700 at top Unity rank)`; Conditions lists only Latent effects, Set bonuses and Enchantments.
+  **Pinned** stats come first and always show: click a stat's name to pin or unpin it (the same pins as Compare's).
+- **Compare:** both sets' stats and the difference, or slot by slot. **Pinned** stats come first and always show, equal or not (DT, PDT, MDT, HP, MP, STR, Weapon skill damage to start): click a stat's name to pin or unpin it (Stats too). Pins are each job's own (saved in char.lua, `EditorComparePins`: `{ MNK = { 'Kick Attacks', 'HP' } }`; a job with no list of its own uses `all`, else the start list).
 - **BLU spell lists:** a rule's "in GoomSwap's spell list" tooltip lists the spells; change them in GoomSwap settings, BLU options (`BluMagDebuff`... written to BLU.lua).
 - **Related:** the sets that go on with this one, in order. The ones you don't have are listed with **make**.
 - **To fill:** slots left out, missing or in a bag you can't equip from. Click one, pick the item, and you are back

@@ -269,11 +269,12 @@ local function bag_part(c)
         local it = inv:GetContainerItem(c, i)
         if (it ~= nil) and (it.Id ~= 0) and (it.Id ~= 65535) and ((it.Count or 0) > 0) then
             local extra = (type(it.Extra) == 'string') and it.Extra or ''
-            local aug = augCache[extra]
-            if aug == nil then
-                local r = AshitaCore:GetResourceManager():GetItemById(it.Id)
+            local r = AshitaCore:GetResourceManager():GetItemById(it.Id)
+            local gear = (r ~= nil) and (r.Slots ~= 0)
+            local aug = gear and augCache[extra] or nil -- (gear only: a potion's blank Extra is a plain piece's too)
+            if gear and (aug == nil) then
                 aug = false
-                if (r ~= nil) and (r.Slots ~= 0) then
+                do
                     local ok, d = pcall(gData.GetAugment, it)
                     if ok and (type(d) == 'table') then
                         local augs = {}
