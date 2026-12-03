@@ -223,7 +223,10 @@ On Compact's icon cards the words are left out; hover a card for the rest.
   Double, Triple and Quadruple Attack, and its 4, 3 and 2 hits as one bar. **TP a hit**: the TP each hit gives and
   the hits and rounds to 1000 TP, from the weapons' delay, Dual Wield or Martial Arts, and Store TP (gear, your job's
   and sub job's traits at their levels, and the main job's gifts, job points and merits: counted unless you turn
-  them off under it; saved in char.lua, `EditorTPOptions`). Not on your current job: counted at 99 with no sub job.
+  them off under it; BLU's from the Dual Wield and Store TP tiers you set there; saved in char.lua, `EditorTPOptions`).
+  A set that leaves Main unchanged uses the weapons you wear (it says so). Not on your current job: counted at 99
+  with no sub job. A day, time, weather or area bonus shows beside its stat, the total then in brackets:
+  `VIT +192 (+212 On Darksdays)`; Conditions lists only Latent effects, Set bonuses and Enchantments.
   **Pinned** stats come first and always show: click a stat's name to pin or unpin it (the same pins as Compare's).
 - **Compare:** both sets' stats and the difference, or slot by slot. **Pinned** stats come first and always show, equal or not (DT, PDT, MDT, HP, MP, STR, Weapon skill damage to start): click a stat's name to pin or unpin it (Stats too). Pins are each job's own (saved in char.lua, `EditorComparePins`: `{ MNK = { 'Kick Attacks', 'HP' } }`; a job with no list of its own uses `all`, else the start list).
 - **BLU spell lists:** a rule's "in GoomSwap's spell list" tooltip lists the spells; change them in GoomSwap settings, BLU options (`BluMagDebuff`... written to BLU.lua).

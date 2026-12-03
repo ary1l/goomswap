@@ -87,6 +87,21 @@ function ctx.slot_stats(set, slot)
     if (v == nil) or (v.kind ~= 'item') or is_slot_word(v) or (v.name == nil) then return statModel.Build({}) end
     return piece_stats(slot, v, owned_for(set, slot))
 end
+-- The weapons you wear (Main, Sub), base stats: the TP meter's when a set leaves Main unchanged. nil: none worn.
+function ctx.worn_weapon_stats()
+    local eq = gData.GetEquipment()
+    local items, names = {}, {}
+    for _, slot in ipairs({ 'Main', 'Sub' }) do
+        local w = eq[slot]
+        if (w ~= nil) and (w.Name ~= nil) then
+            local item = item_model({ kind = 'item', name = w.Name }, nil)
+            item.slot = slot
+            items[#items + 1], names[#names + 1] = item, w.Name
+        end
+    end
+    if #items == 0 then return nil end
+    return statModel.Build(items), table.concat(names, ' + ')
+end
 -- A picker piece's own stats (its stat search): as the change column reads them.
 function ctx.piece_stats(slot, g) return piece_stats(slot, g, g) end
 -- { { text = 'DT -3%', better = true|false|nil, full = 'Damage taken -3%' }, ... } in the stats' own order.

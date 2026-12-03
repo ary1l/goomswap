@@ -205,11 +205,13 @@ function stats.Format(value, unit)
     return (value > 0 and '+' or '') .. number .. (unit or '')
 end
 
-local function sorted(values)
+local function sorted(values, keepWhen) -- keepWhen: also rows at 0 with a "when" total (the Stats tab's list)
     local rows = {}
     for _, row in pairs(values) do
         row.value = math.floor(row.value * 100 + 0.5) / 100
-        if row.value ~= 0 then row.text = stats.Format(row.value, row.unit); rows[#rows + 1] = row end
+        if (row.value ~= 0) or (keepWhen and (row.whenText ~= nil)) then
+            row.text = stats.Format(row.value, row.unit); rows[#rows + 1] = row
+        end
     end
     table.sort(rows, function(a, b)
         if a.group ~= b.group then return groups[a.group] < groups[b.group] end
@@ -377,7 +379,13 @@ function stats.Build(items, coverage, conditions)
                 local variable = line:find('~', 1, true) or line:find('%d%s*%-%s*%d')
                     or lower:find('occasionally', 1, true) or lower:find('occ%.')
                 local info = condition and condition.toggle
-                if info and not inlineConditional and not variable then
+                if info and (info.kind == 'Condition') and not inlineConditional and not variable then
+                    -- a day, time, weather or area: not a toggle; each stat shows its total then, in brackets
+                    info.lines[#info.lines + 1] = original
+                    info.values = info.values or {}
+                    local ok, rest2 = accumulate(item, line, scope, info.values, true)
+                    if (not ok) or (#rest2 > 0) then note(item, original, 'Conditional or variable effect') end
+                elseif info and not inlineConditional and not variable then
                     info.lines[#info.lines + 1] = original
                     if info.on then
                         local once = info.kind == 'Set' and normalize(line) -- the same set bonus on several pieces
@@ -407,8 +415,37 @@ function stats.Build(items, coverage, conditions)
         end
     end
     model.rows = sorted(model.values)
+    -- "When" totals: each stat's total on that day, time, weather or area, e.g. VIT +192 (+212 On Darksdays).
+    -- model.display: the rows plus those only a condition gives (at 0), for the Stats tab's list.
+    local whenRows, envs = {}, {}
     for _, info in pairs(toggles) do
-        if info.useful then model.conditions[#model.conditions + 1] = info end
+        if (info.kind == 'Condition') and (info.values ~= nil) then envs[#envs + 1] = info end
+    end
+    table.sort(envs, function(a, b) return a.label < b.label end)
+    for _, info in ipairs(envs) do
+        for key, v in pairs(info.values) do
+            local base = model.values[key]
+            local row = whenRows[key]
+            if row == nil then
+                row = {}
+                for k, x in pairs(base or v) do row[k] = x end
+                if base == nil then row.value = 0 end
+                whenRows[key] = row
+            end
+            local total = math.floor(((base and base.value) or 0) * 100 + v.value * 100 + 0.5) / 100
+            row.whenText = ((row.whenText ~= nil) and (row.whenText .. ', ') or '')
+                .. stats.Format(total, row.unit) .. ' ' .. info.label
+        end
+    end
+    for _, row in pairs(whenRows) do row.whenText = '(' .. row.whenText .. ')' end
+    do -- the rows with no "when" join them, in order
+        local all = {}
+        for _, row in ipairs(model.rows) do if whenRows[row.key] == nil then all[row.key] = row end end
+        for key, row in pairs(whenRows) do all[key] = row end
+        model.display = sorted(all, true)
+    end
+    for _, info in pairs(toggles) do
+        if info.useful and (info.kind ~= 'Condition') then model.conditions[#model.conditions + 1] = info end
     end
     table.sort(model.conditions, function(a, b)
         if (a.kind == 'Condition') ~= (b.kind == 'Condition') then return a.kind == 'Condition' end
@@ -520,6 +557,12 @@ stats.TP_EXTRAS = {
         { key = 'gift550', label = '550 JP gift (Martial Arts Effect: delay -5)', kind = 'gift' } },
     THF = { { key = 'gift550', label = '550 JP gift (Dual Wield IV: 30%)', kind = 'gift' } },
     DNC = { { key = 'gift550', label = '550 JP gift (Dual Wield V: 35%)', kind = 'gift' } },
+    -- BLU: the traits its set spells give (BG-Wiki: Dual Wield I-VI 10/15/25/30/35/40%, Store TP I-V 10/15/20/25/30):
+    -- a tier you set, none unless set.
+    BLU = { { key = 'dwTier', label = 'Dual Wield tier from your blue magic (I-VI)', kind = 'tier', max = 6,
+            values = { 10, 15, 25, 30, 35, 40 } },
+        { key = 'stpTier', label = 'Store TP tier from your blue magic (I-V)', kind = 'tier', max = 5,
+            values = { 10, 15, 20, 25, 30 } } },
     SAM = { { key = 'stpMerit', label = 'Store TP Effect merits (+2 each)', kind = 'rank', max = 5 },
         { key = 'gift125', label = '125 JP gift (Store TP Effect +2)', kind = 'gift' },
         { key = 'gift450', label = '450 JP gift (Store TP Effect +2)', kind = 'gift' },
@@ -536,6 +579,7 @@ end
 function stats.TPOption(opts, e) -- the option's value: a gift true unless false, a rank its max unless set
     local v = (opts or {})[e.key]
     if e.kind == 'gift' then return v ~= false end
+    if e.kind == 'tier' then return math.max(0, math.min(e.max, tonumber(v) or 0)) end
     return math.max(0, math.min(e.max, tonumber(v) or e.max))
 end
 -- TP gained per hit at this delay (floored), before Store TP.
@@ -549,10 +593,16 @@ function stats.BaseTP(delay)
     else tp = 173 + (delay - 900) * 28 / 360 end
     return math.floor(tp)
 end
--- who: { job, level, sub, subLevel, opts } (job abbreviations). nil without a main weapon's delay.
-function stats.TP(model, who)
+-- who: { job, level, sub, subLevel, opts } (job abbreviations). worn: the weapons you wear (a model), for a set that
+-- leaves Main unchanged. nil without a main weapon's delay.
+function stats.TP(model, who, worn)
     local t = {}
     for _, row in ipairs(model.rows) do t[row.name] = (t[row.name] or 0) + row.value end
+    local h2h, usedWorn = model.h2h, false
+    if (t['Main: Weapon delay'] == nil) and (worn ~= nil) then -- the set's other slots, your weapons'
+        for _, row in ipairs(worn.rows) do t[row.name] = (t[row.name] or 0) + row.value end
+        h2h, usedWorn = worn.h2h, true
+    end
     local main, sub = t['Main: Weapon delay'], t['Sub: Weapon delay']
     if (main == nil) or (main <= 0) then return nil end
     who = who or {}
@@ -563,9 +613,20 @@ function stats.TP(model, who)
         end
         return false
     end
-    local out = { parts = {} }
+    local function blu(key) -- a BLU tier's value (main job: blue magic is set on BLU only)
+        if who.job ~= 'BLU' then return 0 end
+        for _, e in ipairs(stats.TP_EXTRAS.BLU) do
+            if e.key == key then
+                local n = stats.TPOption(opts, e)
+                return (n > 0) and e.values[n] or 0
+            end
+        end
+        return 0
+    end
+    local out = { parts = {}, worn = usedWorn }
     local stpGear, stpTrait = t['Store TP'] or 0, 0
-    stpTrait = math.max(trait('stp', who.job, who.level) or 0, trait('stp', who.sub, who.subLevel) or 0)
+    stpTrait = math.max(trait('stp', who.job, who.level) or 0, trait('stp', who.sub, who.subLevel) or 0,
+        blu('stpTier'))
     local stpMerit, stpGift = 0, 0
     if who.job == 'SAM' then
         stpMerit = (extra('stpMerit') or 0) * 2
@@ -575,7 +636,7 @@ function stats.TP(model, who)
     end
     out.stp = stpGear + stpTrait + stpMerit + stpGift
     local delay
-    if model.h2h then
+    if h2h then
         local ma = math.min(trait('ma', who.job, who.level) or 480, trait('ma', who.sub, who.subLevel) or 480)
         if who.job == 'MNK' then
             if extra('gift100') then ma = 275 end
@@ -592,6 +653,7 @@ function stats.TP(model, who)
         local dwTrait = math.max(trait('dw', who.job, who.level) or 0, trait('dw', who.sub, who.subLevel) or 0)
         if (who.job == 'THF') and extra('gift550') then dwTrait = math.max(dwTrait, 30) end
         if (who.job == 'DNC') and extra('gift550') then dwTrait = math.max(dwTrait, 35) end
+        dwTrait = math.max(dwTrait, blu('dwTier'))
         local dw = dwTrait + (t['Dual Wield'] or 0)
         delay = math.floor((main + sub) * (100 - dw) / 100 / 2)
         out.hands, out.how = 2, 'a hand: (' .. main .. ' + ' .. sub .. ') x (1 - ' .. dw .. '% Dual Wield'

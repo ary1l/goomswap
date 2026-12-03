@@ -3001,7 +3001,25 @@ local function body()
         else
             note = 'You are not on ' .. job .. ' now: counted at level 99 with no sub job.'
         end
-        return { result = statModel.TP(model, who), job = job, extras = statModel.TP_EXTRAS[job], opts = opts,
+        local worn, wornNames = nil, nil
+        if not model.rowsByName then -- (once a model) the set's own Main, else the weapons you wear
+            model.rowsByName = {}
+            for _, r in ipairs(model.rows) do model.rowsByName[r.name] = true end
+        end
+        if not model.rowsByName['Main: Weapon delay'] and (ctx.worn_weapon_stats ~= nil) then
+            local c = editorState.ui.tpWorn -- read again each second at most (a frame each otherwise)
+            if (c == nil) or (os.clock() - c.at > 1) then
+                local m, names = ctx.worn_weapon_stats()
+                c = { at = os.clock(), model = m, names = names }
+                editorState.ui.tpWorn = c
+            end
+            worn, wornNames = c.model, c.names
+        end
+        local result = statModel.TP(model, who, worn)
+        if (result ~= nil) and result.worn then
+            result.how = 'your weapons (' .. wornNames .. ', base stats): ' .. result.how
+        end
+        return { result = result, job = job, extras = statModel.TP_EXTRAS[job], opts = opts,
             note = note, set = function(key, value)
                 local copy = {}
                 for k, v in pairs(all) do copy[k] = v end

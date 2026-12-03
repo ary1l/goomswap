@@ -1276,8 +1276,9 @@ function views.Controls(imgui, colors, editor)
             .. 'Custom job code and live weapon-hold rules are not simulated.')
     end
 end
--- Conditions the gear's texts name (Latent effect, Set, Nighttime, Reives...): a ticked one's bonuses count in the
--- totals. All off at first. Latent, Set and Enchantment are each item's own; the rest are shared by every item.
+-- Conditions the gear's texts name (Latent effect, Set, Enchantment): a ticked one's bonuses count in the totals.
+-- All off at first; each is its item's own. Days, times, weather and areas are not here: each stat shows its total
+-- then in brackets (gceditstats: model.display).
 function views.Conditions(imgui, colors, editor, models)
     local list, seen = {}, {}
     for _, model in ipairs(models) do
@@ -1338,7 +1339,8 @@ local previewHelp = 'Change subtracts the left set from the right set. A positiv
     .. 'Live modes/settings, current worn gear, custom logic, buffs and combat formulas are not simulated; caps are '
     .. 'shown over the totals (over: wasted), not applied to them.\n'
     .. 'Conditional and unsupported effects are under Other effects / not totaled below the table.\n'
-    .. 'Tick a condition under Conditions (Latent effect, Set, Nighttime...) to count its bonuses.'
+    .. 'Tick a condition under Conditions (Latent effect, Set...) to count its bonuses. A day, time, weather or area '
+    .. 'bonus shows beside its stat: the total then, in brackets (+212 On Darksdays).'
 local reasons = {
     ['Conditional or variable effect'] = 'Conditional: ',
     ['Other or unrecognized effect'] = 'Other: ',
@@ -1574,7 +1576,7 @@ local function tp_meter(imgui, colors, tp, tw)
     local tip = 'TP a hit from the delay a hit uses, then Store TP (BG-Wiki: Tactical Points; LandSandBoat tp.lua).\n'
         .. 'Dual Wield: each hand uses (main + sub delay) x (1 - Dual Wield) / 2. Hand-to-hand: each fist uses half of '
         .. 'the round (Martial Arts trait, weapon, Martial Arts gear).\nTraits count from your job and sub job at their '
-        .. 'levels; gifts, job points and merits from the main job only. Blue magic traits, Zanshin, multi-attack, '
+        .. 'levels; gifts, job points and merits from the main job only; BLU\'s from the tiers you set. Zanshin, multi-attack, '
         .. 'Regain and "Delay -%" gear are not counted; a round is one swing a hand.' .. ((tp.note ~= nil) and ('\n' .. tp.note) or '')
     imgui.TextColored(colors.text, label)
     ui.Panels.Tip(imgui, colors, tip)
@@ -1599,15 +1601,17 @@ local function tp_meter(imgui, colors, tp, tw)
             if e.kind == 'gift' then
                 local box = { tp.opts[e.key] ~= false }
                 if imgui.Checkbox(e.label .. '##stats_tp' .. i, box) then tp.set(e.key, box[1] and nil or false) end
-            else
-                local v = { math.max(0, math.min(e.max, tonumber(tp.opts[e.key]) or e.max)) }
+            else -- a rank (at most unless set) or a tier (none unless set)
+                local default = (e.kind == 'tier') and 0 or e.max
+                local v = { math.max(0, math.min(e.max, tonumber(tp.opts[e.key]) or default)) }
                 if (imgui.SetNextItemWidth ~= nil) then imgui.SetNextItemWidth(120) end
                 if imgui.SliderInt(e.label .. '##stats_tp' .. i, v, 0, e.max) then
-                    tp.set(e.key, (v[1] ~= e.max) and v[1] or nil)
+                    tp.set(e.key, (v[1] ~= default) and v[1] or nil)
                 end
             end
         end
-        imgui.TextColored(colors.dim, 'Main job only. Gifts count unless turned off; ranks count at most unless set.')
+        imgui.TextColored(colors.dim, 'Main job only. Gifts count unless turned off; ranks count at most unless set; '
+            .. 'blue magic tiers count only once set.')
     end
 end
 -- pinned: this job's pinned stats' rows (gceditstats Pinned), first and always shown; onPin(name): a click on a
@@ -1640,8 +1644,9 @@ function views.DrawSummary(imgui, colors, name, model, pinned, onPin, tp)
     local width = type(available) == 'number' and available or (available.x or available[1])
     if model.colW == nil then -- the widest stat name (room for an element dot) and value: columns that fit them
         local nw, vw = 0, 0
-        for _, row in ipairs(model.rows) do
-            nw, vw = math.max(nw, tw(row.name)), math.max(vw, tw(row.text))
+        for _, row in ipairs(model.display or model.rows) do
+            nw = math.max(nw, tw(row.name))
+            vw = math.max(vw, tw(row.text .. ((row.whenText ~= nil) and (' ' .. row.whenText) or '')))
         end
         model.colW = { nw + fs, vw }
     end
@@ -1656,10 +1661,10 @@ function views.DrawSummary(imgui, colors, name, model, pinned, onPin, tp)
     local pairs = math.max(1, math.min(3, math.floor(width / pairW)))
     local list = {} -- pinned (under 'Pinned'), then the rest by group
     for _, row in ipairs(pinned) do list[#list + 1] = { row = row, group = 'Pinned', pin = true } end
-    for _, row in ipairs(model.rows) do
+    for _, row in ipairs(model.display or model.rows) do
         if not isPinned[string.lower(row.name)] then list[#list + 1] = { row = row, group = row.group } end
     end
-    if #model.rows == 0 then text(imgui, colors.dim, 'No nonzero listed bonuses in these definitions.') end
+    if #list == 0 then text(imgui, colors.dim, 'No nonzero listed bonuses in these definitions.') end
     if (#list > 0) and imgui.BeginTable('##summary_stats', pairs * 2,
         (ImGuiTableFlags_RowBg or 0) + (ImGuiTableFlags_SizingStretchProp or 0), { math.min(width, pairs * pairW), 0 }) then
         for _ = 1, pairs do
@@ -1684,9 +1689,14 @@ function views.DrawSummary(imgui, colors, name, model, pinned, onPin, tp)
             imgui.TableNextColumn()
             local room = imgui.GetContentRegionAvail() -- the value at the column's right, short of the gap
             room = (type(room) == 'number') and room or (room.x or room[1])
-            local push = room - tw(row.text) - gap
+            local when = (row.whenText ~= nil) and (' ' .. row.whenText) or ''
+            local push = room - tw(row.text .. when) - gap
             if (push > 0) and (imgui.SetCursorPosX ~= nil) then imgui.SetCursorPosX(imgui.GetCursorPosX() + push) end
             ui.Panels.Text(imgui, colors.text, row.text)
+            if when ~= '' then -- its total on that day, time, weather or area
+                imgui.SameLine(0, 0)
+                ui.Panels.Text(imgui, colors.dim, when)
+            end
             index = index + 1
         end
         imgui.EndTable()
