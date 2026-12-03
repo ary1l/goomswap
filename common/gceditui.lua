@@ -1606,11 +1606,16 @@ local function tp_meter(imgui, colors, tp, tw)
                 if imgui.Checkbox(e.label .. '##stats_tp' .. i, box) then tp.set(e.key, box[1] and nil or false) end
             else -- a rank (at most unless set) or a tier (none unless set)
                 local default = (e.kind == 'tier') and 0 or e.max
-                local v = { math.max(0, math.min(e.max, tonumber(tp.opts[e.key]) or default)) }
-                if (imgui.SetNextItemWidth ~= nil) then imgui.SetNextItemWidth(120) end
-                if imgui.SliderInt(e.label .. '##stats_tp' .. i, v, 0, e.max) then
-                    tp.set(e.key, (v[1] ~= default) and v[1] or nil)
-                end
+                local v = math.max(0, math.min(e.max, tonumber(tp.opts[e.key]) or default))
+                local n = v -- - and + buttons (the app's imgui has no SliderInt)
+                if imgui.SmallButton('-##stats_tp_dn' .. i) and (v > 0) then n = v - 1 end
+                imgui.SameLine()
+                imgui.TextColored(colors.text, v .. '/' .. e.max)
+                imgui.SameLine()
+                if imgui.SmallButton('+##stats_tp_up' .. i) and (v < e.max) then n = v + 1 end
+                imgui.SameLine()
+                imgui.TextColored(colors.text, e.label)
+                if n ~= v then tp.set(e.key, (n ~= default) and n or nil) end
             end
         end
         imgui.TextColored(colors.dim, 'Main job only. Gifts count unless turned off; ranks count at most unless set; '
