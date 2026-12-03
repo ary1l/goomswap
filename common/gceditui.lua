@@ -1587,6 +1587,7 @@ local function tp_meter(imgui, colors, tp, tw)
     ui.Panels.Tip(imgui, colors, tip)
     imgui.PushTextWrapPos(0)
     imgui.TextColored(colors.dim, r.how .. ' (base ' .. r.base .. ' TP); ' .. r.stpText)
+    if tp.hint ~= nil then imgui.TextColored(colors.blue, tp.hint) end
     imgui.PopTextWrapPos()
     local segs, per, left, i = {}, r.perHit * r.hands / 10, 100, 0 -- a round's share of 1000, round after round
     while (left > 0) and (i < 40) do

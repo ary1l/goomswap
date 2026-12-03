@@ -3019,8 +3019,18 @@ local function body()
         if (result ~= nil) and result.worn then
             result.how = 'your weapons (' .. wornNames .. ', base stats): ' .. result.how
         end
+        local hint -- the way to a weapon set's TP: its set, then the armor it fights in as Base
+        local layers = (editorState.ui.statLayers == nil) or editorState.ui.statLayers[1]
+        if (result ~= nil) and result.worn then
+            hint = 'For a weapon set\'s TP: select it under WEAPONS, then set Base (top of this tab) to the armor '
+                .. 'set it fights in.'
+        elseif (result ~= nil) and not layers then
+            hint = 'Store TP from this set only: tick Include inherited gear and set Base to the armor set it fights in.'
+        elseif (result ~= nil) and (editorState.ui.statBase == nil) then
+            hint = 'Base is Auto: set Base (top of this tab) to the armor set this weapon fights in.'
+        end
         return { result = result, job = job, extras = statModel.TP_EXTRAS[job], opts = opts,
-            note = note, set = function(key, value)
+            note = note, hint = hint, set = function(key, value)
                 local copy = {}
                 for k, v in pairs(all) do copy[k] = v end
                 local mine = {}
@@ -3198,8 +3208,28 @@ local function guarded(fn)
     end
     return fine, err
 end
+-- Bag changes from outside the editor (Porter, trades, the auction house, another addon): the server's item packets
+-- (atom0s XiPackets: 0x001E ITEM_NUM, 0x001F ITEM_LIST, 0x0020 ITEM_ATTR) mark the scan stale; it runs again once
+-- they have stopped for a second.
+ctx.watch_bags = function(on) -- (a ctx field: this file is at Lua's 200 locals)
+    if on then
+        local bagPackets = { [0x001E] = true, [0x001F] = true, [0x0020] = true }
+        ashita.events.register('packet_in', 'gcedit_bags', function(e)
+            if bagPackets[e.id] and editorState.open then editorState.inventory.changedAt = os.clock() end
+        end)
+    else
+        ashita.events.unregister('packet_in', 'gcedit_bags')
+    end
+end
+
 local function render()
     if not editorState.open then return end
+    local changedAt = editorState.inventory.changedAt
+    if (changedAt ~= nil) and (os.clock() - changedAt > 1) then
+        editorState.inventory.changedAt = nil
+        rescan()
+        editorState.ui.bagsC, editorState.ui.tpWorn = nil, nil -- the Bags tab's Unused gear, the worn weapons
+    end
     if (AshitaCore:GetFontManager():GetVisible() == false) or (AshitaCore:GetGuiManager():GetVisible() == false) then
         return
     end
@@ -3358,6 +3388,7 @@ function gcedit.Open(include, setName, slot, draft)
             rescan()
             gearEngine.Say('/gcedit: unsaved edits restored.')
             ashita.events.register('d3d_present', 'gcedit_render', render)
+            ctx.watch_bags(true)
             return
         end
         if draft ~= nil then
@@ -3415,6 +3446,7 @@ function gcedit.Open(include, setName, slot, draft)
     editorState.selection.setName = want or (model.byName.Idle and 'Idle') or (model.list[1] and model.list[1].name)
     editorState.selection.slot = slot
     ashita.events.register('d3d_present', 'gcedit_render', render)
+    ctx.watch_bags(true)
 end
 
 -- Only entries from the character's job picker are accepted. Parse first so a
@@ -3522,6 +3554,7 @@ end
 
 function gcedit.Close()
     ashita.events.unregister('d3d_present', 'gcedit_render')
+    ctx.watch_bags(false)
     set_state(nil)
 end
 
