@@ -147,13 +147,35 @@ local envConditions = { nighttime = true, daytime = true, ['dusk to dawn'] = tru
 local numericStat = "([%a][%a%s%.'\"/()%-]-)%s*([+%-:])%s*([+%-]?)%s*(%d+%.?%d*)%s*(%%?)"
 
 -- Set bonuses whose amount the item text leaves out ("Set: Increases Accuracy"), by how many pieces are worn.
--- member(name): a piece of the set; line: its set line (not a note then); bonus(n): what n pieces give (nil: none).
+-- member(item): a piece of the set; lines: its set lines, lower case (not notes then: counted by the pieces worn);
+-- bonus(n): what n pieces give (nil: none).
+local function has_line(item, lines) -- a set line in the item's text (joined over its newlines)
+    local text = string.lower(string.gsub(item.description or '', '%s+', ' '))
+    for line in pairs(lines) do
+        if string.find(text, line, 1, true) then return true end
+    end
+    return false
+end
+local AF_LINES = { ['set: increases accuracy, ranged accuracy, and magic accuracy'] = true,
+    ['set: accuracy+ ranged accuracy+ magic accuracy+'] = true } -- +2 and +3 / +4 (June 2025) wording
 local KNOWN_SETS = {
     { -- BG-Wiki, Carmine Mask +1 (Notes): 2-5 pieces, Accuracy +20/+30/+40/+50
-        member = function(name) return string.match(name, '^Carmine .+ %+1$') ~= nil end,
-        line = 'set: increases accuracy',
+        member = function(item) return string.match(item.name, '^Carm[%a.]* .+ %+1$') ~= nil end, -- Carm. Sc. Mail +1
+        lines = { ['set: increases accuracy'] = true },
         bonus = function(n) return (n >= 2) and ('Accuracy+' .. (10 * math.min(n, 5))) or nil end,
         label = 'Carmine +1 set',
+    },
+    { -- BG-Wiki, Category:Reforged Artifact Armor +2: +2 and +3 pieces mixed, and the Regal accessories (Regal
+      -- Earring: +4 too), 2/3/4/5+ pieces: Accuracy, Ranged Accuracy and Magic Accuracy +15/+30/+45/+60.
+      -- (Regal Belt's "Set (avatar only)" is not counted: what it gives the avatar is not written there.)
+        member = function(item) return has_line(item, AF_LINES) end,
+        lines = AF_LINES,
+        bonus = function(n)
+            if n < 2 then return nil end
+            local v = 15 * (math.min(n, 5) - 1)
+            return 'Accuracy+' .. v .. ' Ranged Accuracy+' .. v .. ' Magic Accuracy+' .. v
+        end,
+        label = 'Reforged Artifact set',
     },
 }
 
@@ -381,7 +403,7 @@ function stats.Build(items, coverage, conditions)
         local scope, condition = '', nil
         for _, line in ipairs(description_lines(text)) do
             if line == '' then scope, condition = '', nil
-            elseif item.knownSet and (line:lower() == item.knownSet.line) then -- counted below, by the pieces worn
+            elseif item.knownSet and item.knownSet.lines[line:lower()] then -- counted below, by the pieces worn
             elseif line:lower():match('^unity ranking:') or (condition and condition.unity) then
                 local text = line:match('^[Uu]nity [Rr]anking:%s*(.*)$') or line
                 if text == '' then condition = { toggle = false, unity = true } -- the bonus is on the next line
@@ -447,7 +469,7 @@ function stats.Build(items, coverage, conditions)
     local setPieces = {} -- KNOWN_SETS entry -> { pieces }
     for _, item in ipairs(items) do
         for _, set in ipairs(KNOWN_SETS) do
-            if item.name and set.member(item.name) then
+            if item.name and set.member(item) then
                 item.knownSet = set
                 setPieces[set] = setPieces[set] or {}
                 table.insert(setPieces[set], item)
