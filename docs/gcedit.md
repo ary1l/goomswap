@@ -240,7 +240,8 @@ On Compact's icon cards the words are left out; hover a card for the rest.
   count as that chance: 2% at 2 pieces, +1% a piece, up to 5%; every Empyrean "Augments ..." set counts the same way
   (Boii/Ravager's "Augments Double Attack": doubled hits deal double damage). Fili/Aoidos' "Augments songs": recipients +1/+2/+3/+5 stat or +10/+20/+30/+50 MP (by the
   song's element) at 2/3/4/5 pieces. Item chances from BG-Wiki: Shadow Mantle (annuls physical damage 6%), Shadow
-  Ring (magic 12%), Warder's Charm +1 (absorbs magic damage ~5%). Conditions lists only Latent effects, Set bonuses and Enchantments.
+  Ring (magic 12%), Warder's Charm +1 and Engulfer Cape (absorbs magic damage ~5%; they do not stack). Rao +1 set:
+  Martial Arts II +8/+12/+16/+20 at 2/3/4/5 pieces (its own row, not used by the TP meter). Conditions lists only Latent effects, Set bonuses and Enchantments.
   **Pinned** stats come first and always show: click a stat's name to pin or unpin it (the same pins as Compare's).
 - **Compare:** both sets' stats and the difference, or slot by slot. **Pinned** stats come first and always show, equal or not (DT, PDT, MDT, HP, MP, STR, Weapon skill damage to start): click a stat's name to pin or unpin it (Stats too). Pins are each job's own (saved in char.lua, `EditorComparePins`: `{ MNK = { 'Kick Attacks', 'HP' } }`; a job with no list of its own uses `all`, else the start list).
 - **BLU spell lists:** a rule's "in GoomSwap's spell list" tooltip lists the spells; change them in GoomSwap settings, BLU options (`BluMagDebuff`... written to BLU.lua).

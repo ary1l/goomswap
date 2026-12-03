@@ -125,11 +125,10 @@ local MA_ENHANCE = { ['Cirque Necklace'] = 10, ['Shaolin Belt'] = 10, ['Cirq. Pa
 -- "Enhances "<x>" effect" with no number: the amount from BG-Wiki's notes for that item.
 local ENHANCE_ITEM = { ['Witful Belt'] = { ['fast cast'] = '"Fast Cast"+3%' } } -- BG-Wiki, Witful Belt: Fast Cast 3%
 -- Chances BG-Wiki gives for an item's "Occasionally ..." line (Notes): Shadow Mantle 'Annuls damage 6% of the time',
--- Shadow Ring 'Annuls magic damage 12% of the time', Warder's Charm +1 '~5% Absorb Rate'.
+-- Shadow Ring 'Annuls magic damage 12% of the time'.
 local ITEM_CHANCE = {
     ['Shadow Mantle'] = { ['occasionally annuls damage from physical attacks'] = 'Annuls physical damage chance+6%' },
     ['Shadow Ring'] = { ['occasionally annuls magic damage taken'] = 'Annuls magic damage chance+12%' },
-    ["Warder's Charm +1"] = { ['occasionally absorbs magic damage taken'] = 'Absorbs magic damage taken chance+5%' },
 }
 local AEGIS_BASH = { [''] = 200, II = 215, III = 230, IV = 250, V = 275, VI = 300 }
 local MA_KENKONKEN = { [''] = 20, II = 30, III = 40, IV = 45, V = 50 }
@@ -267,6 +266,23 @@ KNOWN_SETS[#KNOWN_SETS + 1] = {
         return (v > 0) and ('Song recipients stat bonus+' .. v .. ' Song recipients MP bonus+' .. (10 * v)) or nil
     end,
     label = 'Empyrean set (stat or MP, by the song)',
+}
+-- BG-Wiki, Rao Armor Set (Notes): Rao +1 only, 2/3/4/5 pieces: Martial Arts II +8/+12/+16/+20 (its own row: how
+-- Martial Arts II adds to Martial Arts is not written there, so the TP meter does not use it)
+KNOWN_SETS[#KNOWN_SETS + 1] = {
+    member = function(item) return (string.match(item.name, '^Rao .+ %+1$') ~= nil)
+        and has_line(item, { ['set: augments "martial arts"'] = true }) end,
+    lines = { ['set: augments "martial arts"'] = true },
+    bonus = function(n) return (n >= 2) and ('"Martial Arts II"+' .. (4 * math.min(n, 5))) or nil end,
+    label = 'Rao +1 set',
+}
+-- BG-Wiki, Warder's Charm +1 and Engulfer Cape (Notes): ~5% absorb rate each, and they do not stack: 5% with either
+-- or both. (Engulfer Cape +1 and Warder's Charm: no rate given, so not members.)
+KNOWN_SETS[#KNOWN_SETS + 1] = {
+    member = function(item) return (item.name == "Warder's Charm +1") or (item.name == 'Engulfer Cape') end,
+    lines = { ['occasionally absorbs magic damage taken'] = true },
+    bonus = function(n) return 'Absorbs magic damage taken chance+5%' end,
+    label = 'Magic damage absorb (does not stack)',
 }
 ambuscade({ 'set: enhances "subtle blow" effect' }, '"Subtle Blow"+#5')              -- Sulevia's: +5~20
 ambuscade({ 'set: enhances "counter" effect' }, '"Counter"+#4%')                      -- Hizamaru: +4~16%
