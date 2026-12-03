@@ -1338,10 +1338,32 @@ local previewHelp = 'Change subtracts the left set from the right set. A positiv
     .. 'Totals add listed gear bonuses. Zero means no listed numeric contribution, not that an unknown slot is empty.\n'
     .. 'Live modes/settings, current worn gear, custom logic, buffs and combat formulas are not simulated; caps are '
     .. 'shown over the totals (over: wasted), not applied to them.\n'
-    .. 'Effects that only happen sometimes (Occasionally..., Aftermath, Additional effect) and ranges (10~20) '
-    .. 'are not totaled.\n'
+    .. 'Effects that cannot be added up (Occasionally..., ranges, unticked conditions) are listed under Not in the '
+    .. 'totals, below.\n'
     .. 'Tick a condition under Conditions (Latent effect, Set...) to count its bonuses. A day, time, weather or area '
     .. 'bonus shows beside its stat: the total then, in brackets (+212 On Darksdays).'
+local reasons = {
+    ['Conditional or variable effect'] = 'Conditional: ',
+    ['Other or unrecognized effect'] = 'Other: ',
+    ['Unknown base stats'] = 'Base unknown: ',
+    ['Base stats only'] = 'Augments unknown: ',
+}
+local function notes(imgui, colors, model, id, name)
+    local n = #model.notes + model.code
+    if n == 0 then return end
+    do -- always shown, after the totals: every effect the totals leave out
+        imgui.Spacing()
+        text(imgui, colors.blue, (name and (name .. ': ') or '') .. 'Not in the totals (' .. n .. ')')
+        if model.code > 0 then text(imgui, colors.warn, model.code .. ' code-defined slots were not evaluated.') end
+        for _, group in ipairs(model.noteGroups) do
+            text(imgui, colors.text, group.slot .. ': ' .. group.item)
+            for _, entry in ipairs(group.entries) do
+                text(imgui, colors.dim, (reasons[entry.reason] or '') .. entry.text)
+            end
+            imgui.Spacing()
+        end
+    end
+end
 local function stat_name(imgui, colors, name) -- '<Element> resistance' after its element's dot
     local e = string.match(name, '^(%a+) resistance$')
     if (e ~= nil) and ui.ElementDot(imgui, e) then imgui.SameLine(0, 2) end
@@ -1689,6 +1711,7 @@ function views.DrawSummary(imgui, colors, name, model, pinned, onPin, tp)
         end
         imgui.EndTable()
     end
+    notes(imgui, colors, model, 'summary_notes')
     imgui.EndChild()
 end
 -- onPin(name): a click on a stat's name pins it at the top (pair.pinned, always shown) or takes it off.
@@ -1766,6 +1789,8 @@ function views.DrawComparison(imgui, colors, leftName, rightName, pair, differen
     if count == 0 then
         text(imgui, colors.dim, 'No additive stat differences. Gear or conditional effects may still differ.')
     end
+    notes(imgui, colors, pair.left, 'compare_left_notes', leftName)
+    notes(imgui, colors, pair.right, 'compare_right_notes', rightName)
     imgui.EndChild()
 end
 ui.Stats = views
