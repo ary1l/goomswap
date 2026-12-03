@@ -146,13 +146,24 @@ local envConditions = { nighttime = true, daytime = true, ['dusk to dawn'] = tru
     ["in areas outside own nation's control"] = true, ['all jumps'] = true, grimoire = true }
 local numericStat = "([%a][%a%s%.'\"/()%-]-)%s*([+%-:])%s*([+%-]?)%s*(%d+%.?%d*)%s*(%%?)"
 
+-- Set bonuses whose amount the item text leaves out ("Set: Increases Accuracy"), by how many pieces are worn.
+-- member(name): a piece of the set; line: its set line (not a note then); bonus(n): what n pieces give (nil: none).
+local KNOWN_SETS = {
+    { -- BG-Wiki, Carmine Mask +1 (Notes): 2-5 pieces, Accuracy +20/+30/+40/+50
+        member = function(name) return string.match(name, '^Carmine .+ %+1$') ~= nil end,
+        line = 'set: increases accuracy',
+        bonus = function(n) return (n >= 2) and ('Accuracy+' .. (10 * math.min(n, 5))) or nil end,
+        label = 'Carmine +1 set',
+    },
+}
+
 local function context_start(line)
     local lower = line:lower()
     local owner = lower:match('^(.-):')
     return (owner and (owners[owner] ~= nil or (not owner:find('%d') and not aliases[normalize(owner)])))
         or lower:match('^set:') or lower:match('^latent') or lower:match('^unity')
         or lower:match('^occasionally') or lower:match('^occ%.') or lower:match('^augments ')
-        or lower:match('^enhances ') or lower:match('^grants ')
+        or lower:match('^enhances ') or lower:match('^grants ') or lower:match('^converts ')
         or lower:match('^while .-:') or lower:match('^during .-:') or lower:match('^when .-:')
 end
 
@@ -273,6 +284,9 @@ function stats.Build(items, coverage, conditions)
     -- unclear).
     local function accumulate(item, line, scope, values, conditional)
         line = line:gsub('([Ss]pell interruption rate down)%s*(%d+%.?%d*%%)', '%1+%2')
+        -- "Converts 150 MP to HP" (Tuisto Earring): HP+150 MP-150 (only as much as your MP, which is not known here)
+        line = line:gsub('[Cc]onverts%s+(%d+)%s+MP%s+to%s+HP', 'HP+%1 MP-%1')
+            :gsub('[Cc]onverts%s+(%d+)%s+HP%s+to%s+MP', 'MP+%1 HP-%1')
         local rest = line:match('^%s*Enhances "Martial Arts" effect(.*)$') -- Kenkonken: 'effect V Suppresses ...'
         if rest ~= nil then
             local tier, after = rest:match('^%s+([IV]+)(.*)$')
@@ -367,6 +381,7 @@ function stats.Build(items, coverage, conditions)
         local scope, condition = '', nil
         for _, line in ipairs(description_lines(text)) do
             if line == '' then scope, condition = '', nil
+            elseif item.knownSet and (line:lower() == item.knownSet.line) then -- counted below, by the pieces worn
             elseif line:lower():match('^unity ranking:') or (condition and condition.unity) then
                 local text = line:match('^[Uu]nity [Rr]anking:%s*(.*)$') or line
                 if text == '' then condition = { toggle = false, unity = true } -- the bonus is on the next line
@@ -429,6 +444,16 @@ function stats.Build(items, coverage, conditions)
             end
         end
     end
+    local setPieces = {} -- KNOWN_SETS entry -> { pieces }
+    for _, item in ipairs(items) do
+        for _, set in ipairs(KNOWN_SETS) do
+            if item.name and set.member(item.name) then
+                item.knownSet = set
+                setPieces[set] = setPieces[set] or {}
+                table.insert(setPieces[set], item)
+            end
+        end
+    end
     for _, item in ipairs(items) do
         if item.description and item.description ~= '' then parse(item, item.description)
         else note(item, 'Base description unavailable', 'Unknown base stats') end
@@ -438,6 +463,10 @@ function stats.Build(items, coverage, conditions)
         else
             for _, augment in ipairs(item.augments or {}) do parse(item, augment) end
         end
+    end
+    for set, pieces in pairs(setPieces) do
+        local bonus = set.bonus(#pieces)
+        if bonus then count(pieces[1], bonus, '', set.label .. ' (' .. #pieces .. ' pieces): ' .. bonus) end
     end
     model.rows = sorted(model.values)
     -- "When" totals: each stat's total on that day, time, weather or area, e.g. VIT +192 (+212 On Darksdays).
