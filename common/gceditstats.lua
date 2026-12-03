@@ -758,7 +758,7 @@ function stats.Build(items, coverage, conditions)
     end
     for _, item in ipairs(items) do
         local extra, before = (item.id and HIDDEN[item.id]) or HIDDEN_NAMED[string.lower(item.name or '')]
-            or HIDDEN_NAMED[string.lower(item.longName or '')], {}
+            or HIDDEN_NAMED[(string.gsub(string.lower(item.longName or ''), '^%a+ of ', ''))], {} -- 'pair of ...'
         if extra then for key, row in pairs(model.values) do before[key] = row.value end end
         if item.description and item.description ~= '' then parse(item, item.description)
         else note(item, 'Base description unavailable', 'Unknown base stats') end
