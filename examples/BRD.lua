@@ -606,6 +606,7 @@ end
 -- Lullaby always keeps main/sub (no TP loss); /songlock does the same for every enemy song. Instruments still swap in
 -- Range (no TP loss either).
 -- Buff songs always swap for full potency/duration. BG-Wiki Category:Enfeebling Songs.
+-- Other spells (Absorb-TP, Cure, ...) while engaged keep the engaged sub: swapping Sub mid-fight loses TP.
 local EnemySongs = T{'Requiem', 'Lullaby', 'Elegy', 'Finale', 'Threnody', 'Nocturne', 'Virelai'};
 local function IsEnemySong(name)
     for _, v in ipairs(EnemySongs) do
@@ -618,6 +619,8 @@ local function SongWeapons(spell)
         or ((gcdisplay.GetToggle('SongLock') == true) and IsEnemySong(spell.Name))) then
         gFunc.Equip('Main', 'ignore');
         gFunc.Equip('Sub', 'ignore');
+    elseif (spell.Skill ~= 'Singing') and (gData.GetPlayer().Status == 'Engaged') then
+        FixSub(true);
     else
         FixSub(false);
     end
