@@ -8,7 +8,7 @@ local gctheme = {}
 
 gctheme.ORDER = { 'vivid', 'ember', 'ocean', 'synth', 'aurora', 'abyss', 'moss', 'frost', 'royal', 'sakura', 'dusk',
     'citrus', 'nord', 'dracula', 'candy', 'toxic', 'onyx', 'matrix', 'sunset', 'obsidian', 'duality', 'galaxy',
-    'vaporwave', 'desert', 'gems', 'gameboy', 'bloodmoon', 'crystal', 'mono', 'classic', 'meeble' }
+    'vaporwave', 'desert', 'gems', 'gameboy', 'bloodmoon', 'crystal', 'mono', 'classic', 'meeble', 'daifuku' }
 gctheme.PRESETS = {
     vivid = { hp_full = { 95, 211, 106 }, hp_50 = { 242, 201, 76 }, hp_25 = { 240, 138, 60 }, hp_0 = { 229, 72, 77 },
         mp = { 76, 156, 255 }, tp = { 140, 124, 240 }, tp_rdy = { 180, 156, 255 }, tp_max = { 255, 207, 74 },
@@ -160,6 +160,20 @@ gctheme.PRESETS = {
             dim = { 170, 146, 152 } },
         art = { icon = 'meeble.png', body = 'meeble_sit.png', bodySize = { 150, 163 },
             stitch = { band = { 74, 45, 36 }, mark = { 201, 154, 106 } } } },
+    -- GoomSwap's own too: Grape Daifuku +1 (item 6344). Grape-skin backgrounds of its own (base), the daifuku in
+    -- Goomy's places (art: drawn from the game's icon, beside gcedit.lua) and stitching in grape colours under the
+    -- companion app's strip
+    daifuku = { hp_full = { 146, 204, 120 }, hp_50 = { 232, 196, 110 }, hp_25 = { 230, 160, 90 },
+        hp_0 = { 228, 96, 112 }, mp = { 190, 152, 220 }, tp = { 150, 110, 180 }, tp_rdy = { 222, 186, 240 },
+        tp_max = { 238, 206, 140 }, spell = { 120, 190, 200 }, item = { 222, 186, 240 }, hit = { 190, 152, 220 },
+        crit = { 238, 206, 140 }, ws = { 222, 186, 240 }, heal = { 146, 204, 120 }, counter = { 228, 96, 112 },
+        r3 = { 238, 206, 140 },
+        base = { bg = { 24, 19, 31 }, panel = { 30, 24, 39 }, cell = { 37, 30, 48 }, edge = { 68, 56, 88 },
+            title = { 45, 35, 59 }, btn = { 52, 41, 68 }, btnHi = { 70, 56, 90 }, chipBg = { 41, 33, 54 },
+            grab = { 70, 56, 90 }, grabHi = { 90, 73, 115 }, section = { 206, 176, 232 }, text = { 240, 234, 244 },
+            dim = { 164, 152, 178 } },
+        art = { icon = 'daifuku.png', body = 'daifuku_body.png', bodySize = { 203, 168 },
+            stitch = { band = { 58, 38, 74 }, mark = { 214, 190, 232 } } } },
 }
 
 -- Presets replaced: a saved old name takes its replacement.
