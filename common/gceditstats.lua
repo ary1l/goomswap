@@ -124,6 +124,13 @@ local MA_ENHANCE = { ['Cirque Necklace'] = 10, ['Shaolin Belt'] = 10, ['Cirq. Pa
     ['Cirque Pantaloni +1'] = 5, ['Cirq. Pantaloni +2'] = 10, ['Cirque Pantaloni +2'] = 10, ['Tantra Cyclas +2'] = 5 }
 -- "Enhances "<x>" effect" with no number: the amount from BG-Wiki's notes for that item.
 local ENHANCE_ITEM = { ['Witful Belt'] = { ['fast cast'] = '"Fast Cast"+3%' } } -- BG-Wiki, Witful Belt: Fast Cast 3%
+-- Chances BG-Wiki gives for an item's "Occasionally ..." line (Notes): Shadow Mantle 'Annuls damage 6% of the time',
+-- Shadow Ring 'Annuls magic damage 12% of the time', Warder's Charm +1 '~5% Absorb Rate'.
+local ITEM_CHANCE = {
+    ['Shadow Mantle'] = { ['occasionally annuls damage from physical attacks'] = 'Annuls physical damage chance+6%' },
+    ['Shadow Ring'] = { ['occasionally annuls magic damage taken'] = 'Annuls magic damage chance+12%' },
+    ["Warder's Charm +1"] = { ['occasionally absorbs magic damage taken'] = 'Absorbs magic damage taken chance+5%' },
+}
 local AEGIS_BASH = { [''] = 200, II = 215, III = 230, IV = 250, V = 275, VI = 300 }
 local MA_KENKONKEN = { [''] = 20, II = 30, III = 40, IV = 45, V = 50 }
 -- Anch. Gaiters +4 words its +3's '"Kick Attacks" attack', '"Kick Attacks"' and '"Dodge" effect' as '"Kicks"
@@ -239,6 +246,18 @@ empyrean({ 'set: attack occ. varies with hp', 'set: attack occasionally varies w
 empyrean({ "set: attack occ. varies with pet's hp" }, "Attack varies with pet's HP")             -- BST
 empyrean({ "set: attack occ. varies with wyvern's hp" }, "Attack varies with wyvern's HP")       -- DRG
 empyrean({ "set: attack occ. varies with automaton's hp" }, "Attack varies with automaton's HP") -- PUP
+empyrean({ 'set: augments "double attack"' }, 'Doubled hits deal double damage')       -- WAR (Ravager's/Boii)
+-- BRD (Aoidos'/Fili), BG-Wiki, Fili set (Notes): songs give recipients, by the song's element, 2/3/4/5 pieces: +1/+2/+3/
+-- +5 of a stat or +10/+20/+30/+50 MP.
+KNOWN_SETS[#KNOWN_SETS + 1] = {
+    member = function(item) return has_line(item, { ['set: augments songs'] = true }) end,
+    lines = { ['set: augments songs'] = true },
+    bonus = function(n)
+        local v = ({ 0, 1, 2, 3, 5 })[math.min(n, 5)]
+        return (v > 0) and ('Song recipients stat bonus+' .. v .. ' Song recipients MP bonus+' .. (10 * v)) or nil
+    end,
+    label = 'Empyrean set (stat or MP, by the song)',
+}
 ambuscade({ 'set: enhances "subtle blow" effect' }, '"Subtle Blow"+#5')              -- Sulevia's: +5~20
 ambuscade({ 'set: enhances "counter" effect' }, '"Counter"+#4%')                      -- Hizamaru: +4~16%
 ambuscade({ 'set: enhances "refresh" effect' }, '"Refresh"+#1')                       -- Inyanga: +1~4
@@ -517,6 +536,8 @@ function stats.Build(items, coverage, conditions)
         local scope, condition = '', nil
         for _, line in ipairs(description_lines(text)) do
             line = line:gsub('^[Oo]cc%.%s*quickens spellcasting', 'Quick Magic') -- the game's words for Quick Magic
+            local chance = ITEM_CHANCE[item.name] and ITEM_CHANCE[item.name][(string.gsub(line:lower(), '%s+', ' '))]
+            if chance then line = chance end
             if line == '' then scope, condition = '', nil
             elseif item.knownSet and item.knownSet.lines[(string.gsub(line:lower(), '%s+', ' '))] then -- counted below
             elseif line:lower():match('^unity ranking:') or (condition and condition.unity) then
