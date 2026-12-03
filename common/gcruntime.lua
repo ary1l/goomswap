@@ -564,6 +564,8 @@ do
                 gcdisplay.BarCommand(args)
             elseif args[1] == 'gcapp' then
                 if gclink ~= nil then gclink.Command(args) else gcinclude.Err('The companion link is not loaded.') end
+            elseif args[1] == 'gcswap' then
+                gcinclude.SwapCommand(args[2])
             elseif args[1] == 'gcmove' then
                 if gcmove == nil then
                     gcinclude.Err('Bag moves are not loaded.')

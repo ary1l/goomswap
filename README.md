@@ -94,6 +94,7 @@ it already up: the old one is removed (Ashita's `debuff` addon) and the action g
 | `/hoxne` | Hoxne Ampulla kept in Ammo and used 3 s after Enchantment wears |
 | `/lock [slots]` `/unlock` | Holds slots |
 | `/lac gear` | With the [Packer](https://github.com/ThornyFFXI/Packer) plugin: every set's gear (and the rings, obis... GoomSwap uses) into your bags. `/gcedit`'s **Get gear** also takes them off a porter moogle's slips first, with the [Porter](https://github.com/ThornyFFXI/Porter) addon |
+| `/gcswap` | By a porter moogle (Packer and Porter): this job's gear off the storage slips and into your bags, then what it doesn't use onto the slips. Windower's `//po swap` |
 | `/checksets` | Gear your sets name that you don't have, bad names, wrong ear or ring |
 
 **Shows you**
