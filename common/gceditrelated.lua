@@ -1701,8 +1701,8 @@ local function draw_picker(set)
                 false, false, false, false, '', ''
         end
     end
-    -- the rows that fit, rebuilt only when the slot, the filters or the bags change; copies alike in every way
-    -- (name, augments, path) share a row that names each bag
+    -- the rows that fit, rebuilt only when the slot, the filters or the bags change; one row per copy, each with its
+    -- own bag (copies alike in every way share the list of bags, for the tooltip)
     local pkey = table.concat({
         editorState.selection.slot,
         find,
@@ -1719,15 +1719,10 @@ local function draw_picker(set)
         for _, g in ipairs(editorState.inventory.items) do
             if fits(g, editorState.selection.slot) and picker.Accept( g, find, editorState.ui.wardOnly[1],
                 editorState.ui.rpOnly[1], editorState.ui.augOnly[1] ) then
-                local row = byKey[g.key]
-                if row == nil then
-                    row = { g = g, bags = { g.bag }, equippable = g.equippable }
-                    byKey[g.key] = row
-                    rows[#rows + 1] = row
-                else
-                    row.bags[#row.bags + 1] = g.bag
-                    if g.equippable and not row.equippable then row.g, row.equippable = g, true end
-                end
+                local bags = byKey[g.key] or {}
+                byKey[g.key] = bags
+                bags[#bags + 1] = g.bag
+                rows[#rows + 1] = { g = g, bags = bags, equippable = g.equippable }
             end
         end
         if allReady then -- unowned: after what you own, one row per name
@@ -1790,7 +1785,8 @@ local function draw_picker(set)
     imgui.TextColored(palette.dim, #editorState.cache.picks .. ' items'
         .. ((editorState.cache.picksStat ~= nil) and (' with ' .. editorState.cache.picksStat .. ', best first') or ''))
     if imgui.IsItemHovered() then
-        set_tip('Right-click for item actions. Green marker = accessible; amber = storage. Hover a row for all bags and stats.')
+        set_tip('Right-click for item actions. Green marker = accessible; amber = storage. One row per copy, with its bag; '
+            .. 'hover a row for its stats.')
     end
     -- Keep the column headings above the scrollable, virtualized rows.
     local style = imgui.GetStyle and imgui.GetStyle()
@@ -1830,7 +1826,7 @@ local function draw_picker(set)
     if clip then
         if scroll and (imgui.SetScrollY ~= nil) then -- the slot's piece mid-view
             for i, row in ipairs(editorState.cache.picks) do
-                if selectedCopy ~= nil and row.g.key == selectedCopy.key then
+                if (selectedCopy ~= nil) and (row.g == selectedCopy) then
                     imgui.SetScrollY(math.max(0, (i - 1) * editorState.cache.rowH - imgui.GetWindowHeight() / 2))
                     break
                 end
@@ -1849,7 +1845,7 @@ local function draw_picker(set)
         if canDraw() then picker.DrawAccessMarker(imgui, palette, row.equippable, ctx.ROW_ICON) end
         draw_icon(g.id, ctx.ROW_ICON)
         imgui.SameLine()
-        local isNow = selectedCopy ~= nil and selectedCopy.key == g.key
+        local isNow = (selectedCopy ~= nil) and (selectedCopy == g)
         if g.progress and g.progress.unfinished then imgui.PushStyleColor(ImGuiCol_Text, palette.rp) end
         local caption = picker.Caption(g, isNow and (changed and 'Pending' or 'Saved'))
         if row.statText ~= nil then caption = row.statText .. '  ' .. caption end -- (the stat searched for)
@@ -1870,7 +1866,7 @@ local function draw_picker(set)
             scroll = false
         end
         if imgui.IsItemClicked(1) then request_context('picker', set, editorState.selection.slot, g) end
-        if imgui.IsItemHovered() and itemTooltip.HoverReady(imgui, 'pick:' .. g.key, editorState.ui.frame) then
+        if imgui.IsItemHovered() and itemTooltip.HoverReady(imgui, 'pick:' .. g.key .. '\0' .. i, editorState.ui.frame) then
             local tooltipStarted = profiler.Start()
             itemTooltip.Draw(
                 imgui,
@@ -1909,7 +1905,7 @@ local function draw_picker(set)
             end
         end
         imgui.SameLine(bagX + 5) -- its bag as a tag: green worn here, amber not in a bag you can wear from
-        pill(cardText.Fit(picker.BagCaption(row.bags, g.bag), bagWidth - 18, text_w),
+        pill(cardText.Fit(tostring(g.bag), bagWidth - 18, text_w),
             isNow and palette.ok or (row.equippable and palette.dim or palette.warn),
             isNow and palette.okBg or (row.equippable and palette.chipBg or palette.warnBg))
         if y0 ~= nil then

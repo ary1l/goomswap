@@ -547,15 +547,6 @@ function picker.Caption(gear, isSelected)
     return gear.name .. (#details > 0 and ('  [' .. table.concat(details, ' / ') .. ']') or '')
 end
 
--- One stable bag column; the tooltip retains the complete list of copies.
-function picker.BagCaption(bags, primary)
-    local seen, count = {}, 0
-    for _, bag in ipairs(bags or {}) do
-        if not seen[bag] then seen[bag], count = true, count + 1 end
-    end
-    return (primary or (bags and bags[1]) or 'Unknown') .. (count > 1 and (' +' .. (count - 1)) or '')
-end
-
 function picker.BagColumn(width)
     local bagWidth = math.max(76, math.min(126, width * 0.32))
     return math.max(80, width - bagWidth), bagWidth
