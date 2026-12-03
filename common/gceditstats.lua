@@ -33,6 +33,7 @@ aliases[normalize('Crit. hit damage')] = aliases[normalize('Critical hit damage'
 aliases[normalize('WS damage')] = aliases[normalize('Weapon skill damage')]
 aliases[normalize('Dbl. Atk.')] = aliases[normalize('Double Attack')]
 aliases[normalize('Quad. Atk.')] = aliases[normalize('Quadruple Attack')]
+aliases[normalize('Quad Attack')] = aliases[normalize('Quadruple Attack')] -- Niqmaddu Ring: QUAD_ATTACK 3
 aliases[normalize('Slow')] = aliases[normalize('Haste')] -- "Slow"+5%: LandSandBoat HASTE_GEAR -500, so Haste-5%
 for _, name in ipairs({ 'Store TP', 'Subtle Blow', 'Subtle Blow II', 'Save TP',
     'Conserve TP' }) do define(name, 'Physical') end
@@ -331,8 +332,9 @@ function stats.Build(items, coverage, conditions)
                     or lower:match('^weather:') or lower:match('^day:')
                     or lower:match('^while ') or lower:match('^during ') or lower:match('^after ')
                         or lower:match('^when ')
-                    or lower:match('^additional effect:') or lower:match('^augments ')
+                    or lower:match('^additional effect:')
                     or lower:match('^enchantment') or lower:match('^aftermath:') then condition = { toggle = false } end
+                -- 'Augments "Impetus"' is an effect of its own, not a condition: the lines after it count as usual
                 local slotOnly = owner and slotOwners[owner:lower()]
                 if toggle then -- the condition's own words are not an inline condition
                 elseif slotOnly and slotOnly == item.slot and not condition then line = rest
