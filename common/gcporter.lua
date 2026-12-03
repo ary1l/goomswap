@@ -41,7 +41,7 @@ function M.New(deps)
     end
     function r.Busy() return steps ~= nil end
     function r.Cancel() if steps ~= nil then stop() end end
-    -- thenPack: pack once the gear is in (the job change's Auto pack), only by a Porter Moogle.
+    -- thenPack: pack once the gear is in (the job change's swap), only by a Porter Moogle.
     function r.GetGear(thenPack)
         if steps ~= nil then deps.err(label .. ' is still running.'); return false end
         local list = {}
@@ -56,7 +56,7 @@ function M.New(deps)
         if thenPack then list[#list + 1] = { kind = 'pack' } end
         return start('Get gear', list)
     end
-    -- quiet: the job change's Auto pack, which says nothing away from a moogle.
+    -- quiet: the job change's swap, which says nothing away from a moogle.
     function r.Pack(quiet)
         if steps ~= nil then deps.err(label .. ' is still running.'); return false end
         if not deps.porterNear() then

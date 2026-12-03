@@ -59,7 +59,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         RangeAmmo = true, XIRollSet = true }
     -- Settings with a few fixed values: a picker, not a text box (Theme: goomui's, GoomSwap's or a preset)
     local CHOICES = { EditorSpacing = { 'Compact', 'Comfortable' }, MoonshadeSlot = { 'Ear1', 'Ear2' },
-        JubileeSlot = { 'Ring1', 'Ring2' } }
+        JubileeSlot = { 'Ring1', 'Ring2' },
+        AutoSwapOnJob = { { 'off', 'off' }, { 'gear', 'gear: Get gear' }, { 'swap', 'swap: Get gear, then Pack' } } }
     local function choices(key)
         if (key == 'Theme') and (CHOICES.Theme == nil) then
             local list, names = { { false, "goomui's own" }, 'goomswap' }, {}
@@ -212,6 +213,10 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             .. '(the Packer plugin) fetches on every job.',
         PackerPutAway = 'No longer read: the Bellhop packer is gone. The Packer plugin sorts what /lac gear leaves out '
             .. 'by its own config.',
+        AutoGearOnJob = 'Replaced by Gear on job change (AutoSwapOnJob: gear). Still read while that is off; setting it '
+            .. 'clears this.',
+        AutoPackOnJob = 'Replaced by Gear on job change (AutoSwapOnJob: swap). Still read while that is off; setting it '
+            .. 'clears this.',
     }
     local function is_list(v)
         if type(v) ~= 'table' then return v == nil end
@@ -463,7 +468,11 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             ui.settingsEdit[key] = nil
             return true
         end
-        local ok, err = files.Write(target, { [key] = value })
+        local changes = { [key] = value }
+        if key == 'AutoSwapOnJob' then -- the two it replaces go from the same file
+            changes.AutoGearOnJob, changes.AutoPackOnJob = files.REMOVE, files.REMOVE
+        end
+        local ok, err = files.Write(target, changes)
         if ok then
             feedback(key .. ((value == files.REMOVE) and ' cleared' or ' saved') .. ' in ' .. target_name(target)
                 .. ': /lac reload to use it everywhere.')
@@ -1412,7 +1421,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                         if (key == 'Packer') or known[key] then line(key, target) end
                     end
                     if c[1] == 'Items & Packer' then -- settings no longer read, when a file still sets one
-                        for _, key in ipairs({ 'PackerItems', 'PackerPutAway' }) do
+                        for _, key in ipairs({ 'PackerItems', 'PackerPutAway', 'AutoGearOnJob', 'AutoPackOnJob' }) do
                             if known[key] then line(key, target) end
                         end
                     end
