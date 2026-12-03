@@ -88,6 +88,8 @@ define('Enemy critical hit rate', 'Defense', '%', -1)
 for _, name in ipairs({ 'Regen', 'Refresh', 'Regain', 'Occult Acumen',
     'Treasure Hunter' }) do define(name, 'Utility') end
 define('Movement speed', 'Utility', '%')
+define('HP recovered while healing', 'Utility')
+define('MP recovered while healing', 'Utility')
 for _, name in ipairs({ 'Fire', 'Ice', 'Wind', 'Earth', 'Lightning', 'Water', 'Light', 'Dark' }) do
     define(name .. ' resistance', 'Defense', '', 1, { name })
 end
@@ -103,6 +105,8 @@ define('Weapon delay', 'Weapons', '', 0, { 'Delay' }, true)
 local weaponSlots = { Main = true, Sub = true, Range = true, Ammo = true }
 local owners = { pet = 'Pet', avatar = 'Avatar', automaton = 'Automaton', wyvern = 'Wyvern',
     luopan = 'Luopan', ['song effects'] = 'Song effects', player = '', master = '', you = '' }
+-- "Right ear:", "Main hand:": the rest counts only in that slot.
+local slotOwners = { ['right ear'] = 'Ear2', ['left ear'] = 'Ear1', ['main hand'] = 'Main' }
 local numericStat = "([%a][%a%s%.'\"/()%-]-)%s*([+%-:])%s*([+%-]?)%s*(%d+%.?%d*)%s*(%%?)"
 
 local function context_start(line)
@@ -119,10 +123,17 @@ end
 -- Join continuations before interpreting their numbers, so qualifiers stay attached.
 local function description_lines(text)
     local lines, pending = {}, nil
-    text = text:gsub('\226\136\146', '-'):gsub('\r', '')
+    text = text:gsub('\226\136\146', '-'):gsub('\239\189\158', '~'):gsub('\r', '') -- U+FF5E: "+1～50" is a range
     text = text:gsub('(%S)[ \t]+(%a+):', function(previous, owner)
         return previous .. (owners[owner:lower()] ~= nil and '\n' or ' ') .. owner .. ':'
     end)
+    -- A condition after a bonus starts its own line ("DEF:9 On Earthsdays: Evasion+2"), so the bonus before it counts.
+    text = text:gsub('([%d%%])[ \t]+(%u[^:%d+\n]-):(%s*%S)', function(previous, condition, after)
+        if aliases[normalize(condition)] then return nil end -- "Waltz delay: -2" is a bonus
+        return previous .. '\n' .. condition .. ':' .. after
+    end)
+    text = text:gsub('([%d%%])[ \t]+(Latent [Ee]ffect)', '%1\n%2')
+    text = text:gsub('(Cannot [Ee]quip %a+)[ \t]+', '%1\n') -- "Cannot Equip Handgear DEF:1"
     local function flush()
         if pending then lines[#lines + 1], pending = pending, nil end
     end
@@ -132,11 +143,14 @@ local function description_lines(text)
             flush(); lines[#lines + 1] = ''
         else
             local continuation = false
-            if pending and not context_start(line) then
+            if pending and line:match('^%l') then continuation = true -- "received +3%", "equipped: Wind damage"
+            elseif pending and not context_start(line) then
                 local hasNumber = line:find('[+%-:]%s*[+%-]?%s*%d') or line:find('%d+%.?%d*%%')
                 local tail = pending:match('([%a%.%s\"]+)$')
                 local head = line:match('^([%a%.%s\"]-)[+%-:]')
-                continuation = not hasNumber or line:match('^[+%-:]') or line:match('^%d')
+                -- A line with no number wraps a sentence, not a line of bonuses ("DMG:7 Delay:183").
+                continuation = (not hasNumber and not pending:match('[%d%%]$')) or line:match('^[+%-:]')
+                    or line:match('^%d')
                     or pending:match('[:+%-]%s*$') or (tail and head and aliases[normalize(tail .. head)] ~= nil)
             end
             if continuation then pending = pending .. ' ' .. line
@@ -201,14 +215,17 @@ function stats.Build(items, coverage)
                         or lower:match('^when ')
                     or lower:match('^additional effect:') or lower:match('^augments ')
                     or lower:match('^enchantment:') or lower:match('^aftermath:') then conditional = true end
-                local inlineConditional = lower:find(' while ', 1, true) or lower:find(' during ', 1, true)
+                local plain = lower:gsub('[hm]p recovered while healing', '')
+                local inlineConditional = plain:find(' while ', 1, true) or lower:find(' during ', 1, true)
                     or lower:find(' when ', 1, true) or lower:find('daytime', 1,
                         true) or lower:find('nighttime', 1, true)
                     or lower:find(' if ', 1, true) or lower:find(' with ', 1, true) or lower:find(' under ', 1, true)
                     or lower:find(' set:', 1, true) or lower:find('latent effect', 1, true)
                 local original = line
                 local owner, rest = line:match('^(.-):%s*(.*)$')
-                if owner and owners[owner:lower()] ~= nil then
+                local slotOnly = owner and slotOwners[owner:lower()]
+                if slotOnly and slotOnly == item.slot and not conditional then line = rest
+                elseif owner and owners[owner:lower()] ~= nil then
                     scope, line = owners[owner:lower()], rest
                 elseif owner and not owner:find('%d') and not aliases[normalize(owner)] then
                     conditional = true
