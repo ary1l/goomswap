@@ -205,6 +205,12 @@ local KNOWN_SETS = {
         bonus = function(n) return (n >= 2) and 'Accuracy+20' or nil end,
         label = 'Denali set',
     },
+    { -- BG-Wiki, Kaykaus Tights +1 (Notes): Kaykaus Attire Set +1 only, 2/3/4/5 pieces Cure Potency II +4/+6/+8/+10%
+        member = function(item) return string.match(item.name, '^Kaykaus .+ %+1$') ~= nil end,
+        lines = { ['set: enhances "cure" potency ii effect'] = true, ['set: enhances cure potency ii effect'] = true },
+        bonus = function(n) return (n >= 2) and ('"Cure" potency II+' .. (2 * math.min(n, 5)) .. '%') or nil end,
+        label = 'Kaykaus +1 set',
+    },
     { -- BG-Wiki, Regal Belt (Notes): with Reforged Artifact +2/+3/+4, an additional +15, for the avatar only
         member = function(item) return item.name == 'Regal Belt' end,
         lines = { ['set (avatar only): increases accuracy, ranged accuracy, and magic accuracy'] = true },
