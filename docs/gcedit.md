@@ -208,6 +208,9 @@ On Compact's icon cards the words are left out; hover a card for the rest.
   lists the lowest first. Several stats fit what you typed: pick one.
 - Filters: **Any job / level**, **Can equip now**, **Needs RP**, **Augmented**.
 - Each row shows what it changes against the piece in the slot (`DT -3%  HP +8`): green better, red worse.
+- One row per copy you own, each with its own bag (two Chirich Ring +1: two rows). The same ring or earring in both
+  slots of a pair: the second slot (Ring2, Ear2) shows the other copy and its bag, as LuAshitacast puts each copy in
+  one slot only. The file names the piece, not the bag.
 - Drag a row onto a card to put it there.
 - **Put in other sets...**: the same piece into the same slot of the sets you tick.
 - Changed a piece that other sets still have? Under the grid: **Replace in all N**, **Pick...** or **Not now**.

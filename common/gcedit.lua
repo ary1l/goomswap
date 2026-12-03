@@ -670,7 +670,7 @@ ctx.set_peek = function(set, text)
     imgui.PopStyleColor()
 end
 
-local function owned_for(set, slot)
+local function owned_for(set, slot) -- (local function: it can call itself)
     if editorState.cache.matchVer ~= editorState.document.revision then
         editorState.cache.matchVer, editorState.cache.matches = editorState.document.revision, {}
     end
@@ -678,7 +678,18 @@ local function owned_for(set, slot)
     if editorState.cache.matches[key] == nil then
         local value = current(set, slot)
         local copies = value and value.name and editorState.inventory.copiesByName[string.lower(value.name)] or {}
-        editorState.cache.matches[key] = augmentInfo.Match(value, copies) or false
+        local best = augmentInfo.Match(value, copies)
+        -- Ear2 / Ring2 with the same piece as Ear1 / Ring1: LuAshitacast puts a copy in one slot only (its equip.lua),
+        -- so with two copies the second slot gets the other one (its bag on the slot's badge, its row in the list).
+        local first = (slot == 'Ear2') and 'Ear1' or ((slot == 'Ring2') and 'Ring1' or nil)
+        if (best ~= nil) and (first ~= nil) and (owned_for(set, first) == best) then
+            local rest = {}
+            for _, c in ipairs(copies) do
+                if c ~= best then rest[#rest + 1] = c end
+            end
+            best = augmentInfo.Match(value, rest) or best
+        end
+        editorState.cache.matches[key] = best or false
     end
     return editorState.cache.matches[key] or nil
 end
