@@ -123,6 +123,12 @@ local owners = { pet = 'Pet', avatar = 'Avatar', automaton = 'Automaton', wyvern
     luopan = 'Luopan', ['song effects'] = 'Song effects', player = '', master = '', you = '' }
 -- "Right ear:", "Main hand:": the rest counts only in that slot.
 local slotOwners = { ['right ear'] = 'Ear2', ['left ear'] = 'Ear1', ['main hand'] = 'Main' }
+-- Shared conditions as the item texts write them (plus "On <day>:", "<x> weather:", "In areas under <nation> army
+-- control:").
+local envConditions = { nighttime = true, daytime = true, ['dusk to dawn'] = true, reives = true,
+    ['dynamis (d)'] = true, ['in dynamis'] = true, besieged = true, campaign = true, assault = true, salvage = true,
+    ['domain invasion'] = true, ["in areas under own nation's control"] = true,
+    ["in areas outside own nation's control"] = true, ['all jumps'] = true, grimoire = true }
 local numericStat = "([%a][%a%s%.'\"/()%-]-)%s*([+%-:])%s*([+%-]?)%s*(%d+%.?%d*)%s*(%%?)"
 
 local function context_start(line)
@@ -198,8 +204,9 @@ local function sorted(values)
     return rows
 end
 
-function stats.Build(items, coverage)
-    coverage = coverage or {}
+-- conditions: { [key] = true } for the toggles that are on (model.conditions lists each one's key).
+function stats.Build(items, coverage, conditions)
+    coverage, conditions = coverage or {}, conditions or {}
     local model = { values = {}, rows = {}, notes = {}, noteGroups = {}, pieces = #items,
         unchanged = coverage.unchanged or 0,
         rules = coverage.rules or 0, code = coverage.code or 0, baseOnly = 0, pending = coverage.pending }
@@ -219,88 +226,146 @@ function stats.Build(items, coverage)
         end
         group.entries[#group.entries + 1] = entry
     end
+    -- Toggleable conditions (Stats panel, off by default). Latent, Set and Enchantment are each item's own; days,
+    -- time, weather and areas are shared by every item that names them.
+    local toggles, setSeen, weaponBase = {}, {}, {}
+    model.conditions = {}
+    local function toggle_of(item, owner)
+        local lower = owner:lower()
+        local kind, key, label
+        if lower:match('^latent effects?$') or lower:match('^latent effect %(') then kind = 'Latent'
+        elseif lower == 'set' then kind = 'Set'
+        elseif lower:match('^enchantment$') or lower:match('^enchantment %(') then kind = 'Enchantment'
+        elseif envConditions[lower] or lower:match('^on %a+days?$') or lower:match('^on %a+days? or %a+days?$')
+            or lower:match('^on %a+days? and %a+days?$') or lower:match('^%a+ weather$')
+            or lower:match("^in areas under %a+%.? army control$") then
+            key, label = 'env:' .. normalize(lower):gsub('sday', 'day'), owner
+        else return nil end
+        if kind then key, label = kind .. ':' .. item.name, item.name end
+        local info = toggles[key]
+        if not info then
+            info = { key = key, label = label, kind = kind or 'Condition', lines = {}, on = conditions[key] == true }
+            toggles[key] = info
+        end
+        return info
+    end
+    -- Adds a line's listed bonuses to values; returns whether any counted, and the text that did not.
+    -- conditional: the line is under a toggle that is on. "Latent effect: DMG:43" is the damage it becomes
+    -- (LandSandBoat stores the difference, e.g. Rune Blade 39 -> 43 as +4), so DMG and Delay replace the item's own;
+    -- a "DEF:" there is left out (Priest's Earring "Latent effect: DEF:8" is +8 in LandSandBoat: adds or replaces is
+    -- unclear).
+    local function accumulate(item, line, scope, values, conditional)
+        line = line:gsub('([Ss]pell interruption rate down)%s*(%d+%.?%d*%%)', '%1+%2')
+        local recognized, fragments, cursor = false, {}, 1
+        local function fragment(value)
+            if value:find('[%w]') then fragments[#fragments + 1] = value:match('^%s*(.-)%s*$') end
+        end
+        while true do
+            local first, last, name, sign, innerSign, number, percent = line:find(numericStat, cursor)
+            if not first then fragment(line:sub(cursor)); break end
+            fragment(line:sub(cursor, first - 1))
+            local keyName = normalize(name)
+            local definition = aliases[keyName]
+            if not definition and name:find('"', 1, true) then
+                -- A bonus to a named ability or spell ("Zanshin"+5, "Samba" duration +45): its own row,
+                -- named as written, not rated.
+                local label = name:match('^%s*(.-)%s*$')
+                if select(2, label:gsub('"', '')) % 2 == 1 then label = '"' .. label end
+                definition = generic[keyName]
+                if not definition then
+                    definition = { name = label, group = 'Abilities', unit = '', direction = 0,
+                        order = #definitions + 1 }
+                    generic[keyName] = definition
+                end
+            end
+            local value = definition and tonumber(number) * ((sign == '-' or innerSign == '-') and -1 or 1)
+            if definition and sign == ':' and definition.group == 'Weapons' then
+                local own = weaponBase[item] or {}
+                weaponBase[item] = own
+                if not conditional then own[definition.name] = own[definition.name] or value
+                elseif own[definition.name] then value = value - own[definition.name]
+                else definition = nil end
+            elseif definition and conditional and sign == ':' and definition.name == 'Defense' then definition = nil end
+            if definition then
+                if keyName == 'spellinterruptionrate' or keyName == 'slow' then value = -value end
+                local unit = percent ~= '' and '%' or definition.unit
+                local group, label = definition.group, definition.name
+                if scope ~= '' then group, label = scope == 'Song effects' and 'Magic' or 'Pet',
+                    scope .. ': ' .. label
+                elseif definition.weapon and weaponSlots[item.slot] then group, label = 'Weapons',
+                    item.slot .. ': ' .. label
+                elseif definition.group == 'Weapons' then definition = nil end
+                if definition then
+                    local key = label .. '\0' .. unit
+                    local row = values[key]
+                    if not row then
+                        row = { key = key, name = label, group = group, unit = unit, value = 0,
+                            order = definition.order, direction = definition.direction }
+                        values[key] = row
+                    end
+                    row.value = row.value + value
+                    recognized = true
+                else fragment(line:sub(first, last)) end
+            else fragment(line:sub(first, last)) end
+            cursor = last + 1
+        end
+        return recognized, fragments
+    end
+    local function count(item, line, scope, original, conditional)
+        local recognized, fragments = accumulate(item, line, scope, model.values, conditional)
+        if not recognized then note(item, original, 'Other or unrecognized effect')
+        elseif #fragments > 0 then note(item, table.concat(fragments, '; '), 'Other or unrecognized effect') end
+    end
     local function parse(item, text)
-        local scope, conditional = '', false
+        -- condition: nil (counts), { toggle = info } (counts when that toggle is on) or { toggle = false } (a note)
+        local scope, condition = '', nil
         for _, line in ipairs(description_lines(text)) do
-            if line == '' then scope, conditional = '', false
+            if line == '' then scope, condition = '', nil
             else
                 local lower = line:lower()
-                if lower:match('^set:') or lower:match('^latent') or lower:match('^unity') or lower:match('^daytime:')
-                    or lower:match('^nighttime:') or lower:match('^weather:') or lower:match('^day:')
+                local original = line
+                local owner, rest = line:match('^(.-):%s*(.*)$')
+                local toggle = owner and toggle_of(item, owner)
+                if toggle then condition, line = { toggle = toggle }, rest
+                elseif lower:match('^set[%s:(]') or lower:match('^latent') or lower:match('^unity')
+                    or lower:match('^weather:') or lower:match('^day:')
                     or lower:match('^while ') or lower:match('^during ') or lower:match('^after ')
                         or lower:match('^when ')
                     or lower:match('^additional effect:') or lower:match('^augments ')
-                    or lower:match('^enchantment:') or lower:match('^aftermath:') then conditional = true end
-                local plain = lower:gsub('[hm]p recovered while healing', '')
-                local inlineConditional = plain:find(' while ', 1, true) or lower:find(' during ', 1, true)
-                    or lower:find(' when ', 1, true) or lower:find('daytime', 1,
-                        true) or lower:find('nighttime', 1, true)
-                    or lower:find(' if ', 1, true) or lower:find(' with ', 1, true) or lower:find(' under ', 1, true)
-                    or lower:find(' set:', 1, true) or lower:find('latent effect', 1, true)
-                local original = line
-                local owner, rest = line:match('^(.-):%s*(.*)$')
+                    or lower:match('^enchantment') or lower:match('^aftermath:') then condition = { toggle = false } end
                 local slotOnly = owner and slotOwners[owner:lower()]
-                if slotOnly and slotOnly == item.slot and not conditional then line = rest
+                if toggle then -- the condition's own words are not an inline condition
+                elseif slotOnly and slotOnly == item.slot and not condition then line = rest
                 elseif owner and owners[owner:lower()] ~= nil then
                     scope, line = owners[owner:lower()], rest
                 elseif owner and not owner:find('%d') and not aliases[normalize(owner)] then
-                    conditional = true
+                    condition = { toggle = false }
                 end
-                if conditional or inlineConditional or line:find('~', 1, true) or line:find('%d%s*%-%s*%d')
-                    or lower:find('occasionally', 1, true) or lower:find('occ%.') then
-                    note(item, original, 'Conditional or variable effect')
-                else
-                    line = line:gsub('([Ss]pell interruption rate down)%s*(%d+%.?%d*%%)', '%1+%2')
-                    local recognized, fragments, cursor = false, {}, 1
-                    local function fragment(value)
-                        if value:find('[%w]') then fragments[#fragments + 1] = value:match('^%s*(.-)%s*$') end
-                    end
-                    while true do
-                        local first, last, name, sign, innerSign, number, percent = line:find(numericStat, cursor)
-                        if not first then fragment(line:sub(cursor)); break end
-                        fragment(line:sub(cursor, first - 1))
-                        local keyName = normalize(name)
-                        local definition = aliases[keyName]
-                        if not definition and name:find('"', 1, true) then
-                            -- A bonus to a named ability or spell ("Zanshin"+5, "Samba" duration +45): its own row,
-                            -- named as written, not rated.
-                            local label = name:match('^%s*(.-)%s*$')
-                            if select(2, label:gsub('"', '')) % 2 == 1 then label = '"' .. label end
-                            definition = generic[keyName]
-                            if not definition then
-                                definition = { name = label, group = 'Abilities', unit = '', direction = 0,
-                                    order = #definitions + 1 }
-                                generic[keyName] = definition
-                            end
+                local body = toggle and rest:lower() or lower
+                local plain = body:gsub('[hm]p recovered while healing', '')
+                local inlineConditional = plain:find(' while ', 1, true) or body:find(' during ', 1, true)
+                    or body:find(' when ', 1, true) or body:find('daytime', 1, true) or body:find('nighttime', 1, true)
+                    or body:find(' if ', 1, true) or body:find(' with ', 1, true) or body:find(' under ', 1, true)
+                    or body:find(' set:', 1, true) or body:find('latent effect', 1, true)
+                local variable = line:find('~', 1, true) or line:find('%d%s*%-%s*%d')
+                    or lower:find('occasionally', 1, true) or lower:find('occ%.')
+                local info = condition and condition.toggle
+                if info and not inlineConditional and not variable then
+                    info.lines[#info.lines + 1] = original
+                    if info.on then
+                        local once = info.kind == 'Set' and normalize(line) -- the same set bonus on several pieces
+                        if not (once and setSeen[once]) then
+                            if once then setSeen[once] = true end
+                            count(item, line, scope, original, true)
                         end
-                        if definition then
-                            local value = tonumber(number) * ((sign == '-' or innerSign == '-') and -1 or 1)
-                            if keyName == 'spellinterruptionrate' or keyName == 'slow' then value = -value end
-                            local unit = percent ~= '' and '%' or definition.unit
-                            local group, label = definition.group, definition.name
-                            if scope ~= '' then group, label = scope == 'Song effects' and 'Magic' or 'Pet',
-                                scope .. ': ' .. label
-                            elseif definition.weapon and weaponSlots[item.slot] then group, label = 'Weapons',
-                                item.slot .. ': ' .. label
-                            elseif definition.group == 'Weapons' then definition = nil end
-                            if definition then
-                                local key = label .. '\0' .. unit
-                                local row = model.values[key]
-                                if not row then
-                                    row = { key = key, name = label, group = group, unit = unit, value = 0,
-                                        order = definition.order, direction = definition.direction }
-                                    model.values[key] = row
-                                end
-                                row.value = row.value + value
-                                recognized = true
-                            else fragment(line:sub(first, last)) end
-                        else fragment(line:sub(first, last)) end
-                        cursor = last + 1
+                        info.useful = true
+                    else
+                        if accumulate(item, line, scope, {}, true) then info.useful = true end
+                        note(item, original, 'Conditional or variable effect')
                     end
-                    if not recognized then note(item, original, 'Other or unrecognized effect')
-                    elseif #fragments > 0 then note(item, table.concat(fragments, '; '),
-                        'Other or unrecognized effect') end
-                end
+                elseif condition or inlineConditional or variable then
+                    note(item, original, 'Conditional or variable effect')
+                else count(item, line, scope, original) end
             end
         end
     end
@@ -315,6 +380,14 @@ function stats.Build(items, coverage)
         end
     end
     model.rows = sorted(model.values)
+    for _, info in pairs(toggles) do
+        if info.useful then model.conditions[#model.conditions + 1] = info end
+    end
+    table.sort(model.conditions, function(a, b)
+        if (a.kind == 'Condition') ~= (b.kind == 'Condition') then return a.kind == 'Condition' end
+        if a.kind ~= b.kind then return a.kind < b.kind end
+        return a.label < b.label
+    end)
     model.coverage = string.format('%d items | %d unchanged slots | %d rules', model.pieces,
         model.unchanged, model.rules)
     return model

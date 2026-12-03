@@ -79,7 +79,7 @@ local function piece_stats(slot, value, owned)
     local item = item_model(value, owned)
     item.slot = slot
     item.unknownAugments = (owned ~= nil) and (owned.unreadable or (owned.progress and owned.progress.unknown)) or nil
-    return statModel.Build({ item })
+    return statModel.Build({ item }, nil, editorState.ui.statConditions)
 end
 -- The slot's piece now, as stats (nothing there, a slot word or code: no stats).
 function ctx.slot_stats(set, slot)
@@ -159,9 +159,11 @@ local function stat_cache()
     local cache = editorState.cache.statSets
     local layered = not editorState.ui.statLayers or editorState.ui.statLayers[1]
     if not cache or cache.revision ~= editorState.document.revision
-        or cache.layered ~= layered or cache.base ~= editorState.ui.statBase then
+        or cache.layered ~= layered or cache.base ~= editorState.ui.statBase
+        or cache.conditions ~= editorState.ui.statConditionsRev then
         cache = { revision = editorState.document.revision, layered = layered,
-            base = editorState.ui.statBase, sets = {}, loadouts = {}, count = 0 }
+            base = editorState.ui.statBase, conditions = editorState.ui.statConditionsRev, sets = {}, loadouts = {},
+            count = 0 }
         editorState.cache.statSets = cache
     end
     return cache
@@ -200,7 +202,7 @@ local function set_stats(set)
             if equipment.sources[slot] ~= set.name then inherited = inherited + 1 end
         end
     end
-    local model = statModel.Build(items, coverage)
+    local model = statModel.Build(items, coverage, editorState.ui.statConditions)
     model.definitions, model.sources = equipment.definitions, equipment.sources
     model.layers, model.layered, model.layerWarnings = equipment.layers, equipment.layered, equipment.warnings
     model.inherited, model.unresolved = inherited, coverage.unchanged + coverage.code + ignored
