@@ -522,10 +522,16 @@ stats.DefaultPins = { 'Damage taken', 'Physical damage taken', 'Magic damage tak
     'Weapon skill damage' }
 function stats.Pinned(pair, names)
     local out, byName = {}, {}
-    for _, row in ipairs(pair.rows or {}) do byName[string.lower(row.name)] = row end
+    for _, row in ipairs(pair.rows or {}) do -- (HP and HP %: both rows, by name)
+        local l = string.lower(row.name)
+        byName[l] = byName[l] or {}
+        table.insert(byName[l], row)
+    end
     for _, n in ipairs(names or {}) do
         local e = aliases[normalize(n)] -- DT, PDT: the stat's own name
-        local row = byName[string.lower((e ~= nil) and e.name or n)]
+        local rows = byName[string.lower((e ~= nil) and e.name or n)] or {}
+        local row = rows[1] -- the stat's own unit first: HP +1200, not Plat. Mog. Belt's HP +10%
+        for _, r in ipairs(rows) do if (e ~= nil) and (r.unit == e.unit) then row = r end end
         if row == nil then
             if e ~= nil then
                 local zero = stats.Format(0, e.unit)
