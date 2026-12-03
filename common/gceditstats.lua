@@ -513,13 +513,18 @@ stats.TP_TRAITS = {
 -- Main job only, at 99: job point gifts (on unless turned off), job point categories and merits (at most unless
 -- set). key: the option's name in EditorTPOptions.
 stats.TP_EXTRAS = {
+    -- MNK and SAM gifts: BG-Wiki Monk / Samurai job pages; MNK has no Martial Arts Effect job point category.
     MNK = { { key = 'gift100', label = '100 JP gift (Martial Arts VIII: 275)', kind = 'gift' },
         { key = 'gift1200', label = '1200 JP gift (Martial Arts IX: 270)', kind = 'gift' } },
     PUP = { { key = 'maEffect', label = 'Martial Arts Effect job points (-2 delay each)', kind = 'rank', max = 20 },
         { key = 'gift550', label = '550 JP gift (Martial Arts Effect: delay -5)', kind = 'gift' } },
     THF = { { key = 'gift550', label = '550 JP gift (Dual Wield IV: 30%)', kind = 'gift' } },
     DNC = { { key = 'gift550', label = '550 JP gift (Dual Wield V: 35%)', kind = 'gift' } },
-    SAM = { { key = 'stpMerit', label = 'Store TP Effect merits (+2 each)', kind = 'rank', max = 5 } },
+    SAM = { { key = 'stpMerit', label = 'Store TP Effect merits (+2 each)', kind = 'rank', max = 5 },
+        { key = 'gift125', label = '125 JP gift (Store TP Effect +2)', kind = 'gift' },
+        { key = 'gift450', label = '450 JP gift (Store TP Effect +2)', kind = 'gift' },
+        { key = 'gift1050', label = '1050 JP gift (Store TP Effect +2)', kind = 'gift' },
+        { key = 'gift1900', label = '1900 JP gift (Store TP Effect +2)', kind = 'gift' } },
 }
 local function trait(kind, job, level)
     local best
@@ -561,8 +566,14 @@ function stats.TP(model, who)
     local out = { parts = {} }
     local stpGear, stpTrait = t['Store TP'] or 0, 0
     stpTrait = math.max(trait('stp', who.job, who.level) or 0, trait('stp', who.sub, who.subLevel) or 0)
-    local stpMerit = (who.job == 'SAM') and ((extra('stpMerit') or 0) * 2) or 0
-    out.stp = stpGear + stpTrait + stpMerit
+    local stpMerit, stpGift = 0, 0
+    if who.job == 'SAM' then
+        stpMerit = (extra('stpMerit') or 0) * 2
+        for _, k in ipairs({ 'gift125', 'gift450', 'gift1050', 'gift1900' }) do
+            if extra(k) then stpGift = stpGift + 2 end
+        end
+    end
+    out.stp = stpGear + stpTrait + stpMerit + stpGift
     local delay
     if model.h2h then
         local ma = math.min(trait('ma', who.job, who.level) or 480, trait('ma', who.sub, who.subLevel) or 480)
@@ -593,7 +604,8 @@ function stats.TP(model, who)
     out.hits = math.ceil(1000 / out.perHit)
     out.rounds = math.ceil(1000 / (out.perHit * out.hands))
     out.stpText = 'Store TP ' .. out.stp .. ' (gear ' .. stpGear .. ((stpTrait > 0) and (', trait ' .. stpTrait) or '')
-        .. ((stpMerit > 0) and (', merits ' .. stpMerit) or '') .. ')'
+        .. ((stpMerit > 0) and (', merits ' .. stpMerit) or '') .. ((stpGift > 0) and (', gifts ' .. stpGift) or '')
+        .. ')'
     return out
 end
 -- The picker's stat search. A stat by what was typed: its name, a short name the game's texts use (DT, MAB, PDL...)
