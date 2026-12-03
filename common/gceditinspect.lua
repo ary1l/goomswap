@@ -1524,22 +1524,27 @@ local function draw_set(set)
             .. 'The safe and locker are only reached in your Mog House or by a Nomad Moogle.\n\n'
             .. 'It reads the loaded job file: Save first.')
     end
-    -- both, by themselves after a job change (char.lua: every job of this character)
-    if ctx.settingsFiles ~= nil then
-        for _, t in ipairs({ { 'AutoGearOnJob', 'Auto gear', 'Get gear' }, { 'AutoPackOnJob', 'Auto pack', 'Pack' } }) do
-            editorPanels.SameLineIfFits(imgui, 140)
-            local box = { ctx.settingsFiles.Get(t[1]) == true }
-            if imgui.Checkbox(t[2] .. '##gcedit_' .. t[1], box) then
-                local ok, err = ctx.settingsFiles.Write('own', { [t[1]] = box[1] })
-                feedback(ok and (t[3] .. (box[1] and ' runs' or ' no longer runs') .. ' by itself after a job change.')
-                    or ('Not saved: ' .. tostring(err) .. '.'))
-            end
-            if imgui.IsItemHovered() then
-                set_tip(((t[1] == 'AutoGearOnJob') and 'Get gear by itself about 6s after a job change (not a reload).'
-                    or 'Pack by itself after a job change (not a reload), by a Porter Moogle only: once Get gear is '
-                    .. 'done when Auto gear is on too, else about 6s after.')
-                    .. ' Saved in char.lua (every job).\n\nKey: ' .. t[1])
-            end
+    -- by themselves after a job change (char.lua: every job of this character): AutoSwapOnJob off / gear / swap
+    if (ctx.settingsFiles ~= nil) and (ctx.W ~= nil) then
+        local F = ctx.settingsFiles
+        local mode = F.Get('AutoSwapOnJob') -- as gcinclude.AutoSwapMode: else a file's old AutoGearOnJob / AutoPackOnJob
+        if (mode ~= 'gear') and (mode ~= 'swap') then
+            mode = (F.Get('AutoPackOnJob') == true) and 'swap' or ((F.Get('AutoGearOnJob') == true) and 'gear' or 'off')
+        end
+        local LABELS = { off = 'On job change: off', gear = 'On job change: gear', swap = 'On job change: swap' }
+        editorPanels.SameLineIfFits(imgui, text_w(LABELS.swap) + 34)
+        local pick = ctx.W.Pick('gcedit_autoswap', LABELS[mode], { { 'off', 'off' }, { 'gear', 'gear: Get gear' },
+            { 'swap', 'swap: Get gear, then Pack' } })
+        if imgui.IsItemHovered() then
+            set_tip('After a job change (not a reload), about 6s in.\n\noff: nothing.\ngear: Get gear.\nswap: Get gear, '
+                .. 'then by a Porter Moogle Pack (/gcswap); away from one, Get gear only.\n\nSaved in char.lua (every '
+                .. 'job). Key: AutoSwapOnJob')
+        end
+        if (pick ~= nil) and (pick ~= mode) then
+            local ok, err = F.Write('own', { AutoSwapOnJob = pick, AutoGearOnJob = F.REMOVE, AutoPackOnJob = F.REMOVE })
+            feedback(ok and ('After a job change: ' .. ((pick == 'off') and 'nothing by itself.'
+                or ((pick == 'gear') and 'Get gear.' or 'Get gear, then Pack by a Porter Moogle.')))
+                or ('Not saved: ' .. tostring(err) .. '.'))
         end
     end
     editorPanels.SameLineIfFits(imgui, 140)

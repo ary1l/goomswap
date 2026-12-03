@@ -57,7 +57,7 @@ Inventory or a Wardrobe):
   `'stack'`, which becomes the item's stack size. `/gcedit` Settings edits the lists (**Get gear now**). The Bellhop
   packer (`/packer`, `PackerItems`, `PackerPutAway`, `gcinclude.Packer`) is gone; Settings offers to move an old list
   into Packer.
-- **Get gear and Pack** (`/gcedit`'s buttons, and **Auto gear** / **Auto pack** after a job change): they need the
+- **Get gear and Pack** (`/gcedit`'s buttons, `/gcswap`, and **On job change** `gear` / `swap`, setting `AutoSwapOnJob`): they need the
   [Packer](https://github.com/ThornyFFXI/Packer) plugin (Get gear) and the
   [Porter](https://github.com/ThornyFFXI/Porter) addon (anything on a porter moogle). Packer only moves items between
   your own bags; it never takes anything from a porter moogle.
@@ -66,7 +66,7 @@ Inventory or a Wardrobe):
   - **Pack**: by a Porter Moogle only. `/lac preppack` (pieces no set or Packer list names that a slip can hold, and
     their slips, into Inventory), then `/lac pack` (onto the slips). The safe and locker are only reached in your Mog
     House or by a Nomad Moogle.
-  - After a job change with both on, Pack waits for Packer to finish: Packer blocks Porter's trades while it runs.
+  - After a job change on `swap` (and in `/gcswap`), Pack waits for Packer to finish: Packer blocks Porter's trades while it runs.
   - Each step waits for the last: Packer's own finished message, or Porter's trades with the moogle going quiet for
     8 s. A Packer failure or `/pa stop` ends the run there.
 - **`/gce <item>`:** puts on an enchanted item you can wear (`/gce Warp Ring`, `/gce Reraise Earring`), waits its

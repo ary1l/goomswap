@@ -1456,7 +1456,7 @@ function gcinclude.PackerReady()
     return true
 end
 -- By a Porter Moogle (the Porter addon), this job's pieces come off its slips first (gcporter.lua). thenPack: Pack
--- once the gear is in (the job change's Auto pack).
+-- once the gear is in (the job change's swap).
 local porterRunner = nil
 local function porter_runner()
     if (porterRunner == nil) and (gcporter ~= nil) then porterRunner = gcporter.Install(gcinclude) end
@@ -1472,7 +1472,7 @@ function gcinclude.GetGear(thenPack)
     return true
 end
 -- /gcswap (Windower PorterPacker's //po swap): by a Porter Moogle, this job's pieces off its slips, /lac gear, then what
--- this job does not use onto the slips: Get gear then Pack, as the job change's Auto pack does. /gcswap gear or pack:
+-- this job does not use onto the slips: Get gear then Pack, as the job change's swap does. /gcswap gear or pack:
 -- one of them.
 function gcinclude.SwapCommand(word)
     word = string.lower(tostring(word or ''))
@@ -1484,6 +1484,17 @@ function gcinclude.SwapCommand(word)
         return false
     end
     return gcinclude.GetGear(true)
+end
+-- After a job change: 'off', 'gear' (Get gear) or 'swap' (Get gear, then Pack by a Porter Moogle). AutoSwapOnJob,
+-- else a file's old AutoGearOnJob / AutoPackOnJob (pack on: 'swap', gear first; gear alone: 'gear'). Writing
+-- AutoSwapOnJob from the editor takes the old two out of that file.
+function gcinclude.AutoSwapMode()
+    local s = gcinclude.settings or {}
+    local v = s.AutoSwapOnJob
+    if (v == 'gear') or (v == 'swap') then return v end
+    if s.AutoPackOnJob == true then return 'swap' end
+    if s.AutoGearOnJob == true then return 'gear' end
+    return 'off'
 end
 -- Pack: by a Porter Moogle, /lac preppack then /lac pack (the Porter addon). quiet: nothing said away from one.
 function gcinclude.Pack(quiet)
@@ -3586,15 +3597,16 @@ function gcinclude.InitStep(tries)
     gcauto.Start()
     ashita.events.register('d3d_present', 'gcinclude_tick', gcinclude.Tick)
     gcinclude.FillPacker() -- what /lac gear gets on top of the sets
-    -- a job change (not a reload: the same job): Get gear and Pack when asked (AutoGearOnJob, AutoPackOnJob), Pack
-    -- after the gear is in (Packer blocks Porter's trades while it runs); GcLastJob outlives the profile (a global),
-    -- so the first load after logging in runs neither
+    -- a job change (not a reload: the same job): Get gear, and for 'swap' Pack after the gear is in (Packer blocks
+    -- Porter's trades while it runs), as AutoSwapOnJob says (gcinclude.AutoSwapMode); GcLastJob outlives the profile
+    -- (a global), so the first load after logging in runs neither
     local job = gcinclude.ActiveJobId
     if (GcLastJob ~= nil) and (job ~= nil) and (job ~= GcLastJob) then
         local function auto()
-            local gear, pack = gcinclude.settings.AutoGearOnJob == true, gcinclude.settings.AutoPackOnJob == true
-            if gear and gcinclude.GetGear(pack) then return end
-            if pack then gcinclude.Pack(true) end
+            local mode = gcinclude.AutoSwapMode()
+            if mode == 'off' then return end
+            if gcinclude.GetGear(mode == 'swap') then return end
+            if mode == 'swap' then gcinclude.Pack(true) end -- no Packer plugin: Pack alone, by a moogle
         end
         auto:once(6)
     end

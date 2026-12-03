@@ -233,8 +233,10 @@ do
             JubileeSlot = 'Ring1', -- /jubilee ring slot
             -- asleep with Stoneskin up: /cancel Stoneskin so damage can wake you (FFXIclopedia Sleep)
             SleepCancelStoneskin = true,
-            AutoGearOnJob = false, -- after a job change: Get gear by itself (Packer plugin; by a porter moogle, Porter)
-            AutoPackOnJob = false, -- after a job change, by a porter moogle: Pack by itself (Porter addon)
+            -- after a job change: 'gear' Get gear (Packer plugin; by a porter moogle, off its slips first: Porter);
+            -- 'swap' Get gear, then by a porter moogle Pack what the job does not use (/gcswap); 'off' neither.
+            -- Replaces AutoGearOnJob / AutoPackOnJob, still read while this is off (gcinclude.AutoSwapMode).
+            AutoSwapOnJob = 'off',
             HoxneAutoUse = true, -- Hoxne Locked: use the Ampulla when it is in ammo and Enchantment isn't up
         }
 
