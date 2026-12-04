@@ -46,6 +46,10 @@ The imported file's top lists each change, but `DW`.
   `Blue Magic_Physical` / `_Magical` / `_MagicAccuracy` / `_Stun` / `_Buff` / `_SkillBasedBuff` / `_Healing` →
   `BluPhysical` / `BluMagical` / `BluMagicAccuracy` / `BluStun` / `CMP` / `BluSkill` / `Cure` (and `BluCure` →
   `Cure`, `BluEnmity` → `Enmity`).
+- BRD (Mote's / Selindrile's): `SongEffect` → `Buff`, `SongDebuff` → `Wind`, `BardSong` fast cast → `Singing_Precast`,
+  `DaurdablaDummy` → `Dummy`, `Honor March` → `Honor`, `Sentinel's Scherzo` → `Scherzo`, `Horde Lullaby` → `Horde`,
+  `Lullaby` → `Foe`. Its song sets (`March`, `Madrigal`...) only hold what they add over `SongEffect`, so they get
+  the `SongEffect` gear under them; `Minuet`, `Carol`, `Threnody`... get a rule each.
 
 Mote's, Selindrile's and Mirdain's layouts, misspelled item names and more: `/gcimport` in
 [Commands and keys](commands.md).
