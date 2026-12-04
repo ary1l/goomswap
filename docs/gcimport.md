@@ -50,6 +50,12 @@ The imported file's top lists each change, but `DW`.
   `DaurdablaDummy` → `Dummy`, `Honor March` → `Honor`, `Sentinel's Scherzo` → `Scherzo`, `Horde Lullaby` → `Horde`,
   `Lullaby` → `Foe`. Its song sets (`March`, `Madrigal`...) only hold what they add over `SongEffect`, so they get
   the `SongEffect` gear under them; `Minuet`, `Carol`, `Threnody`... get a rule each.
+- SMN: `Pet.PhysicalBloodPactRage` → `BloodPact`, `MagicalBloodPactRage` → `BloodPact_Magical`, `BloodPactWard` →
+  `BloodPact_Skill`, `DebuffBloodPactWard` → `BloodPact_Enfeebling`, `precast.BloodPactRage` → `BP_Delay`; a pact's own
+  set (`Pet['Flaming Crush']`) by its name. BST: `Pet.WS` → `PetAction`, `Pet.ReadyRecast` → `Ready_Delay`.
+- `precast.Waltz` / `Step` / `Samba` / `Jig` / `Flourish1-3` → `Waltz` / `Step`...: a rule wears them (DNC's example
+  already does); `precast.FC.DT` → `Precast_DT`, worn on `/dt` in combat; NIN's `NinjutsuBuff` / `NinjutsuDebuff`: a
+  rule each; `precast.FC.Utsusemi` → NIN's `Precast_Utsusemi`, a rule on jobs whose example wears no `_Precast` by name.
 
 Mote's, Selindrile's and Mirdain's layouts, misspelled item names and more: `/gcimport` in
 [Commands and keys](commands.md).

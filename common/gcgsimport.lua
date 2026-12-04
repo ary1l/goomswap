@@ -1412,7 +1412,8 @@ function G.Draft(template, imported, info, setFile)
         { 'Pet_BloodPactWard', 'BloodPact_Skill' }, { 'Pet_DebuffBloodPactWard', 'BloodPact_Enfeebling' },
         { 'BloodPactRage_Precast', 'BP_Delay' }, { 'BloodPactWard_Precast', 'BP_Delay' },
         -- its BST: Pet.WS every Ready move, Pet.ReadyRecast on using Ready
-        { 'Pet_WS', 'PetAction' }, { 'Pet_ReadyRecast', 'Ready_Delay' } }
+        { 'Pet_WS', 'PetAction' }, { 'Pet_ReadyRecast', 'Ready_Delay' },
+        { 'Utsusemi_Precast', 'Precast_Utsusemi' } } -- NIN's
     -- a spell the example's rules wear under another name ({ name = { has = 'Honor March' } }, wear = 'Honor'): the
     -- file's set named for that spell. Spell names of two words or more only (RDM's Poison rule wears Int_Enfeebling)
     for _, spell, to in string.gmatch(template, "name%s*=%s*{%s*has%s*=%s*(['\"])(.-)%1%s*}%s*}%s*,%s*wear%s*=%s*'([^']+)'") do
@@ -1628,6 +1629,11 @@ local SET_RULES = {
     { 'MeleeCureSolace', "{ on = 'Midcast', when = { family = 'Cure', buff = 'Afflatus Solace', mode = { wm = { isnt "
         .. "= 'None' } } }, wear = 'MeleeCureSolace' }," },
     { 'Precast_DT', "{ on = 'Precast', when = { toggle = { dt = true }, combat = true }, wear = 'Precast_DT' }," },
+    -- its NIN's spell map: ninjutsu with no map of its own (not Utsusemi, not elemental), on you / on others
+    { 'NinjutsuBuff', "{ on = 'Midcast', when = { skill = 'Ninjutsu', target = 'me', family = { isnt = 'Utsusemi' }, "
+        .. "nameset = false }, wear = 'NinjutsuBuff' }," },
+    { 'NinjutsuDebuff', "{ on = 'Midcast', when = { skill = 'Ninjutsu', target = 'other', family = { isnt = { "
+        .. "'Katon', 'Hyoton', 'Huton', 'Doton', 'Raiton', 'Suiton' } }, nameset = false }, wear = 'NinjutsuDebuff' }," },
     -- Mote's ability kinds (G.Name): the kind's set unless the ability has a set of its own. DNC's example wears
     -- these by code (its HandleAbility), so not there
     { 'Waltz', "{ on = 'Ability', when = { name = { has = 'Waltz' }, nameset = false }, wear = 'Waltz' },", true },
@@ -1654,6 +1660,20 @@ function G.GroupRules(text, imported, template)
     -- Mirdain's (G.MirdainPost); a loose one not when the example names the set at all
     for _, r in ipairs(imported.rules or {}) do
         if not (r[3] and string.find(template, "'" .. r[1] .. "'", 1, true)) then add(r[1], r[2]) end
+    end
+    -- a spell's fast cast set (Utsusemi_Precast) where the example's HandlePrecast wears none by name (its
+    -- ByName(Family(spell.Name) .. '_Precast')): a rule, by the spell's skill or family
+    if not string.find(template, "_Precast')", 1, true) then
+        local SKILL = { ['Healing Magic'] = true, ['Enhancing Magic'] = true, ['Enfeebling Magic'] = true,
+            ['Elemental Magic'] = true, ['Dark Magic'] = true, ['Divine Magic'] = true, Ninjutsu = true, Singing = true,
+            ['Blue Magic'] = true, Geomancy = true, ['Summoning Magic'] = true }
+        for _, n in ipairs(imported.order) do
+            local x = string.match(n, '^(.+)_Precast$')
+            if (x ~= nil) and not string.find(x, '_', 1, true) then
+                add(n, "{ on = 'Precast', when = { " .. (SKILL[x] and 'skill' or 'family') .. " = '" .. x
+                    .. "' }, wear = '" .. n .. "' },")
+            end
+        end
     end
     for _, n in ipairs(imported.order) do -- an ability's DT version (Berserk_DT): Selindrile's DefenseMode, /dt here
         local ja = string.match(n, '^(.+)_DT$')
