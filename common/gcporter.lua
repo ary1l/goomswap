@@ -12,10 +12,14 @@
 -- never run at once here. Porter's prep sends its bag moves (0x29) at once and waits on nothing; the server answers
 -- with item updates (0x1E ITEM_NUM, 0x1F ITEM_LIST, 0x20 ITEM_ATTR: XiPackets). The prep step ends PREP_SETTLE s after
 -- the last of them, or at PREP_WAIT if none come (nothing to move).
+-- A Porter that raises porter_started when a run begins (prep included) is followed by its events alone: the step
+-- ends on porter_finished / porter_failed, not on the waits above (PREP_EVENT_WAIT: a cap past Porter's own).
+-- A step that waits on a command starts as the command is queued, so no event can come before it.
 local M = {}
 M.PREP_WAIT = 3
 M.PREP_SETTLE = 0.5
 M.QUIET = 8
+M.PREP_EVENT_WAIT = 15
 M.PORTER_TIMEOUT = 180
 M.PACKER_TIMEOUT = 300
 M.PORTER_TRAFFIC_OUT = { [0x36] = true, [0x5B] = true }
@@ -23,6 +27,7 @@ M.PORTER_TRAFFIC_IN = { [0x34] = true }
 M.ITEM_TRAFFIC_IN = { [0x1E] = true, [0x1F] = true, [0x20] = true }
 M.PACKER_END = { packer_finished = 'finished', packer_failed = 'failed', packer_interrupted = 'interrupted' }
 M.PORTER_END = { porter_finished = 'finished', porter_failed = 'failed' }
+M.PORTER_START = 'porter_started'
 
 -- deps: queue(cmd), now() -> seconds, porterNear() -> bool, refresh() (the Packer list again: what you own now),
 --       say(msg), err(msg), listen(bool) (start / stop feeding Tick, Traffic and PluginEvent).
@@ -82,8 +87,10 @@ function M.New(deps)
     function r.PluginEvent(name)
         local how = M.PACKER_END[name]
         if (how ~= nil) and (current ~= nil) and (current.kind == 'packer') then current.ended = how end
+        local kind = (current ~= nil) and current.kind
+        if (name == M.PORTER_START) and ((kind == 'porter') or (kind == 'prep')) then current.started = true end
         how = M.PORTER_END[name]
-        if (how ~= nil) and (current ~= nil) and (current.kind == 'porter') then current.ended = how end
+        if (how ~= nil) and ((kind == 'porter') or ((kind == 'prep') and current.started)) then current.ended = how end
     end
     function r.Tick()
         if steps == nil then return end
@@ -97,7 +104,13 @@ function M.New(deps)
         if s.kind == 'cmd' then
             deps.refresh()
             deps.queue(s.cmd)
-            current = nil
+            current = table.remove(steps, 1) -- its wait starts now: an event can't come before it
+            if current ~= nil then current.at = now end
+        elseif (s.kind == 'prep') and s.started then
+            if s.ended == 'failed' then
+                deps.err(label .. ': Porter failed; the steps after it were not run.')
+                stop()
+            elseif (s.ended == 'finished') or (now - s.at >= M.PREP_EVENT_WAIT) then current = nil end
         elseif s.kind == 'prep' then
             local settled = (s.last ~= nil) and (now - s.last >= M.PREP_SETTLE)
             if settled or (now - s.at >= M.PREP_WAIT) then current = nil end
@@ -105,7 +118,8 @@ function M.New(deps)
             if s.ended == 'failed' then
                 deps.err(label .. ': Porter failed; the steps after it were not run.')
                 stop()
-            elseif (s.ended == 'finished') or (now - (s.last or s.at) >= M.QUIET) then current = nil
+            elseif (s.ended == 'finished') or ((not s.started) and (now - (s.last or s.at) >= M.QUIET)) then
+                current = nil
             elseif now - s.at >= M.PORTER_TIMEOUT then
                 deps.err(label .. ': Porter is still busy after ' .. M.PORTER_TIMEOUT .. ' s; stopped here.')
                 stop()
