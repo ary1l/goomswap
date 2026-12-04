@@ -41,7 +41,9 @@ local function evaluator()
             if type(t) == 'table' then
                 for k, v in pairs(t) do
                     local s = (k ~= SET) and slot_of(k) or nil
-                    if s ~= nil then out[s] = v end
+                    -- not a child set named like a slot (PetWSGear.Ranged), which GearSwap's set_merge copies too,
+                    -- as a range it can't equip
+                    if (s ~= nil) and ((type(v) ~= 'table') or (G.Item(v) ~= nil)) then out[s] = v end
                 end
             end
         end
@@ -165,8 +167,15 @@ function G.Name(path)
         if #path == 1 then return 'Precast' end
         if lb == 'fc' then
             if #path == 2 then return 'Precast' end
+            -- Selindrile's FC.DT: over any spell's fast cast while a DefenseMode is on, in combat (a rule: /dt)
+            if (#path == 3) and (string.lower(tostring(path[3])) == 'dt') then return 'Precast_DT' end
             return rest3 .. '_Precast'
         end
+        -- Mote's ability kinds (its spell.type): sets.precast.Waltz on every waltz; a child, precast.Waltz['Healing
+        -- Waltz'], on that one instead (worn by name)
+        local KIND = { waltz = 'Waltz', step = 'Step', samba = 'Samba', jig = 'Jig', flourish1 = 'Flourish',
+            flourish2 = 'Flourish', flourish3 = 'Flourish' }
+        if KIND[lb] ~= nil then return (#path >= 3) and rest3 or KIND[lb] end
         if lb == 'ja' then return (#path >= 3) and rest3 or 'JA' end
         if lb == 'ws' then
             if #path == 2 then return 'Ws_Default' end
@@ -602,7 +611,7 @@ function G.Import(text, items)
                 local item, why = G.Item(v)
                 if item ~= nil then
                     set[s], any = item, true
-                elseif v ~= nil then
+                elseif (v ~= nil) and not ((type(v) == 'table') and (v ~= EMPTY)) then -- a table: a child set, below
                     out.notes[#out.notes + 1] = 'sets.' .. table.concat(path, '.') .. ' ' .. s .. ': ' .. why .. ' (left out)'
                 end
             end
@@ -630,7 +639,9 @@ function G.Import(text, items)
         end
         local keys = {}
         for k, v in pairs(t) do
-            if (k ~= SET) and (type(v) == 'table') and (slot_of(k) == nil) and (type(k) == 'string') then keys[#keys + 1] = k end
+            -- a child set; one named like a slot (sets.midcast.Pet.PetWSGear.Ranged) when it is no item
+            if (k ~= SET) and (type(v) == 'table') and (v ~= EMPTY) and (type(k) == 'string')
+                and ((slot_of(k) == nil) or (G.Item(v) == nil)) then keys[#keys + 1] = k end
         end
         table.sort(keys)
         for _, k in ipairs(keys) do
@@ -1394,7 +1405,24 @@ function G.Draft(template, imported, info, setFile)
         { 'Blue Magic_Physical', 'BluPhysical' }, { 'Blue Magic_Magical', 'BluMagical' },
         { 'Blue Magic_MagicAccuracy', 'BluMagicAccuracy' }, { 'Blue Magic_Stun', 'BluStun' },
         { 'Blue Magic_Buff', 'CMP' }, { 'Blue Magic_SkillBasedBuff', 'BluSkill' }, { 'Blue Magic_Healing', 'Cure' },
-        { 'PetAction', 'BloodPact' }, { 'BluCure', 'Cure' }, { 'BluEnmity', 'Enmity' } } -- Mirdain's: SMN, BLU
+        { 'PetAction', 'BloodPact' }, { 'BluCure', 'Cure' }, { 'BluEnmity', 'Enmity' }, -- Mirdain's: SMN, BLU
+        -- Mote's / Selindrile's BRD song classes (its get_song_class): buff songs, enemy songs, dummy songs; its
+        -- precast.FC.BardSong is every song's fast cast
+        { 'SongEffect', 'Buff' }, { 'SongDebuff', 'Wind' }, { 'DaurdablaDummy', 'Dummy' },
+        { 'BardSong_Precast', 'Singing_Precast' },
+        -- Selindrile's SMN pet midcast by its spell map (job_get_spell_map): physical / magical Rage, Ward on you,
+        -- Ward on a mob; precast.BloodPactRage / Ward: on using the pact (the example's BP_Delay, one for both)
+        { 'Pet_PhysicalBloodPactRage', 'BloodPact' }, { 'Pet_MagicalBloodPactRage', 'BloodPact_Magical' },
+        { 'Pet_BloodPactWard', 'BloodPact_Skill' }, { 'Pet_DebuffBloodPactWard', 'BloodPact_Enfeebling' },
+        { 'BloodPactRage_Precast', 'BP_Delay' }, { 'BloodPactWard_Precast', 'BP_Delay' },
+        -- its BST: Pet.WS every Ready move, Pet.ReadyRecast on using Ready
+        { 'Pet_WS', 'PetAction' }, { 'Pet_ReadyRecast', 'Ready_Delay' },
+        { 'Utsusemi_Precast', 'Precast_Utsusemi' } } -- NIN's
+    -- a spell the example's rules wear under another name ({ name = { has = 'Honor March' } }, wear = 'Honor'): the
+    -- file's set named for that spell. Spell names of two words or more only (RDM's Poison rule wears Int_Enfeebling)
+    for _, spell, to in string.gmatch(template, "name%s*=%s*{%s*has%s*=%s*(['\"])(.-)%1%s*}%s*}%s*,%s*wear%s*=%s*'([^']+)'") do
+        if string.find(spell, ' ', 1, true) and (spell ~= to) then PREFER[#PREFER + 1] = { spell, to } end
+    end
     local preferred = {}
     -- Mirdain's BRD: its Midcast.Enfeebling is for enfeebling songs, the example's Wind
     if imported.mirdain then PREFER[#PREFER + 1] = { 'Enfeebling Magic', 'Wind' } end
@@ -1406,8 +1434,89 @@ function G.Draft(template, imported, info, setFile)
             preferred[#preferred + 1] = from .. ' -> ' .. to
         end
     end
+    -- Selindrile's PUP: Pet.PetWSGear[PetMode] on while the automaton has 1000 TP (idle and engaged), as the
+    -- example's Pet_WS_<PupMode> (on at 950 TP). Its modes by frame: Ranged / HybridRanged -> Ranger, Tank / LightTank
+    -- -> Tank, Magic / Nuke / Heal -> Mage; PetWSGear itself where it has no set for the mode
+    if has.Pet_WS_Melee and ((imported.sets.Pet_PetWSGear ~= nil) or (imported.sets.Pet_PetWSGear_Melee ~= nil)) then
+        local base, moved = imported.sets.Pet_PetWSGear, {}
+        for _, m in ipairs({ { 'Melee', 'Melee' }, { 'Ranger', 'Ranged', 'HybridRanged' }, { 'Tank', 'Tank', 'LightTank' },
+            { 'Mage', 'Magic', 'Nuke', 'Heal' } }) do
+            local to = 'Pet_WS_' .. m[1]
+            if imported.sets[to] == nil then
+                local from = nil
+                for i = 2, #m do
+                    if (from == nil) and (imported.sets['Pet_PetWSGear_' .. m[i]] ~= nil) then from = 'Pet_PetWSGear_' .. m[i] end
+                end
+                local set = (from ~= nil) and imported.sets[from] or base
+                if set ~= nil then
+                    local copy = {}
+                    for k, v in pairs(set) do copy[k] = v end
+                    imported.sets[to], imported.from[to] = copy, imported.from[from or 'Pet_PetWSGear']
+                    imported.order[#imported.order + 1] = to
+                    moved[#moved + 1] = (from or 'Pet_PetWSGear') .. ' -> ' .. to
+                end
+            end
+        end
+        local keep = {}
+        for _, n in ipairs(imported.order) do
+            if string.match(n, '^Pet_PetWSGear') then imported.sets[n] = nil else keep[#keep + 1] = n end
+        end
+        imported.order = keep
+        imported.notes[#imported.notes + 1] = 'its PetWSGear by PetMode, as /pupmode\'s Pet_WS_ sets (on at 950 automaton '
+            .. 'TP; its other modes left out): ' .. table.concat(moved, ', ')
+    end
+    -- SMN: a pact's own set (sets.midcast.Pet['Flaming Crush'], .Acc) by the pact's name: the example wears it by
+    -- name over BloodPact (its _Acc with /mset acc)
+    if has.BloodPact then
+        for i, n in ipairs(imported.order) do
+            local pact = string.match(n, '^Pet_(.+)$')
+            local base = (pact ~= nil) and string.gsub(pact, '_Acc$', '') or nil
+            -- a pact's name: words, not a class (PhysicalBloodPactRage, WhiteMagic) nor a skill (Elemental Magic:
+            -- the avatar's, not yours)
+            local isPact = (base ~= nil) and not string.find(base, '_', 1, true) and not string.find(base, ' Magic$')
+                and (string.find(base, ' ', 1, true) or not string.find(base, '%l%u'))
+            if isPact then
+                if (imported.sets[pact] == nil) and not has[pact] then
+                    imported.sets[pact], imported.from[pact], imported.sets[n] = imported.sets[n], imported.from[n], nil
+                    imported.order[i] = pact
+                    preferred[#preferred + 1] = n .. ' -> ' .. pact
+                end
+            end
+        end
+    end
     if #preferred > 0 then
         imported.notes[#imported.notes + 1] = 'as the example names them: ' .. table.concat(preferred, ', ')
+    end
+    -- Mote's / Selindrile's BRD wears a buff song's class set (SongEffect) and then the song's own set over it
+    -- (job_midcast, then the default handler), so its March is only the pieces March adds. The example wears one
+    -- set per buff song (its Singing rule's `first`): those sets get the SongEffect gear under them.
+    if string.lower(tostring(imported.from.Buff or '')) == 'midcast.songeffect' then
+        local a, b = string.find(template, "skill%s*=%s*'Singing'%s*}%s*,%s*first%s*=%s*{")
+        local stop = (b ~= nil) and string.find(template, "wear%s*=%s*'Buff'", b) or nil
+        local under = {}
+        if stop ~= nil then
+            for to in string.gmatch(string.sub(template, b, stop - 1), "wear%s*=%s*'([^']+)'") do
+                local own = imported.sets[to]
+                if (own ~= nil) and (to ~= 'Dummy') then
+                    local set = {}
+                    for k, v in pairs(imported.sets.Buff) do set[k] = v end
+                    for k, v in pairs(own) do set[k] = v end
+                    imported.sets[to] = set
+                    under[#under + 1] = to
+                end
+            end
+        end
+        if #under > 0 then
+            imported.notes[#imported.notes + 1] = 'SongEffect gear under the songs\' own sets, as the file wore them: '
+                .. table.concat(under, ', ')
+        end
+        -- its other song sets (Minuet, Carol...): worn over Buff by a rule each (GroupRules), by its spell map
+        imported.rules = imported.rules or {}
+        for _, k in ipairs({ 'Minuet', 'Minne', 'Carol', 'Mazurka', 'Prelude', 'Threnody', 'Elegy', 'Requiem',
+            'March', 'Madrigal', 'Ballad', 'Paeon', 'Etude', 'Mambo' }) do
+            imported.rules[#imported.rules + 1] = { k, "{ on = 'Midcast', when = { skill = 'Singing', name = { has = '"
+                .. k .. "' }, nameset = false }, wear = '" .. k .. "' }," }
+        end
     end
     -- Selindrile's sets.RecoverMP (nukes under an MP %): the example's Mp_Body, worn by its rule (BLM), if it has one
     -- (Mirdain's sample BLM: sets.MP_Recover)
@@ -1536,6 +1645,52 @@ local SPELL_GROUPS = {
         .. "'Gain-STR', 'Gain-DEX', 'Gain-VIT', 'Gain-AGI', 'Gain-INT', 'Gain-MND', 'Gain-CHR' }" },
     { 'Lullaby', "{ 'Foe Lullaby', 'Foe Lullaby II', 'Horde Lullaby', 'Horde Lullaby II' }" },
 }
+-- Selindrile's BST Ready moves by kind (data/BST.lua: tp_based_ready_moves, magic_ready_moves...), for the rules
+-- that wear its Pet.MagicReady, DebuffReady... sets over PetAction
+local BST_READY = {
+    TP = {
+            'Sic', 'Somersault', 'Dust Cloud', 'Foot Kick', 'Sheep Song', 'Sheep Charge', 'Lamb Chop', 'Rage', 'Head Butt',
+            'Scream', 'Dream Flower', 'Wild Oats', 'Leaf Dagger', 'Claw Cyclone', 'Razor Fang', 'Roar', 'Gloeosuccus',
+            'Palsy Pollen', 'Soporific', 'Cursed Sphere', 'Geist Wall', 'Numbing Noise', 'Frog Kick', 'Nimble Snap',
+            'Cyclotail', 'Spoil', 'Rhino Guard', 'Rhino Attack', 'Hi-Freq Field', 'Sandpit', 'Sandblast',
+            'Mandibular Bite', 'Metallic Body', 'Bubble Shower', 'Bubble Curtain', 'Scissor Guard', 'Grapple',
+            'Spinning Top', 'Double Claw', 'Filamented Hold', 'Spore', 'Blockhead', 'Secretion', 'Fireball', 'Tail Blow',
+            'Plague Breath', 'Brain Crush', 'Infrasonics', 'Needleshot', 'Chaotic Eye', 'Blaster', 'Ripper Fang',
+            'Intimidate', 'Recoil Dive', 'Water Wall', 'Snow Cloud', 'Wild Carrot', 'Sudden Lunge', 'Noisome Powder',
+            'Wing Slap', 'Beak Lunge', 'Suction', 'Drainkiss', 'Acid Mist', 'Back Heel', 'Jettatura', 'Choke Breath',
+            'Fantod', 'Charged Whisker', 'Purulent Ooze', 'Corrosive Ooze', 'Tortoise Stomp', 'Harden Shell',
+            'Aqua Breath', 'Sensilla Blades', 'Tegmina Buffet', 'Sweeping Gouge', 'Zealous Snort', 'Tickling Tendrils',
+            'Pecking Flurry', 'Pestilent Plume', 'Foul Waters', 'Spider Web', 'Crossthrash', 'Venom Shower',
+            'Mega Scissors', 'Fluid Toss', 'Fluid Spread', 'Digest', 'Rhinowrecker', 'Disembowel', 'Extirpating Salvo',
+            'Frenzied Rage'
+    },
+    Magic = {
+            'Dust Cloud', 'Sheep Song', 'Scream', 'Dream Flower', 'Roar', 'Gloeosuccus', 'Palsy Pollen', 'Soporific',
+            'Cursed Sphere', 'Venom', 'Geist Wall', 'Toxic Spit', 'Numbing Noise', 'Spoil', 'Hi-Freq Field', 'Sandpit',
+            'Sandblast', 'Venom Spray', 'Bubble Shower', 'Filamented Hold', 'Silence Gas', 'Spore', 'Dark Spore',
+            'Fireball', 'Plague Breath', 'Infrasonics', 'Chaotic Eye', 'Blaster', 'Intimidate', 'Snow Cloud',
+            'Noisome Powder', 'TP Drainkiss', 'Jettatura', 'Charged Whisker', 'Purulent Ooze', 'Corrosive Ooze',
+            'Aqua Breath', 'Molting Plumage', 'Stink Bomb', 'Nectarous Deluge', 'Nepenthic Plunge', 'Pestilent Plume',
+            'Foul Waters', 'Spider Web', 'Nihility Song', 'Venom Shower', 'Digest'
+    },
+    Debuff = {
+            'Dust Cloud', 'Sheep Song', 'Scream', 'Dream Flower', 'Roar', 'Gloeosuccus', 'Palsy Pollen', 'Soporific',
+            'Geist Wall', 'Numbing Noise', 'Spoil', 'Hi-Freq Field', 'Sandpit', 'Sandblast', 'Filamented Hold', 'Spore',
+            'Fireball', 'Infrasonics', 'Chaotic Eye', 'Blaster', 'Intimidate', 'Noisome Powder', 'TP Drainkiss',
+            'Jettatura', 'Purulent Ooze', 'Corrosive Ooze', 'Pestilent Plume', 'Spider Web', 'Nihility Song'
+    },
+    MultiHit = {
+            'Pentapeck', 'Tickling Tendrils', 'Sweeping Gouge', 'Chomp Rush', 'Wing Slap', 'Pecking Flurry'
+    },
+    PhysicalDebuff = {
+            'Sudden Lunge', 'Extirpating Salvo', 'Choke Breath'
+    },
+}
+local function ready(kind) -- a BST_READY list, as the rule's text
+    local q = {}
+    for _, n in ipairs(BST_READY[kind]) do q[#q + 1] = "'" .. string.gsub(n, "'", "\\'") .. "'" end
+    return '{ ' .. table.concat(q, ', ') .. ' }'
+end
 -- Sets Selindrile's code puts on that no GoomSwap name does: a rule each, as the code reads (Int / Mind_Enfeebling:
 -- the RDM example's own rules; element_Dark: its is_nuke, dark; RecoverMP: GoomSwap's BLM Mp_Body rule).
 local SET_RULES = {
@@ -1554,6 +1709,39 @@ local SET_RULES = {
         .. "'MeleeCure' }," },
     { 'MeleeCureSolace', "{ on = 'Midcast', when = { family = 'Cure', buff = 'Afflatus Solace', mode = { wm = { isnt "
         .. "= 'None' } } }, wear = 'MeleeCureSolace' }," },
+    { 'Precast_DT', "{ on = 'Precast', when = { toggle = { dt = true }, combat = true }, wear = 'Precast_DT' }," },
+    -- its BST (job_pet_midcast; later rules win, as its if/else picks): /mset acc over PetAction, then the move's
+    -- kind (a debuff move: DebuffReady over MagicReady), then TPBonus on a TP move under 1900 pet TP (its 2400 for
+    -- a non-Warrior pet left out); Ready's recast set while dual wielding; Spur's axes
+    { 'Pet_Acc', "{ on = 'Pet', when = { mode = { mset = 'Acc' } }, wear = 'Pet_Acc' }," },
+    { 'Pet_MagicReady', "{ on = 'Pet', when = { name = " .. ready('Magic') .. " }, wear = 'Pet_MagicReady' }," },
+    { 'Pet_DebuffReady', "{ on = 'Pet', when = { name = " .. ready('Debuff') .. " }, wear = 'Pet_DebuffReady' }," },
+    { 'Pet_PhysicalDebuffReady', "{ on = 'Pet', when = { name = " .. ready('PhysicalDebuff') .. " }, wear = "
+        .. "'Pet_PhysicalDebuffReady' }," },
+    { 'Pet_MultiHitReady', "{ on = 'Pet', when = { name = " .. ready('MultiHit') .. " }, wear = 'Pet_MultiHitReady' }," },
+    { 'Pet_TPBonus', "{ on = 'Pet', when = { name = " .. ready('TP') .. ", pettp = { lt = 1900 } }, wear = "
+        .. "'Pet_TPBonus' }," },
+    { 'Pet_ReadyRecastDW', "{ on = 'Ability', when = { type = 'Ready', dualwield = true }, wear = 'Pet_ReadyRecastDW' }," },
+    { 'SpurAxe', "{ on = 'Ability', when = { name = 'Spur', dualwield = false }, wear = 'SpurAxe' }," },
+    { 'SpurAxesDW', "{ on = 'Ability', when = { name = 'Spur', dualwield = true }, wear = 'SpurAxesDW' }," },
+    -- Mote's PUP (job_pet_midcast): sets.midcast.Pet.WeaponSkill on its automaton weapon skills
+    { 'Pet_WeaponSkill', "{ on = 'Pet', when = { name = { 'Slapstick', 'Knockout', 'Magic Mortar', 'Chimera Ripper', "
+        .. "'String Clipper', 'Cannibal Blade', 'Bone Crusher', 'String Shredder', 'Arcuballista', 'Daze', "
+        .. "'Armor Piercer', 'Armor Shatterer' } }, wear = 'Pet_WeaponSkill' }," },
+    -- its NIN's spell map: ninjutsu with no map of its own (not Utsusemi, not elemental), on you / on others
+    { 'NinjutsuBuff', "{ on = 'Midcast', when = { skill = 'Ninjutsu', target = 'me', family = { isnt = 'Utsusemi' }, "
+        .. "nameset = false }, wear = 'NinjutsuBuff' }," },
+    { 'NinjutsuDebuff', "{ on = 'Midcast', when = { skill = 'Ninjutsu', target = 'other', family = { isnt = { "
+        .. "'Katon', 'Hyoton', 'Huton', 'Doton', 'Raiton', 'Suiton' } }, nameset = false }, wear = 'NinjutsuDebuff' }," },
+    -- Mote's ability kinds (G.Name): the kind's set unless the ability has a set of its own. DNC's example wears
+    -- these by code (its HandleAbility), so not there
+    { 'Waltz', "{ on = 'Ability', when = { name = { has = 'Waltz' }, nameset = false }, wear = 'Waltz' },", true },
+    { 'Step', "{ on = 'Ability', when = { name = { has = { 'Step', 'step' } }, nameset = false }, wear = 'Step' },",
+        true },
+    { 'Samba', "{ on = 'Ability', when = { name = { has = 'Samba' }, nameset = false }, wear = 'Samba' },", true },
+    { 'Jig', "{ on = 'Ability', when = { name = { has = 'Jig' }, nameset = false }, wear = 'Jig' },", true },
+    { 'Flourish', "{ on = 'Ability', when = { name = { has = 'Flourish' }, nameset = false }, wear = 'Flourish' },",
+        true },
 }
 function G.GroupRules(text, imported, template)
     local rules, names = {}, {}
@@ -1566,10 +1754,25 @@ function G.GroupRules(text, imported, template)
     for _, g in ipairs(SPELL_GROUPS) do
         add(g[1], "{ on = 'Midcast', when = { name = " .. g[2] .. ", nameset = false }, wear = '" .. g[1] .. "' },")
     end
-    for _, r in ipairs(SET_RULES) do add(r[1], r[2]) end
+    local kinds = string.find(template, "ipairs({'Waltz'", 1, true) -- DNC: its HandleAbility wears the kinds
+    for _, r in ipairs(SET_RULES) do if not (r[3] and kinds) then add(r[1], r[2]) end end
     -- Mirdain's (G.MirdainPost); a loose one not when the example names the set at all
     for _, r in ipairs(imported.rules or {}) do
         if not (r[3] and string.find(template, "'" .. r[1] .. "'", 1, true)) then add(r[1], r[2]) end
+    end
+    -- a spell's fast cast set (Utsusemi_Precast) where the example's HandlePrecast wears none by name (its
+    -- ByName(Family(spell.Name) .. '_Precast')): a rule, by the spell's skill or family
+    if not string.find(template, "_Precast')", 1, true) then
+        local SKILL = { ['Healing Magic'] = true, ['Enhancing Magic'] = true, ['Enfeebling Magic'] = true,
+            ['Elemental Magic'] = true, ['Dark Magic'] = true, ['Divine Magic'] = true, Ninjutsu = true, Singing = true,
+            ['Blue Magic'] = true, Geomancy = true, ['Summoning Magic'] = true }
+        for _, n in ipairs(imported.order) do
+            local x = string.match(n, '^(.+)_Precast$')
+            if (x ~= nil) and not string.find(x, '_', 1, true) then
+                add(n, "{ on = 'Precast', when = { " .. (SKILL[x] and 'skill' or 'family') .. " = '" .. x
+                    .. "' }, wear = '" .. n .. "' },")
+            end
+        end
     end
     for _, n in ipairs(imported.order) do -- an ability's DT version (Berserk_DT): Selindrile's DefenseMode, /dt here
         local ja = string.match(n, '^(.+)_DT$')

@@ -82,6 +82,7 @@ them. Add per job as in [Job file](#job-file) below; replace in `OnLoad`: `gcinc
 ```lua
 gcinclude.SIRSkip = T{'Phalanx'};   -- top: adds to the list
 gcinclude.CureObi = true;           -- top: cure obi
+gcinclude.SIRDefault = true;        -- top: /sir starts on for this job
 profile.Packer = { 'Echo Drops', { Name = 'Grape Daifuku +1', Quantity = 12 } }; -- /lac gear
 profile.OnLoad = function()
     gcinclude.WeaponModes = {'None', 'Savage', 'Leaden'};

@@ -233,6 +233,11 @@ local sets = {
     Defender = {
         Hands = 'Agoge Mufflers +1',
     },
+    Enmity = { -- Provoke (its own ['Provoke'] set, if you add one, goes on over it)
+        Neck = 'Unmoving Collar +1',
+        Ear2 = 'Cryptic Earring',
+        Ring1 = 'Eihwaz Ring',
+    },
     XIRoll = { -- worn standing idle with a roll at 11
         Ring2 = 'Roller\'s Ring',
     },
@@ -263,6 +268,7 @@ profile.OnLoad = function()
     gcinclude.Rules = {
         { on = 'Default', when = { toggle = { dt = true } }, wear = 'Dt' },
         { on = 'Default', when = { toggle = { kite = true } }, wear = 'Movement', exact = true },
+        { on = 'Ability', at = 'Ability 1', when = { name = 'Provoke' }, wear = 'Enmity', exact = true },
     };
     gcinclude.Initialize();
 end
@@ -292,6 +298,7 @@ end
 
 profile.HandleAbility = function()
     local ability = gData.GetAction();
+    gcinclude.RulesAt('Ability 1');
     ByName(ability.Name);
     gcinclude.CheckCancels();
 end

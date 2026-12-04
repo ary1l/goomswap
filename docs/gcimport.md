@@ -46,6 +46,24 @@ The imported file's top lists each change, but `DW`.
   `Blue Magic_Physical` / `_Magical` / `_MagicAccuracy` / `_Stun` / `_Buff` / `_SkillBasedBuff` / `_Healing` →
   `BluPhysical` / `BluMagical` / `BluMagicAccuracy` / `BluStun` / `CMP` / `BluSkill` / `Cure` (and `BluCure` →
   `Cure`, `BluEnmity` → `Enmity`).
+- BRD (Mote's / Selindrile's): `SongEffect` → `Buff`, `SongDebuff` → `Wind`, `BardSong` fast cast → `Singing_Precast`,
+  `DaurdablaDummy` → `Dummy`, `Honor March` → `Honor`, `Sentinel's Scherzo` → `Scherzo`, `Horde Lullaby` → `Horde`,
+  `Lullaby` → `Foe`. Its song sets (`March`, `Madrigal`...) only hold what they add over `SongEffect`, so they get
+  the `SongEffect` gear under them; `Minuet`, `Carol`, `Threnody`... get a rule each.
+- SMN: `Pet.PhysicalBloodPactRage` → `BloodPact`, `MagicalBloodPactRage` → `BloodPact_Magical`, `BloodPactWard` →
+  `BloodPact_Skill`, `DebuffBloodPactWard` → `BloodPact_Enfeebling`, `precast.BloodPactRage` → `BP_Delay`; a pact's own
+  set (`Pet['Flaming Crush']`) by its name. BST: `Pet.WS` → `PetAction`, `Pet.ReadyRecast` → `Ready_Delay`;
+  `Pet.MagicReady`, `DebuffReady`, `PhysicalDebuffReady`, `MultiHitReady`, `TPBonus` (pet TP under 1900), `Pet.Acc`
+  (`/mset acc`), `ReadyRecastDW`, `SpurAxe` / `SpurAxesDW`: a rule each, by its move lists. Its `Favorable` /
+  `Neutral` (CorrelationMode) are not worn.
+- PUP: Selindrile's `Pet.PetWSGear` by PetMode → `/pupmode`'s `Pet_WS_Melee`, `Pet_WS_Ranger` (Ranged, HybridRanged),
+  `Pet_WS_Tank` (Tank, LightTank), `Pet_WS_Mage` (Magic, Nuke, Heal); `PetWSGear` itself for a mode with none. Both
+  put it on ahead of the automaton's weapon skill by its TP. Mote's `Pet.WeaponSkill`: a rule on the automaton's
+  weapon skills.
+- A child set named like a slot (`PetWSGear.Ranged`) is a set, not a Range item.
+- `precast.Waltz` / `Step` / `Samba` / `Jig` / `Flourish1-3` → `Waltz` / `Step`...: a rule wears them (DNC's example
+  already does); `precast.FC.DT` → `Precast_DT`, worn on `/dt` in combat; NIN's `NinjutsuBuff` / `NinjutsuDebuff`: a
+  rule each; `precast.FC.Utsusemi` → NIN's `Precast_Utsusemi`, a rule on jobs whose example wears no `_Precast` by name.
 
 Mote's, Selindrile's and Mirdain's layouts, misspelled item names and more: `/gcimport` in
 [Commands and keys](commands.md).
