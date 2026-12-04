@@ -165,8 +165,15 @@ function G.Name(path)
         if #path == 1 then return 'Precast' end
         if lb == 'fc' then
             if #path == 2 then return 'Precast' end
+            -- Selindrile's FC.DT: over any spell's fast cast while a DefenseMode is on, in combat (a rule: /dt)
+            if (#path == 3) and (string.lower(tostring(path[3])) == 'dt') then return 'Precast_DT' end
             return rest3 .. '_Precast'
         end
+        -- Mote's ability kinds (its spell.type): sets.precast.Waltz on every waltz; a child, precast.Waltz['Healing
+        -- Waltz'], on that one instead (worn by name)
+        local KIND = { waltz = 'Waltz', step = 'Step', samba = 'Samba', jig = 'Jig', flourish1 = 'Flourish',
+            flourish2 = 'Flourish', flourish3 = 'Flourish' }
+        if KIND[lb] ~= nil then return (#path >= 3) and rest3 or KIND[lb] end
         if lb == 'ja' then return (#path >= 3) and rest3 or 'JA' end
         if lb == 'ws' then
             if #path == 2 then return 'Ws_Default' end
@@ -1398,7 +1405,14 @@ function G.Draft(template, imported, info, setFile)
         -- Mote's / Selindrile's BRD song classes (its get_song_class): buff songs, enemy songs, dummy songs; its
         -- precast.FC.BardSong is every song's fast cast
         { 'SongEffect', 'Buff' }, { 'SongDebuff', 'Wind' }, { 'DaurdablaDummy', 'Dummy' },
-        { 'BardSong_Precast', 'Singing_Precast' } }
+        { 'BardSong_Precast', 'Singing_Precast' },
+        -- Selindrile's SMN pet midcast by its spell map (job_get_spell_map): physical / magical Rage, Ward on you,
+        -- Ward on a mob; precast.BloodPactRage / Ward: on using the pact (the example's BP_Delay, one for both)
+        { 'Pet_PhysicalBloodPactRage', 'BloodPact' }, { 'Pet_MagicalBloodPactRage', 'BloodPact_Magical' },
+        { 'Pet_BloodPactWard', 'BloodPact_Skill' }, { 'Pet_DebuffBloodPactWard', 'BloodPact_Enfeebling' },
+        { 'BloodPactRage_Precast', 'BP_Delay' }, { 'BloodPactWard_Precast', 'BP_Delay' },
+        -- its BST: Pet.WS every Ready move, Pet.ReadyRecast on using Ready
+        { 'Pet_WS', 'PetAction' }, { 'Pet_ReadyRecast', 'Ready_Delay' } }
     -- a spell the example's rules wear under another name ({ name = { has = 'Honor March' } }, wear = 'Honor'): the
     -- file's set named for that spell. Spell names of two words or more only (RDM's Poison rule wears Int_Enfeebling)
     for _, spell, to in string.gmatch(template, "name%s*=%s*{%s*has%s*=%s*(['\"])(.-)%1%s*}%s*}%s*,%s*wear%s*=%s*'([^']+)'") do
@@ -1413,6 +1427,25 @@ function G.Draft(template, imported, info, setFile)
             imported.sets[to], imported.from[to], imported.sets[from] = imported.sets[from], imported.from[from], nil
             for i, n in ipairs(imported.order) do if n == from then imported.order[i] = to end end
             preferred[#preferred + 1] = from .. ' -> ' .. to
+        end
+    end
+    -- SMN: a pact's own set (sets.midcast.Pet['Flaming Crush'], .Acc) by the pact's name: the example wears it by
+    -- name over BloodPact (its _Acc with /mset acc)
+    if has.BloodPact then
+        for i, n in ipairs(imported.order) do
+            local pact = string.match(n, '^Pet_(.+)$')
+            local base = (pact ~= nil) and string.gsub(pact, '_Acc$', '') or nil
+            -- a pact's name: words, not a class (PhysicalBloodPactRage, WhiteMagic) nor a skill (Elemental Magic:
+            -- the avatar's, not yours)
+            local isPact = (base ~= nil) and not string.find(base, '_', 1, true) and not string.find(base, ' Magic$')
+                and (string.find(base, ' ', 1, true) or not string.find(base, '%l%u'))
+            if isPact then
+                if (imported.sets[pact] == nil) and not has[pact] then
+                    imported.sets[pact], imported.from[pact], imported.sets[n] = imported.sets[n], imported.from[n], nil
+                    imported.order[i] = pact
+                    preferred[#preferred + 1] = n .. ' -> ' .. pact
+                end
+            end
         end
     end
     if #preferred > 0 then
@@ -1594,6 +1627,16 @@ local SET_RULES = {
         .. "'MeleeCure' }," },
     { 'MeleeCureSolace', "{ on = 'Midcast', when = { family = 'Cure', buff = 'Afflatus Solace', mode = { wm = { isnt "
         .. "= 'None' } } }, wear = 'MeleeCureSolace' }," },
+    { 'Precast_DT', "{ on = 'Precast', when = { toggle = { dt = true }, combat = true }, wear = 'Precast_DT' }," },
+    -- Mote's ability kinds (G.Name): the kind's set unless the ability has a set of its own. DNC's example wears
+    -- these by code (its HandleAbility), so not there
+    { 'Waltz', "{ on = 'Ability', when = { name = { has = 'Waltz' }, nameset = false }, wear = 'Waltz' },", true },
+    { 'Step', "{ on = 'Ability', when = { name = { has = { 'Step', 'step' } }, nameset = false }, wear = 'Step' },",
+        true },
+    { 'Samba', "{ on = 'Ability', when = { name = { has = 'Samba' }, nameset = false }, wear = 'Samba' },", true },
+    { 'Jig', "{ on = 'Ability', when = { name = { has = 'Jig' }, nameset = false }, wear = 'Jig' },", true },
+    { 'Flourish', "{ on = 'Ability', when = { name = { has = 'Flourish' }, nameset = false }, wear = 'Flourish' },",
+        true },
 }
 function G.GroupRules(text, imported, template)
     local rules, names = {}, {}
@@ -1606,7 +1649,8 @@ function G.GroupRules(text, imported, template)
     for _, g in ipairs(SPELL_GROUPS) do
         add(g[1], "{ on = 'Midcast', when = { name = " .. g[2] .. ", nameset = false }, wear = '" .. g[1] .. "' },")
     end
-    for _, r in ipairs(SET_RULES) do add(r[1], r[2]) end
+    local kinds = string.find(template, "ipairs({'Waltz'", 1, true) -- DNC: its HandleAbility wears the kinds
+    for _, r in ipairs(SET_RULES) do if not (r[3] and kinds) then add(r[1], r[2]) end end
     -- Mirdain's (G.MirdainPost); a loose one not when the example names the set at all
     for _, r in ipairs(imported.rules or {}) do
         if not (r[3] and string.find(template, "'" .. r[1] .. "'", 1, true)) then add(r[1], r[2]) end
