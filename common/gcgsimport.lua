@@ -1394,16 +1394,7 @@ function G.Draft(template, imported, info, setFile)
         { 'Blue Magic_Physical', 'BluPhysical' }, { 'Blue Magic_Magical', 'BluMagical' },
         { 'Blue Magic_MagicAccuracy', 'BluMagicAccuracy' }, { 'Blue Magic_Stun', 'BluStun' },
         { 'Blue Magic_Buff', 'CMP' }, { 'Blue Magic_SkillBasedBuff', 'BluSkill' }, { 'Blue Magic_Healing', 'Cure' },
-        { 'PetAction', 'BloodPact' }, { 'BluCure', 'Cure' }, { 'BluEnmity', 'Enmity' }, -- Mirdain's: SMN, BLU
-        -- Mote's / Selindrile's BRD song classes (its get_song_class): buff songs, enemy songs, dummy songs; its
-        -- precast.FC.BardSong is every song's fast cast
-        { 'SongEffect', 'Buff' }, { 'SongDebuff', 'Wind' }, { 'DaurdablaDummy', 'Dummy' },
-        { 'BardSong_Precast', 'Singing_Precast' } }
-    -- a spell the example's rules wear under another name ({ name = { has = 'Honor March' } }, wear = 'Honor'): the
-    -- file's set named for that spell. Spell names of two words or more only (RDM's Poison rule wears Int_Enfeebling)
-    for _, spell, to in string.gmatch(template, "name%s*=%s*{%s*has%s*=%s*(['\"])(.-)%1%s*}%s*}%s*,%s*wear%s*=%s*'([^']+)'") do
-        if string.find(spell, ' ', 1, true) and (spell ~= to) then PREFER[#PREFER + 1] = { spell, to } end
-    end
+        { 'PetAction', 'BloodPact' }, { 'BluCure', 'Cure' }, { 'BluEnmity', 'Enmity' } } -- Mirdain's: SMN, BLU
     local preferred = {}
     -- Mirdain's BRD: its Midcast.Enfeebling is for enfeebling songs, the example's Wind
     if imported.mirdain then PREFER[#PREFER + 1] = { 'Enfeebling Magic', 'Wind' } end
@@ -1417,37 +1408,6 @@ function G.Draft(template, imported, info, setFile)
     end
     if #preferred > 0 then
         imported.notes[#imported.notes + 1] = 'as the example names them: ' .. table.concat(preferred, ', ')
-    end
-    -- Mote's / Selindrile's BRD wears a buff song's class set (SongEffect) and then the song's own set over it
-    -- (job_midcast, then the default handler), so its March is only the pieces March adds. The example wears one
-    -- set per buff song (its Singing rule's `first`): those sets get the SongEffect gear under them.
-    if string.lower(tostring(imported.from.Buff or '')) == 'midcast.songeffect' then
-        local a, b = string.find(template, "skill%s*=%s*'Singing'%s*}%s*,%s*first%s*=%s*{")
-        local stop = (b ~= nil) and string.find(template, "wear%s*=%s*'Buff'", b) or nil
-        local under = {}
-        if stop ~= nil then
-            for to in string.gmatch(string.sub(template, b, stop - 1), "wear%s*=%s*'([^']+)'") do
-                local own = imported.sets[to]
-                if (own ~= nil) and (to ~= 'Dummy') then
-                    local set = {}
-                    for k, v in pairs(imported.sets.Buff) do set[k] = v end
-                    for k, v in pairs(own) do set[k] = v end
-                    imported.sets[to] = set
-                    under[#under + 1] = to
-                end
-            end
-        end
-        if #under > 0 then
-            imported.notes[#imported.notes + 1] = 'SongEffect gear under the songs\' own sets, as the file wore them: '
-                .. table.concat(under, ', ')
-        end
-        -- its other song sets (Minuet, Carol...): worn over Buff by a rule each (GroupRules), by its spell map
-        imported.rules = imported.rules or {}
-        for _, k in ipairs({ 'Minuet', 'Minne', 'Carol', 'Mazurka', 'Prelude', 'Threnody', 'Elegy', 'Requiem',
-            'March', 'Madrigal', 'Ballad', 'Paeon', 'Etude', 'Mambo' }) do
-            imported.rules[#imported.rules + 1] = { k, "{ on = 'Midcast', when = { skill = 'Singing', name = { has = '"
-                .. k .. "' }, nameset = false }, wear = '" .. k .. "' }," }
-        end
     end
     -- Selindrile's sets.RecoverMP (nukes under an MP %): the example's Mp_Body, worn by its rule (BLM), if it has one
     -- (Mirdain's sample BLM: sets.MP_Recover)
