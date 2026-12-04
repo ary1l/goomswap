@@ -11,6 +11,12 @@ Automatic gear swapping for FFXI on **Ashita v4** (not Windower). Edit your sets
 - [ ] **debuff** addon (comes with Ashita). **Required.** Without it, Sneak / Stoneskin / Spectral Jig can't be
       cancelled and recast.
 
+Optional:
+
+- [ ] [Packer](https://github.com/ThornyFFXI/Packer) plugin: `/lac gear` (`/load packer`)
+- [ ] [Porter](https://github.com/ThornyFFXI/Porter) addon: `/gcswap` (with Packer)
+- [ ] [Multisend](https://github.com/ThornyFFXI/Multisend) plugin: multibox HUD (`/load multisend`)
+
 ## Install
 
 1. Download the newest [release](https://github.com/ary1l/goomswap/releases) zip.
@@ -71,11 +77,6 @@ Then fill empty slots (**To fill** tab) and click **Save + reload**.
 | A slot won't change | `/unlock`. Or a TP / Aftermath hold is keeping your weapons on purpose. |
 | Action got cancelled | Reason is in chat. |
 | App won't connect | App and addon must be the same release. |
-
-## Optional addons
-
-[Packer](https://github.com/ThornyFFXI/Packer) (`/lac gear`), [Porter](https://github.com/ThornyFFXI/Porter)
-(`/gcswap`), [Multisend](https://github.com/ThornyFFXI/Multisend) (multibox HUD).
 
 ## More
 
