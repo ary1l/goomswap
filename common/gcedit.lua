@@ -3389,6 +3389,9 @@ function gcedit.Open(include, setName, slot, draft)
     end
     local player = AshitaCore:GetMemoryManager():GetPlayer()
     local path = (draft ~= nil) and draft.target or gProfile.FilePath
+    -- the file's job by its name (PLD.lua loaded while on BLU: PLD's gear), else the job you are on; your level
+    -- only when that is the job you are on
+    local fileJob = (draft and draft.job) or fileWriter.JobOfPath(path) or player:GetMainJob()
     if rescued ~= nil then
         if (draft == nil) and (rescued.path == path) then
             -- reopen the edits an error closed, without the view that failed
@@ -3414,8 +3417,8 @@ function gcedit.Open(include, setName, slot, draft)
         sourcePath = draft and draft.src,
         reloadCommand = draft and draft.reload,
         draft = draft ~= nil,
-        job = (draft and draft.job) or player:GetMainJob(), -- draft.job: another job's (/gcimport), not loaded
-        level = not (draft and draft.inactive) and player:GetMainJobLevel() or nil,
+        job = fileJob, -- draft.job: another job's (/gcimport), not loaded
+        level = not (draft and draft.inactive) and (fileJob == player:GetMainJob()) and player:GetMainJobLevel() or nil,
         preferences = editorPreferences.Load(path),
         fold = GcEditFold or {}, -- folded headings: this game session's
     }))
@@ -3476,7 +3479,8 @@ function gcedit.SwitchFile(target, discard, setName)
     end
     local live = fileWriter.FileKey(target.path) == fileWriter.FileKey(gProfile and gProfile.FilePath)
     local nextState = editorPreferences.New({ path = target.path, job = target.job,
-        level = live and AshitaCore:GetMemoryManager():GetPlayer():GetMainJobLevel() or nil,
+        level = live and (target.job == AshitaCore:GetMemoryManager():GetPlayer():GetMainJob())
+            and AshitaCore:GetMemoryManager():GetPlayer():GetMainJobLevel() or nil,
         preferences = editorPreferences.Load(target.path), fold = editorState.ui.fold })
     local model, err = load_model(nextState.document)
     if not model then

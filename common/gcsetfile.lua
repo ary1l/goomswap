@@ -1372,6 +1372,15 @@ local JOBS = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'B
 local function file_key(path)
     return type(path) == 'string' and path:gsub('\\', '/'):gsub('/+', '/'):lower() or ''
 end
+-- The job a file is for, by its name (PLD.lua: 7, the game's job id), or nil (another name).
+local function job_of_path(path)
+    local stem = type(path) == 'string' and path:match('([^\\/]+)%.[Ll][Uu][Aa]$') or nil
+    if stem == nil then return nil end
+    for job, name in ipairs(JOBS) do
+        if name == stem:upper() then return job end
+    end
+    return nil
+end
 local function job_files(folder, activePath, activeJob, exists)
     local files, seen = {}, {}
     local function add(path, job)
@@ -1383,7 +1392,7 @@ local function job_files(folder, activePath, activeJob, exists)
         end
     end
     for job, name in ipairs(JOBS) do add(folder .. name .. '.lua', job) end
-    add(activePath, activeJob)
+    add(activePath, job_of_path(activePath) or activeJob)
     table.sort(files, function(a, b) return a.name:lower() < b.name:lower() end)
     return files
 end
@@ -1499,6 +1508,7 @@ end
 return {
     FileKey = file_key,
     JobFiles = job_files,
+    JobOfPath = job_of_path,
     Backups = backups,
     Write = write_checked,
     ReadString = read_string,
