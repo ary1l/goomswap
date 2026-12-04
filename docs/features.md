@@ -68,8 +68,9 @@ Inventory or a Wardrobe):
     House or by a Nomad Moogle.
   - After a job change on `swap` (and in `/gcswap`), Pack waits for Packer to finish: Packer blocks Porter's trades while it runs.
   - Each step waits for the last: Packer's own finished message; Porter's `porter_finished` event if your Porter raises
-    one, else its trades with the moogle going quiet for 8 s; after a prep, the item updates settling (3 s at most). A
-    Packer or Porter failure, or `/pa stop`, ends the run there.
+    one, else its trades with the moogle going quiet for 8 s; after a prep, Porter's `porter_finished` if it raises
+    `porter_started` for prep too, else the item updates settling (3 s at most). A Packer or Porter failure, or
+    `/pa stop`, ends the run there.
 - **`/gce <item>`:** puts on an enchanted item you can wear (`/gce Warp Ring`, `/gce Reraise Earring`), waits its
   equip delay (`EnchantDelays` to set your own, `EnchantWindow`), uses it, retries up to 5 times, then frees the
   slot so your gear comes back. Rings go in Ring2. `/gce cancel` stops. `/warpring` `/mea` `/holla` `/dem` do the

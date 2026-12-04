@@ -20,7 +20,7 @@ local sets = {
         Hands = 'Nyame Gauntlets',--7
         Ring1 = 'Moonbeam Ring',--4
         Ring2 = 'Defending Ring',--10
-        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Eva.+20', [3] = 'Eva.+20', [4] = 'HP+80', [5] = 'Enmity+10' } },
+        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Evasion+20', [3] = 'Evasion+20', [4] = 'HP+80', [5] = 'Enmity+10' } },
         Waist = 'Carrier\'s Sash',
         Legs = 'Nyame Flanchard',----8
         Feet = 'Nyame Sollerets',--7
@@ -65,7 +65,7 @@ local sets = {
         Hands = 'Nyame Gauntlets',--7
         Ring1 = 'Moonbeam Ring',--4
         Ring2 = 'Defending Ring',--10
-        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Eva.+20', [3] = 'Eva.+20', [4] = 'HP+80', [5] = 'Enmity+10' } },
+        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Evasion+20', [3] = 'Evasion+20', [4] = 'HP+80', [5] = 'Enmity+10' } },
         Waist = 'Carrier\'s Sash',
         Legs = 'Nyame Flanchard',----8
         Feet = 'Nyame Sollerets',--7
@@ -93,7 +93,7 @@ local sets = {
         Body = 'Emet Harness +1',
         Ring1 = 'Eihwaz Ring',
         Ring2 = 'Supershear Ring',
-        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Eva.+20', [3] = 'Eva.+20', [4] = 'HP+80', [5] = 'Enmity+10' } },
+        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Evasion+20', [3] = 'Evasion+20', [4] = 'HP+80', [5] = 'Enmity+10' } },
         Legs = 'Eri. Leg Guards +1',
         Feet = 'Erilaz Greaves +1',
     },
@@ -111,7 +111,7 @@ local sets = {
         Hands = 'Turms Mittens',
         Ring1 = 'Moonbeam Ring',--4
         Ring2 = 'Defending Ring',--7
-        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Eva.+20', [3] = 'Eva.+20', [4] = 'HP+80', [5] = 'Enmity+10' } },
+        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Evasion+20', [3] = 'Evasion+20', [4] = 'HP+80', [5] = 'Enmity+10' } },
         Waist = 'Flume Belt +1',
         Legs = 'Eri. Leg Guards +1',-- PDT 7
         Feet = 'Turms Leggings',--7
@@ -128,7 +128,7 @@ local sets = {
         Hands = 'Nyame Gauntlets',
         Ring1 = 'Purity Ring',
         Ring2 = 'Defending Ring',
-        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Eva.+20', [3] = 'Eva.+20', [4] = 'HP+80', [5] = 'Enmity+10' } },--want diff cape here
+        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Evasion+20', [3] = 'Evasion+20', [4] = 'HP+80', [5] = 'Enmity+10' } },--want diff cape here
         Waist = 'Carrier\'s Sash',
         Legs = 'Agwu\'s Slops',
         Feet = 'Nyame Sollerets',
@@ -224,7 +224,7 @@ local sets = {
         Hands = 'Rawhide Gloves', -- 15
         Ring1 = 'Eihwaz Ring',
         Ring2 = 'Supershear Ring',
-        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Eva.+20', [3] = 'Eva.+20', [4] = 'HP+80', [5] = 'Enmity+10' } },
+        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Evasion+20', [3] = 'Evasion+20', [4] = 'HP+80', [5] = 'Enmity+10' } },
         Waist = 'Audumbla Sash', -- 10
         Legs = 'Carmine Cuisses +1', -- 20
         Feet = 'Taeon Boots', -- 8
@@ -249,7 +249,7 @@ local sets = {
         Hands = 'Rawhide Gloves', -- 15
         Ring1 = 'Eihwaz Ring',
         Ring2 = 'Supershear Ring',
-        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Eva.+20', [3] = 'Eva.+20', [4] = 'HP+80', [5] = 'Enmity+10' } },
+        Back = { Name = 'Ogma\'s Cape', Augment = { [1] = 'Parrying rate+5%', [2] = 'Mag. Evasion+20', [3] = 'Evasion+20', [4] = 'HP+80', [5] = 'Enmity+10' } },
         Waist = 'Audumbla Sash', -- 10
         Legs = 'Carmine Cuisses +1', -- 20
         Feet = 'Taeon Boots', -- 8

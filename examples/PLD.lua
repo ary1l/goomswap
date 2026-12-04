@@ -401,7 +401,7 @@ local sets = {
         Hands = { Name = 'Cab. Gauntlets +4', Priority = 134 },
         Ring1 = { Name = 'Eihwaz Ring', Priority = 70 },--5
         Ring2 = { Name = 'Vexer Ring +1', Priority = 55 },--4
-        Back = { Name = 'Rudianos\'s Mantle', Augment = { [1] = 'Phys. dmg. taken -10%', [2] = 'Mag. Eva.+20', [3] = 'Eva.+20', [4] = 'HP+60', [5] = 'Enmity+10' }, Priority = 60 },
+        Back = { Name = 'Rudianos\'s Mantle', Augment = { [1] = 'Phys. dmg. taken -10%', [2] = 'Mag. Evasion+20', [3] = 'Evasion+20', [4] = 'HP+60', [5] = 'Enmity+10' }, Priority = 60 },
         Waist = { Name = 'Creed Baudrier', Priority = 40 },
         Legs = { Name = 'Cab. Breeches +4', Priority = 82 },
         Feet = { Name = 'Chev. Sabatons +3', Priority = 52 },
