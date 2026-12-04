@@ -70,6 +70,11 @@ local sets = {
         Feet = { Name = 'Herculean Boots', Augment = { [1] = 'Potency of "Cure" effect received+5%', [2] = 'Mag. Acc.+19', [3] = 'Accuracy+21', [4] = '"Mag. Atk. Bns."+19', [5] = '"Treasure Hunter"+2' } },
     },
 
+    Enmity = { -- Provoke, Warcry (/WAR): its own ['Provoke'] set, if you add one, goes on over it
+        Neck = 'Unmoving Collar +1',
+        Ear2 = 'Cryptic Earring',
+        Ring1 = 'Eihwaz Ring',
+    },
     XIRoll = { -- worn standing idle with a roll at 11
         Ring2 = 'Roller\'s Ring',
     },
@@ -351,6 +356,7 @@ profile.OnLoad = function()
     -- Rules (/gcedit, RULES): when this, wear that, as data. A rule with at = goes on where gcinclude.RulesAt(...) is in the handlers below.
     gcinclude.Rules = {
         { on = 'Default', at = 'Default 1', when = { toggle = { dt = true } }, wear = 'Dt' },
+        { on = 'Ability', at = 'Ability 1', when = { name = { 'Provoke', 'Warcry' } }, wear = 'Enmity', exact = true },
         { on = 'Precast', when = { family = 'Utsusemi' }, wear = 'Precast_Utsusemi', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { family = { 'Katon', 'Hyoton', 'Huton', 'Doton', 'Raiton', 'Suiton' } }, wear = 'Nuke', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { buff = 'Futae', family = { 'Katon', 'Hyoton', 'Huton', 'Doton', 'Raiton', 'Suiton' } }, wear = 'Nuke_Futae', exact = true },
@@ -388,6 +394,7 @@ end
 
 profile.HandleAbility = function()
     local ability = gData.GetAction();
+    gcinclude.RulesAt('Ability 1');
     ByName(ability.Name);
     gcinclude.CheckCancels();
 end

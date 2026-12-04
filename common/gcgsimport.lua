@@ -41,7 +41,9 @@ local function evaluator()
             if type(t) == 'table' then
                 for k, v in pairs(t) do
                     local s = (k ~= SET) and slot_of(k) or nil
-                    if s ~= nil then out[s] = v end
+                    -- not a child set named like a slot (PetWSGear.Ranged), which GearSwap's set_merge copies too,
+                    -- as a range it can't equip
+                    if (s ~= nil) and ((type(v) ~= 'table') or (G.Item(v) ~= nil)) then out[s] = v end
                 end
             end
         end
@@ -609,7 +611,7 @@ function G.Import(text, items)
                 local item, why = G.Item(v)
                 if item ~= nil then
                     set[s], any = item, true
-                elseif v ~= nil then
+                elseif (v ~= nil) and not ((type(v) == 'table') and (v ~= EMPTY)) then -- a table: a child set, below
                     out.notes[#out.notes + 1] = 'sets.' .. table.concat(path, '.') .. ' ' .. s .. ': ' .. why .. ' (left out)'
                 end
             end
@@ -637,7 +639,9 @@ function G.Import(text, items)
         end
         local keys = {}
         for k, v in pairs(t) do
-            if (k ~= SET) and (type(v) == 'table') and (slot_of(k) == nil) and (type(k) == 'string') then keys[#keys + 1] = k end
+            -- a child set; one named like a slot (sets.midcast.Pet.PetWSGear.Ranged) when it is no item
+            if (k ~= SET) and (type(v) == 'table') and (v ~= EMPTY) and (type(k) == 'string')
+                and ((slot_of(k) == nil) or (G.Item(v) == nil)) then keys[#keys + 1] = k end
         end
         table.sort(keys)
         for _, k in ipairs(keys) do
@@ -1430,6 +1434,37 @@ function G.Draft(template, imported, info, setFile)
             preferred[#preferred + 1] = from .. ' -> ' .. to
         end
     end
+    -- Selindrile's PUP: Pet.PetWSGear[PetMode] on while the automaton has 1000 TP (idle and engaged), as the
+    -- example's Pet_WS_<PupMode> (on at 950 TP). Its modes by frame: Ranged / HybridRanged -> Ranger, Tank / LightTank
+    -- -> Tank, Magic / Nuke / Heal -> Mage; PetWSGear itself where it has no set for the mode
+    if has.Pet_WS_Melee and ((imported.sets.Pet_PetWSGear ~= nil) or (imported.sets.Pet_PetWSGear_Melee ~= nil)) then
+        local base, moved = imported.sets.Pet_PetWSGear, {}
+        for _, m in ipairs({ { 'Melee', 'Melee' }, { 'Ranger', 'Ranged', 'HybridRanged' }, { 'Tank', 'Tank', 'LightTank' },
+            { 'Mage', 'Magic', 'Nuke', 'Heal' } }) do
+            local to = 'Pet_WS_' .. m[1]
+            if imported.sets[to] == nil then
+                local from = nil
+                for i = 2, #m do
+                    if (from == nil) and (imported.sets['Pet_PetWSGear_' .. m[i]] ~= nil) then from = 'Pet_PetWSGear_' .. m[i] end
+                end
+                local set = (from ~= nil) and imported.sets[from] or base
+                if set ~= nil then
+                    local copy = {}
+                    for k, v in pairs(set) do copy[k] = v end
+                    imported.sets[to], imported.from[to] = copy, imported.from[from or 'Pet_PetWSGear']
+                    imported.order[#imported.order + 1] = to
+                    moved[#moved + 1] = (from or 'Pet_PetWSGear') .. ' -> ' .. to
+                end
+            end
+        end
+        local keep = {}
+        for _, n in ipairs(imported.order) do
+            if string.match(n, '^Pet_PetWSGear') then imported.sets[n] = nil else keep[#keep + 1] = n end
+        end
+        imported.order = keep
+        imported.notes[#imported.notes + 1] = 'its PetWSGear by PetMode, as /pupmode\'s Pet_WS_ sets (on at 950 automaton '
+            .. 'TP; its other modes left out): ' .. table.concat(moved, ', ')
+    end
     -- SMN: a pact's own set (sets.midcast.Pet['Flaming Crush'], .Acc) by the pact's name: the example wears it by
     -- name over BloodPact (its _Acc with /mset acc)
     if has.BloodPact then
@@ -1689,6 +1724,10 @@ local SET_RULES = {
     { 'Pet_ReadyRecastDW', "{ on = 'Ability', when = { type = 'Ready', dualwield = true }, wear = 'Pet_ReadyRecastDW' }," },
     { 'SpurAxe', "{ on = 'Ability', when = { name = 'Spur', dualwield = false }, wear = 'SpurAxe' }," },
     { 'SpurAxesDW', "{ on = 'Ability', when = { name = 'Spur', dualwield = true }, wear = 'SpurAxesDW' }," },
+    -- Mote's PUP (job_pet_midcast): sets.midcast.Pet.WeaponSkill on its automaton weapon skills
+    { 'Pet_WeaponSkill', "{ on = 'Pet', when = { name = { 'Slapstick', 'Knockout', 'Magic Mortar', 'Chimera Ripper', "
+        .. "'String Clipper', 'Cannibal Blade', 'Bone Crusher', 'String Shredder', 'Arcuballista', 'Daze', "
+        .. "'Armor Piercer', 'Armor Shatterer' } }, wear = 'Pet_WeaponSkill' }," },
     -- its NIN's spell map: ninjutsu with no map of its own (not Utsusemi, not elemental), on you / on others
     { 'NinjutsuBuff', "{ on = 'Midcast', when = { skill = 'Ninjutsu', target = 'me', family = { isnt = 'Utsusemi' }, "
         .. "nameset = false }, wear = 'NinjutsuBuff' }," },
