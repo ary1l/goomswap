@@ -462,10 +462,8 @@ profile.OnLoad = function()
         { on = 'Midcast', at = 'Midcast 1', when = { name = { hasall = { 'helix', 'Nocto' } }, skill = 'Elemental Magic' }, item = { Head = 'Pixie Hairpin +1' } },
         { on = 'Midcast', at = 'Midcast 1', when = { skill = 'Dark Magic' }, wear = 'Enfeebling Magic', exact = true },
     };
+    gcinclude.settings.Macros = '8/2'; -- /macro book 8, then /macro set 2, on load and job change
     gcinclude.Initialize();
-
-    AshitaCore:GetChatManager():QueueCommand(1, '/macro book 8');
-    AshitaCore:GetChatManager():QueueCommand(1, '/macro set 2');
 end
 
 profile.OnUnload = function()

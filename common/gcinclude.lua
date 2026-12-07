@@ -500,6 +500,38 @@ function gcinclude.ApplyLockstyle(n, delay)
     return true
 end
 
+-- The Macros setting: 'off' (or false, or empty) no macro swap; else 'book/page': '8/2' book 8 page 2; '8' (or 8) the
+-- book alone; '/2' page 2 of the book you are on. A space or comma does as the slash. The game has 40 books of 10
+-- pages. Returns book, page (either may be nil; both: off), or nil, nil and what it must be. The Settings page checks
+-- what you type with it (gceditsettingsui TEXT_FORM).
+function gcinclude.MacroPair(v)
+    local FORM = 'off, or book/page like 8/2 (book 1-40, page 1-10; 8 alone: the book; /2 alone: the page)'
+    if (v == nil) or (v == false) then return nil, nil end
+    if (type(v) ~= 'string') and (type(v) ~= 'number') then return nil, nil, FORM end
+    local s = string.lower(string.match(tostring(v), '^%s*(.-)%s*$'))
+    if (s == '') or (s == 'off') then return nil, nil end
+    local b, p = string.match(s, '^(%d+)$'), nil
+    if b == nil then b, p = string.match(s, '^(%d*)%s*[/,%s]%s*(%d*)$') end
+    b, p = tonumber(b), tonumber(p) -- '' (none given) is nil
+    if ((b == nil) and (p == nil)) or ((b ~= nil) and ((b < 1) or (b > 40))) or ((p ~= nil) and ((p < 1) or (p > 10))) then
+        return nil, nil, FORM
+    end
+    return b, p
+end
+
+-- /macro book, then /macro set, from the Macros setting; off: neither. One it can't read is said and left alone.
+function gcinclude.ApplyMacros()
+    local v = gcinclude.settings.Macros
+    local book, page, want = gcinclude.MacroPair(v)
+    if want ~= nil then
+        gcinclude.Say('Macros must be ' .. want .. ', not ' .. tostring(v) .. ': macros left as they are.')
+        return false
+    end
+    if book ~= nil then gcinclude.Queue('/macro book ' .. book) end
+    if page ~= nil then gcinclude.Queue('/macro set ' .. page) end
+    return (book ~= nil) or (page ~= nil)
+end
+
 -- Aftermath (buffs 270-272 Lv.1-3, 273 relic): any weapon equipped, switched or unequipped ends it, ammo doesn't
 -- (FFXIclopedia Aftermath), so it holds Main/Sub/Range against idle/engaged sets whatever WeaponTPGuard is; a spell
 -- still gets its weapons (IsHoldExempt), as do the TP hold's exemptions.
@@ -3594,6 +3626,7 @@ function gcinclude.InitStep(tries)
         gcauto.OnIncomingCast, gcauto.OnReceivedEnd = gcinclude.StartReceived, gcinclude.EndReceived
     end
     gcinclude.ApplyLockstyle()
+    gcinclude.ApplyMacros()
     gcauto.Start()
     ashita.events.register('d3d_present', 'gcinclude_tick', gcinclude.Tick)
     gcinclude.FillPacker() -- what /lac gear gets on top of the sets

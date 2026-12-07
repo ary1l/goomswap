@@ -228,6 +228,10 @@ do
             WeaponClass = {},
             -- /lockstyleset N 4s after load and job change; per job gcinclude.LockstyleSet = N in OnLoad
             LockstyleSet = nil,
+            -- 'off' no macro swap; '8/2': /macro book 8, then /macro set 2, at load and job change ('8' the book alone,
+            -- '/2' the page alone; gcinclude.MacroPair). Mostly per job: gcinclude.settings.Macros = '8/2' in OnLoad
+            -- (/gcedit Settings); 'off' there keeps that job out of a char.lua or shared one
+            Macros = 'off',
             -- /capacity wears the carried one worth most (Mecisto by its augment)
             CapacityCapes = T{ 'Aptitude Mantle +1', 'Aptitude Mantle', 'Mecisto. Mantle' },
             JubileeSlot = 'Ring1', -- /jubilee ring slot
