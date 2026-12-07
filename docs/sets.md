@@ -93,6 +93,7 @@ profile.OnLoad = function()
     gcinclude.Rules = { { on = 'Default', when = { buff = 'Cover' }, wear = 'Fealty' } }; -- /gcedit RULES
     gcinclude.MeleeModes = {'Default', 'Acc'};    -- own /mset list (NukeModes: /nukeset)
     gcinclude.settings.RefreshGearMPP = 50;
+    gcinclude.settings.Macros = '8/2';            -- /macro book 8, then /macro set 2, on load and job change
     gcinclude.Initialize();
 end
 ```

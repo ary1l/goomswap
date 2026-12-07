@@ -6,9 +6,13 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local OPTIONAL = { 'EditorGroups', 'EditorHidden', 'EditorSort', 'EditorOrder', 'DisplayBarX', 'LockstyleSet',
         'EditorComparePins', 'EditorTPOptions' }
     local LUA_TEXT = { Theme = true } -- false, or a preset's name: typed as Lua
+    -- Text in a form of its own, checked as the engine reads it: the loaded gcinclude's function of that name gives
+    -- nil, nil, what it must be when it can't read it (Macros 'off' or '8/2': gcinclude.MacroPair)
+    local TEXT_FORM = { Macros = 'MacroPair' }
     local DOCS = gFunc.LoadFile('common\\gceditsettingsdoc.lua')
     local DOC, JOB = DOCS.settings, DOCS.job -- [key] = { what it does, an example as typed }; job: its own list
     local ADVANCED, LIMITS, JOB_ONLY = DOCS.advanced, DOCS.limits, DOCS.jobOnly
+    local JOB_SETTINGS = DOCS.jobSettings or {} -- settings on the This job tab too (Macros)
     local NAMES, CATEGORIES = DOCS.names or {}, DOCS.categories or {}
     local LABEL_W = 250 -- the value column
     local function nice(key) return NAMES[key] or key end -- the plain name a setting shows by
@@ -351,6 +355,16 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     end
     -- The typed text as a value of the setting's kind (by its default); nil and what it must be when it can't be.
     local function parse(key, text, default)
+        if TEXT_FORM[key] ~= nil then -- kept as typed, once the engine can read it; emptied: the default (Macros: off)
+            local e = (files.Engine ~= nil) and files.Engine() or nil
+            local read = (e ~= nil) and rawget(e, TEXT_FORM[key]) or nil
+            if read ~= nil then
+                local _, _, want = read(text)
+                if want ~= nil then return nil, want end
+            end
+            local typed = string.match(text, '^%s*(.-)%s*$')
+            return (typed == '') and default or typed
+        end
         local lim = LIMITS[key]
         if ((type(default) == 'number') or (lim ~= nil)) and not LUA_TEXT[key] then
             local n = tonumber(text)
@@ -600,6 +614,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             ui.settingsEdit[key] = ed
         end
         local check = ((type(v) == 'boolean') or ((v == nil) and (type(default) == 'boolean'))) and not LUA_TEXT[key]
+            and (TEXT_FORM[key] == nil) -- Macros = false in a file: off, not a checkbox
         if ed.tip == nil then -- made when the row's value changes, not every frame
             local kind = check and 'check' or (((type(default) == 'number') and not LUA_TEXT[key]) and 'number')
                 or (plain and 'text') or 'lua'
@@ -653,6 +668,13 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             end
             fit_line(64)
             if imgui.SmallButton('Undo##set_undo_' .. key) then ed.text[1] = ed.base end
+        end
+        if (key == 'Macros') and ed.editable and (v ~= 'off') then
+            fit_line(pill_w('No swap'))
+            if imgui.SmallButton('No swap##set_off_' .. key) then save(target, key, 'off') end
+            if imgui.IsItemHovered() then
+                set_tip('Sets it to off: GoomSwap leaves your macro book and page as they are.')
+            end
         end
         local has
         if target == 'job' then
@@ -993,7 +1015,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local shortcutBox = { name = { '' }, mode = nil, rename = {} }
     -- Home: what this window is, this file's tools (the Editor menu's, asked of the editor: gcedit toolsAsk), the
     -- editor's spacing, and where each kind of setting is
-    local CAT_ABOUT = { Common = 'auto idle sets, TP that keeps weapons, Moonshade, chat lines, lockstyle',
+    local CAT_ABOUT = { Common = 'auto idle sets, TP that keeps weapons, Moonshade, chat lines, lockstyle, macro book',
         ['Idle & defense'] = 'Regen / Refresh / DT gear thresholds, idle weapons, roll 11 set, Hoxne',
         Weapons = 'when weapons swap: TP guard, Aftermath, always / never swap',
         Casting = 'SIR / TH skips, element gear (obi, Orpheus, Zodiac Ring), magic bursts, received sets',
@@ -1027,7 +1049,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         local list = {}
         for _, c in ipairs(CATEGORIES) do list[#list + 1] = { c[1], CAT_ABOUT[c[1]] } end
         list[#list + 1] = { 'Modes', CAT_ABOUT.Modes }
-        list[#list + 1] = { jobCat, 'what only ' .. job_name() .. ' has (its picks, Packer, lists...)' }
+        list[#list + 1] = { jobCat, 'what only ' .. job_name() .. ' has (its macro book, picks, Packer, lists...)' }
         list[#list + 1] = { 'All (advanced)', 'every setting, data most never change included' }
         for _, c in ipairs(list) do
             if imgui.Selectable(c[1] .. '##home_go_' .. c[1], false) then
@@ -1399,6 +1421,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             imgui.TextColored(palette.dim, '(in ' .. job_name() .. ', for ' .. char_name() .. ' on ' .. job_abbr()
                 .. ': written by Save)')
             imgui.Separator()
+            for _, key in ipairs(JOB_SETTINGS) do line(key, 'job') end -- this job's value, whatever Change for says
             job_options()
         elseif ui.settingsCat == 'All (advanced)' then
             for _, key in ipairs(keys()) do line(key, target) end

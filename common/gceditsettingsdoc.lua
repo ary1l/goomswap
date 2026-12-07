@@ -78,6 +78,10 @@ local settings = {
     HUDAbbr = { 'Extra short names you can type for a value (/wm carn).', "{ ['Carnwenhan'] = 'Carn' }" },
     WeaponClass = { "The bar's weapon colour for items it doesn't know: relic, mythic, empyrean, prime, aeonic or tpbonus.", "{ ['Item Name'] = 'tpbonus' }" },
     LockstyleSet = { '/lockstyleset N 4s after load and job change; a job file can set its own.', '3' },
+    Macros = { 'Your macro book and page at load and job change, as book/page: 8/2 is /macro book 8, then /macro set 2 '
+        .. '(books 1-40, pages 1-10). 8 alone: the book only; /2 alone: page 2 of the book you are on. Set it for one '
+        .. 'job (Change for: that job, or the This job tab) so each job opens on its own.\noff (or the box emptied): no '
+        .. 'macro swap, your macros stay as they are; on one job, off wins over a book set for all jobs.', '8/2' },
     CapacityCapes = { '/capacity wears the carried one worth most (Mecisto. Mantle by its augment).', "{ 'Aptitude Mantle +1', 'Mecisto. Mantle' }" },
     JubileeSlot = { 'The ring slot /jubilee uses.', 'Ring1' },
     BarHide = { "Bar pills left off, by the word on them: melee ws idle nuke weapon tank pup hoxne def sir th kite proc "
@@ -174,6 +178,7 @@ local names = {
     AutoGearOnJob = 'Get gear on job change (old)', AutoPackOnJob = 'Pack on job change (old)', Keybinds = 'Keys',
     XIRollSet = 'Set at a roll of 11', HUDOwners = 'HUD owners (your mains)', Theme = 'Colour theme',
     HUDAbbr = 'Short names you can type', WeaponClass = 'Weapon colours', LockstyleSet = 'Lockstyle set',
+    Macros = 'Macro book / page',
     CapacityCapes = 'Capacity capes', JubileeSlot = 'Jubilee Ring slot', BarHide = 'Hidden on the bar', SleepCancelStoneskin = 'Cancel Stoneskin when asleep',
     -- the job file's own
     WeaponModes = '/wm modes', DefaultWeapons = 'Weapons on load', WeaponRoles = '/wm shortcuts',
@@ -184,7 +189,7 @@ local names = {
 }
 local categories = {
     { 'Common', { 'DTGearHPP', 'RefreshGearMPP', 'RegenGearHPP', 'WeaponTPGuard', 'MoonshadeTP', 'Messages', 'LockstyleSet',
-        'DisplayBar', 'AutoGear' } },
+        'Macros', 'DisplayBar', 'AutoGear' } },
     { 'Idle & defense', { 'AutoGear', 'RegenGearHPP', 'RefreshGearMPP', 'DTGearHPP', 'PetDTGearHPP', 'IdleWeapons',
         'CombatWindow', 'XIRollSet', 'SleepCancelStoneskin', 'HoxneAutoUse' } }, -- HoxneItem (always Hoxne Ampulla), HoxneLockSlots: advanced
     { 'Weapons', { 'WeaponTPGuard', 'AftermathHold', 'HoldExempt', 'SmartSwap', 'SmartSwapTP', 'KeepWeaponsFor' } },
@@ -201,5 +206,8 @@ local categories = {
     { 'Editor', { 'EditorSpacing', 'EditorKeepSize', 'EditorBackupKeep', 'EditorIgnoreSuggestions' } },
 }
 
+-- Settings most set for one job: also on the This job tab, above the job's own options (written gcinclude.settings.X).
+local jobSettings = { 'Macros' }
+
 return { settings = settings, job = job, advanced = advanced, limits = limits, jobOnly = jobOnly, names = names,
-    categories = categories }
+    categories = categories, jobSettings = jobSettings }

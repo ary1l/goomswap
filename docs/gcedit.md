@@ -306,7 +306,8 @@ in GearSwap or LuAshitacast. The editor's own look is in **Editor**.
 - Each setting has a plain name (hover: what it does and its key), its value, and where it comes from: **default**,
   **Everyone** (the shared file), your character (`char.lua`) or this job.
 - **Applies to** picks where a change goes: all your jobs, this job, or everyone.
-- Categories on the left, **find a setting** to search, and this job's options (weapons, picks, Packer...).
+- Categories on the left, **find a setting** to search, and this job's options (macro book and page, weapons, picks,
+  Packer...).
 - **Modes**: every mode list for this job in one place: `/wm` (one per `Weapon_` set), weapons on load, `/wm` roles,
   the `/mw` `/subw` `/rw` `/ammoset` picks, `/mset` and `/nukeset` modes (chips: add, take out), the fixed ones
   (`/idleset`, `/wsset`...) and the bar pills you hide (`BarHide`).

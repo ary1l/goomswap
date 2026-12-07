@@ -54,6 +54,7 @@ Most changed:
 | `HUDOwners` | `T{}` | boxes whose bar drops the others in (the HUD) |
 | `Keybinds` | F-key layout | your keys ([Keys](commands.md#keys)); `T{}` none |
 | `LockstyleSet` | `nil` | lockstyle set put on after load/job change |
+| `Macros` | `'off'` | macro book and page on load/job change, as `'book/page'` (`'8/2'`); `'off'` no macro swap; set it per job ([below](#macro-book-per-job)) |
 | `RegenGearHPP` `RefreshGearMPP` `DTGearHPP` | 60 60 50 | auto `Idle_Regen` / `Idle_Refresh` / `Dt` below this %; 0 never |
 | `WeaponTPGuard` | 1000 | TP at which Main/Sub/Range stay on; 0 never hold |
 | `IdleWeapons` | `true` | idle sets' weapons beat the mode out of combat |
@@ -92,6 +93,32 @@ return {
 ```
 
 Exact set names, any case; the editor's **Show ignored** checkbox reveals them for now.
+
+## Macro book per job
+
+`Macros` switches your macros when the job loads (load, job change, `/lac reload`). One field, `book/page`:
+
+| Value | Does |
+|---|---|
+| `off` | no macro swap: your macros stay as they are (the default) |
+| `8/2` | `/macro book 8`, then `/macro set 2` |
+| `8` | `/macro book 8` only |
+| `/2` | `/macro set 2` only: page 2 of the book you are on |
+
+Books 1-40, pages 1-10; a space or comma works as the slash (`8 2`). A value it can't read is refused on the Settings
+page, and in chat at load.
+
+Set it per job: `/gcedit` → **GoomSwap settings** → **This job (SCH)** → **Macro book / page** (or **Common** with
+**Change for** on the job), then **Save + reload**. That writes, in the job file's `OnLoad`:
+
+```lua
+gcinclude.settings.Macros = '8/2';
+gcinclude.Initialize();
+```
+
+In `char.lua` or `goomswap-shared.lua` it applies to every job without its own. To keep one job out of that, set it to
+`off` on that job: the **No swap** button, or an emptied box. **Reset** is not the same: it takes the job's line out, so
+the `char.lua` or shared value applies again.
 
 ## Every character: goomswap-shared.lua
 
