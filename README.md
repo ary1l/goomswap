@@ -20,22 +20,6 @@ editor needed.
 - **Bring sets in:** from a GearSwap file, or a starting file built from gear you own.
 - **Bar and HUD:** modes as clickable pills, every boxed character under it; worn-gear grid.
 
-### Compared with other frameworks
-
-| | GoomSwap | GetAwayCoxn (LAC) | Mote (GS) | Selindrile (GS) | Mirdain (GS) |
-|---|---|---|---|---|---|
-| Sets edited in | editor | Lua | Lua | Lua | Lua |
-| Built-in: get set gear out of storage | yes (Packer) | — | — | yes (Organizer) | — |
-| Built-in: pack unused gear onto slips | yes (Porter) | — | — | — | — |
-| Burst set on a live skillchain | yes | toggle | — | toggle | yes |
-| Obi / Orpheus by day, weather, distance | yes | — | obi only | yes | yes |
-| Dual-wield-aware sets | yes | — | — | yes | yes |
-| Cancels actions that can't go off | yes | some | recast only | yes | yes |
-| Modes on screen | clickable bar, all boxes | text | chat only | text | text |
-
-LAC = LuAshitacast (Ashita), GS = GearSwap (Windower). From each project's code on GitHub, December 2026;
-— = not found. GoomSwap started from [GetAwayCoxn's profiles](https://github.com/GetAwayCoxn/Luashitacast-Profiles).
-
 ![The companion app](docs/companion.png)
 
 ## You need
@@ -119,3 +103,5 @@ Then fill empty slots (**To fill** tab) and click **Save + reload**.
 
 [Features](docs/features.md) · [Sets](docs/sets.md) · [Commands](docs/commands.md) · [Settings](docs/settings.md) ·
 [Companion app](companion/README.md) · [Editor](docs/gcedit.md) · [Rules](docs/rules.md) · [Bar and HUD](docs/bar.md)
+
+GoomSwap began as my own edits of [GetAwayCoxn's LuAshitacast profiles](https://github.com/GetAwayCoxn/Luashitacast-Profiles).
