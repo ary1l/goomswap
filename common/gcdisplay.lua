@@ -1322,12 +1322,27 @@ end
 -- A setting's number with - and + (step), saved in char.lua (gcinclude.SetCharSetting).
 local function number_row(key, text, step, lo, hi)
     local v = tonumber((cfg ~= nil) and cfg[key]) or 0
-    label(text .. ': ' .. ((v > 0) and tostring(v) or 'off'))
+    local job = (inc.JobSetsSetting ~= nil) and inc.JobSetsSetting(key)
+    label(text .. ': ' .. ((v > 0) and tostring(v) or 'off') .. (job and '*' or ''))
+    if job and imgui.IsItemHovered() then
+        menu_tip((inc.JobName(inc.ActiveJobId) or 'This job') .. "'s job file sets " .. key .. ' itself: a change here '
+            .. 'lasts until the next load. To keep one: /gcedit Settings, This job (or take that line out)')
+    end
     for i, d in ipairs({ { '-', -step }, { '+', step } }) do
         imgui.SameLine()
         local nv = math.max(lo, math.min(hi, v + d[2]))
         if line_item('##gcbar_num_' .. key .. i, d[1], nv == v) and (nv ~= v) then pref_said(inc.SetCharSetting(key, nv)) end
         if imgui.IsItemHovered() then menu_tip(key .. ' ' .. tostring(nv) .. ((nv == 0) and ' (off)' or '') .. '. Saved in char.lua') end
+    end
+    -- off in one click (0); on again: GoomSwap's default for it (else 50)
+    imgui.SameLine()
+    local d = tonumber((inc.DefaultSettings ~= nil) and inc.DefaultSettings[key]) or 0
+    local back = (d > 0) and d or 50
+    if line_item('##gcbar_numoff_' .. key, (v > 0) and 'off' or 'on', true) then
+        pref_said(inc.SetCharSetting(key, (v > 0) and 0 or back))
+    end
+    if imgui.IsItemHovered() then
+        menu_tip((v > 0) and ('Click: never (' .. key .. ' 0)') or ('Click: on again at ' .. back .. ' %'))
     end
 end
 -- A list setting: how many, and a link to it in /gcedit Settings.

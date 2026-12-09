@@ -3912,7 +3912,23 @@ function gcinclude.CastLeft()
     return 0
 end
 
+-- Settings the job file sets itself (its OnLoad, before Initialize): what char.lua, the shared file and the
+-- defaults give, changed by it. A bar change to one lasts until the next load.
+function gcinclude.JobSetsSetting(key)
+    return (gcinclude.JobSettingKeys ~= nil) and (gcinclude.JobSettingKeys[key] == true)
+end
+local function layered_setting(key)
+    for _, layer in ipairs({ gcinclude.CharConfig, gcinclude.SharedConfig }) do
+        local s = (type(layer) == 'table') and layer.settings or nil
+        if (type(s) == 'table') and (s[key] ~= nil) then return s[key] end
+    end
+    return (gcinclude.DefaultSettings or {})[key]
+end
 function gcinclude.Initialize()
+    gcinclude.JobSettingKeys = {}
+    for k, v in pairs(gcinclude.settings) do
+        if (type(v) ~= 'table') and (v ~= layered_setting(k)) then gcinclude.JobSettingKeys[k] = true end
+    end
     gcinclude.CompileRules() -- before the wrappers: a phase with rules gets one even with no handler of its own
     gcinclude.WrapHoldHandlers()
     gcinclude.WrapEquip()
