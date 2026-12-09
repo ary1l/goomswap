@@ -221,54 +221,19 @@ On Compact's icon cards the words are left out; hover a card for the rest.
   (numbered, first to last) in its own colour with how many slots it won, beside a small map of the 16 slots as the
   equipment screen lays them out, each square in its winner's colour (hover one for its slot); each row's tag takes
   the same colour. **Equip order** lists the layers first to last, with why each went on.
-- **Stats:** the set's totals, inherited layers included. Over them, the **caps**: haste, Fast Cast, Snapshot,
-  damage taken (physical, magic, breath), each with what is over or left and a gauge under it: filled toward the cap
-  mark, ok once there, amber past it. **Multi-attack**: the chance a swing hits more than once from the gear's
-  Double, Triple and Quadruple Attack, and its 4, 3 and 2 hits as one bar. **TP a hit**: the TP each hit gives and
-  the hits and rounds to 1000 TP, from the weapons' delay, Dual Wield or Martial Arts, and Store TP (gear, your job's
-  and sub job's traits at their levels, and the main job's gifts, job points and merits: counted unless you turn
-  them off under it; BLU's from the Dual Wield and Store TP tiers you set there; saved in char.lua, `EditorTPOptions`).
-  A set that leaves Main unchanged uses the weapons you wear (it says so). For a weapon set's TP: select it under
-  WEAPONS, tick Include inherited gear and set **Base** to the armor set it fights in (`Weapon_Godhands`, Base
-  `Tp_Default`); a blue line under the meter says when that is still to do. Not on your current job: counted at 99
-  with no sub job. A day, time, weather or area bonus shows beside its stat, the total then in brackets:
-  `VIT +192 (+212 On Darksdays)`. A Unity Ranking bonus counts at its bottom, its top in brackets:
-  `DEF +695 (+700 at top Unity rank)`. Set bonuses the text gives no number for count by the pieces worn: Reforged
-  Artifact +2/+3/+4 and Regal Earring/Ring (2-5+ pieces: Accuracy, Ranged and Magic Accuracy +15/+30/+45/+60) and
-  Carmine +1 (Accuracy +20/+30/+40/+50), the Ambuscade +2 sets with their rings (one step at 2 pieces, one more
-  a piece up to 5: Sulevia's Subtle Blow +5, Hizamaru Counter +4%, Inyanga Refresh +1, Meghanada Regen +3, Jhakri
-  Fast Cast +3%, the Nyzul/Limbus ones' three stats +8), Denali (Accuracy +20), Moliones's (Accuracy +5) and Regal Belt
-  (avatar Accuracy, Ranged and Magic Accuracy +15 with an Artifact piece). Empyrean +2 and Reforged Empyrean sets
-  whose effect is a chance ("Set: Occ. absorbs damage taken", Blue magic, geomancy, "Attack occ. varies with HP")
-  count as that chance: 2% at 2 pieces, +1% a piece, up to 5%; every Empyrean "Augments ..." set counts the same way
-  (Boii/Ravager's "Augments Double Attack": doubled hits deal double damage). Fili/Aoidos' "Augments songs": recipients +1/+2/+3/+5 stat or +10/+20/+30/+50 MP (by the
-  song's element) at 2/3/4/5 pieces. Item chances from BG-Wiki: Shadow Mantle (annuls physical damage 6%), Shadow
-  Ring (magic 12%), Warder's Charm +1 and Engulfer Cape (absorbs magic damage ~5%; they do not stack). Rao +1 set:
-  Martial Arts II +8/+12/+16/+20 at 2/3/4/5 pieces (its own row, not used by the TP meter). Conditions lists Latent
-  effects, Set bonuses, Enchantments and buffs (**While up**: a line a job ability or spell owns, as Maculele Tiara
-  +3's `Climactic Flourish: Critical hit rate+1 Critical hit damage +31%`): tick one to count it. A Buffs set has
-  its own buff ticked (`Buffs_Ws['Climactic Flourish']`, both of `['Impetus&Footwork']`). **Not in the totals**
-  (what can't be added up: Occasionally..., ranges) is folded under the totals: click to open.
-  **What the set is for** comes first, at 0 too, under its kind's name: weapon skill sets (WSD, PDL, TP Bonus,
-  Attack, Accuracy, Critical hit damage; an `ElementalWS` one: WSD, MAB, Magic damage, Magic accuracy, TP Bonus),
-  `Tp_` sets (Store TP, Double/Triple/Quadruple Attack, Dual Wield, Accuracy, Attack, Critical hit rate, Subtle Blow
-  and II), a name ending in `Burst` (Magic burst damage and II, MAB, Magic damage, Magic accuracy, Magic critical hit
-  rate and damage, INT, Elemental magic skill), `Elemental Magic` / `Nuke` (the same but MBD), Precast (Fast Cast,
-  Quick Magic), Preshot (Snapshot, Rapid Shot), Midshot (Ranged accuracy and attack, Store TP, AGI), cures (Cure
-  potency and II, Healing magic skill, MND, Conserve MP), Enfeebling, Enhancing, Dark Magic and Idle (Refresh, Regen,
-  Movement speed). `Buffs_Ws` / `Buffs_Tp` and `Hoxne_Ws` / `Hoxne_Tp` sets count as WS / TP sets. A spell's own
-  set goes by its skill (`Drain`: Dark magic, `Fire V`: Nuke). Job ability sets show the stats that name the ability
-  (`"Quick Draw"`, `"Random Deal" effect`) and its "Enhances ... effect" pieces; Quick Draw adds MAB and Magic
-  accuracy, rolls Phantom Roll and its duration (`Phantom Roll`: every roll's pieces), waltzes Waltz potency and
-  delay. Then only the caps and meters that kind uses (TP sets: haste, DT, Multi-attack, TP a hit; WS: Multi-attack;
-  Precast: Fast Cast, Quick Magic...), and the other stats folded under **All stats**. "Enhances ... effect" lines
-  are no longer notes.
-  **Pinned** stats come next and always show: click a stat's name to pin or unpin it (the same pins as Compare's).
-  **Weapons** (beside Base): the weapon mode the preview fights with. Its `Weapon_` set's Main, Sub, Range and Ammo
-  go on as the game's weapon layer does: engaged, over the sets; idle, where the idle sets name no weapon; a weapon
-  skill, spell or ability, under the set. Its sets come too (`Ws_Naegling`, `['Savage Blade_Naegling']`). Auto: your
-  `/wm` mode in game now; a set named for a mode (`Tp_Naegling`) uses that one.
-- **Compare:** both sets' stats and the difference, or slot by slot. **Pinned** stats come first and always show, equal or not (DT, PDT, MDT, HP, MP, STR, Weapon skill damage to start): click a stat's name to pin or unpin it (Stats too). Pins are each job's own (saved in char.lua, `EditorComparePins`: `{ MNK = { 'Kick Attacks', 'HP' } }`; a job with no list of its own uses `all`, else the start list).
+- **Stats:** the set's totals, inherited layers included. Top to bottom:
+  - **Base** / **Weapons**: the set worn before this one, and the `/wm` mode it fights with (Auto: your mode in
+    game). The weapons go on as in game: engaged over the sets, idle under idle sets' own weapons, WS/spells under.
+  - **Caps** the set's kind uses (haste, DT, Fast Cast, Snapshot...), with a gauge; **TP a hit** on TP sets (set
+    your gifts, job points and merits under it).
+  - **The set's kind**, at 0 too: WS (WSD, PDL, TP Bonus...), TP (Store TP, multi-attack, DW...), Burst/Nuke (MAB,
+    MBD, magic crit...), Precast, Cure, Quick Draw (MAB, M.Acc), rolls, other job abilities (stats that name them).
+  - **Pinned**: click a stat's name to pin or unpin it (Compare too; per job, `EditorComparePins` in char.lua).
+  - **All stats**, folded.
+  - **Conditions**: tick Latent, Set, Enchantment or a buff (`Climactic Flourish: ...`) to count it. A Buffs set
+    ticks its own buff.
+  - **Not in the totals**, folded: what can't be added up ("Occasionally...", ranges).
+- **Compare:** both sets' stats and the difference, or slot by slot. Pinned stats first.
 - **BLU spell lists:** a rule's "in GoomSwap's spell list" tooltip lists the spells; change them in GoomSwap settings, BLU options (`BluMagDebuff`... written to BLU.lua).
 - **Related:** the sets that go on with this one, in order. The ones you don't have are listed with **make**.
 - **To fill:** slots left out, missing or in a bag you can't equip from. Click one, pick the item, and you are back

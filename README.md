@@ -53,9 +53,8 @@ config/addons/luashitacast/
 
 Then fill empty slots (**To fill** tab) and click **Save + reload**.
 
-**Stats** tab: what the set is for comes first. A WS set shows its WSD and PDL, a TP set its Store TP, a burst set
-its MAB, Magic burst damage and magic crit. Gear that works while a buff is up (`Climactic Flourish: ...`) is a tick
-box under **Conditions**. ([details](docs/gcedit.md))
+**Stats** tab: the stats that matter for the set come first (WS: WSD, PDL; TP: Store TP; burst: MAB, MBD).
+([details](docs/gcedit.md))
 
 ## Main commands
 
