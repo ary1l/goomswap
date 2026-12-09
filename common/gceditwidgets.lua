@@ -226,27 +226,51 @@ return function(imgui, palette, set_tip)
         return out
     end
 
+    -- Drag-to-reorder state: list id -> index of the chip being dragged. Dragging never removes a chip.
+    local listDrag = {}
+    local function mouse_over_item()
+        if (imgui.GetMousePos == nil) or (imgui.GetItemRectMin == nil) then return false end
+        local mx, my = vec(imgui.GetMousePos())
+        local x1, y1 = vec(imgui.GetItemRectMin())
+        local x2, y2 = vec(imgui.GetItemRectMax())
+        return (mx ~= nil) and (x1 ~= nil) and (x2 ~= nil) and (mx >= x1) and (mx <= x2) and (my >= y1) and (my <= y2)
+    end
     -- A list of names. opts: hint (the add box's), suggest(text) -> names, unique (default true), width.
     function W.List(id, list, opts)
         opts = opts or {}
         local out, changed = list_copy(list), false
         local f = flow_start()
+        local held = listDrag[id]
+        local released = (held ~= nil) and (imgui.IsMouseDown ~= nil) and not imgui.IsMouseDown(0)
         for i, v in ipairs(list or {}) do
             local text = (opts.label ~= nil) and opts.label(v) or tostring(v)
             flow_next(f, width(text .. '  x') + 8)
-            if button(text .. '  x##' .. id .. '_' .. i, 'danger') then
+            if button(text .. '  x##' .. id .. '_' .. i, (held == i) and 'accent' or 'danger') and (held == nil) then
                 table.remove(out, i)
                 changed = true
             end
-            if imgui.IsItemHovered() then
+            if (held == nil) and (#list > 1) and (imgui.IsItemActive ~= nil) and (imgui.IsMouseDragging ~= nil)
+                and imgui.IsItemActive() and imgui.IsMouseDragging(0) then
+                listDrag[id] = i
+            end
+            if released and (i ~= held) and (not changed) and mouse_over_item() then
+                local moved = table.remove(out, held)
+                table.insert(out, i, moved)
+                changed = true
+            end
+            if (held ~= nil) and (held ~= i) and mouse_over_item() then set_tip('Drop: ' .. tostring(list[held])
+                .. ' goes here.') end
+            if (held == nil) and imgui.IsItemHovered() then
                 set_tip(((opts.tip ~= nil) and (opts.tip(v) .. '\n') or '') .. 'Click to remove it.'
-                    .. ((#list > 1) and '\nRight-click: move it earlier or later.' or ''))
+                    .. ((#list > 1) and '\nDrag it onto another to move it there (or right-click: earlier, later).'
+                    or ''))
             end
             if imgui.IsItemClicked(1) and (#list > 1) then
                 listMove[id] = i
                 imgui.OpenPopup('##move_' .. id)
             end
         end
+        if released then listDrag[id] = nil end
         local moved = W.MoveMenu('##move_' .. id, out, listMove[id])
         if moved ~= nil then out, changed = moved, true end
         if #(list or {}) == 0 then imgui.TextColored(palette.dim, opts.empty or '(none yet)') end
@@ -266,8 +290,32 @@ return function(imgui, palette, set_tip)
             if not dup then
                 out[#out + 1] = text
                 changed = true
+                -- bag item added under a different name
+                if (b.item ~= nil) and (opts.alias ~= nil) and (string.lower(text) ~= string.lower(b.item)) then
+                    opts.alias(text, b.item)
+                end
             end
-            b.a[1] = ''
+            b.a[1], b.item = '', nil
+        end
+        if (b.item ~= nil) and (trim(b.a[1]) == '') then b.item = nil end -- box cleared: forget the bag item
+        if opts.choices ~= nil then -- dropdown of choices not already in the list
+            local have, left = {}, {}
+            for _, v in ipairs(out) do have[string.lower(tostring(v))] = true end
+            for _, c in ipairs(opts.choices() or {}) do
+                if not have[string.lower(tostring(c))] then left[#left + 1] = c end
+            end
+            if #left > 0 then
+                imgui.SameLine()
+                local nv = W.Pick(id .. '_choices', opts.choicesLabel or 'pick one...', left, opts.width or 200)
+                if nv ~= nil then -- fill the box so it can be renamed before + Add
+                    b.a[1], b.item = tostring(nv), tostring(nv)
+                    if string.lower(b.item) == 'none' then b.item = nil end
+                end
+            end
+        end
+        if b.item ~= nil then
+            imgui.TextColored(palette.dim, 'Rename it in the box if you like (a short name to type and show on the '
+                .. 'bar), then + Add.')
         end
         suggestions(id, b, opts.suggest)
         return changed and out or nil

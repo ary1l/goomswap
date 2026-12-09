@@ -1210,7 +1210,14 @@ return function(o)
             imgui.TextColored(palette.dim, t)
         end
     end
+    -- Full-width button back to the set list, in the same spot as the RULES button
+    local function back_button(id)
+        if button('<  SETS##' .. id, 'accent', true, false, LIST_W) then editorState.selection.rules = false end
+        if imgui.IsItemHovered() then set_tip('Back to your sets.') end
+        imgui.Spacing()
+    end
     local function draw_nav(list)
+        back_button('rules_back_nav')
         imgui.TextColored(palette.dim, 'SHOW')
         nav_row('All rules', #list, 'all')
         local per = {}
@@ -1257,7 +1264,7 @@ return function(o)
     function M.Draw()
         local list, how = M.List()
         if list == nil then
-            if button('< Sets##rules_back0', 'ghost', true) then editorState.selection.rules = false end
+            back_button('rules_back0')
             imgui.TextColored(palette.warn, 'gcinclude.Rules is ' .. tostring(how) .. ' in the file: edit it there.')
             return
         end
@@ -1267,9 +1274,6 @@ return function(o)
         imgui.EndChild()
         imgui.SameLine()
         imgui.BeginChild('##rules_main', MAIN_W, 0)
-        if button('< Sets##rules_back', 'ghost', true) then editorState.selection.rules = false end -- the set list
-        if imgui.IsItemHovered() then set_tip('Back to your sets.') end
-        imgui.SameLine(0, 6)
         if button('+ New rule##rules_add', 'primary', true) then
             M.Edit(nil)
             if (view == 'code') or (view == 'stays') then editorState.ui.rulesView = 'all'; view = 'all' end

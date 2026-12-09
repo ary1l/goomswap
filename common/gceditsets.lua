@@ -301,7 +301,9 @@ local function save()
     if disk ~= editorState.document.model.text then
         editorState.ui.notice, editorState.ui.noticeBad =
             string.match(editorState.document.sourcePath or editorState.document.path, '[^\\/]+$')
-                .. ' changed on disk since the editor read it: Reload (your changes here are dropped).', true
+                .. ' changed on disk since the editor read it (saved from game or another window). Reload reads it '
+                .. 'again; your unsaved changes here are dropped.', true
+        editorState.ui.diskChanged = true -- shows the Reload button under the notice
         return
     end
     local splices = {}

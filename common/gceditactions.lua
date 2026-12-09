@@ -1526,12 +1526,21 @@ function actionModel.New(context)
                     names[#names + 1] = b
                 end
             end
-            for _, b in ipairs(o.buffs) do name_of(b) end
+            for _, b in ipairs(combos(o.buffs)) do name_of(b) end -- each typed buff, plus all of them as one combo
             for _, s in ipairs(document.model.list) do
                 if (s.parentName ~= nil) and (string.lower(s.parentName) == string.lower(holder)) then name_of(s.key) end
             end
-            for _, b in ipairs(names) do
-                add(setFile.ChildName(holder, b), plus(conds, b .. ' up'), nil, { holder = holder, key = b })
+            -- Same order as CheckBuffSets: single buffs A-Z, then combos by buff count
+            local function count(b) return select(2, string.gsub(b, '&', '')) end
+            local shown = {}
+            for i, b in ipairs(names) do shown[i] = b end
+            table.sort(shown, function(x, y)
+                if count(x) ~= count(y) then return count(x) < count(y) end
+                return x < y
+            end)
+            for _, b in ipairs(shown) do
+                add(setFile.ChildName(holder, b), plus(conds, (string.gsub(b, '&', ' + ')) .. ' up'), nil,
+                    { holder = holder, key = b })
             end
             return names
         end

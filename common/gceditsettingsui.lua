@@ -51,10 +51,11 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         BluMagCure = true, BluMagEnmity = true, BluMagTH = true, AmmoModes = true, MeleeModes = true }
     LIST.BarHide = true
     -- An empty list: what it does, so a new user knows whether to fill it (none of these is needed to start)
-    local PICKS = ' in a Weapon_ set is a pick already; add others here (type a name, + Add)'
+    local PICKS = ' in a Weapon_ set is a pick already; add others from your bags or by name'
     local EMPTY = {
         MainModes = '(none: every Main' .. PICKS .. ')', SubModes = '(none: every Sub' .. PICKS .. ')',
         RangeModes = '(none: every Range' .. PICKS .. ')',
+        SIRSkip = '(none yet: type a spell to add one)', THSkip = '(none yet: type a spell to add one)',
         AmmoModes = '(none: add ammo names to switch with /ammoset; one or none needs nothing here)',
         MeleeModes = '(none: /mset has Default, SubtleBlow and Acc; add a name for one more)',
         NukeModes = '(none: /nukeset has its built-in modes; add a name for one more)',
@@ -131,6 +132,38 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         end
     end
     local HOLD_FIRST = {}
+    -- Item resource Slots bit for each pick list (Main 1, Sub 2, Range 4, Ammo 8)
+    local SLOT_BIT = { MainModes = 1, SubModes = 2, RangeModes = 4, AmmoModes = 8 }
+    -- Owned item names for a slot bit, 'None' first then A-Z. Skips Temporary Items. Cached for 5 seconds.
+    local ownedCache = { at = -100, by = {} }
+    local function owned_for(bitSlot)
+        local now = os.clock()
+        if now - ownedCache.at > 5 then ownedCache = { at = now, by = {} } end
+        if ownedCache.by[bitSlot] ~= nil then return ownedCache.by[bitSlot] end
+        local names, seen = {}, {}
+        pcall(function()
+            local inv, res = AshitaCore:GetMemoryManager():GetInventory(), AshitaCore:GetResourceManager()
+            for c = 0, 16 do
+                if c ~= 3 then
+                    for i = 1, (gData.GetContainerMax(c) or 0) do
+                        local it = inv:GetContainerItem(c, i)
+                        local r = ((it ~= nil) and (it.Id ~= 0) and (it.Id ~= 65535) and ((it.Count or 0) > 0))
+                            and res:GetItemById(it.Id) or nil
+                        local n = (r ~= nil) and (r.Name ~= nil) and r.Name[1] or nil
+                        if (type(n) == 'string') and (bit.band(tonumber(r.Slots) or 0, bitSlot) ~= 0)
+                            and not seen[string.lower(n)] then
+                            seen[string.lower(n)] = true
+                            names[#names + 1] = n
+                        end
+                    end
+                end
+            end
+        end)
+        table.sort(names, function(a, b) return string.lower(a) < string.lower(b) end)
+        table.insert(names, 1, 'None')
+        ownedCache.by[bitSlot] = names
+        return names
+    end
     -- ElementGear's parts, each its own field (a nil one, the Zodiac Ring until you name yours, just isn't there)
     local EG_FIELDS = { { 'AnyObi', 'Any-element obi', 'e.g. Hachirin-no-Obi',
             'Worn when the day or weather helps and you have no obi of that element.' },
@@ -289,6 +322,30 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 end
                 return out
             end })
+        end
+        if (kind == 'list') and (SLOT_BIT[key] ~= nil) then -- /mw /subw /rw /ammoset: owned items for the slot
+            local function owned() return owned_for(SLOT_BIT[key]) end
+            -- custom name for a bag item: stored in WeaponItemMap as { Name = item }
+            local function alias(label, item)
+                local map = {}
+                local cur = files.Job('WeaponItemMap')
+                if type(cur) == 'table' then for k, x in pairs(cur) do map[k] = x end end
+                map[label] = { Name = item }
+                files.StageJob('WeaponItemMap', map)
+                feedback(label .. ' = ' .. item .. ' (Pick names for exact items; written by Save).')
+            end
+            return W.List(id, v, { empty = EMPTY[key], choices = owned, choicesLabel = 'from your bags...', alias = alias,
+                hint = 'or type a name', suggest = function(t)
+                    local lt, out = string.lower(t), {}
+                    for _, n in ipairs(owned()) do
+                        if string.sub(string.lower(n), 1, #lt) == lt then out[#out + 1] = n end
+                    end
+                    return out
+                end })
+        end
+        if (kind == 'list') and ((key == 'SIRSkip') or (key == 'THSkip')) then -- spell name suggestions
+            return W.List(id, v, { empty = EMPTY[key], hint = 'spell name',
+                suggest = starts_with(function() return { spellNames or {} } end) })
         end
         if kind == 'list' then return W.List(id, v, { empty = EMPTY[key] }) end
         if kind == 'keep' then -- spells only: SmartSwap acts on casts
@@ -803,6 +860,10 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             local nv = draw_widget(kind, 'w_jobopt_' .. name, shown, name)
             imgui.Unindent(24)
             -- BluMag lists written T{...}: job files call gcinclude.BluMagTH:contains(...)
+            -- An emptied list removes the line instead of saving {}. BluMag lists keep {} (it means none).
+            if (type(nv) == 'table') and (next(nv) == nil) and not string.match(name, '^BluMag') then
+                nv = files.REMOVE
+            end
             if nv ~= nil then files.StageJob(name, nv, string.match(name, '^BluMag') ~= nil) end
             if (nv ~= nil) and (newModes ~= nil) then -- a new mode taken out here: not added at Save either
                 local keep, left = {}, {}
@@ -928,6 +989,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         imgui.TextColored(palette.dim, (#parts > 0) and table.concat(parts, ', ') or '(none yet)')
         if imgui.PopTextWrapPos ~= nil then imgui.PopTextWrapPos() end
     end
+    local wm_row, default_weapons_row -- defined below, after job_pill
     local function job_options()
         -- a default weapon or role nothing offers: the engine skips it at load without a word
         for _, p in ipairs((files.WeaponProblems ~= nil) and files.WeaponProblems() or {}) do
@@ -937,7 +999,10 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         end
         for _, entry in ipairs(JOB) do
             if job_wanted(entry[1]) then
-                if entry[1] == 'WeaponRoles' then roles_row(entry) else job_row(entry) end
+                if entry[1] == 'WeaponRoles' then roles_row(entry)
+                elseif entry[1] == 'WeaponModes' then wm_row(entry)
+                elseif entry[1] == 'DefaultWeapons' then default_weapons_row()
+                else job_row(entry) end
             end
             imgui.Spacing()
         end
@@ -1011,6 +1076,57 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         W.Pill(text, tag_colors((how == 'staged') and 'staged' or ((v ~= nil) and 'job' or 'default')))
     end
     local function editable_how(how) return (how ~= 'code') and not string.match(how or '', '^set in') end
+    -- /wm modes including unsaved ones: file list, new Weapon_ sets, and any staged reorder
+    local function wm_modes()
+        local file = files.Job('WeaponModes')
+        if type(file) ~= 'table' then file = { 'None' } end
+        local doc = editorState.document or {}
+        local out, rest, seen = {}, {}, {}
+        for _, m in ipairs(file) do
+            if string.lower(tostring(m)) == 'none' then out[#out + 1] = m else rest[#rest + 1] = m end
+            seen[string.lower(tostring(m))] = true
+        end
+        for _, ns in ipairs(doc.newSets or {}) do
+            local m = string.match(ns.name or '', '^Weapon_([^_]+)$')
+            if (m ~= nil) and not seen[string.lower(m)] then rest[#rest + 1], seen[string.lower(m)] = m, true end
+        end
+        for _, m in ipairs(doc.wmOrder or rest) do out[#out + 1] = m end
+        return out
+    end
+    -- /wm modes as chips, with a link to the Modes tab for editing
+    wm_row = function(entry)
+        name_cell(nice('WeaponModes'))
+        if imgui.IsItemHovered() then set_tip(entry[2] .. '\n\nKey: WeaponModes') end
+        imgui.SameLine(LABEL_W)
+        for i, m in ipairs(wm_modes()) do
+            if i > 1 then fit_line(pill_w(m)) end
+            W.Pill(tostring(m), palette.text, palette.chipBg)
+        end
+        fit_line(110)
+        if imgui.SmallButton('Edit in Modes##wm_to_modes') then editorState.ui.settingsCat = 'Modes' end
+        if imgui.IsItemHovered() then set_tip('Opens Modes: add, order or take out a /wm mode there.') end
+    end
+    -- Weapons on load as a dropdown of /wm modes. Slot tables or values set in code keep the Lua box.
+    default_weapons_row = function()
+        local dw, dhow = files.Job('DefaultWeapons')
+        if (type(dw) == 'table') or not editable_how(dhow) then
+            job_row(job_entry('DefaultWeapons'))
+            return
+        end
+        name_cell(nice('DefaultWeapons'))
+        if imgui.IsItemHovered() then set_tip(job_entry('DefaultWeapons')[2] .. '\n\nKey: DefaultWeapons') end
+        imgui.SameLine(LABEL_W)
+        local nv = W.Pick('mode_default', (dw == nil) and 'None' or tostring(dw), wm_modes(), 200)
+        if nv ~= nil then files.StageJob('DefaultWeapons', nv) end
+        job_pill(dw, dhow)
+        if dw ~= nil then
+            fit_line(64)
+            if imgui.SmallButton('Reset##job_clear_DefaultWeapons') then files.StageJob('DefaultWeapons', files.REMOVE) end
+            if imgui.IsItemHovered() then
+                set_tip('Takes its line out of ' .. job_name() .. ' on Save: the default comes back.')
+            end
+        end
+    end
     -- the Modes tab's /wm shortcuts as typed: the new one, and each one's rename box
     local shortcutBox = { name = { '' }, mode = nil, rename = {} }
     -- Home: what this window is, this file's tools (the Editor menu's, asked of the editor: gcedit toolsAsk), the
@@ -1147,17 +1263,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         imgui.TextColored(palette.dim, 'Add: + /wm mode (WEAPONS heading). Take out: delete its Weapon_ set. Order: '
             .. 'right-click a mode here (or a Weapon_ set in the set list).')
         if imgui.PopTextWrapPos ~= nil then imgui.PopTextWrapPos() end
-        local dw, dhow = files.Job('DefaultWeapons')
-        if (type(dw) == 'table') or not editable_how(dhow) then
-            job_row(job_entry('DefaultWeapons')) -- slots ({ Weapons = , Range = }): its Lua box
-        else
-            name_cell(nice('DefaultWeapons'))
-            if imgui.IsItemHovered() then set_tip(job_entry('DefaultWeapons')[2] .. '\n\nKey: DefaultWeapons') end
-            imgui.SameLine(LABEL_W)
-            local nv = W.Pick('mode_default', (dw == nil) and 'None' or tostring(dw), wm, 200)
-            if nv ~= nil then files.StageJob('DefaultWeapons', nv) end
-            job_pill(dw, dhow)
-        end
+        default_weapons_row()
         local roles, rhow = files.Job('WeaponRoles')
         if ((roles ~= nil) and (type(roles) ~= 'table')) or not editable_how(rhow) then
             job_row(job_entry('WeaponRoles'))

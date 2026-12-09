@@ -2896,6 +2896,18 @@ local function body()
         imgui.PushTextWrapPos(0)
         imgui.TextColored(editorState.ui.noticeBad and palette.bad or palette.dim, editorState.ui.notice)
         imgui.PopTextWrapPos()
+        if editorState.ui.diskChanged then -- Save refused: the file changed on disk
+            if imgui.Button('Reload from disk##gcedit_disk_reload') then
+                editorState.ui.diskChanged = nil
+                gcedit.Reload()
+                feedback('Reloaded from disk: unsaved changes dropped.')
+            end
+            if imgui.IsItemHovered() then
+                set_tip('Reads the job file as it is on disk now and drops the unsaved changes made here.')
+            end
+        end
+    elseif editorState.ui.diskChanged then
+        editorState.ui.diskChanged = nil
     end
     if gcmove ~= nil then -- bag moves under way, and slots kept empty for one
         local pending, kept = gcmove.Pending(), gcmove.Kept()
