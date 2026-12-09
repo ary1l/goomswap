@@ -22,12 +22,7 @@ return {
         -- Keybinds = { { 'F7', 'wm' }, { 'F9', 'mset' } },
     },
 
-    -- Optional supplies belong OUTSIDE settings, alongside it: Get gear (/gcswap gear) keeps them in Inventory on every job.
-    -- Uncomment the whole block you want (or use /gcedit Settings). A count, 'stack' or 'all'.
-    -- Packer = {
-    --     ['Echo Drops'] = 'stack',
-    --     ['Holy Water'] = 'stack',
-    -- },
+    -- Supplies (food, meds) are kept per job: each job file's profile.Packer (/gcedit Settings, Items & Packer).
 
     -- Optional common fallback sets (not your job's gear table).
     -- sets = {

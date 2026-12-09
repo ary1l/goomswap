@@ -88,7 +88,7 @@ local settings = {
         .. 'Wardrobe 1-8 only; leave Inventory out to keep gear out of it. Wardrobes not listed are never touched.',
         "{ 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe' }" },
     PutAwayBags = { 'Where Get gear moves gear this job does not use, in this order, only when a gear bag needs room. '
-        .. 'Satchel, Sack, Case, Safe, Safe 2, Locker, Storage only (the last four in your Mog House or by a Nomad '
+        .. 'Satchel, Sack, Case, Safe, Safe 2, Locker, Storage only (Safe, Safe 2, Locker, Storage in your Mog House or by a Nomad '
         .. 'Moogle).', "{ 'Case', 'Sack' }" },
     CapacityCapes = { '/capacity wears the carried one worth most (Mecisto. Mantle by its augment).', "{ 'Aptitude Mantle +1', 'Mecisto. Mantle' }" },
     JubileeSlot = { 'The ring slot /jubilee uses.', 'Ring1' },
@@ -111,7 +111,7 @@ local job = {
     { 'AlwaysDualWield', 'Counts as able to dual wield whatever the support job (BLU: from its spells), so Weapon_<Mode>_1h is not used.', nil, 'false' },
     { 'MeleeModes', 'The /mset modes, Default first. + /mset mode (MELEE heading, Related tab) adds one too; a mode with no Tp_ set of its own wears Tp_Default.', "{ 'Default', 'SubtleBlow', 'Acc', 'Hybrid' }", "{ 'Default', 'SubtleBlow', 'Acc' }" },
     { 'NukeModes', "The /nukeset modes (RDM BLM SCH GEO WHM DRK).", "{ 'Power', 'Macc', 'OccultAcumen' }", "{ 'Power', 'Macc' } (DRK: { 'Power', 'OccultAcumen' })" },
-    { 'profile.Packer', "LuAshitacast's own Packer list for this job: what Get gear fetches with every set's gear (supplies: kept in Inventory up to the count), char.lua's Packer and the items GoomSwap wears. A count, a stack (saved as its size) or all.", "{ 'Echo Drops', { Name = 'Trump Card', Quantity = 99 } }" },
+    { 'profile.Packer', "LuAshitacast's own Packer list for this job: what Get gear fetches with every set's gear (supplies: kept in Inventory up to the count) and the items GoomSwap wears. Per character, per job (this job file only). A count, a stack (saved as its size) or all.", "{ 'Echo Drops', { Name = 'Trump Card', Quantity = 99 } }" },
     { 'SIRSkip', 'Spells /sir leaves alone on this job, on top of the SIRSkip setting.', "{ 'Phalanx' }" },
     { 'SIRDefault', '/sir starts on at load and job change on this job (/aminon still turns it off).', nil, 'false' },
     { 'THSkip', 'Spells /th leaves alone on this job, on top of the THSkip setting.', "{ 'Absorb-TP' }" },

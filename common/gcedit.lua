@@ -1483,8 +1483,8 @@ ctx.bag_rows = function(c) -- bag c's items { container, index, id, name, count,
     cache.by[c] = rows
     return rows
 end
--- == Packer counts from the Bags tab: how many of an item Get gear fetches (char.lua's Packer: every job; the job
--- file's profile.Packer: this job, on Save), and Inventory trimmed to them (Get gear only fetches, never puts a
+-- == Packer counts from the Bags tab: how many of an item Get gear fetches (the job file's profile.Packer: per
+-- character, per job, on Save), and Inventory trimmed to them (Get gear only fetches, never puts a
 -- supply away, so the extra stacks go out by gcmove). ==
 ctx.stack_of = function(name) -- an item's stack size, 1 when the game doesn't know it
     local r = AshitaCore:GetResourceManager():GetItemByName(name, 0)
@@ -1545,9 +1545,7 @@ ctx.list_form = function(v) -- char.lua's map, else LAC's list (as the settings 
     for k in pairs(v) do if type(k) == 'number' then return 'list' end end
     return 'map'
 end
-ctx.packer_every = function() -- char.lua's Packer, else the shared file's (char.lua's replaces it)
-    return settingsFiles.Top('own', 'Packer') or settingsFiles.Top('shared', 'Packer')
-end
+ctx.packer_every = function() return nil end -- every-job Packer lists are no longer read: Packer is per job
 ctx.packer_job = function() -- the open job file's profile.Packer and whether it can be changed here
     if settingsFiles.JobFile() == nil then return nil, false end
     local v, how = settingsFiles.Job('profile.Packer')
@@ -1570,7 +1568,7 @@ ctx.packer_set = function(where, name, n)
         feedback(name .. ' ' .. said .. ' Packer (' .. settingsFiles.JobFile() .. '): written by Save.')
     end
 end
--- Inventory's stacks past the Packer counts (the larger of every job's and this job's; 'all' and items not in a
+-- Inventory's stacks past this job's Packer counts ('all' and items not in a
 -- Packer list: none). Biggest stacks are kept; whole stacks move (a split stack would need the game's menu).
 ctx.packer_extras = function(rows)
     local every, job = ctx.packer_every(), (ctx.packer_job())
@@ -1596,7 +1594,7 @@ ctx.packer_extras = function(rows)
     end
     return out
 end
--- The right-click menu of a bag row: its Packer counts, set for every job or this job.
+-- The right-click menu of a bag row: its Packer count for this job.
 ctx.draw_packer_menu = function(B)
     if not imgui.BeginPopup('##gcb_packer') then return end
     local r = B.menu
@@ -1605,12 +1603,14 @@ ctx.draw_packer_menu = function(B)
     local function label(n) return (n == nil) and 'not in it' or tostring(n) end
     local job, editable = ctx.packer_job()
     imgui.TextColored(palette.section, 'PACKER: ' .. r.name .. ((stack > 1) and ('  (stacks of ' .. stack .. ')') or ''))
-    imgui.TextColored(palette.dim, 'How many Get gear keeps in Inventory (gear: in your bags). Every job: ' .. label(ctx.packer_count(ctx.packer_every(),
-        r.name)) .. '.  This job: ' .. label(ctx.packer_count(job, r.name)) .. '.')
+    imgui.TextColored(palette.dim, 'How many Get gear keeps in Inventory (gear: in your bags), this job: '
+        .. label(ctx.packer_count(job, r.name)) .. '.')
     B.packerN = B.packerN or { '' }
-    local targets = { { 'every', 'Every job (char.lua, saved now)', true } }
+    local targets = {}
     if settingsFiles.JobFile() ~= nil then
-        targets[2] = { 'job', 'This job (' .. settingsFiles.JobFile() .. ', on Save)', editable }
+        targets[1] = { 'job', 'This job (' .. settingsFiles.JobFile() .. ', on Save)', editable }
+    else
+        imgui.TextColored(palette.dim, 'Open a job file: Packer is kept per job.')
     end
     for _, t in ipairs(targets) do
         imgui.Separator()

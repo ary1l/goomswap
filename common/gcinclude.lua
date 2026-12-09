@@ -1438,7 +1438,7 @@ function gcinclude.NoteSet(set)
 end
 
 -- LuAshitacast's Packer list (profile.Packer): with every set's gear, what Get gear fetches (gcmoogle.lua). Filled once per
--- load, in memory: char.lua's Packer, sets inside sets (Buffs), GoomSwap's own sets and the items its commands and
+-- load, in memory: sets inside sets (Buffs), GoomSwap's own sets and the items its commands and
 -- layers wear, the ones you own (gcpackerlist.lua). The job file itself is never written here.
 local PACKER_BAGS = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 } -- every container (gceditbags BAGS)
 function gcinclude.PackerItems()
@@ -1453,7 +1453,7 @@ function gcinclude.StackOf(name)
     local r = AshitaCore:GetResourceManager():GetItemByName(name, 0)
     return (r ~= nil) and (r.StackSize or 1) or 1
 end
-function gcinclude.FillPacker(again) -- again: rebuild (char.lua's Packer changed; Get gear: what you own now)
+function gcinclude.FillPacker(again) -- again: rebuild (Get gear: what you own now)
     if gProfile == nil then return end
     if gProfile.GcPackerFilled == true then
         if again ~= true then return end
@@ -1477,7 +1477,9 @@ function gcinclude.FillPacker(again) -- again: rebuild (char.lua's Packer change
         return owned[string.lower(name)] == true
     end
     gcinclude.FilePacker = gProfile.Packer -- as the job file has it
-    gProfile.Packer = gcpackerlist.Build({ file = gProfile.Packer, char = gcinclude.CharPacker, sets = gProfile.Sets,
+    -- char.lua's / the shared file's every-job Packer is no longer read: Packer is per character, per job (the job
+    -- file's profile.Packer); /gcedit Settings offers the old list into each job
+    gProfile.Packer = gcpackerlist.Build({ file = gProfile.Packer, char = nil, sets = gProfile.Sets,
         engineSets = gcinclude.sets, items = gcinclude.PackerItems(), stackOf = gcinclude.StackOf, owns = owns })
     gProfile.GcPackerFilled = true
 end

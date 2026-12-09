@@ -3,10 +3,10 @@
 --     the pieces this job uses are moved out of your other bags (Satchel, Sack, Case; Safe, Storage, Locker, Safe 2
 --     where in reach) into your gear bags, the first with room (settings.GearBags, in order: Wardrobe 1-8, then
 --     Inventory). Gear there this job doesn't use goes out to settings.PutAwayBags (Satchel, Sack, Case, Safe,
---     Safe 2, Locker, Storage, in order) only when there is no room. Nothing goes to a bag not in those lists.
+--     Safe 2 by default, in order) only when there is no room. Nothing goes to a bag not in those lists.
 --   Pack: by a Porter Moogle, the gear this job does not use that one of your slips can hold goes onto that slip.
 -- Gear only, with one exception: an item with no equip slot (its resource Slots is 0) is never traded or stored, and
--- moves only as a supply: one named in a Packer list (char.lua's: every job; the job file's profile.Packer: this job)
+-- moves only as a supply: one named in the job file's profile.Packer (per character, per job)
 -- comes into Inventory, whole stacks from your other bags, until Inventory holds the count asked (food, Remedies,
 -- Silent Oil...). Nothing is ever moved out of Inventory that isn't gear. Stacks are never split or merged (a stack,
 -- ammo or a supply, moves whole). Never touched either: an item whose Flags is not 0 (worn 5, linkshell
@@ -48,7 +48,7 @@ for i = 1, 33 do M.SLIP_IDS[i] = 29311 + i end -- Storage Slip 01..33: 29312..29
 local RELIC_SLIPS = { [29324] = true, [29328] = true, [29329] = true, [29337] = true, [29338] = true }
 M.EQUIP_BAGS = { 0, 8, 10, 11, 12, 13, 14, 15, 16 }  -- Inventory and the Wardrobes
 M.WARDROBES = { 8, 10, 11, 12, 13, 14, 15, 16 }
-M.STORE_BAGS = { 5, 6, 7, 1, 9, 4, 2 }               -- Satchel, Sack, Case, Safe, Safe 2, Locker, Storage
+M.STORE_BAGS = { 5, 6, 7, 1, 9 }                     -- Satchel, Sack, Case, Safe, Safe 2 (PutAwayBags' default)
 M.ALL_BAGS = { 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 } -- not Temporary (3)
 local KEYWORDS = { displaced = true, remove = true, ignore = true }
 -- Bag names for the GearBags / PutAwayBags settings (any case, spaces ignored), by id.

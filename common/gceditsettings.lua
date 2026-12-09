@@ -117,7 +117,7 @@ return {
         return true
     end
 
-    -- == The return table's own keys beside settings (Packer: kept on every job, Get gear). ==
+    -- == The return table's own keys beside settings (Packer: no longer read, offered into each job). ==
     function S.Top(which, key) return layer(which)[key] end
     -- key set to value in which ('own' or 'shared'; S.REMOVE: taken out), written at once after a backup; the engine's
     -- Packer list (char.lua's, else the shared file's) follows.

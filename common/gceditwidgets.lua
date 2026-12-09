@@ -274,6 +274,18 @@ return function(imgui, palette, set_tip)
         local moved = W.MoveMenu('##move_' .. id, out, listMove[id])
         if moved ~= nil then out, changed = moved, true end
         if #(list or {}) == 0 then imgui.TextColored(palette.dim, opts.empty or '(none yet)') end
+        if opts.pickOnly and (opts.choices ~= nil) then -- only these values: a dropdown adds one, no text box
+            local have, left = {}, {}
+            for _, v in ipairs(out) do have[string.lower(tostring(v))] = true end
+            for _, c in ipairs(opts.choices() or {}) do
+                if not have[string.lower(tostring(c))] then left[#left + 1] = c end
+            end
+            if #left > 0 then
+                local nv = W.Pick(id .. '_choices', opts.choicesLabel or 'add...', left, opts.width or 200)
+                if nv ~= nil then out[#out + 1], changed = nv, true end
+            end
+            return changed and out or nil
+        end
         local b = box(id)
         imgui.PushItemWidth(opts.width or 200)
         local enter = imgui.InputTextWithHint('##add_' .. id, opts.hint or 'add...', b.a, 96)

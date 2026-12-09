@@ -252,7 +252,7 @@ do
             -- this job doesn't use goes when a gear bag needs room (storage bags only). Nothing goes anywhere else.
             GearBags = T{ 'Wardrobe', 'Wardrobe 2', 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe 5', 'Wardrobe 6',
                 'Wardrobe 7', 'Wardrobe 8', 'Inventory' },
-            PutAwayBags = T{ 'Satchel', 'Sack', 'Case', 'Safe', 'Safe 2', 'Locker', 'Storage' },
+            PutAwayBags = T{ 'Satchel', 'Sack', 'Case', 'Safe', 'Safe 2' }, -- Locker / Storage: add them if you want
             HoxneAutoUse = true, -- Hoxne Locked: use the Ampulla when it is in ammo and Enchantment isn't up
         }
 
@@ -1837,12 +1837,7 @@ return {
         -- Keybinds = { { 'F7', 'wm' }, { 'F9', 'mset' } },
     },
 
-    -- Optional supplies belong OUTSIDE settings, alongside it: Get gear (/gcswap gear) keeps them in Inventory on every job.
-    -- Uncomment the whole block you want. A count, 'stack' or 'all'.
-    -- Packer = {
-    --     ['Echo Drops'] = 'stack',
-    --     ['Holy Water'] = 'stack',
-    -- },
+    -- Supplies (food, meds) are kept per job: each job file's profile.Packer (/gcedit Settings, Items & Packer).
 
     -- Optional common fallback sets (not your job's gear table).
     -- sets = {
