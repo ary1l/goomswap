@@ -22,6 +22,7 @@ local headText = ''
 local headMID, headSID = nil, nil
 local version = 0 -- bumped on every toggle/cycle change: the bar's model and the HUD's state line rebuild on it
 function gcdisplay.Version() return version end
+function gcdisplay.Touch() version = version + 1 end -- a setting the bar shows changed (BarHide): rebuild it
 
 function gcdisplay.AdvanceCycle(name)
     local ctable = Cycles[name]

@@ -2492,6 +2492,9 @@ function gcinclude.SetCharSetting(key, value)
     return true, key .. ' = ' .. tostring(value) .. '. Saved in char.lua (a job file\'s own ' .. key .. ' still wins there)'
 end
 
+-- A settings file write (gceditsettings): the bar rebuilds its line
+function gcinclude.SettingsChanged() gcdisplay.Touch() end
+
 -- settings.BarHide: word ('th', 'idle'...) left off the bar (hide) or back on, saved in char.lua.
 function gcinclude.SetBarHide(word, hide)
     local files = key_files()

@@ -113,6 +113,7 @@ return {
                 e.settings[k] = v
             end
         end
+        if (e.SettingsChanged ~= nil) then e.SettingsChanged() end -- the bar shows some (BarHide, BarKeys...)
         return true
     end
 
