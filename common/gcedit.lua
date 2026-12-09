@@ -29,6 +29,7 @@ end
 local augmentInfo = gFunc.LoadFile('common\\gcaugments.lua')
 local cardText = editorUI.Card
 local itemTooltip = editorUI.Tooltip
+itemTooltip.Grid = statModel.ItemGrid -- the hover's stat grid (gceditstats)
 local bagScan = gFunc.LoadFile('common\\gceditbags.lua') -- owned gear, Storage Slips, every item
 local augments_of, scan_owned, index_all_items, allItems =
     bagScan.AugmentsOf, bagScan.ScanOwned, bagScan.IndexAllItems, bagScan.AllItems

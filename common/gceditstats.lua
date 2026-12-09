@@ -1097,6 +1097,49 @@ function stats.AutoBuffs(set)
     for buff in string.gmatch(set.key, '[^&]+') do out[stats.BuffKey(buff)] = true end
     return out
 end
+-- == The item hover: an item's stats as a grid ==
+-- item: { name, description, augments = { text } }. { groups = { { name, cells = { { name, text, aug } } } },
+-- other = { text } (lines not added up, as written), aug (any cell its augments change) }; cached by its text.
+local gridCache, gridOrder, gridAt = {}, {}, 0
+function stats.ItemGrid(item)
+    local key = tostring(item.name) .. '\0' .. tostring(item.description) .. '\0'
+        .. table.concat(item.augments or {}, '\0')
+    if gridCache[key] ~= nil then return gridCache[key] end
+    local function build(augs) -- as a Main: its DMG and Delay count too ('Main: ' taken off below)
+        return stats.Build({ { name = item.name, slot = 'Main', description = item.description, augments = augs } })
+    end
+    local base, full = build({}), build(item.augments or {})
+    local out, byGroup = { groups = {}, other = {}, aug = false }, {}
+    for _, row in ipairs(full.display or full.rows) do
+        local was = base.values[row.key]
+        local aug = (#(item.augments or {}) > 0) and ((was == nil) or (was.value ~= row.value))
+        local g = byGroup[row.group]
+        if g == nil then
+            g = { name = row.group, cells = {} }
+            byGroup[row.group], out.groups[#out.groups + 1] = g, g
+        end
+        local name, text = string.gsub(string.gsub(row.name, '^Main: ', ''), '^Pet: ', ''), row.text
+        if (name == 'Weapon damage') or (name == 'Weapon delay') then -- DMG:166 Delay:240, as the game says them
+            name, text = (name == 'Weapon damage') and 'DMG' or 'Delay', string.gsub(text, '^%+', '')
+        end
+        g.cells[#g.cells + 1] = { name = name, aug = aug,
+            text = text .. ((row.whenText ~= nil) and (' ' .. row.whenText) or '') }
+        if aug then out.aug = true end
+    end
+    for _, c in ipairs(full.conditions or {}) do -- 'Latent effect: ...', 'Climactic Flourish: ...' as one line each
+        if #c.lines > 0 then out.other[#out.other + 1] = table.concat(c.lines, '  ') end
+    end
+    for _, e in ipairs(full.enhances or {}) do out.other[#out.other + 1] = 'Enhances "' .. e.what .. '" effect' end
+    for _, n in ipairs(full.notes or {}) do
+        if (n.reason ~= 'Unknown base stats') and (n.reason ~= 'Base stats only') then
+            out.other[#out.other + 1] = n.text
+        end
+    end
+    gridAt = gridAt % 32 + 1
+    if gridOrder[gridAt] ~= nil then gridCache[gridOrder[gridAt]] = nil end
+    gridOrder[gridAt], gridCache[key] = key, out
+    return out
+end
 -- == TP per hit (BG-Wiki: Tactical Points, Dual Wield, Martial Arts, Store TP, Merit Points; LandSandBoat
 -- scripts/combat/basic/tp.lua) ==
 -- Traits by job: { level, value }, the best one reached counts (main job, or sub job at its level).

@@ -856,6 +856,44 @@ function tooltip.Draw(imgui, colors, item, embedded, bodyOnly)
         imgui.Dummy({ width, 0 })
         imgui.EndGroup()
     end
+    -- the stats as a grid (tooltip.Grid: gceditstats ItemGrid), by group, augmented ones marked; else the text
+    local grid = (tooltip.Grid ~= nil) and (item.description ~= nil) and tooltip.Grid(item) or nil
+    if (grid ~= nil) and (#grid.groups > 0) then
+        local function w(t) return measure(imgui, t, layout.fontSize) end
+        local nameW, valW = 0, 0
+        for _, g in ipairs(grid.groups) do
+            for _, c in ipairs(g.cells) do
+                nameW, valW = math.max(nameW, w(c.name)), math.max(valW, w(c.text .. (c.aug and '*' or '')))
+            end
+        end
+        local colW = nameW + 10 + valW + 22
+        local cols = math.max(1, math.min(3, math.floor((layout.width + 22) / colW)))
+        local x0 = imgui.GetCursorPosX and imgui.GetCursorPosX() or nil
+        for _, g in ipairs(grid.groups) do
+            imgui.PushStyleColor(ImGuiCol_Text, colors.blue)
+            imgui.TextUnformatted(g.name)
+            imgui.PopStyleColor()
+            for i, c in ipairs(g.cells) do
+                local col = (i - 1) % cols
+                if (col > 0) then imgui.SameLine() end
+                if (x0 ~= nil) and imgui.SetCursorPosX then imgui.SetCursorPosX(x0 + col * colW) end
+                imgui.PushStyleColor(ImGuiCol_Text, colors.dim)
+                imgui.TextUnformatted(c.name)
+                imgui.PopStyleColor()
+                imgui.SameLine()
+                local v = c.text .. (c.aug and '*' or '')
+                if (x0 ~= nil) and imgui.SetCursorPosX then imgui.SetCursorPosX(x0 + col * colW + nameW + 10 + valW - w(v)) end
+                imgui.PushStyleColor(ImGuiCol_Text, c.aug and colors.aug or colors.text)
+                imgui.TextUnformatted(v)
+                imgui.PopStyleColor()
+            end
+        end
+        if #grid.other > 0 then
+            imgui.Spacing()
+            for _, line in ipairs(grid.other) do text(line, colors.dim) end
+        end
+        if grid.aug then text('* ' .. (item.augmentTitle or 'augments'), colors.aug) end
+    else
     section('Base stats', layout.base, colors.dim, layout.baseWidth)
     if #item.augments > 0 then
         if layout.columns then
@@ -866,6 +904,7 @@ function tooltip.Draw(imgui, colors, item, embedded, bodyOnly)
             imgui.Spacing()
         end
         section(item.augmentTitle or 'Augments', layout.augments, colors.aug, layout.augWidth)
+    end
     end
     if layout.bounded then imgui.EndChild() end
     if #item.notes > 0 or item.replacement or item.comparison or layout.bounded then
