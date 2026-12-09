@@ -1,7 +1,7 @@
 -- The game as GoomSwap's editor sees it, in the app: Ashita (AshitaCore, ashita.*), LuaAshitacast (gData, gFunc,
 -- gState, gProfile, gSettings) and GoomSwap's own globals (gcinclude, gcdisplay, gcmove, GcRecords, GcWornBy),
 -- all read from the active character's snapshot (W), which the game sends over the link (common\gclink.lua).
--- What the editor asks the game to do (chat commands, bag moves, /lac gear) goes back over the link.
+-- What the editor asks the game to do (chat commands, bag moves, Get gear) goes back over the link.
 local fs = require('shim.fs')
 
 local E = {}
@@ -241,12 +241,9 @@ function E.NewEngine(char) -- char: the link's record of that character (its wor
         MainHands = function() return eng._now.MainHands end,
         UnchangedExample = function() return eng._now.UnchangedExample end,
         JobName = function(id) return resources.GetString(nil, 'jobs.names_abbr', id) end,
-        PackerReady = function()
-            if plugins.IsLoaded(nil, 'packer') then return true end
-            return false, 'the Packer plugin: /load packer'
-        end,
+        PackerReady = function() return true end, -- Get gear / Pack are GoomSwap's own (gcmoogle.lua): nothing to load
         GetGear = function() return E.Send({ t = 'getgear' }) end,
-        Pack = function() return E.Send({ t = 'pack' }) end, -- the game's gcinclude.Pack (Porter: by a porter moogle)
+        Pack = function() return E.Send({ t = 'pack' }) end, -- the game's gcinclude.Pack (by a porter moogle)
         FillPacker = function(again) E.Send({ t = 'fillpacker', again = again == true }) end,
         StackOf = function(name)
             local r = resources.GetItemByName(nil, name, 0)

@@ -243,10 +243,16 @@ do
             JubileeSlot = 'Ring1', -- /jubilee ring slot
             -- asleep with Stoneskin up: /cancel Stoneskin so damage can wake you (FFXIclopedia Sleep)
             SleepCancelStoneskin = true,
-            -- after a job change: 'gear' Get gear (Packer plugin; by a porter moogle, off its slips first: Porter);
+            -- after a job change: 'gear' Get gear (gcmoogle.lua; by a porter moogle, off your slips first);
             -- 'swap' Get gear, then by a porter moogle Pack what the job does not use (/gcswap); 'off' neither.
             -- Replaces AutoGearOnJob / AutoPackOnJob, still read while this is off (gcinclude.AutoSwapMode).
             AutoSwapOnJob = 'off',
+            -- Get gear's bags (gcmoogle.lua), in order. GearBags: where this job's gear goes, the first with room
+            -- (Inventory and Wardrobes only; leave Inventory out to keep gear out of it). PutAwayBags: where gear
+            -- this job doesn't use goes when a gear bag needs room (storage bags only). Nothing goes anywhere else.
+            GearBags = T{ 'Wardrobe', 'Wardrobe 2', 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe 5', 'Wardrobe 6',
+                'Wardrobe 7', 'Wardrobe 8', 'Inventory' },
+            PutAwayBags = T{ 'Satchel', 'Sack', 'Case', 'Safe', 'Safe 2' }, -- Locker / Storage: add them if you want
             HoxneAutoUse = true, -- Hoxne Locked: use the Ampulla when it is in ammo and Enchantment isn't up
         }
 
@@ -1831,12 +1837,7 @@ return {
         -- Keybinds = { { 'F7', 'wm' }, { 'F9', 'mset' } },
     },
 
-    -- Optional supplies belong OUTSIDE settings, alongside it: /lac gear (Packer plugin) fetches them on every job.
-    -- Uncomment the whole block you want. A count, 'stack' or 'all'.
-    -- Packer = {
-    --     ['Echo Drops'] = 'stack',
-    --     ['Holy Water'] = 'stack',
-    -- },
+    -- Supplies (food, meds) are kept per job: each job file's profile.Packer (/gcedit Settings, Items & Packer).
 
     -- Optional common fallback sets (not your job's gear table).
     -- sets = {
@@ -1890,7 +1891,7 @@ return {
     function config.Apply(engine, values)
         local ok, err = config.Check(values)
         if not ok then return nil, err end
-        if values.Packer ~= nil then engine.CharPacker = values.Packer end -- char.lua's replaces the shared one
+        -- (a top-level Packer here is not read: Packer is per character, per job, in each job file)
         for key, value in pairs(values.settings or {}) do
             local d = engine.settings[key] -- a T{} default: a plain { ... } gets its methods (HoldExempt:contains)
             if (type(value) == 'table') and (type(d) == 'table') and (getmetatable(value) == nil) then
@@ -1942,7 +1943,7 @@ return {
         engine.SharedConfigPath, engine.CheckConfig = config.SharedPath, config.Check
         engine.DefaultSettings = {}
         for k, v in pairs(engine.settings) do engine.DefaultSettings[k] = v end
-        engine.CharPacker, engine.SharedConfig, engine.CharConfig = nil, nil, nil
+        engine.SharedConfig, engine.CharConfig = nil, nil
         for _, layer in ipairs({ { 'SharedConfig', config.SharedPath(), 'goomswap-shared.lua' },
             { 'CharConfig', config.Path(), 'char.lua' } }) do
             if exists(layer[2]) then

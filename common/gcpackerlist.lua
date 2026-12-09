@@ -1,7 +1,6 @@
--- LuAshitacast's own Packer list (profile.Packer): what `/lac gear` and `/lac validate` hand the Packer plugin, with
+-- LuAshitacast's own Packer list (profile.Packer): what Get gear (gcmoogle.lua) fetches, with
 -- the gear of every set in profile.Sets. LAC only looks at those sets' own slots (integration.lua CreateOrderStruct),
 -- so at load GoomSwap adds, in memory only (the file is never written), what that misses:
---   - char.lua's Packer (else goomswap-shared.lua's): items kept on every job, as { ['Echo Drops'] = 'stack' };
 --   - sets inside sets (Buffs = { ['Haste'] = {...} }, Buffs_Ws, Buffs_Precast, Buffs_Midcast);
 --   - GoomSwap's own sets (Holy_Water, Sleeping, Doomed) and char.lua's `sets`, the pieces you own;
 --   - the items its commands and layers wear (Warp Ring, obis, Moonshade...), only the ones you own.
@@ -101,7 +100,7 @@ function M.Names(v, out)
     return out
 end
 
--- o: { file = profile.Packer, char = char.lua's Packer, sets = profile.Sets, engineSets = gcinclude.sets,
+-- o: { file = profile.Packer, sets = profile.Sets, engineSets = gcinclude.sets,
 --      items = { names }, stackOf(name) -> n, owns(name) -> bool }
 -- The whole list: the file's own entries first, as they are.
 function M.Build(o)
@@ -113,7 +112,6 @@ function M.Build(o)
             if n ~= nil then out[#out + 1] = { Name = k, Quantity = n } end
         end
     end
-    M.FromTable(o.char, o.stackOf, out)
     for _, set in pairs((type(o.sets) == 'table') and o.sets or {}) do
         if type(set) == 'table' then nested(set, out, 1) end -- its own slots: LAC's scan has them
     end

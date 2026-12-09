@@ -117,10 +117,9 @@ return {
         return true
     end
 
-    -- == The return table's own keys beside settings (Packer: kept on every job, /lac gear). ==
+    -- == The return table's own keys beside settings (sets...). ==
     function S.Top(which, key) return layer(which)[key] end
-    -- key set to value in which ('own' or 'shared'; S.REMOVE: taken out), written at once after a backup; the engine's
-    -- Packer list (char.lua's, else the shared file's) follows.
+    -- key set to value in which ('own' or 'shared'; S.REMOVE: taken out), written at once after a backup.
     function S.WriteTop(which, key, value)
         local e, path = o.engine(), path_of(which)
         if path == nil then return false, 'no character folder yet' end
@@ -135,10 +134,6 @@ return {
         local ok, werr = commit(path, old, text)
         if not ok then return false, werr end
         layer(which)[key] = (value ~= S.REMOVE) and value or nil
-        if key == 'Packer' then
-            e.CharPacker = layer('own').Packer or layer('shared').Packer
-            if e.FillPacker ~= nil then e.FillPacker(true) end
-        end
         return true
     end
 

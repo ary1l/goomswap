@@ -328,8 +328,14 @@ local sets = {
 };
 profile.Sets = sets;
 
--- Kept in your bags for this job by /lac gear (the Packer plugin), with every set's gear; /gcedit Settings edits it.
+-- Kept for this job by Get gear (/gcswap gear), with every set's gear: gear into your Wardrobes, supplies into Inventory up to the count; /gcedit Settings edits it.
 profile.Packer = {
+    { Name = 'Echo Drops', Quantity = 12 },
+    { Name = 'Grape Daifuku', Quantity = 12 },
+    { Name = 'Grape Daifuku +1', Quantity = 12 },
+    { Name = 'Holy Water', Quantity = 12 },
+    { Name = 'Panacea', Quantity = 12 },
+    { Name = 'Remedy', Quantity = 12 },
     {Name = 'Toolbag (Ino)', Quantity = 'all'},
     {Name = 'Toolbag (Shika)', Quantity = 'all'},
     {Name = 'Toolbag (Cho)', Quantity = 'all'},
@@ -339,7 +345,7 @@ profile.Packer = {
     {Name = 'Chonofuda', Quantity = 'all'},
     {Name = 'Shikanofuda', Quantity = 'all'},
     {Name = 'Forbidden Key', Quantity = 'all'},
-    {Name = 'Date Shuriken', Quantity = 'all'}
+    {Name = 'Date Shuriken', Quantity = 'all'},
 };
 
 local ByName, Family = gcinclude.ByName, gcinclude.Family;

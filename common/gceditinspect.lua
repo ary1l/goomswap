@@ -1504,19 +1504,21 @@ local function draw_set(set)
     end
     if imgui.IsItemHovered() then set_tip('Outline the slots where this set and another differ.') end
     editorPanels.SameLineIfFits(imgui, 140)
-    if sbutton('Get gear##gcedit_gear', 'plain') then -- as the settings window's Get gear now (Packer, below)
+    if sbutton('Get gear##gcedit_gear', 'plain') then -- as the settings window's Get gear now (gcmoogle.lua)
         local engine = (ctx.settingsFiles ~= nil) and ctx.settingsFiles.Engine() or nil
         if (engine == nil) or (engine.GetGear == nil) then
             feedback('Get gear needs a GoomSwap job file loaded (/lac load).')
         elseif engine.GetGear() then
-            feedback('Get gear: the Packer plugin is fetching your sets\' gear and the Packer lists.')
+            feedback('Get gear: fetching your sets\' gear and the Packer lists\' supplies (/gcswap stop to stop).')
         end
     end
     if imgui.IsItemHovered() then
-        set_tip('/lac gear: the Packer plugin gathers this job file\'s gear, its Packer list, char.lua\'s Packer and '
-            .. 'the items GoomSwap wears into your wardrobes and inventory.\n\nBy a Porter Moogle (the Porter addon '
-            .. 'loaded), those pieces come off its storage slips first (/lac prepunpack, /lac unpack).\n\n'
-            .. 'It reads the loaded job file: Save first.')
+        set_tip('/gcswap gear: this job file\'s gear, its Packer list and the items GoomSwap '
+            .. 'wears, from your other bags into your GearBags (gear) and Inventory (supplies, up to their counts). '
+            .. 'Gear there this job does not use moves to your PutAwayBags only when there is no room.\n\nBy a Porter '
+            .. 'Moogle, pieces you own nowhere come off your storage slips first.\n\nGear only, plus the Packer '
+            .. 'supplies; worn, bazaar and linkshell items are never moved; stacks are never split.\n\n'
+            .. 'It reads the loaded job file: Save first. /gcswap stop stops it.')
     end
     editorPanels.SameLineIfFits(imgui, 140)
     if sbutton('Pack##gcedit_pack', 'plain') then
@@ -1524,14 +1526,14 @@ local function draw_set(set)
         if (engine == nil) or (engine.Pack == nil) then
             feedback('Pack needs a GoomSwap job file loaded (/lac load).')
         elseif engine.Pack() then
-            feedback('Pack: the Porter addon is storing what this job file does not use on the porter moogle.')
+            feedback('Pack: storing the gear this job file does not use on your slips (/gcswap stop to stop).')
         end
     end
     if imgui.IsItemHovered() then
-        set_tip('By a Porter Moogle, with the Porter addon loaded: /lac preppack (pieces this job file does not use '
-            .. 'that a storage slip can hold, and their slips, into your inventory), then /lac pack (onto the slips). '
-            .. 'The safe and locker are only reached in your Mog House or by a Nomad Moogle.\n\n'
-            .. 'It reads the loaded job file: Save first.')
+        set_tip('/gcswap pack, by a Porter Moogle: gear this job file does not use that one of your storage slips can '
+            .. 'hold goes into Inventory with its slip, then onto the slip. The safe and locker are only reached in '
+            .. 'your Mog House or by a Nomad Moogle.\n\nIt reads the loaded job file: Save first. /gcswap stop '
+            .. 'stops it.')
     end
     -- by themselves after a job change (char.lua: every job of this character): AutoSwapOnJob off / gear / swap
     if (ctx.settingsFiles ~= nil) and (ctx.W ~= nil) then

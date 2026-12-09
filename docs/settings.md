@@ -19,7 +19,6 @@ return {
         HUDOwners = { 'YourMain' },
         RefreshGearMPP = 50,
     },
-    Packer = { ['Grape Daifuku +1'] = 'stack' },               -- /lac gear on every job
     sets = { Doomed = { Ring1 = 'Purity Ring', Waist = 'Gishdubar Sash' } },
 }
 ```

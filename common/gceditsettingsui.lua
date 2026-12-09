@@ -45,7 +45,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     -- Settings drawn as controls, not Lua text: names as chips, name -> value rows, keybinds. Anything else (or a
     -- value of another shape) keeps its Lua box.
     local LIST = { SIRSkip = true, THSkip = true, MBSkills = true, ElementSkills = true, HoldExempt = true,
-        MoonshadeSkip = true, CapacityCapes = true, HUDOwners = true, MyBoxes = true, EditorIgnoreSuggestions = true,
+        MoonshadeSkip = true, CapacityCapes = true, GearBags = true, PutAwayBags = true, HUDOwners = true, MyBoxes = true, EditorIgnoreSuggestions = true,
         HoxneLockSlots = true, MainModes = true, SubModes = true, RangeModes = true, NukeModes = true,
         BluMagPhysical = true, BluMagDebuff = true, BluMagStun = true, BluMagBuff = true, BluMagSkill = true,
         BluMagCure = true, BluMagEnmity = true, BluMagTH = true, AmmoModes = true, MeleeModes = true }
@@ -246,10 +246,10 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local NUMBER_MAP = { EnchantDelays = true }
     -- Settings GoomSwap no longer reads: shown (when a file sets one) to clear, or move.
     local RETIRED = {
-        PackerItems = 'No longer read: the Bellhop packer is gone. Its items belong in Packer (below), which /lac gear '
-            .. '(the Packer plugin) fetches on every job.',
-        PackerPutAway = 'No longer read: the Bellhop packer is gone. The Packer plugin sorts what /lac gear leaves out '
-            .. 'by its own config.',
+        PackerItems = 'No longer read: the Bellhop packer is gone. Its items belong in Packer (below), which Get gear '
+            .. 'fetches on every job.',
+        PackerPutAway = 'No longer read: the Bellhop packer is gone. Get gear moves unused gear out of the Wardrobes '
+            .. 'only when it needs the room.',
         AutoGearOnJob = 'Replaced by Gear on job change (AutoSwapOnJob: gear). Still read while that is off; setting it '
             .. 'clears this.',
         AutoPackOnJob = 'Replaced by Gear on job change (AutoSwapOnJob: swap). Still read while that is off; setting it '
@@ -322,6 +322,13 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 end
                 return out
             end })
+        end
+        if (kind == 'list') and ((key == 'GearBags') or (key == 'PutAwayBags')) then -- bag names, in order (drag)
+            local names = (key == 'GearBags') and { 'Wardrobe', 'Wardrobe 2', 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe 5',
+                'Wardrobe 6', 'Wardrobe 7', 'Wardrobe 8', 'Inventory' }
+                or { 'Satchel', 'Sack', 'Case', 'Safe', 'Safe 2', 'Locker', 'Storage' }
+            return W.List(id, v, { pickOnly = true, choices = function() return names end, choicesLabel = 'add a bag...',
+                empty = '(none: Get gear moves nothing here)' })
         end
         if (kind == 'list') and (SLOT_BIT[key] ~= nil) then -- /mw /subw /rw /ammoset: owned items for the slot
             local function owned() return owned_for(SLOT_BIT[key]) end
@@ -775,15 +782,18 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         imgui.SameLine()
         if imgui.BeginDisabled ~= nil and not ready then imgui.BeginDisabled() end
         if imgui.SmallButton('Get gear now##packer_get') and ready then
-            if engine.GetGear() then feedback('/lac gear: the Packer plugin is fetching your sets\' gear and this list.') end
+            if engine.GetGear() then feedback('Get gear: fetching your sets\' gear and this list (/gcswap stop to stop).') end
         end
         if imgui.EndDisabled ~= nil and not ready then imgui.EndDisabled() end
         if imgui.IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled or 0) then
-            set_tip(ready and ('/lac gear: every set\'s gear, this list, char.lua\'s Packer and the items GoomSwap '
-                .. 'wears, into your wardrobes and inventory. By a Porter Moogle (the Porter addon loaded), they come '
-                .. 'off its storage slips first.' .. ((how == 'staged') and ' Save first: the list here '
+            set_tip(ready and ('Get gear (/gcswap gear): every set\'s gear, this list and the items '
+                .. 'GoomSwap wears. Gear goes into the Wardrobes; supplies (food, Remedies...) into Inventory until it '
+                .. 'holds the count, whole stacks. By a Porter Moogle, pieces you own nowhere come off your storage '
+                .. 'slips first.' .. ((how == 'staged') and ' Save first: the list here '
                 .. 'is not saved yet.' or '')) or ('Get gear now needs ' .. tostring(why) .. '.'))
         end
+        imgui.SameLine()
+        imgui.TextColored(palette.dim, '(always ' .. char_name() .. ' on ' .. job_abbr() .. ': Change for does not apply)')
         if (how == 'code') or string.match(how or '', '^set in') then
             imgui.TextColored(palette.dim, '(' .. how .. ' in the file: edit it there)')
             return
@@ -939,28 +949,6 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local M = { Parse = parse, Doc = DOC, Job = JOB, Optional = OPTIONAL, LuaText = LUA_TEXT, Advanced = ADVANCED,
         Limits = LIMITS } -- for tests
     -- The window's contents (gcedit opens and closes the window around it).
-    -- The every-job Packer list (char.lua or the shared file), saved at once.
-    local function top_packer_row(which)
-        imgui.TextUnformatted('Packer (every job)')
-        if imgui.IsItemHovered() then
-            set_tip('Items /lac gear (the Packer plugin) fetches on every job of '
-                .. ((which == 'own') and char_name() or 'every character') .. ', with each job file\'s own '
-                .. 'Packer and every set\'s gear: a count, a stack or all you have. char.lua\'s list replaces the '
-                .. 'shared one. Saved at once.\n\nKey: Packer')
-        end
-        if (which == 'shared') and (files.Top('own', 'Packer') ~= nil) then
-            imgui.SameLine()
-            imgui.TextColored(palette.warn, '(' .. char_name() .. "'s char.lua has its own: it wins)")
-        end
-        local cur = files.Top(which, 'Packer')
-        imgui.Indent(24)
-        local nv = W.Packer('w_top_packer_' .. which, cur, packer_form(cur), { known = item_known, stackOf = stack_of })
-        imgui.Unindent(24)
-        if nv ~= nil then
-            local ok, err = files.WriteTop(which, 'Packer', (next(nv) ~= nil) and nv or files.REMOVE)
-            feedback(ok and ('Packer saved in ' .. target_name(which) .. '.') or ('Packer not saved: ' .. tostring(err) .. '.'))
-        end
-    end
     local function job_entry(name)
         for _, entry in ipairs(JOB) do
             if entry[1] == name then return entry end
@@ -1007,15 +995,11 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             imgui.Spacing()
         end
     end
-    -- One line of the list: a setting by its key, or Packer (every job, or this job's on the job target).
+    -- One line of the list: a setting by its key, or Packer (always this job's: per character, per job).
     local function line(key, target)
-        if key == 'Packer' then
-            if target == 'job' then
-                local e = job_entry('profile.Packer')
-                if e ~= nil then packer_job_row(e) end
-            else
-                top_packer_row(target)
-            end
+        if key == 'Packer' then -- per character, per job: the job file's list, whatever Change for says
+            local e = (files.JobFile() ~= nil) and job_entry('profile.Packer') or nil
+            if e ~= nil then packer_job_row(e) else imgui.TextColored(palette.dim, 'Packer: open a job file (it is kept per job).') end
         else
             row(key, target)
         end
@@ -1707,7 +1691,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             job_options()
         elseif ui.settingsCat == 'All (advanced)' then
             for _, key in ipairs(keys()) do line(key, target) end
-            if target ~= 'job' then line('Packer', target) end -- the job's own Packer is among its options below
+            -- the job's own Packer is among its options below
             imgui.Separator()
             imgui.TextColored(palette.blue, job_name() .. "'s own options")
             job_options()

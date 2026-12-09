@@ -25,7 +25,7 @@ local settings = {
     BarKeys = { "Each mode's key (from Keys) in its pill on the bar, in a small keycap: F7 in the weapon, A+F9 (Alt+F9)... Pills keep their size: a value is cut short for its key. Its hover lists every key in full; right-click a pill to change or clear its key. Once /gcbar keys saved this character's choice (gcbar\\<name>.txt), it wins." },
     DisplayBarX = { "The bar's x position on screen. Not set: centred at the top, or flush right with the HUD on. A drag or /gcbar pos saves a spot that wins; /gcbar reset.", '400' },
     DisplayBarY = { "The bar's y position on screen. A drag or /gcbar pos saves a spot that wins; /gcbar reset.", '0' },
-    AutoSwapOnJob = { 'After a job change (not a reload), about 6s in. off: nothing. gear: Get gear (the Packer plugin gathers the new job\'s gear; by a Porter Moogle, with the Porter addon, it comes off the storage slips first). swap: Get gear, then by a Porter Moogle Pack what the job does not use (/gcswap); away from one, Get gear only. Replaces Get gear on job change and Pack on job change.' },
+    AutoSwapOnJob = { 'After a job change (not a reload), about 6s in. off: nothing. gear: Get gear (the new job\'s gear into your Wardrobes and its Packer supplies into Inventory; by a Porter Moogle, pieces you own nowhere come off your storage slips first). swap: Get gear, then by a Porter Moogle Pack what the job does not use (/gcswap); away from one, Get gear only. Replaces Get gear on job change and Pack on job change.' },
     warp_Ring = { '/warpring: held in Ring2, used once its equip delay is up, then your normal ring comes back.', 'Warp Ring' },
     mea_Ring = { '/mea: held in Ring2, used once its equip delay is up, then your normal ring comes back.', 'Dim. Ring (Mea)' },
     dem_Ring = { '/dem: held in Ring2, used once its equip delay is up, then your normal ring comes back.', 'Dim. Ring (Dem)' },
@@ -84,6 +84,12 @@ local settings = {
         .. '(books 1-40, pages 1-10). 8 alone: the book only; /2 alone: page 2 of the book you are on. Set it for one '
         .. 'job (Change for: that job, or the This job tab) so each job opens on its own.\noff (or the box emptied): no '
         .. 'macro swap, your macros stay as they are; on one job, off wins over a book set for all jobs.', '8/2' },
+    GearBags = { 'Where Get gear puts this job\'s gear, the first bag with room, in this order. Inventory and '
+        .. 'Wardrobe 1-8 only; leave Inventory out to keep gear out of it. Wardrobes not listed are never touched.',
+        "{ 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe' }" },
+    PutAwayBags = { 'Where Get gear moves gear this job does not use, in this order, only when a gear bag needs room. '
+        .. 'Satchel, Sack, Case, Safe, Safe 2, Locker, Storage only (Safe, Safe 2, Locker, Storage in your Mog House or by a Nomad '
+        .. 'Moogle).', "{ 'Case', 'Sack' }" },
     CapacityCapes = { '/capacity wears the carried one worth most (Mecisto. Mantle by its augment).', "{ 'Aptitude Mantle +1', 'Mecisto. Mantle' }" },
     JubileeSlot = { 'The ring slot /jubilee uses.', 'Ring1' },
     BarHide = { "Bar pills left off, by the word on them: melee ws idle nuke weapon tank pup hoxne def sir th kite proc "
@@ -105,7 +111,7 @@ local job = {
     { 'AlwaysDualWield', 'Counts as able to dual wield whatever the support job (BLU: from its spells), so Weapon_<Mode>_1h is not used.', nil, 'false' },
     { 'MeleeModes', 'The /mset modes, Default first. + /mset mode (MELEE heading, Related tab) adds one too; a mode with no Tp_ set of its own wears Tp_Default.', "{ 'Default', 'SubtleBlow', 'Acc', 'Hybrid' }", "{ 'Default', 'SubtleBlow', 'Acc' }" },
     { 'NukeModes', "The /nukeset modes (RDM BLM SCH GEO WHM DRK).", "{ 'Power', 'Macc', 'OccultAcumen' }", "{ 'Power', 'Macc' } (DRK: { 'Power', 'OccultAcumen' })" },
-    { 'profile.Packer', "LuAshitacast's own Packer list for this job: what /lac gear (the Packer plugin) fetches with every set's gear, char.lua's Packer and the items GoomSwap wears. A count, a stack (saved as its size) or all.", "{ 'Echo Drops', { Name = 'Trump Card', Quantity = 99 } }" },
+    { 'profile.Packer', "LuAshitacast's own Packer list for this job: what Get gear fetches with every set's gear (supplies: kept in Inventory up to the count) and the items GoomSwap wears. Per character, per job (this job file only). A count, a stack (saved as its size) or all.", "{ 'Echo Drops', { Name = 'Trump Card', Quantity = 99 } }" },
     { 'SIRSkip', 'Spells /sir leaves alone on this job, on top of the SIRSkip setting.', "{ 'Phalanx' }" },
     { 'SIRDefault', '/sir starts on at load and job change on this job (/aminon still turns it off).', nil, 'false' },
     { 'THSkip', 'Spells /th leaves alone on this job, on top of the THSkip setting.', "{ 'Absorb-TP' }" },
@@ -177,7 +183,7 @@ local names = {
     OrpheusPoints = "Orpheus's Sash curve", ElementGear = 'Obi, Orpheus and element gear', MBWindow = 'Magic burst window (s)',
     MBSkills = 'Skills that magic burst', ElementSkills = 'Spell skills that get element gear', ElementalWS = 'Elemental weapon skills',
     CombatWindow = 'Combat window (s)', SIRSkip = 'Spells /sir skips', SIRDefault = 'Start with /sir on', THSkip = 'Spells /th skips', HoxneItem = 'Hoxne item',
-    HoxneLockSlots = 'Hoxne locked slots', HoxneAutoUse = 'Use the Ampulla by itself', AutoSwapOnJob = 'Gear on job change',
+    HoxneLockSlots = 'Hoxne locked slots', HoxneAutoUse = 'Use the Ampulla by itself', AutoSwapOnJob = 'Gear on job change', GearBags = 'Get gear: gear bags', PutAwayBags = 'Get gear: put-away bags',
     AutoGearOnJob = 'Get gear on job change (old)', AutoPackOnJob = 'Pack on job change (old)', Keybinds = 'Keys',
     XIRollSet = 'Set at a roll of 11', HUDOwners = 'HUD owners (your mains)', Theme = 'Colour theme',
     HUDAbbr = 'Short names you can type', WeaponClass = 'Weapon colours', LockstyleSet = 'Lockstyle set',
@@ -200,7 +206,7 @@ local categories = {
     { 'Casting', { 'SIRSkip', 'THSkip', 'ElementGear', 'ElementSkills', 'MBWindow', 'MBSkills',
         'ElementReport', 'ReceivedSets', 'ReceivedWindow', 'MyBoxes' } },
     { 'Weapon skills', { 'WScheck', 'WSdistance', 'MoonshadeTP', 'MoonshadeSlot', 'MoonshadeSkip' } },
-    { 'Items & Packer', { 'Packer', 'AutoSwapOnJob', 'EnchantDelays', 'EnchantWindow', 'warp_Ring', 'mea_Ring', 'dem_Ring', 'holla_Ring',
+    { 'Items & Packer', { 'Packer', 'AutoSwapOnJob', 'GearBags', 'PutAwayBags', 'EnchantDelays', 'EnchantWindow', 'warp_Ring', 'mea_Ring', 'dem_Ring', 'holla_Ring',
         'CapacityCapes', 'JubileeSlot' } },
     { 'Keys', { 'Keybinds', 'BarKeys' } },
     { 'Bar & HUD', { 'DisplayBar', 'BarKeys', 'BarHide', 'BarMenuHover', 'DisplayBarX', 'DisplayBarY', 'HUDOwners', 'HUDAbbr', 'WeaponClass',
