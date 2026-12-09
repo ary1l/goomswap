@@ -87,7 +87,8 @@ local settings = {
     CapacityCapes = { '/capacity wears the carried one worth most (Mecisto. Mantle by its augment).', "{ 'Aptitude Mantle +1', 'Mecisto. Mantle' }" },
     JubileeSlot = { 'The ring slot /jubilee uses.', 'Ring1' },
     BarHide = { "Bar pills left off, by the word on them: melee ws idle nuke weapon tank pup hoxne def sir th kite proc "
-        .. "burst death harp lock. The command still works.", "{ 'harp', 'lock' }" },
+        .. "burst death harp lock. Its command and key still work. Default: harp, lock, proc; {} shows every pill.",
+        "{ 'harp', 'lock', 'proc', 'kite' }" },
     SleepCancelStoneskin = { 'Asleep with Stoneskin up: /cancel Stoneskin so damage can wake you.' },
 }
 

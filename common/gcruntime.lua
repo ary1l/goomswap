@@ -114,7 +114,8 @@ do
             -- your own characters that get the Multisend 'received' notice; boxes running this engine are found by
             -- themselves (HUD state file), so only needed if that fails, e.g. T{'YourMain','YourBox'}
             MyBoxes = T{},
-            BarHide = T{}, -- bar pills left off, by the word on them: T{ 'harp', 'lock' }
+            -- bar pills left off, by the word on them; their commands and keys still work. T{} shows them all
+            BarHide = T{ 'harp', 'lock', 'proc' },
             -- per job, each mode's order, the value it loads with and values its cycling skips; the bar's right-click
             -- menus write it (char.lua) and it wins over the job file's CycleOrder / CycleStart / CycleSkip:
             -- { PLD = { TankSet = { order = { 'Main', 'None', 'MEVA' }, start = 'Main', skip = { 'MEVA' } } } }
