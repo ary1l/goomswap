@@ -1483,9 +1483,9 @@ ctx.bag_rows = function(c) -- bag c's items { container, index, id, name, count,
     cache.by[c] = rows
     return rows
 end
--- == Packer counts from the Bags tab: how many of an item /lac gear fetches (char.lua's Packer: every job; the job
--- file's profile.Packer: this job, on Save), and Inventory trimmed to them (the Packer plugin only fetches: the docs
--- say nothing of putting extras away, so the extra stacks go out by gcmove). ==
+-- == Packer counts from the Bags tab: how many of an item Get gear fetches (char.lua's Packer: every job; the job
+-- file's profile.Packer: this job, on Save), and Inventory trimmed to them (Get gear only fetches, never puts a
+-- supply away, so the extra stacks go out by gcmove). ==
 ctx.stack_of = function(name) -- an item's stack size, 1 when the game doesn't know it
     local r = AshitaCore:GetResourceManager():GetItemByName(name, 0)
     return (r ~= nil) and (r.StackSize or 1) or 1
@@ -1605,7 +1605,7 @@ ctx.draw_packer_menu = function(B)
     local function label(n) return (n == nil) and 'not in it' or tostring(n) end
     local job, editable = ctx.packer_job()
     imgui.TextColored(palette.section, 'PACKER: ' .. r.name .. ((stack > 1) and ('  (stacks of ' .. stack .. ')') or ''))
-    imgui.TextColored(palette.dim, 'How many /lac gear fetches. Every job: ' .. label(ctx.packer_count(ctx.packer_every(),
+    imgui.TextColored(palette.dim, 'How many Get gear keeps in Inventory (gear: in your bags). Every job: ' .. label(ctx.packer_count(ctx.packer_every(),
         r.name)) .. '.  This job: ' .. label(ctx.packer_count(job, r.name)) .. '.')
     B.packerN = B.packerN or { '' }
     local targets = { { 'every', 'Every job (char.lua, saved now)', true } }
@@ -1815,7 +1815,7 @@ ctx.draw_all_bags = function()
             imgui.OpenPopup('##gcb_packer')
         end
         if (editorState.ui.bagDrag == nil) and imgui.IsItemHovered() then
-            set_tip('Right-click: how many Packer keeps (/lac gear).')
+            set_tip('Right-click: how many Packer keeps (Get gear).')
         end
     end
     ctx.draw_packer_menu(B)

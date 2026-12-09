@@ -246,10 +246,10 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local NUMBER_MAP = { EnchantDelays = true }
     -- Settings GoomSwap no longer reads: shown (when a file sets one) to clear, or move.
     local RETIRED = {
-        PackerItems = 'No longer read: the Bellhop packer is gone. Its items belong in Packer (below), which /lac gear '
-            .. '(the Packer plugin) fetches on every job.',
-        PackerPutAway = 'No longer read: the Bellhop packer is gone. The Packer plugin sorts what /lac gear leaves out '
-            .. 'by its own config.',
+        PackerItems = 'No longer read: the Bellhop packer is gone. Its items belong in Packer (below), which Get gear '
+            .. 'fetches on every job.',
+        PackerPutAway = 'No longer read: the Bellhop packer is gone. Get gear moves unused gear out of the Wardrobes '
+            .. 'only when it needs the room.',
         AutoGearOnJob = 'Replaced by Gear on job change (AutoSwapOnJob: gear). Still read while that is off; setting it '
             .. 'clears this.',
         AutoPackOnJob = 'Replaced by Gear on job change (AutoSwapOnJob: swap). Still read while that is off; setting it '
@@ -775,13 +775,14 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         imgui.SameLine()
         if imgui.BeginDisabled ~= nil and not ready then imgui.BeginDisabled() end
         if imgui.SmallButton('Get gear now##packer_get') and ready then
-            if engine.GetGear() then feedback('/lac gear: the Packer plugin is fetching your sets\' gear and this list.') end
+            if engine.GetGear() then feedback('Get gear: fetching your sets\' gear and this list (/gcswap stop to stop).') end
         end
         if imgui.EndDisabled ~= nil and not ready then imgui.EndDisabled() end
         if imgui.IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled or 0) then
-            set_tip(ready and ('/lac gear: every set\'s gear, this list, char.lua\'s Packer and the items GoomSwap '
-                .. 'wears, into your wardrobes and inventory. By a Porter Moogle (the Porter addon loaded), they come '
-                .. 'off its storage slips first.' .. ((how == 'staged') and ' Save first: the list here '
+            set_tip(ready and ('Get gear (/gcswap gear): every set\'s gear, this list, char.lua\'s Packer and the items '
+                .. 'GoomSwap wears. Gear goes into the Wardrobes; supplies (food, Remedies...) into Inventory until it '
+                .. 'holds the count, whole stacks. By a Porter Moogle, pieces you own nowhere come off your storage '
+                .. 'slips first.' .. ((how == 'staged') and ' Save first: the list here '
                 .. 'is not saved yet.' or '')) or ('Get gear now needs ' .. tostring(why) .. '.'))
         end
         if (how == 'code') or string.match(how or '', '^set in') then
@@ -943,7 +944,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local function top_packer_row(which)
         imgui.TextUnformatted('Packer (every job)')
         if imgui.IsItemHovered() then
-            set_tip('Items /lac gear (the Packer plugin) fetches on every job of '
+            set_tip('Items Get gear (/gcswap gear) fetches on every job of '
                 .. ((which == 'own') and char_name() or 'every character') .. ', with each job file\'s own '
                 .. 'Packer and every set\'s gear: a count, a stack or all you have. char.lua\'s list replaces the '
                 .. 'shared one. Saved at once.\n\nKey: Packer')

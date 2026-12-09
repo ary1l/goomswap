@@ -1260,7 +1260,7 @@ local function set_char_top(text, key, valueFor)
 end
 
 -- == A job file's own settings: `gcinclude.<name> = <value>` statements (name 'settings.X' or 'X'), and the profile's
--- own `profile.Packer = <value>` (name 'profile.Packer': LAC's Packer list, read when /lac gear runs). ==
+-- own `profile.Packer = <value>` (name 'profile.Packer': LAC's Packer list, read when Get gear runs). ==
 -- The statement's owner and name: 'profile.Packer' as it is, anything else under gcinclude.
 local function owned_name(name)
     if string.match(name, '^profile%.') then return name end

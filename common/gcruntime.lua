@@ -243,7 +243,7 @@ do
             JubileeSlot = 'Ring1', -- /jubilee ring slot
             -- asleep with Stoneskin up: /cancel Stoneskin so damage can wake you (FFXIclopedia Sleep)
             SleepCancelStoneskin = true,
-            -- after a job change: 'gear' Get gear (Packer plugin; by a porter moogle, off its slips first: Porter);
+            -- after a job change: 'gear' Get gear (gcmoogle.lua; by a porter moogle, off your slips first);
             -- 'swap' Get gear, then by a porter moogle Pack what the job does not use (/gcswap); 'off' neither.
             -- Replaces AutoGearOnJob / AutoPackOnJob, still read while this is off (gcinclude.AutoSwapMode).
             AutoSwapOnJob = 'off',
@@ -1831,7 +1831,7 @@ return {
         -- Keybinds = { { 'F7', 'wm' }, { 'F9', 'mset' } },
     },
 
-    -- Optional supplies belong OUTSIDE settings, alongside it: /lac gear (Packer plugin) fetches them on every job.
+    -- Optional supplies belong OUTSIDE settings, alongside it: Get gear (/gcswap gear) keeps them in Inventory on every job.
     -- Uncomment the whole block you want. A count, 'stack' or 'all'.
     -- Packer = {
     --     ['Echo Drops'] = 'stack',

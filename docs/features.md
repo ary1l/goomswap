@@ -28,9 +28,16 @@ Twilight Cloak), Honor March (Marsyas), Aria of Passion (Loughnashade). List: `g
 
 ## Items
 
-- `/lac gear` ([Packer](https://github.com/ThornyFFXI/Packer)): gathers every set's gear, plus GoomSwap's own items.
-- **Get gear** / **Pack** (`/gcswap`, editor buttons): Packer + [Porter](https://github.com/ThornyFFXI/Porter);
-  unpack this job's slips, or pack what nothing names, by a Porter Moogle.
+- **Get gear** (`/gcswap gear`, editor button): every set's gear plus the Packer lists. Gear goes from your other
+  bags into the Wardrobes (Inventory once they're full). Gear in the Wardrobes that this job doesn't use moves out,
+  but only when room is needed. Supplies in a Packer list (food, Remedies, Silent Oil...) come into Inventory as whole
+  stacks until it holds the count. By a Porter Moogle, pieces you own nowhere come off your storage slips first.
+- **Pack** (`/gcswap pack`, by a Porter Moogle): gear this job doesn't use goes onto your storage slips.
+- `/gcswap`: both, like Windower's `//po swap`. `/gcswap stop` is the escape: it ends the run, drops queued bag
+  moves and backs out of the moogle's menu.
+- Built in: no Packer plugin or Porter addon. Never touched: worn, bazaar and linkshell items. Non-gear only moves
+  into Inventory as a listed supply. Stacks are never split or merged.
+- Inventory full: you're told at the start. Anything that didn't fit is listed at the end.
 - `/gce <item>`: equip, wait, use an enchanted item (`/gce Warp Ring`). `/warpring` `/mea` `/holla` `/dem`.
 
 ## Action checks

@@ -11,7 +11,7 @@
 -- tells it what the editor reads from the game, each part when it changes, as one line of data (gcserial): who
 -- (hello), player, each bag, equipment, modes, the action records, the engine (gcinclude's data), moves; the
 -- game's resources go to a cache file once (resources), icons to goomswap-icons\ on request. The app asks back:
--- its few chat commands (APP_CMDS: Save's /lac reload...), bag moves, /lac gear; a drop waits for Drop in game.
+-- its few chat commands (APP_CMDS: Save's /lac reload...), bag moves, Get gear; a drop waits for Drop in game.
 local M = {}
 
 M.PORT = 24250
@@ -575,7 +575,7 @@ local function icons_step()
 end
 
 -- == What the app asks ==
--- The chat commands the app sends (Save's /lac reload or load; an older app's Pack: /lac pack) and the GoomSwap
+-- The chat commands the app sends (Save's /lac reload or load; an older app's Pack: /lac pack, run as Pack) and the GoomSwap
 -- commands its buttons forward (/gcbuild, /gcbar on, /gcimport): those exactly, never another /lac command (/lac exec
 -- runs any Lua it is given), another addon's or the game's.
 local APP_CMDS = { ['/lac reload'] = true, ['/lac load'] = true, ['/lac pack'] = true }
@@ -666,7 +666,11 @@ local function handle(m)
     if type(m) ~= 'table' then return end
     if m.t == 'cmd' and (type(m.text) == 'string') then
         if not M.AppMayRun(m.text) then error('not a command the app may run here: ' .. m.text, 0) end
-        AshitaCore:GetChatManager():QueueCommand(-1, m.text)
+        if (m.text == '/lac pack') and (inc ~= nil) and (inc.Pack ~= nil) then
+            inc.Pack() -- an older app's Pack: GoomSwap packs itself now (no Porter addon)
+        else
+            AshitaCore:GetChatManager():QueueCommand(-1, m.text)
+        end
     elseif m.t == 'resources' then
         if state.db == nil then db_start(m.fresh == true) end
     elseif m.t == 'icons' and (type(m.ids) == 'table') then

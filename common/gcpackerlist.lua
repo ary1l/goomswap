@@ -1,4 +1,4 @@
--- LuAshitacast's own Packer list (profile.Packer): what `/lac gear` and `/lac validate` hand the Packer plugin, with
+-- LuAshitacast's own Packer list (profile.Packer): what Get gear (gcmoogle.lua) fetches, with
 -- the gear of every set in profile.Sets. LAC only looks at those sets' own slots (integration.lua CreateOrderStruct),
 -- so at load GoomSwap adds, in memory only (the file is never written), what that misses:
 --   - char.lua's Packer (else goomswap-shared.lua's): items kept on every job, as { ['Echo Drops'] = 'stack' };

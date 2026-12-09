@@ -40,7 +40,7 @@ gcauto = runtime.NewAuto()
 gcaction = gFunc.LoadFile('common\\gcaction.lua')
 gcauto.Bind(gcinclude) -- bound now, not in SetVariables: the handlers are wrapped at
 gcaction.Bind(gcinclude) -- Initialize, before InitStep's player wait ends (/item then hit a nil 'inc')
-local gcpackerlist = gFunc.LoadFile('common\\gcpackerlist.lua') -- what /lac gear (Packer plugin) gets on top of the sets
+local gcpackerlist = gFunc.LoadFile('common\\gcpackerlist.lua') -- what Get gear gets on top of the sets
 local gcrules = gFunc.LoadFile('common\\gcrules.lua') -- gcinclude.Rules: the job file's conditions as data
 local hudOk, hudModule = pcall(gFunc.LoadFile, 'common\\gchud.lua')
 if (hudOk == true) and (type(hudModule) == 'table') then
@@ -65,13 +65,13 @@ else
     gclink = nil
     gcinclude.Err('Companion link disabled: gclink.lua failed to load: ' .. tostring(linkModule))
 end
--- Get gear / Pack step by step (Packer plugin, Porter addon): gcinclude.GetGear, gcinclude.Pack
-local porterOk, porterModule = pcall(gFunc.LoadFile, 'common\\gcporter.lua')
-if (porterOk == true) and (type(porterModule) == 'table') then
-    gcporter = porterModule
+-- Get gear / Pack (no Packer plugin or Porter addon: GoomSwap's own, gcmoogle.lua): gcinclude.GetGear, gcinclude.Pack
+local moogleOk, moogleModule = pcall(gFunc.LoadFile, 'common\\gcmoogle.lua')
+if (moogleOk == true) and (type(moogleModule) == 'table') then
+    gcmoogle = moogleModule
 else
-    gcporter = nil
-    gcinclude.Err('Porter steps disabled: gcporter.lua failed to load: ' .. tostring(porterModule))
+    gcmoogle = nil
+    gcinclude.Err('Get gear / Pack disabled: gcmoogle.lua failed to load: ' .. tostring(moogleModule))
 end
 local gearOk, gearModule = pcall(gFunc.LoadFile, 'common\\gcgear.lua') -- /gcgear, the worn-gear grid
 if (gearOk == true) and (type(gearModule) == 'table') then
@@ -1437,7 +1437,7 @@ function gcinclude.NoteSet(set)
     if (type(name) == 'string') then table.insert(gcinclude.WornSets, name) end
 end
 
--- LuAshitacast's Packer list (profile.Packer), for /lac gear and /lac validate (the Packer plugin). Filled once per
+-- LuAshitacast's Packer list (profile.Packer): with every set's gear, what Get gear fetches (gcmoogle.lua). Filled once per
 -- load, in memory: char.lua's Packer, sets inside sets (Buffs), GoomSwap's own sets and the items its commands and
 -- layers wear, the ones you own (gcpackerlist.lua). The job file itself is never written here.
 local PACKER_BAGS = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 } -- every container (gceditbags BAGS)
@@ -1481,38 +1481,58 @@ function gcinclude.FillPacker(again) -- again: rebuild (char.lua's Packer change
         engineSets = gcinclude.sets, items = gcinclude.PackerItems(), stackOf = gcinclude.StackOf, owns = owns })
     gProfile.GcPackerFilled = true
 end
--- /lac gear: the Packer plugin collects every set's gear plus the list above. false and why when it can't run.
+-- Get gear and Pack (gcmoogle.lua): GoomSwap's own, gear only; nothing to load. false and why when it can't run.
 function gcinclude.PackerReady()
-    local pm = AshitaCore:GetPluginManager()
-    if (pm == nil) or (not pm:IsLoaded('Packer')) then return false, 'the Packer plugin: /load packer' end
+    if (gcmoogle == nil) or (gcmove == nil) then return false, 'gcmoogle.lua and gcmove.lua (they failed to load)' end
     return true
 end
--- By a Porter Moogle (the Porter addon), this job's pieces come off its slips first (gcporter.lua). thenPack: Pack
--- once the gear is in (the job change's swap).
-local porterRunner = nil
-local function porter_runner()
-    if (porterRunner == nil) and (gcporter ~= nil) then porterRunner = gcporter.Install(gcinclude) end
-    return porterRunner
+local moogleRunner = nil
+local function moogle_runner()
+    if (moogleRunner == nil) and (gcmoogle ~= nil) and (gcmove ~= nil) then
+        local slipsOk, slips = pcall(gFunc.LoadFile, 'common\\gcslips.lua')
+        local augOk, aug = pcall(gFunc.LoadFile, 'common\\gcaugments.lua')
+        if (slipsOk ~= true) or (type(slips) ~= 'table') then
+            gcinclude.Err('Get gear / Pack: gcslips.lua failed to load: ' .. tostring(slips))
+            return nil
+        end
+        moogleRunner = gcmoogle.Install(gcinclude, gcmove, slips, ((augOk == true) and (type(aug) == 'table')) and aug or nil,
+            function()
+                gcinclude.FillPacker(true) -- again: what you own now (gear bought or moved since the job file loaded)
+                return gcmoogle.Orders(gProfile and gProfile.Sets, gProfile and gProfile.Packer)
+            end)
+    end
+    return moogleRunner
 end
+-- Get gear: by a Porter Moogle, this job's pieces you don't own come off your slips first; then this job's gear from
+-- your other bags into the Wardrobes. thenPack: then, by a Porter Moogle, what this job does not use onto the slips.
 function gcinclude.GetGear(thenPack)
     local ok, why = gcinclude.PackerReady()
-    if not ok then gcinclude.Err('/lac gear needs ' .. why); return false end
-    local runner = porter_runner()
-    if runner ~= nil then return runner.GetGear(thenPack) end
-    gcinclude.FillPacker(true) -- again: what you own now (gear bought or moved since the job file loaded)
-    AshitaCore:GetChatManager():QueueCommand(1, '/lac gear')
-    return true
+    if not ok then gcinclude.Err('Get gear needs ' .. why); return false end
+    local runner = moogle_runner()
+    if runner == nil then return false end
+    local near = gcmoogle.PorterNear()
+    local steps = {}
+    if near then steps[#steps + 1] = 'unpack' end
+    steps[#steps + 1] = 'fill'
+    if thenPack and near then steps[#steps + 1] = 'pack' end
+    return runner.Start(thenPack and near and 'Swap' or 'Get gear', steps)
 end
--- /gcswap (Windower PorterPacker's //po swap): by a Porter Moogle, this job's pieces off its slips, /lac gear, then what
--- this job does not use onto the slips: Get gear then Pack, as the job change's swap does. /gcswap gear or pack:
--- one of them.
+-- /gcswap (Windower PorterPacker's //po swap): by a Porter Moogle, this job's pieces off its slips, into your bags,
+-- then what this job does not use onto the slips: Get gear then Pack, as the job change's swap does. /gcswap gear or
+-- pack: one of them; /gcswap stop: stop a run.
 function gcinclude.SwapCommand(word)
     word = string.lower(tostring(word or ''))
     if word == 'gear' then return gcinclude.GetGear() end
     if word == 'pack' then return gcinclude.Pack() end
-    if word ~= '' then gcinclude.Err('/gcswap [gear|pack]'); return false end
-    if (gcporter == nil) or not gcporter.PorterNear() then
-        gcinclude.Err('/gcswap: stand by a Porter Moogle (the Porter addon). /gcswap gear: /lac gear alone.')
+    if (word == 'stop') or (word == 'cancel') or (word == 'reset') then -- the escape: works with nothing running too
+        local did = (moogleRunner ~= nil) and moogleRunner.Reset() or {}
+        if (#did == 0) and (gcmove ~= nil) and gcmove.Busy() then gcmove.Cancel(); did[1] = 'bag moves dropped' end
+        gcinclude.Say('/gcswap stop: ' .. ((#did > 0) and table.concat(did, ', ') or 'nothing was running') .. '.')
+        return true
+    end
+    if word ~= '' then gcinclude.Err('/gcswap [gear|pack|stop]'); return false end
+    if (gcmoogle == nil) or not gcmoogle.PorterNear() then
+        gcinclude.Err('/gcswap: stand by a Porter Moogle. /gcswap gear: Get gear alone.')
         return false
     end
     return gcinclude.GetGear(true)
@@ -1528,13 +1548,17 @@ function gcinclude.AutoSwapMode()
     if s.AutoGearOnJob == true then return 'gear' end
     return 'off'
 end
--- Pack: by a Porter Moogle, /lac preppack then /lac pack (the Porter addon). quiet: nothing said away from one.
+-- Pack: by a Porter Moogle, the gear this job does not use onto your slips. quiet: nothing said away from one.
 function gcinclude.Pack(quiet)
-    local runner = porter_runner()
-    if runner ~= nil then return runner.Pack(quiet) end
-    gcinclude.FillPacker(true)
-    AshitaCore:GetChatManager():QueueCommand(1, '/lac pack')
-    return true
+    local ok, why = gcinclude.PackerReady()
+    if not ok then gcinclude.Err('Pack needs ' .. why); return false end
+    if not gcmoogle.PorterNear() then
+        if not quiet then gcinclude.Err('Pack: stand by a Porter Moogle.') end
+        return false
+    end
+    local runner = moogle_runner()
+    if runner == nil then return false end
+    return runner.Start('Pack', { 'pack' })
 end
 
 function gcinclude.WearChildren(names, keys)
@@ -2662,7 +2686,7 @@ function gcinclude.Help()
         'gear   : /autogear [on|off|regen N|refresh N|dt N|petdt N], /gcbuild [JOB] (the example with your gear, as <JOB>.proposed.lua), /gcimport <file> [JOB] (a GearSwap file\'s sets, the same way), /gcedit [set|last [slot]] (set editor window, Ashita; last: the set your last action used)',
         'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
         'grid   : /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off] (worn gear 4x4: locks, holds, RP)',
-        'porter : /gcswap [gear|pack] (by a porter moogle: this job\'s gear off the slips and into your bags, then the rest onto the slips; //po swap)',
+        'porter : /gcswap [gear|pack|stop] (by a porter moogle: this job\'s gear off the slips and into your bags, Packer supplies into Inventory, then the rest onto the slips; //po swap. stop: the escape)',
         'moves  : /gcmove [release|cancel] (bag moves from /gcedit: put taken-off pieces back and let their slots swap, or stop moving)',
         'app    : /gcapp [on|off|drop] (the companion app\'s link, on by itself: off for this game session or on again; drop: confirm the app\'s Drop; no word: its state)',
         'on/off : every toggle takes on|off (no arg flips it, but /wsdistance shows); /def off|dt|mdt|aminon',
@@ -3498,8 +3522,8 @@ function gcinclude.Unload()
     if (gchud ~= nil) then gchud.Stop() end
     if (gcgear ~= nil) then gcgear.Stop() end
     if (gcmove ~= nil) then gcmove.Cancel(); ashita.events.unregister('d3d_present', 'gcmove_pump') end
-    if porterRunner ~= nil then porterRunner.Cancel() end
-    if gcporter ~= nil then gcporter.Uninstall() end
+    if moogleRunner ~= nil then moogleRunner.Cancel() end
+    if gcmoogle ~= nil then gcmoogle.Uninstall() end
     if (gclink ~= nil) then gclink.Stop() end
     gcinclude.UnlockSlots(nil)
     gcinclude.UnlockWeapons()
@@ -3794,17 +3818,16 @@ function gcinclude.InitStep(tries)
     gcinclude.ApplyMacros()
     gcauto.Start()
     ashita.events.register('d3d_present', 'gcinclude_tick', gcinclude.Tick)
-    gcinclude.FillPacker() -- what /lac gear gets on top of the sets
-    -- a job change (not a reload: the same job): Get gear, and for 'swap' Pack after the gear is in (Packer blocks
-    -- Porter's trades while it runs), as AutoSwapOnJob says (gcinclude.AutoSwapMode); GcLastJob outlives the profile
-    -- (a global), so the first load after logging in runs neither
+    gcinclude.FillPacker() -- what Get gear gets on top of the sets
+    -- a job change (not a reload: the same job): Get gear, and for 'swap' Pack after the gear is in (one run, gcmoogle),
+    -- as AutoSwapOnJob says (gcinclude.AutoSwapMode); GcLastJob outlives the profile (a global), so the first load
+    -- after logging in runs neither
     local job = gcinclude.ActiveJobId
     if (GcLastJob ~= nil) and (job ~= nil) and (job ~= GcLastJob) then
         local function auto()
             local mode = gcinclude.AutoSwapMode()
             if mode == 'off' then return end
-            if gcinclude.GetGear(mode == 'swap') then return end
-            if mode == 'swap' then gcinclude.Pack(true) end -- no Packer plugin: Pack alone, by a moogle
+            gcinclude.GetGear(mode == 'swap')
         end
         auto:once(6)
     end

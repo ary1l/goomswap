@@ -28,7 +28,7 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
 - Listens on `127.0.0.1:24250` only; nothing leaves this PC.
 - Game and app prove they share the link key (`%APPDATA%\goomswap-companion\link.key`, never sent) before anything
   else. Update the app and `common\` together.
-- The game runs only the app's own commands (`/lac reload`, `/lac load`, `/lac pack`, `/gcbuild`, `/gcbar on`,
+- The game runs only the app's own commands (`/lac reload`, `/lac load`, `/lac pack` (run as Pack), `/gcbuild`, `/gcbar on`,
   `/gcimport`). A **Drop** waits for your OK in game (60 s).
 - Built with [LÖVE](https://love2d.org) 11.5 (zlib: `app\LOVE-license.txt`) and
   [cimgui-love](https://codeberg.org/apicici/cimgui-love) (MIT: `app\cimgui-love-LICENSE.md`).
