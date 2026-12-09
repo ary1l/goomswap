@@ -256,8 +256,18 @@ On Compact's icon cards the words are left out; hover a card for the rest.
   rate and damage, INT, Elemental magic skill), `Elemental Magic` / `Nuke` (the same but MBD), Precast (Fast Cast,
   Quick Magic), Preshot (Snapshot, Rapid Shot), Midshot (Ranged accuracy and attack, Store TP, AGI), cures (Cure
   potency and II, Healing magic skill, MND, Conserve MP), Enfeebling, Enhancing, Dark Magic and Idle (Refresh, Regen,
-  Movement speed). `Buffs_Ws` / `Buffs_Tp` and `Hoxne_Ws` / `Hoxne_Tp` sets count as WS / TP sets.
+  Movement speed). `Buffs_Ws` / `Buffs_Tp` and `Hoxne_Ws` / `Hoxne_Tp` sets count as WS / TP sets. A spell's own
+  set goes by its skill (`Drain`: Dark magic, `Fire V`: Nuke). Job ability sets show the stats that name the ability
+  (`"Quick Draw"`, `"Random Deal" effect`) and its "Enhances ... effect" pieces; Quick Draw adds MAB and Magic
+  accuracy, rolls Phantom Roll and its duration (`Phantom Roll`: every roll's pieces), waltzes Waltz potency and
+  delay. Then only the caps and meters that kind uses (TP sets: haste, DT, Multi-attack, TP a hit; WS: Multi-attack;
+  Precast: Fast Cast, Quick Magic...), and the other stats folded under **All stats**. "Enhances ... effect" lines
+  are no longer notes.
   **Pinned** stats come next and always show: click a stat's name to pin or unpin it (the same pins as Compare's).
+  **Weapons** (beside Base): the weapon mode the preview fights with. Its `Weapon_` set's Main, Sub, Range and Ammo
+  go on as the game's weapon layer does: engaged, over the sets; idle, where the idle sets name no weapon; a weapon
+  skill, spell or ability, under the set. Its sets come too (`Ws_Naegling`, `['Savage Blade_Naegling']`). Auto: your
+  `/wm` mode in game now; a set named for a mode (`Tp_Naegling`) uses that one.
 - **Compare:** both sets' stats and the difference, or slot by slot. **Pinned** stats come first and always show, equal or not (DT, PDT, MDT, HP, MP, STR, Weapon skill damage to start): click a stat's name to pin or unpin it (Stats too). Pins are each job's own (saved in char.lua, `EditorComparePins`: `{ MNK = { 'Kick Attacks', 'HP' } }`; a job with no list of its own uses `all`, else the start list).
 - **BLU spell lists:** a rule's "in GoomSwap's spell list" tooltip lists the spells; change them in GoomSwap settings, BLU options (`BluMagDebuff`... written to BLU.lua).
 - **Related:** the sets that go on with this one, in order. The ones you don't have are listed with **make**.

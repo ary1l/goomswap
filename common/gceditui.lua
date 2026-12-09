@@ -1251,7 +1251,8 @@ local views = {}
 local function text(imgui, color, value)
     ui.Panels.Text(imgui, color, value, true)
 end
-function views.Controls(imgui, colors, editor)
+-- modes: the job's weapon modes (gceditactions WeaponModes), for the Weapons pick (editor.ui.statWeapon).
+function views.Controls(imgui, colors, editor, modes)
     editor.ui.statLayers = editor.ui.statLayers or { true }
     imgui.Checkbox('Include inherited gear##stats_layers', editor.ui.statLayers)
     ui.Panels.Tip(imgui, colors, 'On: earlier layers fill slots the selected set leaves unchanged.\n'
@@ -1265,6 +1266,27 @@ function views.Controls(imgui, colors, editor)
         ui.Panels.Tip(imgui, colors, 'Auto follows known built-in routes, such as Idle > Idle_Refresh.\n'
             .. 'For a custom set, choose the set that goes on before it. Both previews use that base.\n'
             .. 'Custom job code and live weapon-hold rules are not simulated.')
+        if (modes ~= nil) and (#modes > 0) then
+            ui.Panels.SameLineIfFits(imgui, 150)
+            if imgui.SmallButton('Weapons: ' .. (editor.ui.statWeapon or 'Auto') .. '##stats_weapon') then
+                imgui.OpenPopup('##stats_weapon_pick')
+            end
+            ui.Panels.Tip(imgui, colors, 'The weapon mode (/wm) the preview fights with: its Weapon_ set\'s Main, Sub, '
+                .. 'Range and Ammo, and its sets (Ws_<mode>, Savage Blade_<mode>...).\nEngaged: over the sets. Idle: '
+                .. 'where the idle sets name no weapon. Weapon skills, spells, abilities: under the set.\n'
+                .. 'Auto: your /wm mode in game now. A set named for a mode (Tp_Naegling) uses that one.')
+            if imgui.BeginPopup('##stats_weapon_pick') then
+                local picks = { { nil, 'Auto (your /wm now)' }, { 'None', 'None' } }
+                for _, m in ipairs(modes) do picks[#picks + 1] = { m, m } end
+                for i, p in ipairs(picks) do
+                    if imgui.Selectable(p[2] .. '##stats_weapon' .. i, editor.ui.statWeapon == p[1]) then
+                        editor.ui.statWeapon = p[1]
+                        imgui.CloseCurrentPopup()
+                    end
+                end
+                imgui.EndPopup()
+            end
+        end
     end
 end
 -- Conditions the gear's texts name (Latent effect, Set, Enchantment, a buff: "Climactic Flourish: ..."): a ticked
@@ -1357,12 +1379,14 @@ local function notes(imgui, colors, model, id, name)
     if ui.Panels.Section(imgui, colors, (name and (name .. ': ') or '') .. 'Not in the totals (' .. n .. ')##notes_'
         .. tostring(id or name or '')) then
         if model.code > 0 then text(imgui, colors.warn, model.code .. ' code-defined slots were not evaluated.') end
-        for _, group in ipairs(model.noteGroups) do
-            text(imgui, colors.text, group.slot .. ': ' .. group.item)
+        for _, group in ipairs(model.noteGroups) do -- one line each: the piece, then what is left out
             for _, entry in ipairs(group.entries) do
-                text(imgui, colors.dim, (reasons[entry.reason] or '') .. entry.text)
+                imgui.TextColored(colors.text, group.item)
+                ui.Panels.Tip(imgui, colors, group.slot .. ': ' .. group.item .. '\n' .. (reasons[entry.reason] or '')
+                    .. entry.text)
+                imgui.SameLine()
+                text(imgui, colors.dim, entry.text)
             end
-            imgui.Spacing()
         end
     end
 end
@@ -1378,16 +1402,16 @@ local DT_TIP = 'DT counts toward each of the physical, magic and breath caps (-5
     .. 'toward their own. The II versions (PDT II...) are counted apart: past -50%, up to -87.5% in all '
     .. '(BG-Wiki: Damage Taken). Older gear\'s listed % can round down a little (/256: FFXIclopedia, Damage).'
 local CAPS = {
-    { label = 'Haste (gear)', stat = 'Haste', cap = 25, near = 26,
+    { label = 'Haste (gear)', stat = 'Haste', key = 'haste', cap = 25, near = 26,
         tip = 'Gear haste caps at 256/1024, exactly 25%. Gear lists rounded values (Blitz Ring 11/1024 reads 1%), so '
             .. '25-26% as listed is at or about the cap (FFXIclopedia: Haste (Status Effect)).' },
-    { label = 'Fast Cast', stat = 'Fast Cast', cap = 80,
+    { label = 'Fast Cast', stat = 'Fast Cast', key = 'fastcast', cap = 80,
         tip = 'Casting time reduction caps at 80%; traits count toward it too (BG-Wiki: Fast Cast).' },
-    { label = 'Snapshot', stat = 'Snapshot', cap = 70,
+    { label = 'Snapshot', stat = 'Snapshot', key = 'snapshot', cap = 70,
         tip = '70% from all sources: merits (up to 10%) and Flurry count too; Rapid Shot and Velocity Shot are apart '
             .. '(BG-Wiki: Snapshot).' },
-    { label = 'Quick Magic', stat = 'Quick Magic', cap = 10, tip = 'Caps at +10% (FFXIclopedia: Quick Magic).' },
-    { label = 'Cure potency', stat = 'Cure potency', cap = 50,
+    { label = 'Quick Magic', stat = 'Quick Magic', key = 'quickmagic', cap = 10, tip = 'Caps at +10% (FFXIclopedia: Quick Magic).' },
+    { label = 'Cure potency', stat = 'Cure potency', key = 'cure', cap = 50,
         tip = 'Equipment cure potency caps at +50% (FFXIclopedia: Cure Potency).' },
 }
 local DT_ROWS = { -- the specific stat with DT toward one -50% cap, and its II
@@ -1407,7 +1431,8 @@ local function caps_rows(model) -- { { label, total, parts, state, color, tip } 
     for _, c in ipairs(CAPS) do
         local v = t[c.stat] or 0
         if v ~= 0 then
-            local r = { label = c.label, total = fmt(v), tip = c.tip, v = v, cap = c.cap, near = c.near or c.cap }
+            local r = { label = c.label, key = c.key, total = fmt(v), tip = c.tip, v = v, cap = c.cap,
+                near = c.near or c.cap }
             if v > (c.near or c.cap) then -- haste: 25-26% as listed is the cap, so over by a range
                 local lo, hi = v - (c.near or c.cap), v - c.cap
                 r.state, r.color = ((lo ~= hi) and (string.format('%g', lo) .. '-') or '') .. string.format('%g', hi)
@@ -1435,7 +1460,7 @@ local function caps_rows(model) -- { { label, total, parts, state, color, tip } 
             local parts = {}
             if dt ~= 0 then parts[#parts + 1] = 'DT ' .. string.format('%g', dt) end
             if own ~= 0 then parts[#parts + 1] = d.short .. ' ' .. string.format('%g', own) end
-            local r = { label = split and d.label or 'Damage taken', total = fmt(v), tip = DT_TIP,
+            local r = { label = split and d.label or 'Damage taken', key = 'dt', total = fmt(v), tip = DT_TIP,
                 parts = split and table.concat(parts, ' + ') or 'physical, magic, breath alike',
                 v = -v, cap = 50, near = 50 } -- (as sizes, for its gauge: -52 is 52 of 50)
             if v < -50 then
@@ -1469,7 +1494,7 @@ local function caps_rows(model) -- { { label, total, parts, state, color, tip } 
             if o[1] > 0 then odds[#odds + 1] = pc(o[1]) .. ((#odds == 0) and ' of swings hit ' or ' ') .. o[2] end
         end
         local hits = 1 + D / 100 + 2 * T / 100 + 3 * Q / 100
-        out[#out + 1] = { label = 'Multi-attack', total = pc(Q + T + D),
+        out[#out + 1] = { label = 'Multi-attack', key = 'multi', total = pc(Q + T + D),
             state = 'avg ' .. string.format('%.2f', hits) .. ' hits a swing', color = 'dim',
             parts = table.concat(odds, ', ') .. '. Gear: ' .. table.concat(listed, ', ') .. '.',
             segments = { { Q, 'ok' }, { T, 'blue' }, { D, 'sel' } },
@@ -1528,8 +1553,14 @@ local function gauge(imgui, colors, r, width)
     dl:AddRectFilled({ capX - 1, gy - 2 }, { capX + 1, gy + h + 2 }, c32(colors.text, 0.85), 0)
     imgui.Dummy({ w, h + 4 })
 end
-local function caps(imgui, colors, model, tw)
+-- keep: the rows to show by key (haste, fastcast, snapshot, quickmagic, cure, dt, multi), from the set's kind; nil: all
+local function caps(imgui, colors, model, tw, keep)
     local rows = caps_rows(model)
+    if keep ~= nil then
+        local kept = {}
+        for _, r in ipairs(rows) do if keep[r.key] then kept[#kept + 1] = r end end
+        rows = kept
+    end
     if #rows == 0 then return end
     local lw, vw, sw = 0, 0, 0 -- columns: the stat, its total (right-aligned), the state, then what makes it up
     for _, r in ipairs(rows) do
@@ -1650,8 +1681,9 @@ function views.DrawSummary(imgui, colors, name, model, pinned, onPin, tp, focus)
         .. (model.baseOnly == 1 and ' item has' or ' items have')
             .. ' base stats only; exact augments are unknown.') end
     imgui.Separator()
-    caps(imgui, colors, model, tw) -- against their caps: over (wasted) or room left
-    if tp ~= nil then tp_meter(imgui, colors, tp, tw) end
+    -- against their caps: over (wasted) or room left; the TP meter on sets you fight in (the kind's, else all)
+    caps(imgui, colors, model, tw, (focus ~= nil) and focus.caps or nil)
+    if (tp ~= nil) and ((focus == nil) or focus.tp) then tp_meter(imgui, colors, tp, tw) end
     imgui.BeginChild('##summary_rows', { 0, 0 }, 0)
     local available = imgui.GetContentRegionAvail()
     local width = type(available) == 'number' and available or (available.x or available[1])
@@ -1675,20 +1707,21 @@ function views.DrawSummary(imgui, colors, name, model, pinned, onPin, tp, focus)
     local gap = fs * 2 -- between one stat's value and the next stat's name
     local pairW = colW[1] + colW[2] + gap
     local pairs = math.max(1, math.min(3, math.floor(width / pairW)))
-    local list, shown = {}, {} -- the set kind's (under its label), pinned (under 'Pinned'), then the rest by group
+    local top, rest, shown = {}, {}, {} -- the set kind's (under its label) and pinned (under 'Pinned'); the rest
     for _, row in ipairs(focused) do
         shown[string.lower(row.name)] = true
-        list[#list + 1] = { row = row, group = focus.label, focus = true }
+        top[#top + 1] = { row = row, group = focus.label, focus = true }
     end
     for _, row in ipairs(pinned) do
-        if not shown[string.lower(row.name)] then list[#list + 1] = { row = row, group = 'Pinned', pin = true } end
+        if not shown[string.lower(row.name)] then top[#top + 1] = { row = row, group = 'Pinned', pin = true } end
     end
     for _, row in ipairs(model.display or model.rows) do
-        if not isPinned[string.lower(row.name)] then list[#list + 1] = { row = row, group = row.group } end
+        if not isPinned[string.lower(row.name)] then rest[#rest + 1] = { row = row, group = row.group } end
     end
-    if #list == 0 then text(imgui, colors.dim, 'No nonzero listed bonuses in these definitions.') end
-    if (#list > 0) and imgui.BeginTable('##summary_stats', pairs * 2,
-        (ImGuiTableFlags_RowBg or 0) + (ImGuiTableFlags_SizingStretchProp or 0), { math.min(width, pairs * pairW), 0 }) then
+    if (#top == 0) and (#rest == 0) then text(imgui, colors.dim, 'No nonzero listed bonuses in these definitions.') end
+    local function draw_rows(list, id) -- the rows, pairs to a line, each group's name over its rows
+        if (#list == 0) or not imgui.BeginTable(id, pairs * 2, (ImGuiTableFlags_RowBg or 0)
+            + (ImGuiTableFlags_SizingStretchProp or 0), { math.min(width, pairs * pairW), 0 }) then return end
         for _ = 1, pairs do
             imgui.TableSetupColumn('Stat', 0, colW[1])
             imgui.TableSetupColumn('Total', 0, colW[2] + gap)
@@ -1724,6 +1757,11 @@ function views.DrawSummary(imgui, colors, name, model, pinned, onPin, tp, focus)
             index = index + 1
         end
         imgui.EndTable()
+    end
+    draw_rows(top, '##summary_top')
+    -- the rest: folded under the set kind's own (a click opens it), else shown
+    if (#rest > 0) and ((focus == nil) or ui.Panels.Section(imgui, colors, 'All stats (' .. #rest .. ')##summary_all')) then
+        draw_rows(rest, '##summary_stats')
     end
     notes(imgui, colors, model, 'summary_notes')
     imgui.EndChild()

@@ -465,10 +465,16 @@ function stats.Build(items, coverage, conditions, auto)
         unchanged = coverage.unchanged or 0,
         rules = coverage.rules or 0, code = coverage.code or 0, baseOnly = 0, pending = coverage.pending }
     local noted, noteGroups, granted = {}, {}, {}
+    model.enhances = {} -- 'Enhances "Wild Card" effect' (no number): { slot, item, what }, for that ability's set
     local function note(item, line, reason)
         local key = item.slot .. '\0' .. line .. '\0' .. reason
         if noted[key] then return end
         noted[key] = true
+        local what = (reason == 'Other or unrecognized effect') and line:match('^%s*Enhances%s+"([^"]+)"%s+effect%s*$')
+        if what then -- not a note: shown with that ability's set (stats.Focus)
+            model.enhances[#model.enhances + 1] = { slot = item.slot, item = item.name, what = what }
+            return
+        end
         local entry = { slot = item.slot, item = item.name, text = line, reason = reason }
         model.notes[#model.notes + 1] = entry
         local groupKey = item.slot .. '\0' .. item.name
@@ -977,47 +983,72 @@ function stats.TogglePin(saved, job, name)
     return out
 end
 -- == What a set is for: the stats its kind is about, first in the Stats tab and shown at 0 too ==
+-- { label, stats, caps (the cap rows to show: gceditui caps' keys), tp (the TP meter), own (also every stat that
+-- names the set: '"Quick Draw"', '"Random Deal" effect') }
+local MULTI, NONE = { multi = true }, {}
 local FOCUS = {
     ws = { 'Weapon skill', { 'Weapon skill damage', 'Physical damage limit', 'TP Bonus', 'Attack', 'Accuracy',
-        'Critical hit damage' } },
+        'Critical hit damage' }, caps = MULTI },
     magicws = { 'Magic weapon skill', { 'Weapon skill damage', 'Magic attack bonus', 'Magic damage', 'Magic accuracy',
-        'TP Bonus' } },
+        'TP Bonus' }, caps = NONE },
     tp = { 'Melee', { 'Store TP', 'Double Attack', 'Triple Attack', 'Quadruple Attack', 'Dual Wield', 'Accuracy',
-        'Attack', 'Critical hit rate', 'Subtle Blow', 'Subtle Blow II' } },
+        'Attack', 'Critical hit rate', 'Subtle Blow', 'Subtle Blow II' }, caps = { haste = true, dt = true,
+        multi = true }, tp = true },
     burst = { 'Magic burst', { 'Magic burst damage', 'Magic burst damage II', 'Magic attack bonus', 'Magic damage',
-        'Magic accuracy', 'Magic critical hit rate', 'Magic critical hit damage', 'INT', 'Elemental magic skill' } },
+        'Magic accuracy', 'Magic burst accuracy', 'Magic critical hit rate', 'Magic critical hit damage', 'INT',
+        'Elemental magic skill' }, caps = NONE },
     nuke = { 'Nuke', { 'Magic attack bonus', 'Magic damage', 'Magic accuracy', 'Magic critical hit rate',
-        'Magic critical hit damage', 'INT', 'Elemental magic skill' } },
-    precast = { 'Precast', { 'Fast Cast', 'Quick Magic' } },
-    preshot = { 'Preshot', { 'Snapshot', 'Rapid Shot' } },
-    midshot = { 'Ranged attack', { 'Ranged accuracy', 'Ranged attack', 'Store TP', 'AGI' } },
-    cure = { 'Cure', { 'Cure potency', 'Cure potency II', 'Healing magic skill', 'MND', 'Conserve MP' } },
+        'Magic critical hit damage', 'INT', 'Elemental magic skill' }, caps = NONE },
+    precast = { 'Precast', { 'Fast Cast', 'Quick Magic' }, caps = { fastcast = true, quickmagic = true } },
+    preshot = { 'Preshot', { 'Snapshot', 'Rapid Shot' }, caps = { snapshot = true } },
+    midshot = { 'Ranged attack', { 'Ranged accuracy', 'Ranged attack', 'Store TP', 'AGI' }, caps = NONE },
+    cure = { 'Cure', { 'Cure potency', 'Cure potency II', 'Healing magic skill', 'MND', 'Conserve MP' },
+        caps = { cure = true } },
     enfeebling = { 'Enfeebling', { 'Magic accuracy', 'Enfeebling magic skill', 'Enfeebling magic effect',
-        'Enfeebling magic duration', 'MND', 'INT' } },
-    enhancing = { 'Enhancing', { 'Enhancing magic duration', 'Enhancing magic skill' } },
-    dark = { 'Dark magic', { 'Dark magic skill', 'Drain and Aspir potency', 'Magic accuracy', 'INT' } },
-    idle = { 'Idle', { 'Refresh', 'Regen', 'Movement speed' } },
+        'Enfeebling magic duration', 'MND', 'INT' }, caps = NONE },
+    enhancing = { 'Enhancing', { 'Enhancing magic duration', 'Enhancing magic skill' }, caps = NONE },
+    dark = { 'Dark magic', { 'Dark magic skill', 'Drain and Aspir potency', 'Magic accuracy', 'INT' }, caps = NONE },
+    idle = { 'Idle', { 'Refresh', 'Regen', 'Movement speed' }, caps = { dt = true } },
+    quickdraw = { 'Quick Draw', { 'Magic attack bonus', 'Magic accuracy' }, caps = NONE, own = true },
+    roll = { 'Phantom Roll', { 'Phantom Roll', 'Phantom Roll effect duration' }, caps = NONE, own = true },
+    waltz = { 'Waltz', { 'Waltz potency', 'Waltz delay' }, caps = NONE, own = true },
+    ja = { nil, {}, caps = NONE, own = true }, -- any other job ability: the stats that name it
 }
+-- A spell's skill (resources: 34 Enhancing, 35 Enfeebling, 36 Elemental, 37 Dark Magic), its set's kind.
+local SPELL_SKILL = { [34] = 'enhancing', [35] = 'enfeebling', [36] = 'nuke', [37] = 'dark' }
+local function spell_kind(name)
+    if AshitaCore == nil then return nil end
+    local ok, res = pcall(function() return AshitaCore:GetResourceManager() end)
+    local spell = (ok and (res ~= nil)) and res:GetSpellByName(name, 0) or nil
+    return (spell ~= nil) and SPELL_SKILL[spell.Skill] or nil
+end
 -- The kind, from the set's name, its built-in heading and its parent's name (Buffs_Ws['Aftermath: Lv.3']: a WS set).
 -- elementalWS: GoomSwap settings' ElementalWS (Aeolian Edge: a magic WS). nil: no kind of its own (Midcast, Dt...).
 local function focus_kind(set, elementalWS)
     local name = set.parentName or set.name
     local l, g = string.lower(name), set.builtin or set.group
+    local base = string.match(name, '^([^_]+)_') or name -- ['Aeolian Edge_Acc'] is Aeolian Edge's
+    local lb = string.lower(base)
     if string.find(l, 'bloodpact', 1, true) then return nil end -- the avatar's, not yours
     if string.match(l, '^precast') or string.match(l, '_precast$') then return 'precast' end
     if string.match(l, '^preshot') then return 'preshot' end
     if string.match(l, '^midshot') then return 'midshot' end
     if (g == 'Weapon skills') or (g == 'Named weapon skills') or string.match(l, '^hoxne_ws') or (l == 'buffs_ws') then
-        local base = string.match(name, '^([^_]+)_') or name -- ['Aeolian Edge_Acc'] is Aeolian Edge's
         if (type(elementalWS) == 'table') and (g == 'Named weapon skills')
             and ((elementalWS[name] ~= nil) or (elementalWS[base] ~= nil)) then return 'magicws' end
         return 'ws'
     end
     if (g == 'Melee') or string.match(l, '^hoxne_tp') or (l == 'buffs_tp') then return 'tp' end
     if g == 'Idle' then return 'idle' end
-    if (g == 'Spells (by name)') or (g == 'Job abilities') then -- (Actinic Burst: a spell, not a burst set)
-        if string.find(l, '^cur[ea]') then return 'cure' end
-        return nil
+    if g == 'Job abilities' then
+        if lb == 'quick draw' then return 'quickdraw' end
+        if string.match(lb, ' roll$') or (lb == 'double-up') then return 'roll' end
+        if string.find(lb, 'waltz', 1, true) then return 'waltz' end
+        return 'ja'
+    end
+    if g == 'Spells (by name)' then -- (Actinic Burst: a spell, not a burst set)
+        if string.find(lb, '^cur[ea]') then return 'cure' end
+        return spell_kind(base)
     end
     if string.match(l, 'burst$') then return 'burst' end -- Burst, HelixBurst, ['Elemental Magic_Burst']
     if string.find(l, 'elemental magic', 1, true) or string.find(l, 'nuke', 1, true) then return 'nuke' end
@@ -1027,11 +1058,36 @@ local function focus_kind(set, elementalWS)
     if string.find(l, 'dark magic', 1, true) then return 'dark' end
     return nil
 end
--- { label, rows } for the set's kind (rows as Pinned's: each stat, else at 0), or nil. settings: GoomSwap's.
+-- { label, rows, caps, tp } for the set's kind (rows as Pinned's: each stat, else at 0), or nil (no kind, or a job
+-- ability no stat names). settings: GoomSwap's.
 function stats.Focus(model, set, settings)
     local kind = (set ~= nil) and focus_kind(set, (type(settings) == 'table') and settings.ElementalWS or nil) or nil
-    if kind == nil then return nil end
-    return { label = FOCUS[kind][1], rows = stats.Pinned(model, FOCUS[kind][2]) }
+    local cfg = (kind ~= nil) and FOCUS[kind] or nil
+    if cfg == nil then return nil end
+    local base = string.match(set.parentName or set.name, '^([^_]+)_') or set.parentName or set.name
+    local rows = stats.Pinned(model, cfg[2])
+    if cfg.own then -- the stats naming the ability: '"Quick Draw"', 'Quick Draw damage', '"Random Deal" effect'
+        local have, own = {}, normalize(base)
+        for _, r in ipairs(rows) do have[string.lower(r.name)] = true end
+        for _, r in ipairs(model.rows or {}) do
+            if not have[string.lower(r.name)] and string.find(normalize(r.name), own, 1, true) then
+                have[string.lower(r.name)] = true
+                rows[#rows + 1] = r
+            end
+        end
+    end
+    if cfg.own then -- 'Enhances "Wild Card" effect' on a piece: with Wild Card's set (Phantom Roll's: every roll's)
+        local own, anyRoll = normalize(base), (kind == 'roll') and (normalize(base) == 'phantomroll')
+        for _, e in ipairs(model.enhances or {}) do
+            local w = normalize(e.what)
+            if (w == own) or (anyRoll and (string.sub(w, -4) == 'roll')) then
+                rows[#rows + 1] = { key = 'enh:' .. w .. e.slot, name = 'Enhances "' .. e.what .. '"', text = e.item,
+                    group = 'Abilities', value = 0 }
+            end
+        end
+    end
+    if #rows == 0 then return nil end
+    return { kind = kind, label = cfg[1] or base, rows = rows, caps = cfg.caps, tp = cfg.tp == true }
 end
 -- A Buffs set's buffs (Buffs_Tp['Impetus&Footwork']: both), on by themselves in Build (auto); nil for any other set.
 function stats.AutoBuffs(set)

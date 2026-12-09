@@ -3067,7 +3067,7 @@ local function body()
     end
     if editorState.selection.tab == 'compare' then
         if set then
-            editorUI.Stats.Controls(imgui, palette, editorState)
+            editorUI.Stats.Controls(imgui, palette, editorState, actions.WeaponModes())
             local other = cmp_of(set)
             local leftStats, rightStats = set_stats(set), other and set_stats(other)
             editorUI.Stats.Conditions(imgui, palette, editorState, { leftStats, rightStats })
@@ -3095,7 +3095,7 @@ local function body()
         ctx.draw_bags(set)
     elseif set ~= nil then
         if editorState.selection.tab == 'summary' then
-            editorUI.Stats.Controls(imgui, palette, editorState)
+            editorUI.Stats.Controls(imgui, palette, editorState, actions.WeaponModes())
             local model = set_stats(set)
             editorUI.Stats.Conditions(imgui, palette, editorState, { model })
             editorUI.Stats.DrawSummary(imgui, palette, set.name, model, statModel.Pinned(model, stat_pins()),
