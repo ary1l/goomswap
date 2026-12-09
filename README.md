@@ -2,7 +2,20 @@
 
 [![Downloads](https://img.shields.io/github/downloads/ary1l/goomswap/total?label=downloads)](https://github.com/ary1l/goomswap/releases)
 
-Automatic gear swapping for FFXI on **Ashita v4** (not Windower). Edit your sets in the companion app.
+A LuAshitacast framework for FFXI on **Ashita v4** (not Windower): one shared engine, a job file for each of the 22
+jobs, and a set editor (in game and as a desktop app). You build sets by picking gear you own; no Lua needed.
+
+- **Sets by name:** name a set after an action (`Savage Blade`, `Cure IV`, `Burst`) and it is worn. Sets stack slot by
+  slot: base → weapon mode → melee mode → the action's own set → buffs ([how](docs/sets.md#how-sets-stack)).
+- **Modes:** weapon modes with per-slot picks and `_1h` sets when you can't dual wield; melee, WS, defense, idle and
+  nuke modes; TP and Aftermath keep weapons on.
+- **Done for you:** magic burst set when a nuke lands in a live skillchain of its element; obi/Orpheus; actions that
+  can't go off (silenced, KO, recast...) cancelled before gear moves; items some spells need equipped.
+- **Rules without code:** "while Cover is up, wear Fealty" made in the editor ([Rules](docs/rules.md)).
+- **Editor:** every slot shows if you own the piece and where it is; Stats totals the set with the stats that matter
+  for it first; moves gear between bags; gets a job's gear out / packs it away (Packer + Porter).
+- **Bring sets in:** from a GearSwap file, or a starting file built from gear you own.
+- **Bar and HUD:** modes as clickable pills, every boxed character under it; worn-gear grid.
 
 ![The companion app](docs/companion.png)
 
