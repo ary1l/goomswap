@@ -1186,11 +1186,11 @@ local function key_row()
         end
     end
 end
--- A mode's value, right-clicked in this box's menus: its place in the cycle, the value the job loads on, whether
--- cycling skips it (gcinclude.SetModePref: saved in char.lua). Started values have a dot; skipped ones are dimmed.
-local prefFor = nil -- { cname, value }
-local PREF_ROWS = { { 'earlier', 'Earlier in the cycle' }, { 'later', 'Later in the cycle' },
-    { 'start', 'Load on this' }, { 'skip', 'Skip when cycling' }, { 'reset', 'Back to the job file\'s' } }
+-- This box's menus, beside each mode value: drag the value to move it in the cycle; its dot button loads the job on
+-- it, its slashed button skips it when cycling (gcinclude.SetModePref: saved in char.lua). Skipped values are dimmed.
+local barDrag = nil -- { cname, index }: the value being dragged
+local PREF_GAP = 3
+local COL_PREF_DIM, COL_SKIP = { 0.55, 0.55, 0.61, 0.55 }, { 1.00, 0.59, 0.55, 1.0 }
 local function own_prefs() -- this box's, nil for another box's menu
     if (menuFor ~= nil) or (inc == nil) or (inc.ModePrefs == nil) or (inc.ActiveJobId == nil) then return nil end
     return inc.ModePrefs(inc.JobName(inc.ActiveJobId))
@@ -1199,55 +1199,85 @@ local function same_value(a, b) return (a ~= nil) and (b ~= nil) and (string.low
 local function pref_skipped(prefs, cname, v) -- dimmed in the menu
     return (prefs ~= nil) and gcdisplay.IsCycleSkipped(cname, v)
 end
-local function pref_hook(prefs, cname, v) -- after a value's menu_item: its dot, and its right-click
+local function pref_w(prefs) -- the room the two buttons take after a value
+    return (prefs ~= nil) and math.floor(2 * (B.lh + PREF_GAP * B.s) + 0.5) or 0
+end
+local function pref_said(ok, msg)
+    if ok and (inc.Say ~= nil) then inc.Say(msg) elseif (not ok) and (inc.Err ~= nil) then inc.Err(msg) end
+end
+local function mouse_at()
+    local ok, a, b = pcall(imgui.GetMousePos)
+    if not ok then return nil end
+    return xy(a, b)
+end
+local function dragging() return (barDrag ~= nil) end
+-- After a value's menu_item (same line): its drag, then its two buttons.
+local function pref_row(prefs, cname, v, i, n, tip) -- tip: the value's own click line
     local p = (prefs ~= nil) and prefs[cname] or nil
     if (p == nil) then return end
-    if same_value(p.start, v) then
-        local x2, y2 = xy(imgui.GetItemRectMax())
-        local _, y1 = xy(imgui.GetItemRectMin())
-        if (x2 ~= nil) and (y1 ~= nil) and (y2 ~= nil) then
-            imgui.GetWindowDrawList():AddCircleFilled(va(x2 - 5 * B.s, (y1 + y2) / 2), 2.5 * B.s, imgui.GetColorU32(COL_HEAD), 10)
-        end
+    local x1, y1 = xy(imgui.GetItemRectMin())
+    local x2, y2 = xy(imgui.GetItemRectMax())
+    if (barDrag == nil) and (n > 1) and imgui.IsItemActive() and (imgui.IsMouseDragging ~= nil) and imgui.IsMouseDragging(0) then
+        barDrag = { cname, i, v }
     end
-    if imgui.IsItemClicked(1) then
-        prefFor = { cname, v }
-        imgui.OpenPopup('##gcbar_pref')
+    local mx, my = mouse_at()
+    local over = (mx ~= nil) and (x1 ~= nil) and (mx >= x1) and (mx <= x2) and (my >= y1) and (my <= y2)
+    if (barDrag ~= nil) and (barDrag[1] == cname) and (barDrag[2] ~= i) and over then
+        local ly = (barDrag[2] > i) and (y1 - 1) or (y2 + 1) -- where it lands
+        imgui.GetWindowDrawList():AddLine(va(x1 + 4, ly), vb(x2 - 4, ly), imgui.GetColorU32(COL_HEAD), 2)
+        if (imgui.IsMouseDown ~= nil) and not imgui.IsMouseDown(0) then
+            pref_said(inc.SetModePref(cname, barDrag[3], 'move', i))
+            barDrag = nil
+        end
+    elseif (barDrag ~= nil) and (barDrag[1] == cname) and (barDrag[2] == i) then
+        menu_tip('Drop it on another value: it goes there')
+    elseif (barDrag == nil) and imgui.IsItemHovered() then
+        menu_tip((tip or 'Click: pick') .. ((n > 1) and '\nDrag: move it in the cycle' or ''))
+    end
+    local start, skip = same_value(p.start, v), gcdisplay.IsCycleSkipped(cname, v)
+    local sz = B.lh
+    for _, act in ipairs({ 'start', 'skip' }) do
+        imgui.SameLine(0, PREF_GAP * B.s)
+        local bx, by = xy(imgui.GetCursorScreenPos())
+        local hit = imgui.Button('##gcbar_pf_' .. act .. cname .. '_' .. i, va(sz, sz))
+        local hov = imgui.IsItemHovered()
+        if (bx ~= nil) and (by ~= nil) then
+            local dl, cx, cy, r = imgui.GetWindowDrawList(), bx + sz / 2, by + sz / 2, sz * 0.24
+            if (act == 'start') then
+                if start then dl:AddCircleFilled(va(cx, cy), r, imgui.GetColorU32(COL_HEAD), 12)
+                else dl:AddCircle(va(cx, cy), r, imgui.GetColorU32(hov and COL_KEY or COL_PREF_DIM), 12, 1.2) end
+            else
+                local c = imgui.GetColorU32(skip and COL_SKIP or (hov and COL_KEY or COL_PREF_DIM))
+                dl:AddCircle(va(cx, cy), r, c, 12, 1.2)
+                dl:AddLine(va(cx - r * 0.7, cy + r * 0.7), vb(cx + r * 0.7, cy - r * 0.7), c, 1.2)
+            end
+        end
+        if hit and not dragging() then
+            pref_said(inc.SetModePref(cname, v, act))
+        end
+        if hov and not dragging() then
+            menu_tip((act == 'start') and (start and 'Loads on ' .. tostring(v) .. '. Click: back to its usual value'
+                or 'Click: load on ' .. tostring(v) .. ' after a reload or job change')
+                or (skip and 'Skipped when cycling. Click: back in the cycle'
+                or 'Click: skip it when cycling (its command and this menu still pick it)'))
+        end
     end
 end
-local PREF_TIP = '\nRight-click: order, load on, skip'
-local function pref_menu(prefs)
-    local vars = push_menu()
-    local shown = imgui.BeginPopup('##gcbar_pref')
-    if shown and (prefFor ~= nil) and (prefs ~= nil) and (prefs[prefFor[1]] ~= nil) then
-        local c, v = prefFor[1], prefFor[2]
-        local p, list = prefs[c], gcdisplay.GetCycleValues(c) or {}
-        local at = inc.ModeIndex(list, v) or 0
-        label((TIP_NAME[c] or c) .. ': ' .. tostring(v))
-        local w = 0
-        for _, r in ipairs(PREF_ROWS) do w = math.max(w, textw(r[2])) end
-        w = math.floor(w + (gcdisplay.PILL_LEAD + gcdisplay.PILL_TAIL) * B.s + 0.5)
-        local own = (next(p.own) ~= nil)
-        for _, r in ipairs(PREF_ROWS) do
-            local on = ((r[1] == 'start') and same_value(p.start, v)) or ((r[1] == 'skip') and gcdisplay.IsCycleSkipped(c, v))
-            local off = ((r[1] == 'earlier') and (at <= 1)) or ((r[1] == 'later') and (at >= #list))
-                or ((r[1] == 'reset') and not own)
-            if menu_item('##gcbar_pref_' .. r[1], r[2], w, gcdisplay.PILL_LEAD, on, 'plain', nil, off) and not off then
-                local ok, msg = inc.SetModePref(c, v, r[1])
-                if ok and (inc.Say ~= nil) then inc.Say(msg) elseif (not ok) and (inc.Err ~= nil) then inc.Err(msg) end
-                if (r[1] == 'reset') then imgui.CloseCurrentPopup() end
+-- The menu's end: let go of a drag anywhere; this mode's char.lua choices back to the job file's.
+local function pref_end(prefs, cnames)
+    if (barDrag ~= nil) and (imgui.IsMouseDown ~= nil) and not imgui.IsMouseDown(0) then barDrag = nil end
+    if (prefs == nil) then return end
+    for _, c in ipairs(cnames) do
+        local p = prefs[c]
+        if (p ~= nil) and (next(p.own) ~= nil) then
+            local text = 'back to the job file\'s (' .. (TIP_NAME[c] or c) .. ')'
+            if menu_item('##gcbar_pf_reset' .. c, text, math.floor(textw(text) + 12 * B.s + 0.5),
+                gcdisplay.PILL_PLAIN_LEAD, false, 'plain', nil, true) then
+                pref_said(inc.SetModePref(c, nil, 'reset'))
             end
-            if imgui.IsItemHovered() then
-                menu_tip(({ earlier = 'Its place in the cycle (click or key)', later = 'Its place in the cycle (click or key)',
-                    start = 'The value ' .. c .. ' has after a load or job change (again: its usual one)',
-                    skip = 'Clicking or its key passes over it; its command and this menu still pick it',
-                    reset = 'Forget this character\'s order, load-on and skips for ' .. c })[r[1]] .. '. Saved in char.lua.')
-            end
+            if imgui.IsItemHovered() then menu_tip('Forget this character\'s order, load-on and skips for it (char.lua)') end
         end
-        imgui.EndPopup()
-    elseif shown then
-        imgui.EndPopup()
     end
-    imgui.PopStyleVar(vars)
 end
 local function key_menu() -- a pill without a menu of its own (sir, kite, def...): its Key row alone
     local vars = push_menu()
@@ -1278,7 +1308,7 @@ local function weapon_menu(drop)
                     w = math.max(w, textw(c.texts[i]))
                 end
                 c.lead = gcdisplay.PILL_PLAIN_LEAD
-                c.w = math.floor(w + (c.lead + gcdisplay.PILL_TAIL + ((menuFor == nil) and 8 or 0)) * B.s + 0.5)
+                c.w = math.floor(w + (c.lead + gcdisplay.PILL_TAIL) * B.s + 0.5)
                 c.x, x, rows = x, x + c.w + MENU_COL_GAP * B.s, math.max(rows, #list)
                 cols[#cols + 1] = c
             end
@@ -1291,18 +1321,22 @@ local function weapon_menu(drop)
             end
         else
             local prefs = own_prefs()
+            if (prefs ~= nil) then -- each column wider by the two buttons
+                local shift = 0
+                for _, c in ipairs(cols) do c.x, shift = c.x + shift, shift + pref_w(prefs) end
+            end
             for i, c in ipairs(cols) do label(c.label, (i > 1) and c.x or nil) end
             for r = 1, rows do
                 for i, c in ipairs(cols) do
                     if (i > 1) then imgui.SameLine(c.x) end
                     local v = c.list[r]
                     if (v == nil) then
-                        imgui.Dummy(va(c.w, B.lh))
+                        imgui.Dummy(va(c.w + pref_w(prefs), B.lh))
                     else
                         local current = (v == now[c.key])
                         local col = (c.key == 'Weapons') and menuCol or WEAPON_COL[item_class(v) or '']
                         if menu_item('##gcbar_mi' .. c.key .. '_' .. r, c.texts[r], c.w, c.lead, current, 'plain', col,
-                            (v == 'None') or pref_skipped(prefs, c.key, v)) then
+                            (v == 'None') or pref_skipped(prefs, c.key, v)) and not dragging() then
                             if (c.key == 'Weapons') and (menuFor == nil) and (v ~= 'None') and ctrl_down()
                                 and (inc ~= nil) and (inc.EditorCommand ~= nil) then
                                 inc.EditorCommand('Weapon_' .. v) -- ctrl+click: its set in /gcedit
@@ -1311,17 +1345,17 @@ local function weapon_menu(drop)
                             end
                             imgui.CloseCurrentPopup()
                         end
-                        if (c.key == 'Weapons') and (menuFor == nil) and (v ~= 'None') and imgui.IsItemHovered() then
-                            menu_tip('Click: /wm ' .. string.lower(tostring(v)) .. '\nCtrl+click: edit Weapon_' .. v
-                                .. ' in /gcedit' .. PREF_TIP)
-                        elseif (prefs ~= nil) and imgui.IsItemHovered() then
-                            menu_tip('Click: pick' .. PREF_TIP)
-                        end
-                        pref_hook(prefs, c.key, v)
+                        local wtip = ((c.key == 'Weapons') and (menuFor == nil) and (v ~= 'None'))
+                            and ('Click: /wm ' .. string.lower(tostring(v)) .. '\nCtrl+click: edit Weapon_' .. v .. ' in /gcedit')
+                            or nil
+                        if (prefs == nil) and (wtip ~= nil) and imgui.IsItemHovered() then menu_tip(wtip) end
+                        pref_row(prefs, c.key, v, r, #c.list, wtip)
                     end
                 end
             end
-            pref_menu(prefs)
+            local keys = {}
+            for _, c in ipairs(cols) do keys[#keys + 1] = c.key end
+            pref_end(prefs, keys)
             if (menuFor == nil) then -- one last row: + new mode... under the modes, + add... under each pick list
                 for i, c in ipairs(cols) do
                     local a = MENU_ADD[c.key]
@@ -1354,21 +1388,18 @@ local function mode_menu(drop)
             local own = (k == 'MeleeSet') and (menuFor == nil) -- this box's melee modes: + new mode...
             for _, v in ipairs(list) do w = math.max(w, textw(tostring(v))) end
             if own then w = math.max(w, textw(NEW_MODE)) end
-            w = math.floor(w + (gcdisplay.PILL_LEAD + gcdisplay.PILL_TAIL + ((menuFor == nil) and 8 or 0)) * B.s + 0.5)
+            w = math.floor(w + (gcdisplay.PILL_LEAD + gcdisplay.PILL_TAIL) * B.s + 0.5)
             local prefs = own_prefs()
             for i, v in ipairs(list) do
                 local kind, col = gcdisplay.ModeKind(k, v)
                 if menu_item('##gcbar_mi' .. tostring(k) .. '_' .. i, tostring(v), w, gcdisplay.PILL_LEAD, v == now[k],
-                    kind, col, pref_skipped(prefs, k, v)) then
+                    kind, col, pref_skipped(prefs, k, v)) and not dragging() then
                     run(menuFor, BAR_CMD[k] .. ' ' .. i)
                     imgui.CloseCurrentPopup()
                 end
-                if (prefs ~= nil) and (prefs[k] ~= nil) and imgui.IsItemHovered() then
-                    menu_tip('Click: pick' .. PREF_TIP)
-                end
-                pref_hook(prefs, k, v)
+                pref_row(prefs, k, v, i, #list)
             end
-            pref_menu(prefs)
+            pref_end(prefs, { k })
             if own then
                 new_mode_item('##gcbar_newms', nil, w, 'mset',
                     'A /mset mode of your own: /gcedit opens on its popup (the name, then the sets to make for it).')

@@ -12,9 +12,9 @@ drive that box.
 - **Show:** `/gcbar` (or `DisplayBar = true`). `/gchud` turns on the drop (`HUDOwners` boxes at load).
 - **Move:** drag it. `/gcbar reset` puts it back. **Size:** `/gcbar scale 0.5`–`3`.
 - **Click** a pill to cycle it. **Right-click** for its values (weapon pill: modes and slot picks) and its **Key**.
-- **Mode order / load on / skip:** right-click a pill, then right-click a value: **Earlier** / **Later** in the cycle,
-  **Load on this** (the value after a load or job change; marked with a dot), **Skip when cycling** (dimmed; a click
-  or key passes over it, `/tankset meva` and the menu still pick it), **Back to the job file's**. Saved per job in
+- **Mode order / load on / skip:** right-click a pill for its values. **Drag** a value onto another to move it in the
+  cycle; its **dot** button loads the job on it (filled = loads on it); its **slashed** button skips it when cycling
+  (dimmed; `/tankset meva` and the menu still pick it). **back to the job file's** undoes them. Saved per job in
   `char.lua` (`settings.Modes`), and wins over the job file's ([Settings](settings.md#mode-order-load-on-skip)).
 - **Pills:** outlined and tinted = set or on; dashed grey = default or off. Each shows its key (`/gcbar keys off`).
 - **Hide** pills you don't use: `BarHide = { 'harp', 'lock' }`.

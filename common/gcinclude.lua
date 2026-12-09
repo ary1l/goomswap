@@ -2408,7 +2408,7 @@ end
 
 -- The bar's right-click on a mode's value: how this job's mode steps, saved as char.lua's settings.Modes[<job>]
 -- (over the job file's CycleOrder / CycleStart / CycleSkip) and in use at once. action: 'earlier', 'later' (its place
--- in the cycle), 'start' (the value it loads with; again: back to the usual one), 'skip' (its cycling passes over
+-- in the cycle), 'move' (to place to), 'start' (the value it loads with; again: back to the usual one), 'skip' (its cycling passes over
 -- it; again: not), 'reset' (this mode back to the job file's). Returns ok, and what to say.
 local function copy_data(t)
     if type(t) ~= 'table' then return t end
@@ -2418,7 +2418,7 @@ local function copy_data(t)
 end
 -- A mode's values as it steps through them now (the editor's Cycling and load rows), nil: no such mode
 function gcinclude.CycleValues(cname) return gcdisplay.GetCycleValues(cname) end
-function gcinclude.SetModePref(cname, value, action)
+function gcinclude.SetModePref(cname, value, action, to) -- to: 'move' only, the place it goes
     local job = (gcinclude.ActiveJobId ~= nil) and gcinclude.JobName(gcinclude.ActiveJobId) or nil
     local list = gcdisplay.GetCycleValues(cname)
     if (job == nil) or (type(list) ~= 'table') or not gcinclude.ModeCycles:contains(cname) then
@@ -2438,6 +2438,13 @@ function gcinclude.SetModePref(cname, value, action)
         local order = {}
         for i, v in ipairs(list) do order[i] = v end
         order[at], order[to] = order[to], order[at]
+        e.order, say = order, cname .. ' order: ' .. table.concat(order, ', ')
+    elseif (action == 'move') then
+        to = tonumber(to)
+        if (to == nil) or (to < 1) or (to > #list) or (to == at) then return false, 'nowhere to move it' end
+        local order = {}
+        for i, v in ipairs(list) do order[i] = v end
+        table.insert(order, to, table.remove(order, at))
         e.order, say = order, cname .. ' order: ' .. table.concat(order, ', ')
     elseif (action == 'start') then
         local was = (type(p.start) == 'string') and (string.lower(p.start) == string.lower(list[at]))
