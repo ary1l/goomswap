@@ -2,8 +2,9 @@
 
 [![Downloads](https://img.shields.io/github/downloads/ary1l/goomswap/total?label=downloads)](https://github.com/ary1l/goomswap/releases)
 
-A LuAshitacast framework for FFXI on **Ashita v4** (not Windower): one shared engine, a job file for each of the 22
-jobs, and a set editor (in game and as a desktop app). You build sets by picking gear you own; no Lua needed.
+A LuAshitacast framework for FFXI on **Ashita v4**: one shared engine, a Lua job file for each of the 22 jobs, and a
+set editor (in game and as a desktop app). You build sets by picking gear you own; the editor writes the Lua, no text
+editor needed.
 
 - **Sets by name:** name a set after an action (`Savage Blade`, `Cure IV`, `Burst`) and it is worn. Sets stack slot by
   slot: base → weapon mode → melee mode → the action's own set → buffs ([how](docs/sets.md#how-sets-stack)).
