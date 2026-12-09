@@ -662,13 +662,18 @@ return function(imgui, palette, set_tip)
         local held = modeDrag[id]
         local released = (held ~= nil) and (imgui.IsMouseDown ~= nil) and not imgui.IsMouseDown(0)
         local _, lh = vec(imgui.CalcTextSize('Ag'))
-        local h, dotW = lh + 6, lh + 4
+        local h = lh + 6
+        -- the dot's room: spaces before the name (the label is the button's own text; no draw-list text)
+        local pad = '    '
+        local dotW = width(pad)
         local avail, used = (vec(imgui.GetContentRegionAvail())), 0
+        local mx, my = nil, nil
+        if imgui.GetMousePos ~= nil then mx, my = vec(imgui.GetMousePos()) end
         local function eq(a, b) return (a ~= nil) and (b ~= nil) and (string.lower(tostring(a)) == string.lower(tostring(b))) end
         for i, v in ipairs(list or {}) do
             local text = tostring(v)
             local tw = width(text)
-            local w = dotW + tw + 10
+            local w = dotW + tw + 12
             if (i > 1) and (used + w + 6 <= avail) then
                 imgui.SameLine(0, 6)
             elseif (i > 1) then
@@ -677,21 +682,34 @@ return function(imgui, palette, set_tip)
             end
             used = used + w + 6
             local x, y = vec(imgui.GetCursorScreenPos())
+            local start, skip = eq(v, opts.start), (opts.skipped ~= nil) and opts.skipped(v)
+            local over = (mx ~= nil) and (x ~= nil) and (mx >= x) and (mx <= x + w) and (my >= y) and (my <= y + h)
+            local target = (held ~= nil) and (held ~= i) and over
+            -- under the label: the fill, the edge and the dot
+            if (dl ~= nil) and (x ~= nil) then
+                local fill = start and palette.okBg or ((held == i) and palette.selBg) or (not skip and palette.chipBg) or nil
+                local edge = start and palette.ok or (over and palette.blue) or (palette.edge or palette.dim)
+                CA[1], CA[2], CB[1], CB[2] = x, y, x + w, y + h
+                if fill ~= nil then dl:AddRectFilled(CA, CB, u32(fill), h / 2) end
+                dl:AddRect(CA, CB, u32(edge), h / 2, 0, 1)
+                CC[1], CC[2] = x + 6 + dotW / 2, y + h / 2
+                if start then dl:AddCircleFilled(CC, 3.5, u32(palette.ok), 12)
+                else dl:AddCircle(CC, 3.5, u32(palette.dim), 12, 1) end
+            end
             imgui.PushStyleColor(ImGuiCol_Button, CLEAR)
             imgui.PushStyleColor(ImGuiCol_ButtonHovered, CLEAR)
             imgui.PushStyleColor(ImGuiCol_ButtonActive, CLEAR)
-            local clicked = imgui.Button('##mt_' .. id .. '_' .. i, { w, h })
-            imgui.PopStyleColor(3)
+            imgui.PushStyleColor(ImGuiCol_Text, start and palette.ok or (skip and palette.dim) or palette.text)
+            local clicked = imgui.Button(pad .. text .. '##mt_' .. id .. '_' .. i, { w, h })
+            imgui.PopStyleColor(4)
             local hover = imgui.IsItemHovered()
-            local start, skip = eq(v, opts.start), (opts.skipped ~= nil) and opts.skipped(v)
             if (held == nil) and (#list > 1) and imgui.IsItemActive() and (imgui.IsMouseDragging ~= nil)
                 and imgui.IsMouseDragging(0) then
                 modeDrag[id], held = i, i
             end
-            local target = (held ~= nil) and (held ~= i) and mouse_over_item()
+            local onDot = (mx ~= nil) and (x ~= nil) and (mx < x + 6 + dotW)
             if clicked and (held == nil) then
-                local mx = vec(imgui.GetMousePos())
-                if (mx ~= nil) and (x ~= nil) and (mx < x + dotW) then out = { start = v } else out = { skip = v } end
+                if onDot then out = { start = v } else out = { skip = v } end
             end
             if released and target and (out == nil) then
                 local moved = list_copy(list)
@@ -700,19 +718,9 @@ return function(imgui, palette, set_tip)
                 out = { move = moved }
             end
             if (dl ~= nil) and (x ~= nil) then
-                local fill = start and palette.okBg or ((held == i) and palette.selBg) or (not skip and palette.chipBg) or nil
-                local edge = start and palette.ok or (hover and palette.blue) or (palette.edge or palette.dim)
-                local fg = start and palette.ok or (skip and palette.dim) or palette.text
-                CA[1], CA[2], CB[1], CB[2] = x, y, x + w, y + h
-                if fill ~= nil then dl:AddRectFilled(CA, CB, u32(fill), h / 2) end
-                dl:AddRect(CA, CB, u32(edge), h / 2, 0, 1)
-                CC[1], CC[2] = x + dotW / 2 + 2, y + h / 2
-                if start then dl:AddCircleFilled(CC, 3.5, u32(palette.ok), 12)
-                else dl:AddCircle(CC, 3.5, u32(palette.dim), 12, 1) end
-                CC[1], CC[2] = x + dotW + 2, y + 3
-                dl:AddText(CC, u32(fg), text)
-                if skip then
-                    CA[1], CA[2], CB[1], CB[2] = x + dotW, y + h / 2, x + dotW + tw + 4, y + h / 2
+                if skip then -- struck through, over the label
+                    local tx = x + (w - width(pad .. text)) / 2 + dotW
+                    CA[1], CA[2], CB[1], CB[2] = tx - 1, y + h / 2, tx + tw + 1, y + h / 2
                     dl:AddLine(CA, CB, u32(palette.dim), 1)
                 end
                 if target then -- where it drops: a bar on this tag's near side
@@ -722,8 +730,6 @@ return function(imgui, palette, set_tip)
                 end
             end
             if hover and (held == nil) and (set_tip ~= nil) then
-                local mx = vec(imgui.GetMousePos())
-                local onDot = (mx ~= nil) and (x ~= nil) and (mx < x + dotW)
                 set_tip(((opts.tip ~= nil) and (opts.tip(v) .. '\n') or '')
                     .. (onDot and (start and 'Click: back to its usual load value' or 'Click: load on ' .. text)
                         or (skip and 'Click: back in the cycle' or 'Click: skip it when cycling (its command still picks it)'))
