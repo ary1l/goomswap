@@ -49,7 +49,8 @@ Each mode (`/wm` `/mw` `/subw` `/rw` `/ammoset` `/mset` `/wsset` `/idleset` `/nu
 `/pupmode`) can step in your order, load on a value of your choice, and skip values when cycled (a click or its
 key). A skipped value is still picked by name (`/tankset meva`) or from the bar's menu.
 
-- **Job file**: `/gcedit` → GoomSwap settings → **Modes** → **Cycling and load**: right-click a value. Written on Save:
+- **Job file**: `/gcedit` → GoomSwap settings → **Modes** → **Cycling and load**: drag a tag to move it, click its
+  dot to load on it, click its name to skip it. Written on Save:
 
 ```lua
 gcinclude.CycleOrder = { TankSet = { 'Main', 'None', 'MEVA' } };

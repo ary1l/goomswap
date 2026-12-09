@@ -1241,7 +1241,6 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         local m = (type(j) == 'table') and j[cname] or nil
         return (type(m) == 'table') and (next(m) ~= nil) and m or nil
     end
-    local modePref = nil -- the right-clicked value: { cname, index }
     local function mode_row(f)
         local cname, base = f[4], f[2]
         local vals = cycle_order(f)
@@ -1257,74 +1256,35 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         name_cell(f[1])
         if imgui.IsItemHovered() then set_tip(f[1] .. ': each value wears ' .. f[3] .. '.\n\nKeys: CycleOrder, CycleStart, CycleSkip') end
         imgui.SameLine(LABEL_W)
-        for i, m in ipairs(vals) do
-            if i > 1 then fit_line(pill_w(m)) end
-            if lower_eq(m, start) then W.Pill(m, palette.ok, palette.okBg)
-            elseif skipped(m) then W.Pill(m, palette.dim, palette.chipBg)
-            else W.Pill(m, palette.text, palette.chipBg) end
-            if editorState.document ~= nil then
-                if imgui.IsItemHovered() then
-                    set_tip(m .. (lower_eq(m, start) and ': ' .. job_abbr() .. ' loads on it' or '')
-                        .. (skipped(m) and ': skipped when cycling' or '') .. '\nRight-click: earlier, later, load on, skip')
+        local act = W.ModeTags('mode_' .. cname, vals, { start = start, skipped = skipped, indent = LABEL_W,
+            tip = function(v)
+                return tostring(v) .. (lower_eq(v, start) and (': ' .. job_abbr() .. ' loads on it') or '')
+                    .. (skipped(v) and ': skipped when cycling' or '')
+            end })
+        if (act ~= nil) and (editorState.document ~= nil) then
+            if act.move ~= nil then
+                local same = true
+                for i, x in ipairs(act.move) do if base[i] ~= x then same = false end end
+                local co = job_map('CycleOrder')
+                co[cname] = (not same) and act.move or nil
+                files.StageJob('CycleOrder', (next(co) ~= nil) and co or files.REMOVE)
+                feedback(f[1] .. ' order: ' .. table.concat(act.move, ', ') .. ' (written on Save).')
+            elseif act.start ~= nil then
+                local v, cs = act.start, job_map('CycleStart')
+                cs[cname] = (not lower_eq(v, cs[cname])) and v or nil
+                files.StageJob('CycleStart', (next(cs) ~= nil) and cs or files.REMOVE)
+                feedback(f[1] .. ((cs[cname] ~= nil) and (' loads on ' .. v) or ' loads on its usual value')
+                    .. ' (written on Save).')
+            elseif act.skip ~= nil then
+                local v, ck, list, was = act.skip, job_map('CycleSkip'), {}, skipped(act.skip)
+                for _, x in ipairs((type(skip) == 'table') and skip or {}) do
+                    if not lower_eq(x, v) then list[#list + 1] = x end
                 end
-                if imgui.IsItemClicked(1) then
-                    modePref = { cname, i }
-                    imgui.OpenPopup('##modepref_' .. cname)
-                end
+                if not was then list[#list + 1] = v end
+                ck[cname] = (#list > 0) and list or nil
+                files.StageJob('CycleSkip', (next(ck) ~= nil) and ck or files.REMOVE)
+                feedback(f[1] .. ' ' .. v .. (was and ' back in the cycle' or ' skipped when cycling') .. ' (written on Save).')
             end
-        end
-        if imgui.BeginPopup('##modepref_' .. cname) then
-            local at = (modePref ~= nil) and (modePref[1] == cname) and modePref[2] or nil
-            local v = (at ~= nil) and vals[at] or nil
-            if v ~= nil then
-                imgui.TextColored(palette.dim, f[1] .. ' ' .. tostring(v))
-                for _, mv in ipairs({ { 'Earlier in the cycle', -1 }, { 'Later in the cycle', 1 } }) do
-                    local to = at + mv[2]
-                    local ok = (to >= 1) and (to <= #vals)
-                    if not ok and (imgui.BeginDisabled ~= nil) then imgui.BeginDisabled() end
-                    local clicked = imgui.Selectable(mv[1] .. '##modepref_mv', false)
-                    if not ok and (imgui.EndDisabled ~= nil) then imgui.EndDisabled() end
-                    if clicked and ok then
-                        local moved = {}
-                        for i, x in ipairs(vals) do moved[i] = x end
-                        moved[at], moved[to] = moved[to], moved[at]
-                        local same = true
-                        for i, x in ipairs(moved) do if base[i] ~= x then same = false end end
-                        local co = job_map('CycleOrder')
-                        co[cname] = (not same) and moved or nil
-                        files.StageJob('CycleOrder', (next(co) ~= nil) and co or files.REMOVE)
-                        modePref[2] = to
-                        feedback(f[1] .. ' order: ' .. table.concat(moved, ', ') .. ' (written on Save).')
-                    end
-                end
-                imgui.Separator()
-                if imgui.Selectable('Load on this##modepref_start', lower_eq(v, start)) then
-                    local cs = job_map('CycleStart')
-                    cs[cname] = (not lower_eq(v, start)) and v or nil
-                    files.StageJob('CycleStart', (next(cs) ~= nil) and cs or files.REMOVE)
-                    feedback(f[1] .. ((cs[cname] ~= nil) and (' loads on ' .. v) or ' loads on its usual value')
-                        .. ' (written on Save).')
-                end
-                if imgui.IsItemHovered() then
-                    set_tip('The value ' .. f[1] .. ' has after a load or job change. Again: its usual one'
-                        .. ((cname == 'Weapons') and ' (Weapons on load)' or '') .. '.')
-                end
-                if imgui.Selectable('Skip when cycling##modepref_skip', skipped(v)) then
-                    local ck, list, was = job_map('CycleSkip'), {}, skipped(v)
-                    for _, x in ipairs((type(skip) == 'table') and skip or {}) do
-                        if not lower_eq(x, v) then list[#list + 1] = x end
-                    end
-                    if not was then list[#list + 1] = v end
-                    ck[cname] = (#list > 0) and list or nil
-                    files.StageJob('CycleSkip', (next(ck) ~= nil) and ck or files.REMOVE)
-                    feedback(f[1] .. ' ' .. v .. (was and ' back in the cycle' or ' skipped when cycling') .. ' (written on Save).')
-                end
-                if imgui.IsItemHovered() then
-                    set_tip('A click on its pill or its key passes over it; ' .. f[1] .. ' ' .. string.lower(v)
-                        .. ' and the bar\'s menu still pick it.')
-                end
-            end
-            imgui.EndPopup()
         end
         local own = own_modes(cname)
         if own ~= nil then
@@ -1568,9 +1528,10 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 imgui.Spacing()
             end
         end
-        section('Cycling and load', 'each mode in the order a click or its key steps through. Right-click a value: '
-            .. 'earlier or later, load on it, or skip it when cycling (its command still picks it). Written on Save')
-        local legend = 'green: loads on it; dim: skipped when cycling'
+        section('Cycling and load', 'each mode in the order a click or its key steps through. Drag a tag to move it; '
+            .. 'click its dot to load on it; click its name to skip it when cycling (its command still picks it). '
+            .. 'Written on Save')
+        local legend = 'green with a dot: loads on it; hollow and struck through: skipped when cycling'
         fit_line(W.Width(legend) + 8, true)
         imgui.TextColored(palette.dim, legend)
         for _, f in ipairs(mode_entries()) do mode_row(f) end
