@@ -792,6 +792,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 .. 'slips first.' .. ((how == 'staged') and ' Save first: the list here '
                 .. 'is not saved yet.' or '')) or ('Get gear now needs ' .. tostring(why) .. '.'))
         end
+        imgui.SameLine()
+        imgui.TextColored(palette.dim, '(always ' .. char_name() .. ' on ' .. job_abbr() .. ': Change for does not apply)')
         if (how == 'code') or string.match(how or '', '^set in') then
             imgui.TextColored(palette.dim, '(' .. how .. ' in the file: edit it there)')
             return
