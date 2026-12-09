@@ -164,6 +164,17 @@ function gcdisplay.LoadValues()
     return out
 end
 
+-- A bar pill (its column id) of this box no longer on what it loaded with: def (any of dt mdt aminon), the weapon
+-- pill (the mode or a slot pick), a mode, a toggle.
+local CHANGE_PARTS = { Def = { 'DTset', 'MDTset', 'Aminon' }, wpn = { 'Weapons', 'Main', 'Sub', 'Ammo' } }
+function gcdisplay.ChangedSinceLoad(id)
+    for _, k in ipairs(CHANGE_PARTS[id] or { id }) do
+        if (Cycles[k] ~= nil) and (DefCycles[k] ~= nil) and not gcdisplay.IsDefault('cycle', k) then return true end
+        if (Toggles[k] ~= nil) and (DefToggles[k] ~= nil) and not gcdisplay.IsDefault('toggle', k) then return true end
+    end
+    return false
+end
+
 function gcdisplay.IsDefault(kind, name)
     if (kind == 'toggle') then return (DefToggles[name] ~= nil) and (DefToggles[name] == Toggles[name]) end
     local c = Cycles[name]
@@ -965,6 +976,9 @@ local function cells(line, cols, name, id)
                 tip(e, name)
                 if (x ~= nil) and (y ~= nil) then
                     gcdisplay.Pill(dl, x, y + 1, x + c.pw, y + lh - 1, e.kind, e.col)
+                    if (name == nil) and gcdisplay.ChangedSinceLoad(c.id) then -- a small dot: not its load value
+                        dl:AddCircleFilled(va(x + c.pw - 3 * B.s, y + 3 * B.s), 1.8 * B.s, imgui.GetColorU32(COL_HEAD), 8)
+                    end
                     local mine = (name == nil) and (e.key ~= nil) -- this box's key: the value cut short for it
                     dl:AddText(va(x + c.lead * B.s, y),
                         imgui.GetColorU32((e.kind == 'def') and COL_PILL_DIM or COL_PILL_TEXT), mine and e.cut or e.text)
@@ -1254,12 +1268,14 @@ pref_row = function(prefs, cname, v, i, n, tip) -- tip: the value's own click li
     end
     local start, skip = same_value(p.start, v), gcdisplay.IsCycleSkipped(cname, v)
     local sz = B.lh
+    -- settings.BarMenuHover: a row's buttons drawn only while the mouse is on its row (or while set)
+    local quiet = (cfg ~= nil) and (cfg.BarMenuHover == true) and not ((my ~= nil) and (y1 ~= nil) and (my >= y1) and (my <= y2))
     for _, act in ipairs({ 'start', 'skip' }) do
         imgui.SameLine(0, PREF_GAP * B.s)
         local bx, by = xy(imgui.GetCursorScreenPos())
         local hit = imgui.Button('##gcbar_pf_' .. act .. cname .. '_' .. i, va(sz, sz))
         local hov = imgui.IsItemHovered()
-        if (bx ~= nil) and (by ~= nil) then
+        if (bx ~= nil) and (by ~= nil) and not (quiet and not ((act == 'start') and start) and not ((act == 'skip') and skip)) then
             local dl, cx, cy, r = imgui.GetWindowDrawList(), bx + sz / 2, by + sz / 2, sz * 0.24
             if (act == 'start') then
                 if start then dl:AddCircleFilled(va(cx, cy), r, imgui.GetColorU32(COL_HEAD), 12)

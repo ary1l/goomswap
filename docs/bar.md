@@ -21,7 +21,7 @@ drive that box.
   - Toggles (`sir` `th` `kite` `proc`, `def`'s dt / mdt / aminon...): the **dot** loads it on or off.
   - Its settings: `idle` Regen / Refresh %, `def` DT %, `sir` / `th` skipped spells.
   - **forget ... choices**, **edit set** / **make set**, **hide from bar**, **all back to load values**.
-- **Pills:** outlined and tinted = set or on; dashed grey = default or off. Each shows its key (`/gcbar keys off`).
+- **Pills:** outlined and tinted = set or on; dashed grey = default or off; a small dot = not what it loaded with. Each shows its key (`/gcbar keys off`).
 - **Hide** pills you don't use: `BarHide = { 'harp', 'lock' }`.
 - **Colours** follow goomui's preset when installed; `Theme = 'ocean'` or `/gcbar theme <name>` to pick one.
 - Hover a box's name in the drop for its gear.

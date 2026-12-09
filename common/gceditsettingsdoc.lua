@@ -57,6 +57,7 @@ local settings = {
     EnchantDelays = { "An item's wait in seconds, in place of its equip delay.", "{ ['Reraise Earring'] = 30 }" },
     ReceivedSets = { 'Spell or ability name (lowercase, matched as a start) -> the set worn while it is on its way to you. This list replaces the whole default one.', "{ ['cure'] = 'Cure_Received', ['phalanx'] = 'Phalanx_Received' }" },
     ReceivedWindow = { 'Seconds received gear stays on before it gives up.', '8' },
+    BarMenuHover = { "The bar's mode menus: each value's load-on and skip buttons drawn only while the mouse is on its row (set ones always show)." },
     Modes = { "Per job, each mode's order, the value it loads on and the values a click or its key skips, set from the bar (right-click a value in a pill's menu). Wins over the job file's (Settings, Modes, Cycling and load).", "{ PLD = { TankSet = { order = { 'Main', 'None', 'MEVA' }, start = 'Main', skip = { 'MEVA' } } } }" },
     MyBoxes = { "Your characters that get the Multisend 'received' notice. Only needed when boxes aren't found by the HUD state file.", "{ 'YourMain', 'YourBox' }" },
     ElementReport = { 'A chat line naming the obi/Orpheus/ring/back each nuke or weapon skill got.' },
@@ -180,7 +181,7 @@ local names = {
     XIRollSet = 'Set at a roll of 11', HUDOwners = 'HUD owners (your mains)', Theme = 'Colour theme',
     HUDAbbr = 'Short names you can type', WeaponClass = 'Weapon colours', LockstyleSet = 'Lockstyle set',
     Macros = 'Macro book / page',
-    CapacityCapes = 'Capacity capes', JubileeSlot = 'Jubilee Ring slot', BarHide = 'Hidden on the bar', Modes = "Bar's mode order, load on, skips", SleepCancelStoneskin = 'Cancel Stoneskin when asleep',
+    CapacityCapes = 'Capacity capes', JubileeSlot = 'Jubilee Ring slot', BarHide = 'Hidden on the bar', Modes = "Bar's mode order, load on, skips", BarMenuHover = 'Menu buttons on hover only', SleepCancelStoneskin = 'Cancel Stoneskin when asleep',
     -- the job file's own
     WeaponModes = '/wm modes', DefaultWeapons = 'Weapons on load', WeaponRoles = '/wm shortcuts',
     MainModes = '/mw picks', SubModes = '/subw picks', RangeModes = '/rw picks', AmmoModes = '/ammoset picks', WeaponItemMap = 'Pick names for exact items',
@@ -201,7 +202,7 @@ local categories = {
     { 'Items & Packer', { 'Packer', 'AutoSwapOnJob', 'EnchantDelays', 'EnchantWindow', 'warp_Ring', 'mea_Ring', 'dem_Ring', 'holla_Ring',
         'CapacityCapes', 'JubileeSlot' } },
     { 'Keys', { 'Keybinds', 'BarKeys' } },
-    { 'Bar & HUD', { 'DisplayBar', 'BarKeys', 'BarHide', 'DisplayBarX', 'DisplayBarY', 'HUDOwners', 'HUDAbbr', 'WeaponClass',
+    { 'Bar & HUD', { 'DisplayBar', 'BarKeys', 'BarHide', 'BarMenuHover', 'DisplayBarX', 'DisplayBarY', 'HUDOwners', 'HUDAbbr', 'WeaponClass',
         'Theme' } },
     -- EditorGroups / EditorHidden / EditorSort / EditorOrder: the set list's own (its headings' menus): All (advanced)
     { 'Editor', { 'EditorSpacing', 'EditorKeepSize', 'EditorBackupKeep', 'EditorIgnoreSuggestions' } },
