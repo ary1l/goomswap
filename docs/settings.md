@@ -43,6 +43,37 @@ return {
 
 Every setting is listed, with what it does, in **GoomSwap settings**.
 
+## Mode order, load on, skip
+
+Each mode (`/wm` `/mw` `/subw` `/rw` `/ammoset` `/mset` `/wsset` `/idleset` `/nukeset` `/weapon` `/tankset`
+`/pupmode`) can step in your order, load on a value of your choice, and skip values when cycled (a click or its
+key). A skipped value is still picked by name (`/tankset meva`) or from the bar's menu.
+
+- **Job file**: `/gcedit` → GoomSwap settings → **Modes** → **Cycling and load**: drag a tag to move it, click its
+  dot to load on it, click its name to skip it. Written on Save:
+
+```lua
+gcinclude.CycleOrder = { TankSet = { 'Main', 'None', 'MEVA' } };
+gcinclude.CycleStart = { TankSet = 'Main', IdleSet = 'Refresh' };   -- beats DefaultWeapons for /wm
+gcinclude.CycleSkip  = { TankSet = { 'MEVA' } };
+```
+
+- **This character** (the bar): right-click a pill, then a value ([Bar](bar.md)). Saved in `char.lua` per job; wins
+  over the job file's, mode by mode and field by field:
+
+```lua
+settings = { Modes = { PLD = { TankSet = { order = { 'Main', 'None', 'MEVA' }, start = 'Main', skip = { 'MEVA' } } } } }
+```
+
+`/idleset` is the base idle set, not an override: the auto `Idle_Regen` / `Idle_Refresh` (below `RegenGearHPP` /
+`RefreshGearMPP`, out of combat) still go over it, except on `Reraise`; auto `Dt` (below `DTGearHPP`) always does.
+
+Toggles load on or off the same way: `gcinclude.CycleStart = { TH = true }` (editor: **Cycling and load**, toggles),
+or from the bar (`Modes = { THF = { TH = { start = true } }, all = { SIR = { start = true } } }`). `Modes.all` is
+every job; a job's own entry wins over it.
+
+A value no longer in its mode (a removed `Weapon_` set) is left out, with one chat line at load.
+
 ## LuAshitacast's own
 
 `defaults/settings.lua` is LuAshitacast's `gSettings`, not GoomSwap's. See the

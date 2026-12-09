@@ -114,7 +114,13 @@ do
             -- your own characters that get the Multisend 'received' notice; boxes running this engine are found by
             -- themselves (HUD state file), so only needed if that fails, e.g. T{'YourMain','YourBox'}
             MyBoxes = T{},
-            BarHide = T{}, -- bar pills left off, by the word on them: T{ 'harp', 'lock' }
+            -- bar pills left off, by the word on them; their commands and keys still work. T{} shows them all
+            BarHide = T{ 'harp', 'lock', 'proc' },
+            -- per job, each mode's order, the value it loads with and values its cycling skips; the bar's right-click
+            -- menus write it (char.lua) and it wins over the job file's CycleOrder / CycleStart / CycleSkip:
+            -- { PLD = { TankSet = { order = { 'Main', 'None', 'MEVA' }, start = 'Main', skip = { 'MEVA' } } } }
+            Modes = {},
+            BarMenuHover = false, -- the bar's mode menus: load-on / skip buttons shown only on the hovered row
             ElementReport = false, -- chat line naming the obi/Orpheus/ring/back each nuke or WS got
             -- {yalms, affinity %}: BG's two documented ends; linear between them is assumed. Add tested points in
             -- order. ElementReport = true prints what the element picker chose
@@ -318,29 +324,8 @@ do
                 gcdisplay.CreateToggle('String', false)
                 gcdisplay.CreateToggle('SongLock', false)
             end
-            -- gcinclude.CycleOrder = { IdleSet = { 'Default', 'Regen', ... }, ... } (Settings, Modes: right-click a
-            -- built-in value): those cycles step in that order. Names it lacks keep their place after it; it still
-            -- starts on the value it always did (Default, None...).
-            if type(gcinclude.CycleOrder) == 'table' then
-                for _, cname in ipairs({ 'IdleSet', 'WsSet', 'TankSet', 'Weapon', 'PupMode' }) do
-                    local want, have = gcinclude.CycleOrder[cname], gcdisplay.GetCycleValues(cname)
-                    if (type(want) == 'table') and (have ~= nil) then
-                        local start, out, used = gcdisplay.GetCycle(cname), {}, {}
-                        for _, w in ipairs(want) do
-                            for i, v in ipairs(have) do
-                                if not used[i] and (string.lower(tostring(w)) == string.lower(tostring(v))) then
-                                    out[#out + 1], used[i] = v, true
-                                end
-                            end
-                        end
-                        for i, v in ipairs(have) do
-                            if not used[i] then out[#out + 1] = v end
-                        end
-                        gcdisplay.CreateCycle(cname, out)
-                        gcdisplay.SetCycle(cname, start)
-                    end
-                end
-            end
+            -- Each mode's order, the value it loads with and the values its cycling skips (gcinclude.ApplyModePrefs).
+            gcinclude.ApplyModePrefs(mJob, true)
             gcdisplay.MarkDefaults()
         end
     end
@@ -800,6 +785,119 @@ do
                 if (type(list) == 'table') and (#list > 0) then gcdisplay.CreateCycle(cname, list) end
             end
             if #gcinclude.AmmoModes > 1 then gcdisplay.CreateCycle('Ammo', gcinclude.AmmoModes) end
+        end
+
+        -- == Mode prefs: each mode's order, the value it loads with and the values its cycling skips ==
+        -- The job file's gcinclude.CycleOrder / CycleStart / CycleSkip ({ TankSet = ... }), then this character's
+        -- settings.Modes[<job>] (char.lua, the bar's right-click menus write it), field by field per mode. A value
+        -- left out of an order keeps its place after it; a skipped value is still picked by its command or a menu.
+        gcinclude.ModeCycles = T{ 'Weapons', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'IdleSet',
+            'NukeSet', 'Weapon', 'TankSet', 'PupMode' }
+        -- these commands read the list itself (/wm 2, /mw 3): it is kept in the cycle's order
+        local MODE_SOURCE = { Weapons = 'WeaponModes', Main = 'MainModes', Sub = 'SubModes', Range = 'RangeModes',
+            Ammo = 'AmmoModes' }
+        local MODE_FIELDS = { 'order', 'start', 'skip' }
+        local function index_of(list, v)
+            local want = string.lower(tostring(v))
+            for i, x in ipairs(list or {}) do
+                if string.lower(tostring(x)) == want then return i end
+            end
+            return nil
+        end
+        gcinclude.ModeIndex = index_of
+
+        -- The toggles a job can load on (start = true) or off: every one the job has.
+        function gcinclude.ModeToggles()
+            local out = T{}
+            for k in pairs(gcdisplay.GetToggles()) do out:append(k) end
+            table.sort(out)
+            return out
+        end
+        -- [name] = { order, start, skip, own = { field = 'all' | 'job' } } for job ('PLD'): each mode and toggle. The
+        -- job file's (CycleOrder / CycleStart / CycleSkip; a toggle's start true or false), then char.lua's
+        -- settings.Modes.all (every job), then settings.Modes[job], field by field.
+        function gcinclude.ModePrefs(job)
+            local out = {}
+            local jf = { order = gcinclude.CycleOrder, start = gcinclude.CycleStart, skip = gcinclude.CycleSkip }
+            local m = gcinclude.settings.Modes
+            local layers = { { 'all', (type(m) == 'table') and m.all or nil },
+                { 'job', (type(m) == 'table') and (job ~= nil) and m[job] or nil } }
+            local names = {}
+            for _, n in ipairs(gcinclude.ModeCycles) do names[#names + 1] = n end
+            for _, n in ipairs(gcinclude.ModeToggles()) do names[#names + 1] = n end
+            for _, name in ipairs(names) do
+                local p = { own = {} }
+                for _, field in ipairs(MODE_FIELDS) do
+                    if type(jf[field]) == 'table' then p[field] = jf[field][name] end
+                end
+                for _, l in ipairs(layers) do
+                    local o = (type(l[2]) == 'table') and l[2][name] or nil
+                    if type(o) == 'table' then
+                        for _, field in ipairs(MODE_FIELDS) do
+                            if o[field] ~= nil then p[field], p.own[field] = o[field], l[1] end
+                        end
+                    end
+                end
+                out[name] = p
+            end
+            return out
+        end
+        -- A toggle's load value: its prefs' start, else on only for /sir with gcinclude.SIRDefault
+        function gcinclude.ToggleStart(name, p)
+            if type(p) == 'table' and type(p.start) == 'boolean' then return p.start end
+            return (name == 'SIR') and (gcinclude.SIRDefault == true)
+        end
+
+        -- Orders and skips now, kept on the value each mode is on; load: also each mode's start value (and a chat
+        -- line naming values that are not in their mode).
+        function gcinclude.ApplyModePrefs(job, load)
+            local prefs, bad = gcinclude.ModePrefs(job), {}
+            for _, cname in ipairs(gcinclude.ModeCycles) do
+                local have, p = gcdisplay.GetCycleValues(cname), prefs[cname]
+                if have ~= nil then
+                    local skip = {}
+                    if type(p.order) == 'table' then
+                        local cur, out, used = gcdisplay.GetCycle(cname), T{}, {}
+                        for _, w in ipairs(p.order) do
+                            local i = index_of(have, w)
+                            if (i ~= nil) and not used[i] then
+                                out:append(have[i])
+                                used[i] = true
+                            elseif i == nil then
+                                bad[#bad + 1] = cname .. ' ' .. tostring(w)
+                            end
+                        end
+                        for i, v in ipairs(have) do
+                            if not used[i] then out:append(v) end
+                        end
+                        if MODE_SOURCE[cname] ~= nil then gcinclude[MODE_SOURCE[cname]] = out end
+                        gcdisplay.CreateCycle(cname, out)
+                        gcdisplay.SetCycle(cname, cur)
+                        have = out
+                    end
+                    if type(p.skip) == 'table' then
+                        for _, w in ipairs(p.skip) do
+                            local i = index_of(have, w)
+                            if i ~= nil then skip[have[i]] = true else bad[#bad + 1] = cname .. ' ' .. tostring(w) end
+                        end
+                    end
+                    gcdisplay.SetCycleSkip(cname, skip)
+                    if load and (type(p.start) == 'string') then
+                        local i = index_of(have, p.start)
+                        if i ~= nil then gcdisplay.SetCycle(cname, have[i]) else bad[#bad + 1] = cname .. ' ' .. p.start end
+                    end
+                end
+            end
+            if load then
+                for _, name in ipairs(gcinclude.ModeToggles()) do
+                    local p = prefs[name]
+                    if (p ~= nil) and (type(p.start) == 'boolean') then gcdisplay.SetToggle(name, p.start) end
+                end
+            end
+            if load and (#bad > 0) then
+                gcinclude.Err('Modes: no such value, left out: ' .. table.concat(bad, ', ')
+                    .. ' (/gcedit Settings, Modes; or right-click its pill on the bar)')
+            end
         end
 
         function gcinclude.SetWeaponCycle(cname, val, quiet)
@@ -1779,6 +1877,7 @@ return {
                 return nil, name .. ' must be a table or false'
             end
         end
+        if (personal.Modes ~= nil) and (type(personal.Modes) ~= 'table') then return nil, 'Modes must be a table' end
         for _, owner in ipairs(personal.HUDOwners or {}) do
             if type(owner) ~= 'string' then return nil, 'HUDOwners must contain character names' end
         end

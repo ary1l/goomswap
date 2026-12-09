@@ -12,8 +12,18 @@ drive that box.
 - **Show:** `/gcbar` (or `DisplayBar = true`). `/gchud` turns on the drop (`HUDOwners` boxes at load).
 - **Move:** drag it. `/gcbar reset` puts it back. **Size:** `/gcbar scale 0.5`–`3`.
 - **Click** a pill to cycle it. **Right-click** for its values (weapon pill: modes and slot picks) and its **Key**.
-- **Pills:** outlined and tinted = set or on; dashed grey = default or off. Each shows its key (`/gcbar keys off`).
-- **Hide** pills you don't use: `BarHide = { 'harp', 'lock' }`.
+- **Right-click a pill** (this box) for its menu:
+  - **Save for** `PLD` / `all jobs`: where the changes below go (`char.lua`, `settings.Modes`). A job's own wins over
+    all jobs'.
+  - Mode values: **drag** one onto another to move it in the cycle; its **dot** loads the job on it; its **slashed**
+    button skips it when cycling (dimmed; `/tankset meva` and the menu still pick it). `(no set)`: its set isn't made
+    yet; **Ctrl+click** a value opens (or makes) its set in `/gcedit`.
+  - Toggles (`sir` `th` `kite` `proc`, `def`'s dt / mdt / aminon...): the **dot** loads it on or off.
+  - Its settings: `idle` Regen / Refresh %, `def` DT %, `sir` / `th` skipped spells.
+  - **forget ... choices**, **edit set** / **make set**, **hide from bar**, **all back to load values**.
+- **Pills:** outlined and tinted = set or on; dashed grey = default or off; a small dot = not what it loaded with. Each shows its key (`/gcbar keys off`).
+- **Hide** pills you don't use: `BarHide = { 'harp', 'lock', 'proc' }` (the default; `{}` shows all), or right-click a
+  pill, **hide from bar**. Commands and keys still work.
 - **Colours** follow goomui's preset when installed; `Theme = 'ocean'` or `/gcbar theme <name>` to pick one.
 - Hover a box's name in the drop for its gear.
 

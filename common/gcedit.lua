@@ -1155,6 +1155,13 @@ end
 
 local function draw_rename()
     local ui = editorState.ui
+    if ui.requestMake then -- the bar's 'make <set>' (gcedit.Request): a new empty set, open on its Gear tab
+        local name = ui.requestMake
+        ui.requestMake = nil
+        local have = editorState.document.model.byLower[string.lower(name)]
+        if have == nil then make_set(name) end
+        go_to((have ~= nil) and have.name or name, 'Head', 'gear')
+    end
     if ui.requestRenameSet then
         ui.renameSet, ui.requestRenameSet = ui.requestRenameSet, nil
         local s = editorState.document.model.byName[ui.renameSet or '']
@@ -3558,6 +3565,10 @@ function gcedit.Request(kind) -- the bar's '+ new mode...' / '+ add...' (gcinclu
     if not editorState.open then return end
     if (kind == 'wm') then editorState.ui.requestNewWm = true
     elseif (kind == 'mset') then editorState.ui.requestNewMset = true
+    elseif (type(kind) == 'string') and string.match(kind, '^make:') then -- the bar's 'make <set>': made, opened on it
+        editorState.ui.requestMake = string.sub(kind, 6)
+    elseif (type(kind) == 'string') and string.match(kind, '^setting:') then -- the bar's menus: Settings, found
+        editorState.ui.settingsOpen, editorState.ui.settingsFind = { true }, { string.sub(kind, 9) }
     elseif (type(kind) == 'string') and string.match(kind, '^%a+Modes$') then -- MainModes...: Settings, found
         editorState.ui.settingsOpen, editorState.ui.settingsFind = { true }, { kind }
     end

@@ -1,4 +1,4 @@
-// node seticon.mjs <in.exe> <icon.ico> <out.exe>: every icon group of the exe becomes the .ico, its description "GoomSwap" (build.sh)
+// node seticon.mjs <in.exe> <icon.ico> <out.exe>: every icon group of the exe becomes the .ico, its description "GoomSwap", company GoomCorp (build.sh)
 import * as ResEdit from 'resedit';
 import fs from 'fs';
 const [, , inExe, ico, outExe] = process.argv;
@@ -10,7 +10,7 @@ const icons = ResEdit.Data.IconFile.from(fs.readFileSync(ico)).icons.map(i => i.
 for (const g of groups) ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries, g.id, g.lang, icons);
 for (const vi of ResEdit.Resource.VersionInfo.fromEntries(res.entries)) {
     for (const lang of vi.getAllLanguagesForStringValues()) {
-        vi.setStringValues(lang, { FileDescription: 'GoomSwap', ProductName: 'GoomSwap' });
+        vi.setStringValues(lang, { FileDescription: 'GoomSwap', ProductName: 'GoomSwap', CompanyName: 'GoomCorp' });
     }
     vi.outputToResourceEntries(res.entries);
 }

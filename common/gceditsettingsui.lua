@@ -1038,7 +1038,10 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     -- [4]: the cycle's name, gcinclude.CycleOrder's key (gcruntime SetVariables), as the engine makes it
     local BUILT_IN = {
         { '/idleset', { 'Default', 'Refresh', 'Regen', 'Regain', 'Reraise' },
-            'Idle_<value> over Idle (Idle_Refresh...)', 'IdleSet' },
+            'Idle_<value> over Idle (Idle_Refresh...)', 'IdleSet',
+            -- gcinclude.SetRegenRefreshGear: after the idle sets, out of combat, not on Reraise; Dt any time
+            'The auto sets still go over it: Idle_Regen / Idle_Refresh below their HP / MP % (out of combat; not on '
+                .. 'Reraise, which keeps its gear), Dt below its HP %. Auto idle sets off (AutoGear) for none.' },
         { '/wsset', { 'Default', 'Low', 'High', 'PDL', 'Acc', 'SubtleBlow' },
             "the WS set's _LowBuff, _HighBuff, _PDL, _Acc or _SubtleBlow", 'WsSet' } }
     local TANK = { '/tankset', { 'None', 'Main', 'MEVA' }, 'Tank_Main or Tank_MEVA', 'TankSet' }
@@ -1180,6 +1183,210 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             imgui.Spacing()
             imgui.TextColored(palette.dim, 'GoomSwap ' .. version)
         end
+    end
+    -- == Cycling and load: every mode's order (CycleOrder), the value the job loads on (CycleStart) and the values
+    -- its cycling skips (CycleSkip), as gcinclude.ApplyModePrefs reads them; this character's bar choices
+    -- (settings.Modes in char.lua) win over them, mode by mode. ==
+    local function engine_now()
+        local e = (files.Engine ~= nil) and files.Engine() or nil
+        if (type(e) ~= 'table') or (e.ActiveJobId == nil) or (e.JobName == nil) then return nil end
+        return (e.JobName(e.ActiveJobId) == job_abbr()) and e or nil -- the job open is the one loaded
+    end
+    local function lower_eq(a, b) return (a ~= nil) and (b ~= nil) and (string.lower(tostring(a)) == string.lower(tostring(b))) end
+    local NUKE_DEFAULT = { DRK = { 'Power', 'OccultAcumen' } }
+    local NUKE_JOBS = { RDM = true, BLM = true, SCH = true, GEO = true, WHM = true, DRK = true }
+    -- { label, values (the job's own order), what it wears, cycle name }: the modes this job has
+    local function mode_entries()
+        local out, e = {}, engine_now()
+        local function add(label, vals, wears, cname, note)
+            if (type(vals) == 'table') and (#vals > 1) then out[#out + 1] = { label, vals, wears, cname, note } end
+        end
+        local function live(cname) -- the loaded job's values (picks come from Weapon_ sets too)
+            local v = (e ~= nil) and (e.CycleValues ~= nil) and e.CycleValues(cname) or nil
+            if type(v) ~= 'table' then return nil end
+            local c = {}
+            for i, x in ipairs(v) do c[i] = x end
+            return c
+        end
+        add('/wm', wm_modes(), 'Weapon_<value>', 'Weapons')
+        for _, pk in ipairs({ { '/mw', 'MainModes', 'Main' }, { '/subw', 'SubModes', 'Sub' }, { '/rw', 'RangeModes', 'Range' } }) do
+            local vals = live(pk[3])
+            if vals == nil then
+                vals = { 'None' }
+                for _, x in ipairs(files.Job(pk[2]) or {}) do
+                    if not lower_eq(x, 'None') and (type(x) == 'string') then vals[#vals + 1] = x end
+                end
+            end
+            add(pk[1], vals, 'that ' .. pk[3] .. ' over the weapon mode', pk[3])
+        end
+        add('/ammoset', live('Ammo') or files.Job('AmmoModes'), 'that ammo', 'Ammo')
+        local ms = files.Job('MeleeModes')
+        add('/mset', ((type(ms) == 'table') and (#ms > 0)) and ms or { 'Default', 'SubtleBlow', 'Acc' },
+            '<set>_<value> over <set>_Default (Tp_Acc...)', 'MeleeSet')
+        for _, f in ipairs(BUILT_IN) do add(f[1], f[2], f[3], f[4], f[5]) end
+        if NUKE_JOBS[job_abbr()] then
+            local nm = files.Job('NukeModes')
+            add('/nukeset', ((type(nm) == 'table') and (#nm > 0)) and nm or NUKE_DEFAULT[job_abbr()] or { 'Power', 'Macc' },
+                'the nuke set for it', 'NukeSet')
+        end
+        for _, f in ipairs(BUILT_IN_JOB[job_abbr()] or {}) do add(f[1], f[2], f[3], f[4]) end
+        return out
+    end
+    local function job_map(name) -- a copy of the job's CycleOrder / CycleStart / CycleSkip (staged or the file's)
+        local t = {}
+        local v = files.Job(name)
+        for k, x in pairs((type(v) == 'table') and v or {}) do t[k] = x end
+        return t
+    end
+    local function own_modes(cname) -- this character's bar choices for this job's mode (char.lua), nil: none
+        local all = (files.Get ~= nil) and files.Get('Modes') or nil
+        for _, key in ipairs({ job_abbr(), 'all' }) do -- this job's, else every job's
+            local j = (type(all) == 'table') and all[key] or nil
+            local m = (type(j) == 'table') and j[cname] or nil
+            if (type(m) == 'table') and (next(m) ~= nil) then return m, key end
+        end
+        return nil
+    end
+    local function mode_row(f)
+        local cname, base = f[4], f[2]
+        local vals = cycle_order(f)
+        local start = job_map('CycleStart')[cname]
+        if (start == nil) and (cname == 'Weapons') and (type(files.Job('DefaultWeapons')) == 'string') then
+            start = files.Job('DefaultWeapons')
+        end
+        local skip = job_map('CycleSkip')[cname]
+        local function skipped(v)
+            for _, x in ipairs((type(skip) == 'table') and skip or {}) do if lower_eq(x, v) then return true end end
+            return false
+        end
+        name_cell(f[1])
+        if imgui.IsItemHovered() then set_tip(f[1] .. ': each value wears ' .. f[3] .. '.\n\nKeys: CycleOrder, CycleStart, CycleSkip') end
+        imgui.SameLine(LABEL_W)
+        local act = W.ModeTags('mode_' .. cname, vals, { start = start, skipped = skipped, indent = LABEL_W,
+            tip = function(v)
+                return tostring(v) .. (lower_eq(v, start) and (': ' .. job_abbr() .. ' loads on it') or '')
+                    .. (skipped(v) and ': skipped when cycling' or '')
+            end })
+        if (act ~= nil) and (editorState.document ~= nil) then
+            if act.move ~= nil then
+                local same = true
+                for i, x in ipairs(act.move) do if base[i] ~= x then same = false end end
+                local co = job_map('CycleOrder')
+                co[cname] = (not same) and act.move or nil
+                files.StageJob('CycleOrder', (next(co) ~= nil) and co or files.REMOVE)
+                feedback(f[1] .. ' order: ' .. table.concat(act.move, ', ') .. ' (written on Save).')
+            elseif act.start ~= nil then
+                local v, cs = act.start, job_map('CycleStart')
+                cs[cname] = (not lower_eq(v, cs[cname])) and v or nil
+                files.StageJob('CycleStart', (next(cs) ~= nil) and cs or files.REMOVE)
+                feedback(f[1] .. ((cs[cname] ~= nil) and (' loads on ' .. v) or ' loads on its usual value')
+                    .. ' (written on Save).')
+            elseif act.skip ~= nil then
+                local v, ck, list, was = act.skip, job_map('CycleSkip'), {}, skipped(act.skip)
+                for _, x in ipairs((type(skip) == 'table') and skip or {}) do
+                    if not lower_eq(x, v) then list[#list + 1] = x end
+                end
+                if not was then list[#list + 1] = v end
+                ck[cname] = (#list > 0) and list or nil
+                files.StageJob('CycleSkip', (next(ck) ~= nil) and ck or files.REMOVE)
+                feedback(f[1] .. ' ' .. v .. (was and ' back in the cycle' or ' skipped when cycling') .. ' (written on Save).')
+            end
+        end
+        local own = own_modes(cname)
+        if own ~= nil then
+            imgui.SetCursorPosX(LABEL_W)
+            local what = {}
+            for _, k in ipairs({ 'order', 'start', 'skip' }) do
+                if own[k] ~= nil then what[#what + 1] = ({ order = 'order', start = 'load on', skip = 'skips' })[k] end
+            end
+            imgui.TextColored(palette.warn, char_name() .. "'s bar choices win: " .. table.concat(what, ', '))
+            if imgui.IsItemHovered() then
+                set_tip('Set from the bar (right-click a value), saved in char.lua as settings.Modes.' .. job_abbr()
+                    .. '.' .. cname .. '. They win over what is set here.')
+            end
+            imgui.SameLine()
+            if imgui.SmallButton('Clear##modeown_' .. cname) then
+                local all = {}
+                for k, x in pairs(files.Get('Modes') or {}) do all[k] = x end
+                for _, key in ipairs({ job_abbr(), 'all' }) do
+                    local j = {}
+                    for k, x in pairs((type(all[key]) == 'table') and all[key] or {}) do j[k] = x end
+                    j[cname] = nil
+                    all[key] = (next(j) ~= nil) and j or nil
+                end
+                local ok, err = files.Write('own', { Modes = (next(all) ~= nil) and all or files.REMOVE })
+                if ok then
+                    local e = engine_now()
+                    if (e ~= nil) and (e.ApplyModePrefs ~= nil) then e.ApplyModePrefs(job_abbr(), false) end
+                    feedback(f[1] .. ': ' .. char_name() .. "'s bar choices cleared (char.lua).")
+                else
+                    feedback('Not saved: ' .. tostring(err))
+                end
+            end
+            if imgui.IsItemHovered() then set_tip('Takes them out of char.lua now (this job\'s and all jobs\' for it): what is set here is used.') end
+        end
+        imgui.SetCursorPosX(LABEL_W)
+        if imgui.PushTextWrapPos ~= nil then imgui.PushTextWrapPos(0) end
+        imgui.TextColored(palette.dim, 'wears ' .. f[3])
+        if f[5] ~= nil then
+            imgui.SetCursorPosX(LABEL_W)
+            imgui.TextColored(palette.warn, f[5])
+        end
+        if imgui.PopTextWrapPos ~= nil then imgui.PopTextWrapPos() end
+    end
+    -- Toggles on load: each of this job's toggles loads on or off (CycleStart = { TH = true }); /sir by SIRDefault
+    -- too. A click: the other.
+    local TOGGLE_WORDS = { DTset = 'dt', MDTset = 'mdt', Aminon = 'aminon', SIR = 'sir', Kite = 'kite', TH = 'th',
+        PROC = 'proc', Burst = 'burst', Death = 'death', String = 'harp', SongLock = 'songlock' }
+    local TOGGLE_JOB = { RDM = { 'Burst' }, BLM = { 'Burst', 'Death' }, SCH = { 'Burst' }, GEO = { 'Burst' },
+        BRD = { 'String', 'SongLock' } }
+    local function toggles_row()
+        local e, names = engine_now(), {}
+        if (e ~= nil) and (e.ModeToggles ~= nil) then
+            for _, n in ipairs(e.ModeToggles()) do names[#names + 1] = n end
+        else
+            for _, n in ipairs({ 'DTset', 'MDTset', 'Aminon', 'SIR', 'Kite', 'TH', 'PROC' }) do names[#names + 1] = n end
+            for _, n in ipairs(TOGGLE_JOB[job_abbr()] or {}) do names[#names + 1] = n end
+        end
+        local byWord, words = {}, {}
+        for _, n in ipairs(names) do
+            local w = TOGGLE_WORDS[n] or string.lower(n)
+            byWord[w], words[#words + 1] = n, w
+        end
+        local cs = job_map('CycleStart')
+        local function usual(n) return (n == 'SIR') and (files.Job('SIRDefault') == true) end
+        local function on(w)
+            local n = byWord[w]
+            if type(cs[n]) == 'boolean' then return cs[n] end
+            return usual(n)
+        end
+        name_cell('toggles')
+        if imgui.IsItemHovered() then
+            set_tip('Each of ' .. job_abbr() .. "'s toggles: on or off after a load or job change.\n\nKey: CycleStart")
+        end
+        imgui.SameLine(LABEL_W)
+        local act = W.ModeTags('mode_toggles', words, { started = on, noDrag = true, indent = LABEL_W,
+            tip = function(w) return '/' .. w .. (on(w) and ': loads on' or ': loads off') end })
+        local w = (act ~= nil) and (act.start or act.skip) or nil
+        if (w ~= nil) and (editorState.document ~= nil) then
+            local n = byWord[w]
+            local want = not on(w)
+            local c2 = job_map('CycleStart')
+            c2[n] = (want ~= usual(n)) and want or nil
+            files.StageJob('CycleStart', (next(c2) ~= nil) and c2 or files.REMOVE)
+            feedback('/' .. w .. ' loads ' .. (want and 'on' or 'off') .. ' (written on Save).')
+        end
+        local own = {}
+        for _, n in ipairs(names) do
+            if own_modes(n) ~= nil then own[#own + 1] = TOGGLE_WORDS[n] or n end
+        end
+        if #own > 0 then
+            imgui.SetCursorPosX(LABEL_W)
+            imgui.TextColored(palette.warn, char_name() .. "'s bar choices win for: " .. table.concat(own, ', ')
+                .. ' (right-click the pill, forget)')
+        end
+        imgui.SetCursorPosX(LABEL_W)
+        imgui.TextColored(palette.dim, 'filled dot: on after a load or job change')
     end
     local function modes_tab()
         imgui.TextColored(palette.blue, job_abbr() .. ' modes')
@@ -1387,45 +1594,14 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 imgui.Spacing()
             end
         end
-        section('Built in', 'nothing to add: each value wears a set of its own, so fill that set. Right-click a value '
-            .. 'to move it in the cycle; a job still loads on Default (None, Club, Tank)')
-        local fixed = {}
-        for _, f in ipairs(BUILT_IN) do fixed[#fixed + 1] = f end
-        for _, f in ipairs(BUILT_IN_JOB[job_abbr()] or {}) do fixed[#fixed + 1] = f end
-        for _, f in ipairs(fixed) do
-            name_cell(f[1])
-            if imgui.IsItemHovered() then
-                set_tip(f[1] .. ': GoomSwap\'s own values, on every job file. Each wears ' .. f[3] .. '.')
-            end
-            imgui.SameLine(LABEL_W)
-            local vals = cycle_order(f)
-            for i, m in ipairs(vals) do
-                if i > 1 then fit_line(pill_w(m)) end
-                W.Pill(m, palette.text, palette.chipBg)
-                if editorState.document ~= nil then
-                    if imgui.IsItemHovered() then set_tip('Right-click: earlier or later in ' .. f[1] .. ' (written on Save)') end
-                    if imgui.IsItemClicked(1) then
-                        shortcutBox.cycleMove = { f[4], i }
-                        imgui.OpenPopup('##cycle_' .. f[4])
-                    end
-                end
-            end
-            local at = (shortcutBox.cycleMove ~= nil) and (shortcutBox.cycleMove[1] == f[4]) and shortcutBox.cycleMove[2] or nil
-            local moved = W.MoveMenu('##cycle_' .. f[4], vals, at)
-            if moved ~= nil then
-                local co = {}
-                for k, v in pairs(files.Job('CycleOrder') or {}) do co[k] = v end
-                local same = true
-                for i, v in ipairs(moved) do if f[2][i] ~= v then same = false end end
-                co[f[4]] = (not same) and moved or nil
-                files.StageJob('CycleOrder', (next(co) ~= nil) and co or files.REMOVE)
-                feedback(f[1] .. ' order: ' .. table.concat(moved, ', ') .. ' (written on Save).')
-            end
-            imgui.SetCursorPosX(LABEL_W)
-            if imgui.PushTextWrapPos ~= nil then imgui.PushTextWrapPos(0) end
-            imgui.TextColored(palette.dim, 'wears ' .. f[3])
-            if imgui.PopTextWrapPos ~= nil then imgui.PopTextWrapPos() end
-        end
+        section('Cycling and load', 'each mode in the order a click or its key steps through. Drag a tag to move it; '
+            .. 'click its dot to load on it; click its name to skip it when cycling (its command still picks it). '
+            .. 'Written on Save')
+        local legend = 'green with a dot: loads on it; hollow and struck through: skipped when cycling'
+        fit_line(W.Width(legend) + 8, true)
+        imgui.TextColored(palette.dim, legend)
+        for _, f in ipairs(mode_entries()) do mode_row(f) end
+        toggles_row()
         section('Bar', 'pills left off it; their commands still work')
         row('BarHide', editorState.ui.settingsTarget)
     end
