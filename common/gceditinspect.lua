@@ -178,16 +178,24 @@ local function inspect_item(setName, slot, value, owned, source)
     feedback('Showing ' .. value.name .. ' below the gear grid.')
 end
 
+-- The Stats weapons pick (statWeapon: a /wm mode, 'None', nil for the game's /wm now) as a cache key.
+local function weapon_key()
+    local w = editorState.ui.statWeapon
+    if w ~= nil then return w end
+    local ok, now = pcall(function() return (gcdisplay ~= nil) and gcdisplay.GetCycle('Weapons') or nil end)
+    return 'auto:' .. tostring(ok and now or nil)
+end
+ctx.stat_weapon_key = weapon_key
 -- Grid comparisons need resolved definitions; numeric totals remain on demand.
 local function stat_cache()
     local cache = editorState.cache.statSets
     local layered = not editorState.ui.statLayers or editorState.ui.statLayers[1]
     if not cache or cache.revision ~= editorState.document.revision
         or cache.layered ~= layered or cache.base ~= editorState.ui.statBase
-        or cache.conditions ~= editorState.ui.statConditionsRev then
+        or cache.conditions ~= editorState.ui.statConditionsRev or cache.weapon ~= weapon_key() then
         cache = { revision = editorState.document.revision, layered = layered,
             base = editorState.ui.statBase, conditions = editorState.ui.statConditionsRev, sets = {}, loadouts = {},
-            count = 0 }
+            count = 0, weapon = weapon_key() }
         editorState.cache.statSets = cache
     end
     return cache
@@ -196,7 +204,8 @@ local function loadout_for(set)
     local cache = stat_cache()
     if not cache.loadouts[set.name] then
         if cache.count >= 8 then cache.loadouts, cache.sets, cache.count = {}, {}, 0 end
-        cache.loadouts[set.name] = ctx.actions.Equipment(set, cache.layered and cache.base or nil, not cache.layered)
+        cache.loadouts[set.name] = ctx.actions.Equipment(set, cache.layered and cache.base or nil, not cache.layered,
+            editorState.ui.statWeapon)
         cache.count = cache.count + 1
     end
     return cache.loadouts[set.name]
@@ -226,7 +235,7 @@ local function set_stats(set)
             if equipment.sources[slot] ~= set.name then inherited = inherited + 1 end
         end
     end
-    local model = statModel.Build(items, coverage, editorState.ui.statConditions)
+    local model = statModel.Build(items, coverage, editorState.ui.statConditions, statModel.AutoBuffs(set))
     model.definitions, model.sources = equipment.definitions, equipment.sources
     model.layers, model.layered, model.layerWarnings = equipment.layers, equipment.layered, equipment.warnings
     model.inherited, model.unresolved = inherited, coverage.unchanged + coverage.code + ignored
@@ -275,10 +284,10 @@ end
 local function inherited_of(set, slot)
     local c = editorState.cache.inherit
     if (c == nil) or (c.rev ~= editorState.document.revision) or (c.set ~= set.name)
-        or (c.base ~= editorState.ui.statBase) then
-        local ok, eq = pcall(ctx.actions.Equipment, set, editorState.ui.statBase, false)
+        or (c.base ~= editorState.ui.statBase) or (c.weapon ~= weapon_key()) then
+        local ok, eq = pcall(ctx.actions.Equipment, set, editorState.ui.statBase, false, editorState.ui.statWeapon)
         c = { rev = editorState.document.revision, set = set.name, base = editorState.ui.statBase,
-            eq = ok and eq or nil }
+            weapon = weapon_key(), eq = ok and eq or nil }
         editorState.cache.inherit = c
     end
     local eq = c.eq

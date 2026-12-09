@@ -1054,8 +1054,10 @@ function actionModel.New(context)
     end
 
     -- An expected record for the set's action (the shape gcaction records have, plus expected = true), or nil.
-    local function expected_for(set, preview)
-        local st = preview and { mset = 'Default', idleset = 'Default', wsset = 'Default' } or modes_now()
+    -- preset (preview only): { wmode, dw }, the weapon mode the preview wears and whether it dual wields
+    local function expected_for(set, preview, preset)
+        local st = preview and { mset = 'Default', idleset = 'Default', wsset = 'Default',
+            wmode = preset and preset.wmode, dw = preset and preset.dw } or modes_now()
         local a = action_for(set, st)
         if a == nil then return nil end
         local steps, misses = {}, {}
@@ -1195,7 +1197,7 @@ function actionModel.New(context)
                 byname(family(a.action), "the spell's family (" .. family(a.action) .. ')')
             end
         end
-        if preview then return steps, a end
+        if preview then return steps, a, st end
         local writes = {}
         for _, step in ipairs(steps) do
             local es = document.model.byName[step.name]
@@ -1226,22 +1228,46 @@ function actionModel.New(context)
 
     -- Resolve definitions, not recorded item names: selectors and pending edits survive.
     -- Preview routes use neutral modes with the selected variant assumed active.
-    local function equipment_for(set, baseName, definitionsOnly)
+    -- weapon: the /wm mode the preview fights with ('None': none; nil: the game's /wm now, when the file has its
+    -- Weapon_ set). Its Main, Sub, Range and Ammo go on as gcinclude's weapon layer does: engaged, over the sets;
+    -- idle, where the idle sets name no weapon (IdleWeaponDrop); a weapon skill, spell or ability, under its sets.
+    local function equipment_for(set, baseName, definitionsOnly, weapon)
         local result = { definitions = {}, sources = {}, layers = {}, warnings = {}, pending = false,
             layered = not definitionsOnly, base = baseName }
         local omitted = {}
         local function lookup(name)
             return name and document.model.byLower[string.lower(name)] or nil
         end
+        local okDw, canDw = pcall(function() return gearEngine.CanDualWield() end)
+        canDw = okDw and (canDw == true)
+        local function weapon_set(w) -- gcinclude WeaponSetFor: Weapon_<w>_1h first when you can't dual wield
+            if w == nil then return nil end
+            return ((not canDw) and lookup('Weapon_' .. w .. '_1h')) or lookup('Weapon_' .. w)
+        end
+        local wmode = weapon
+        if wmode == nil then
+            local okNow, now = pcall(modes_now)
+            wmode = okNow and now.wmode or nil
+            if weapon_set(wmode) == nil then wmode = nil end -- not this file's (the game is on another job)
+        end
+        if wmode == 'None' then wmode = nil end
+        local preset = { wmode = wmode }
+        do -- dual wielding: allowed, and the mode's Sub a one-handed weapon (gcinclude DualWielding)
+            local ws = weapon_set(wmode)
+            local v = (ws ~= nil) and current(ws, 'Sub') or nil
+            local r = (canDw and (v ~= nil) and (v.kind == 'item')) and context.resources:GetItemByName(v.name, 0) or nil
+            preset.dw = (r ~= nil) and (gearEngine.OneHandSkills ~= nil) and gearEngine.OneHandSkills:contains(r.Skill)
+                or false
+        end
         local function route(candidate)
-            local steps, action = expected_for(candidate, true)
-            if steps then return steps, action, true end
+            local steps, action, st = expected_for(candidate, true, preset)
+            if steps then return steps, action, true, st end
             local parent = lookup(candidate.name:match('^(.+)_[^_]+$'))
             if parent then
-                local inherited, event, known = route(parent)
+                local inherited, event, known, st2 = route(parent)
                 if known then
                     inherited[#inherited + 1] = { name = candidate.name, why = 'selected variant assumed active' }
-                    return inherited, event, true
+                    return inherited, event, true, st2
                 end
             end
             local name = string.lower(candidate.name)
@@ -1285,7 +1311,26 @@ function actionModel.New(context)
             end
         end
         if definitionsOnly then apply(set.name); return result end
-        local steps, action, known = route(set)
+        local steps, action, known, st = route(set)
+        -- the weapon layer: the mode the set's name says (Tp_Chango), else the preview's
+        local wset = (not string.match(string.lower(set.name), '^weapon_'))
+            and weapon_set((st ~= nil) and st.wmode or wmode) or nil
+        local function apply_weapons(keep) -- keep(slot): false leaves that slot to the sets
+            if wset == nil then return end
+            local deleted = document.deleted and document.deleted[wset.name]
+            if deleted then return end
+            if wset.new or document.edits[wset.name] then result.pending = true end
+            local any = false
+            for _, slot in ipairs({ 'Main', 'Sub', 'Range', 'Ammo' }) do
+                local value = current(wset, slot)
+                if value and ((keep == nil) or keep(slot)) then
+                    result.definitions[slot], result.sources[slot], any = value, wset.name, true
+                end
+            end
+            if any and (result.layers[#result.layers] ~= wset.name) then result.layers[#result.layers + 1] = wset.name end
+        end
+        local event = action and action.event
+        local over = (event == 'Default') -- engaged or idle: the weapon layer goes on after the sets
         if baseName then
             local base = lookup(baseName)
             if base then
@@ -1304,9 +1349,10 @@ function actionModel.New(context)
         if action and action.event == 'Midcast' then
             local precast = { name = action.action and (action.action .. '_Precast')
                 or action.skill and (action.skill .. '_Precast') or 'Precast' }
-            local before = expected_for(precast, true)
+            local before = expected_for(precast, true, preset)
             for _, step in ipairs(before or {}) do apply(step.name) end
         end
+        if not over then apply_weapons() end -- WS, spells, abilities: the weapons you fight with, under the set
         for _, step in ipairs(steps) do
             if not baseName or string.lower(step.name) ~= 'idle' or string.lower(set.name) == 'idle' then
                 apply(step.name)
@@ -1315,6 +1361,18 @@ function actionModel.New(context)
         local included = false
         for _, name in ipairs(result.layers) do if name == set.name then included = true; break end end
         if not included then apply(set.name) end
+        if over then
+            if (action.key == 'Engaged') or ((((gearEngine ~= nil) and gearEngine.settings) or {}).IdleWeapons == false) then apply_weapons()
+            else -- idle: a weapon the idle sets name stays (Main: Main and Sub; Range: Range and Ammo)
+                local d = result.definitions
+                local function named(slot) return (d[slot] ~= nil) and (d[slot].kind == 'item') end
+                local drop = {}
+                if named('Main') then drop.Main, drop.Sub = true, true elseif named('Sub') then drop.Sub = true end
+                if named('Range') then drop.Range, drop.Ammo = true, true elseif named('Ammo') then drop.Ammo = true end
+                apply_weapons(function(slot) return not drop[slot] end)
+            end
+        end
+        result.weapon = (wset ~= nil) and string.sub(wset.name, 8) or nil -- 'Naegling' (Weapon_Naegling_1h: Naegling_1h)
         if not known and not baseName then
             result.warnings[#result.warnings + 1] = 'Custom layer order is unknown. Only this definition is shown; choose a base to preview an overlay.'
             result.layered = false

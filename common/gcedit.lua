@@ -29,6 +29,7 @@ end
 local augmentInfo = gFunc.LoadFile('common\\gcaugments.lua')
 local cardText = editorUI.Card
 local itemTooltip = editorUI.Tooltip
+itemTooltip.Grid = statModel.ItemGrid -- the hover's stat grid (gceditstats)
 local bagScan = gFunc.LoadFile('common\\gceditbags.lua') -- owned gear, Storage Slips, every item
 local augments_of, scan_owned, index_all_items, allItems =
     bagScan.AugmentsOf, bagScan.ScanOwned, bagScan.IndexAllItems, bagScan.AllItems
@@ -3067,7 +3068,7 @@ local function body()
     end
     if editorState.selection.tab == 'compare' then
         if set then
-            editorUI.Stats.Controls(imgui, palette, editorState)
+            editorUI.Stats.Controls(imgui, palette, editorState, actions.WeaponModes())
             local other = cmp_of(set)
             local leftStats, rightStats = set_stats(set), other and set_stats(other)
             editorUI.Stats.Conditions(imgui, palette, editorState, { leftStats, rightStats })
@@ -3095,11 +3096,12 @@ local function body()
         ctx.draw_bags(set)
     elseif set ~= nil then
         if editorState.selection.tab == 'summary' then
-            editorUI.Stats.Controls(imgui, palette, editorState)
+            editorUI.Stats.Controls(imgui, palette, editorState, actions.WeaponModes())
             local model = set_stats(set)
             editorUI.Stats.Conditions(imgui, palette, editorState, { model })
             editorUI.Stats.DrawSummary(imgui, palette, set.name, model, statModel.Pinned(model, stat_pins()),
-                editorState.ui.toggleComparePin, stat_tp(model))
+                editorState.ui.toggleComparePin, stat_tp(model),
+                statModel.Focus(model, set, (gearEngine ~= nil) and gearEngine.settings or nil))
         elseif editorState.selection.tab == 'action' then
             imgui.PushTextWrapPos(0)
             draw_layers(set)
