@@ -57,6 +57,7 @@ local settings = {
     EnchantDelays = { "An item's wait in seconds, in place of its equip delay.", "{ ['Reraise Earring'] = 30 }" },
     ReceivedSets = { 'Spell or ability name (lowercase, matched as a start) -> the set worn while it is on its way to you. This list replaces the whole default one.', "{ ['cure'] = 'Cure_Received', ['phalanx'] = 'Phalanx_Received' }" },
     ReceivedWindow = { 'Seconds received gear stays on before it gives up.', '8' },
+    Modes = { "Per job, each mode's order, the value it loads on and the values a click or its key skips, set from the bar (right-click a value in a pill's menu). Wins over the job file's (Settings, Modes, Cycling and load).", "{ PLD = { TankSet = { order = { 'Main', 'None', 'MEVA' }, start = 'Main', skip = { 'MEVA' } } } }" },
     MyBoxes = { "Your characters that get the Multisend 'received' notice. Only needed when boxes aren't found by the HUD state file.", "{ 'YourMain', 'YourBox' }" },
     ElementReport = { 'A chat line naming the obi/Orpheus/ring/back each nuke or weapon skill got.' },
     OrpheusPoints = { "{ yalms, affinity % } points for Orpheus's Sash, a straight line between; add tested points in order.", '{ { 1.93, 15 }, { 13, 1 } }' },
@@ -132,7 +133,7 @@ for _, k in ipairs({ 'HoxneItem', 'HoxneLockSlots', 'warp_Ring', 'mea_Ring', 'de
     'ReceivedSets', 'ReceivedWindow', 'OrpheusPoints', 'CombatWindow', 'MBWindow', 'EnchantWindow', 'EnchantDelays',
     'ElementSkills', 'CapacityCapes', 'XIRollSet', 'JubileeSlot', 'MoonshadeSlot', 'WeaponClass', 'HUDAbbr', 'MyBoxes',
     'DisplayBarX', 'DisplayBarY', 'EditorGroups', 'EditorHidden', 'EditorSort', 'EditorOrder', 'HoldExempt',
-    'KeepWeaponsFor', 'WScheck' }) do
+    'KeepWeaponsFor', 'WScheck', 'Modes' }) do
     advanced[k] = true
 end
 
@@ -179,7 +180,7 @@ local names = {
     XIRollSet = 'Set at a roll of 11', HUDOwners = 'HUD owners (your mains)', Theme = 'Colour theme',
     HUDAbbr = 'Short names you can type', WeaponClass = 'Weapon colours', LockstyleSet = 'Lockstyle set',
     Macros = 'Macro book / page',
-    CapacityCapes = 'Capacity capes', JubileeSlot = 'Jubilee Ring slot', BarHide = 'Hidden on the bar', SleepCancelStoneskin = 'Cancel Stoneskin when asleep',
+    CapacityCapes = 'Capacity capes', JubileeSlot = 'Jubilee Ring slot', BarHide = 'Hidden on the bar', Modes = "Bar's mode order, load on, skips", SleepCancelStoneskin = 'Cancel Stoneskin when asleep',
     -- the job file's own
     WeaponModes = '/wm modes', DefaultWeapons = 'Weapons on load', WeaponRoles = '/wm shortcuts',
     MainModes = '/mw picks', SubModes = '/subw picks', RangeModes = '/rw picks', AmmoModes = '/ammoset picks', WeaponItemMap = 'Pick names for exact items',

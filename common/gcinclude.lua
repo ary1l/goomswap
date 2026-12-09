@@ -2352,7 +2352,7 @@ local function key_list_text(list)
     end
     return table.concat(parts, ';')
 end
-function gcinclude.SetKey(cmd, oldKey, newKey)
+local function key_files()
     if (keyFiles == nil) then
         keyFiles = gFunc.LoadFile('common\\gceditsettings.lua')({
             engine = function() return gcinclude end, setFile = gFunc.LoadFile('common\\gcsetfile.lua'),
@@ -2366,6 +2366,10 @@ function gcinclude.SetKey(cmd, oldKey, newKey)
             end })
     end
     keyFiles.Reset() -- char.lua as it is now (the editor may have written it)
+    return keyFiles
+end
+function gcinclude.SetKey(cmd, oldKey, newKey)
+    key_files()
     local oldId, newId = (oldKey ~= nil) and gcinclude.KeyId(oldKey) or nil, (newKey ~= nil) and gcinclude.KeyId(newKey) or nil
     -- from char.lua's list (else the shared file's, else the defaults), not the one in use: a job file's own keys
     -- (its OnLoad's) stay that job's
@@ -2400,6 +2404,70 @@ function gcinclude.SetKey(cmd, oldKey, newKey)
     say = say .. '. Saved in char.lua'
     if jobOwn then say = say .. '; this job file sets its own Keybinds, which come back on reload (/gcedit Settings, this job)' end
     return true, say
+end
+
+-- The bar's right-click on a mode's value: how this job's mode steps, saved as char.lua's settings.Modes[<job>]
+-- (over the job file's CycleOrder / CycleStart / CycleSkip) and in use at once. action: 'earlier', 'later' (its place
+-- in the cycle), 'start' (the value it loads with; again: back to the usual one), 'skip' (its cycling passes over
+-- it; again: not), 'reset' (this mode back to the job file's). Returns ok, and what to say.
+local function copy_data(t)
+    if type(t) ~= 'table' then return t end
+    local out = {}
+    for k, v in pairs(t) do out[k] = copy_data(v) end
+    return out
+end
+-- A mode's values as it steps through them now (the editor's Cycling and load rows), nil: no such mode
+function gcinclude.CycleValues(cname) return gcdisplay.GetCycleValues(cname) end
+function gcinclude.SetModePref(cname, value, action)
+    local job = (gcinclude.ActiveJobId ~= nil) and gcinclude.JobName(gcinclude.ActiveJobId) or nil
+    local list = gcdisplay.GetCycleValues(cname)
+    if (job == nil) or (type(list) ~= 'table') or not gcinclude.ModeCycles:contains(cname) then
+        return false, 'that mode cannot be changed here'
+    end
+    local at, p = gcinclude.ModeIndex(list, value), gcinclude.ModePrefs(job)[cname]
+    if (at == nil) and (action ~= 'reset') then return false, tostring(value) .. ' is not in ' .. cname end
+    local files = key_files()
+    local all = copy_data(files.Get('Modes'))
+    if type(all) ~= 'table' then all = {} end
+    all[job] = (type(all[job]) == 'table') and all[job] or {}
+    local e = (type(all[job][cname]) == 'table') and all[job][cname] or {}
+    local say
+    if (action == 'earlier') or (action == 'later') then
+        local to = at + ((action == 'earlier') and -1 or 1)
+        if (to < 1) or (to > #list) then return false, tostring(value) .. ' is already ' .. ((to < 1) and 'first' or 'last') end
+        local order = {}
+        for i, v in ipairs(list) do order[i] = v end
+        order[at], order[to] = order[to], order[at]
+        e.order, say = order, cname .. ' order: ' .. table.concat(order, ', ')
+    elseif (action == 'start') then
+        local was = (type(p.start) == 'string') and (string.lower(p.start) == string.lower(list[at]))
+        if was then
+            -- back to the usual: false only when the job file's CycleStart would otherwise come back
+            local jf = (type(gcinclude.CycleStart) == 'table') and gcinclude.CycleStart[cname] or nil
+            e.start = (jf ~= nil) and false or nil
+            say = cname .. ': loads on its usual value again'
+        else
+            e.start, say = list[at], cname .. ' loads on ' .. list[at]
+        end
+    elseif (action == 'skip') then
+        local skip, on = {}, false
+        for _, v in ipairs((type(p.skip) == 'table') and p.skip or {}) do
+            if string.lower(tostring(v)) == string.lower(list[at]) then on = true else skip[#skip + 1] = v end
+        end
+        if not on then skip[#skip + 1] = list[at] end
+        e.skip = skip
+        say = cname .. ': ' .. list[at] .. (on and ' back in its cycle' or ' skipped when cycling (still picked by name)')
+    elseif (action == 'reset') then
+        e, say = {}, cname .. ': back to ' .. job .. '.lua\'s order, start and skips'
+    else
+        return false, 'unknown action'
+    end
+    all[job][cname] = (next(e) ~= nil) and e or nil
+    if next(all[job]) == nil then all[job] = nil end
+    local ok, err = files.Write('own', { Modes = (next(all) ~= nil) and all or files.REMOVE })
+    if not ok then return false, say .. '. Not saved: ' .. tostring(err) end
+    gcinclude.ApplyModePrefs(job, false)
+    return true, say .. '. Saved in char.lua'
 end
 
 -- Zoning: from the server's reply to the zone line (0x000B, XiPackets GP_SERV_COMMAND_LOGOUT; LogoutState 4 =
