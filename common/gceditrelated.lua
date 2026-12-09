@@ -46,6 +46,31 @@ end
 -- Hoxne_Ws: a set for one weapon skill while Hoxne is on, Hoxne_<WS> (Hoxne_Ruthless Stroke), worn over Hoxne_Ws
 -- (gcinclude.CheckHoxneWs). From the weapon skills you know (a named WS set or not) that have none yet, read once
 -- per file and edit; a copy of Hoxne_Ws to start, then change what differs. Not written until Save.
+-- Buff names from the game resources, cached. Returns up to 8 names starting with t.
+local buffNames = nil
+local function buff_names_from(t)
+    if buffNames == nil then
+        buffNames = {}
+        local seen = {}
+        pcall(function()
+            local res = AshitaCore:GetResourceManager()
+            for i = 0, 1023 do
+                local n = res:GetString('buffs.names', i)
+                if (type(n) == 'string') and (n ~= '') and not seen[string.lower(n)] then
+                    seen[string.lower(n)] = true
+                    buffNames[#buffNames + 1] = n
+                end
+            end
+        end)
+        table.sort(buffNames)
+    end
+    local lt, out = string.lower(t or ''), {}
+    for _, n in ipairs(buffNames) do
+        if string.sub(string.lower(n), 1, #lt) == lt then out[#out + 1] = n end
+        if #out >= 8 then break end
+    end
+    return out
+end
 local hoxneWsRows = nil
 local function draw_hoxne_ws(set)
     if (string.lower(set.name) ~= 'hoxne_ws') or (set.code ~= nil) or set.extra
@@ -997,10 +1022,20 @@ local function draw_over(set)
         end
     end
     label('Buffs up')
-    imgui.PushItemWidth(-1)
-    imgui.InputTextWithHint('##gcwi_buffs', 'comma between: Berserk, Aftermath: Lv.3 (each buff set; with Hoxne, '
-        .. 'Hoxne + buff too)', wi.buffs, 96)
-    imgui.PopItemWidth()
+    if imgui.IsItemHovered() then
+        set_tip('Buffs to see sets for: each one\'s buff set (Buffs_Tp[\'Impetus\']...), and with Hoxne its Hoxne + '
+            .. 'buff sets. Kept as you type them, comma between.')
+    end
+    do -- chip list; wi.buffs[1] keeps the comma-separated text the rest of the tab reads
+        local list = {}
+        for b in string.gmatch(wi.buffs[1] or '', '[^,]+') do
+            local t = string.match(b, '^%s*(.-)%s*$')
+            if t ~= '' then list[#list + 1] = t end
+        end
+        local nv = ctx.W.List('gcwi_buffs', list, { hint = 'a buff: Impetus, Aftermath: Lv.3...', width = 260,
+            empty = '(none)', suggest = function(t) return buff_names_from(t) end })
+        if nv ~= nil then wi.buffs[1] = table.concat(nv, ', ') end
+    end
     if #editorState.document.newModes > 0 then
         imgui.TextColored(
             palette.warn,
@@ -1511,12 +1546,17 @@ local function draw_over(set)
         imgui.Spacing()
         imgui.TextColored(palette.dim, note)
     end
-    if o.hoxne and (#o.buffs == 0) then
+    if o.hoxne then
         imgui.Spacing()
-        imgui.TextColored(
-            palette.dim,
-            'Hoxne buff combos (Hoxne_Tp_Impetus, Hoxne_Ws_Impetus&Footwork...) take any buff name: type the buffs under Pick modes to list them.'
-        )
+        imgui.TextColored(palette.section, 'Hoxne + buff sets')
+        imgui.TextColored(palette.dim, '- Named Hoxne_<set>_<buff>: Hoxne_Tp_Impetus, Hoxne_Ws_Impetus, Hoxne_Idle_Berserk.')
+        imgui.TextColored(palette.dim, '- More than one buff: join them with &, any number: Hoxne_Tp_Impetus&Footwork, '
+            .. 'Hoxne_Tp_Impetus&Footwork&Aftermath: Lv.3. Worn only while every one is up.')
+        imgui.TextColored(palette.dim, '- Several match: fewest buffs first, so the one with the most buffs wins the '
+            .. 'slots they share. They go on over the plain buff sets (Buffs_Tp, Buffs_Ws...).')
+        if #o.buffs == 0 then
+            imgui.TextColored(palette.blue, '- Add buffs under Buffs up (top): their Hoxne sets are listed here with make.')
+        end
     end
     imgui.PopTextWrapPos()
     imgui.EndChild()

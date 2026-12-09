@@ -2664,20 +2664,50 @@ end
 -- Buffs (idle and engaged, HandleDefault), Buffs_Tp (engaged only) and Buffs_Idle (not engaged) over it, Buffs_Ws
 -- (weaponskills), Buffs_Precast and Buffs_Midcast (spells): { [buff name] = set }, each worn while that buff is up,
 -- e.g. Buffs_Tp = { ['Saber Dance'] = {...} }. Name it as the buff list shows it.
-local buffSetOrder = setmetatable({}, { __mode = 'k' }) -- A-Z buff names, once per set table
+-- Combos join buffs with & (Buffs_Tp['Impetus&Footwork']) and are worn only while every buff is up.
+-- Order: single buffs A-Z, then combos by buff count, so the largest combo wins shared slots.
+-- No game buff name contains '&'.
+local buffSetOrder = setmetatable({}, { __mode = 'k' }) -- sorted { name, parts } per set table
+local function buffParts(name)
+    local parts = {}
+    for b in string.gmatch(name, '[^&]+') do
+        local t = string.match(b, '^%s*(.-)%s*$')
+        if (t ~= '') then parts[#parts + 1] = t end
+    end
+    return parts
+end
 function gcinclude.CheckBuffSets(setName)
     local buffs = gcinclude.FindSet(setName or 'Buffs')
     if (buffs == nil) then return end
-    local order = gcinclude.BuffSetOrder or buffSetOrder[buffs]
-    if (type(order) ~= 'table') then
-        order = {}
-        for name, _ in pairs(buffs) do order[#order + 1] = name end
-        table.sort(order)
+    local order = buffSetOrder[buffs]
+    if (order == nil) or (order.from ~= gcinclude.BuffSetOrder) then
+        local names = gcinclude.BuffSetOrder
+        if (type(names) ~= 'table') then
+            names = {}
+            for name, _ in pairs(buffs) do
+                if (type(name) == 'string') then names[#names + 1] = name end
+            end
+            table.sort(names)
+        end
+        order = { from = gcinclude.BuffSetOrder }
+        for _, name in ipairs(names) do order[#order + 1] = { name = name, parts = buffParts(name) } end
+        if (type(gcinclude.BuffSetOrder) ~= 'table') then
+            table.sort(order, function(x, y)
+                if (#x.parts ~= #y.parts) then return #x.parts < #y.parts end
+                return x.name < y.name
+            end)
+        end
         buffSetOrder[buffs] = order
     end
-    for _, name in ipairs(order) do
-        local set = buffs[name]
-        if (type(set) == 'table') and (gcinclude.BuffCount(name) > 0) then gFunc.EquipSet(set); end
+    for _, e in ipairs(order) do
+        local set = buffs[e.name]
+        if (type(set) == 'table') and (#e.parts > 0) then
+            local up = true
+            for _, b in ipairs(e.parts) do
+                if (gcinclude.BuffCount(b) == 0) then up = false; break end
+            end
+            if up then gFunc.EquipSet(set); end
+        end
     end
 end
 
