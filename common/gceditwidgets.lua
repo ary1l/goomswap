@@ -682,7 +682,8 @@ return function(imgui, palette, set_tip)
             end
             used = used + w + 6
             local x, y = vec(imgui.GetCursorScreenPos())
-            local start, skip = eq(v, opts.start), (opts.skipped ~= nil) and opts.skipped(v)
+            local start = (opts.started ~= nil) and (opts.started(v) == true) or eq(v, opts.start)
+            local skip = (opts.skipped ~= nil) and opts.skipped(v)
             local over = (mx ~= nil) and (x ~= nil) and (mx >= x) and (mx <= x + w) and (my >= y) and (my <= y + h)
             local target = (held ~= nil) and (held ~= i) and over
             -- under the label: the fill, the edge and the dot
@@ -703,8 +704,8 @@ return function(imgui, palette, set_tip)
             local clicked = imgui.Button(pad .. text .. '##mt_' .. id .. '_' .. i, { w, h })
             imgui.PopStyleColor(4)
             local hover = imgui.IsItemHovered()
-            if (held == nil) and (#list > 1) and imgui.IsItemActive() and (imgui.IsMouseDragging ~= nil)
-                and imgui.IsMouseDragging(0) then
+            if (held == nil) and (#list > 1) and (opts.noDrag ~= true) and imgui.IsItemActive()
+                and (imgui.IsMouseDragging ~= nil) and imgui.IsMouseDragging(0) then
                 modeDrag[id], held = i, i
             end
             local onDot = (mx ~= nil) and (x ~= nil) and (mx < x + 6 + dotW)
@@ -730,10 +731,15 @@ return function(imgui, palette, set_tip)
                 end
             end
             if hover and (held == nil) and (set_tip ~= nil) then
+                if opts.noDrag then
+                    set_tip(((opts.tip ~= nil) and (opts.tip(v) .. '\n') or '')
+                        .. (start and 'Click: loads off' or 'Click: loads on'))
+                else
                 set_tip(((opts.tip ~= nil) and (opts.tip(v) .. '\n') or '')
                     .. (onDot and (start and 'Click: back to its usual load value' or 'Click: load on ' .. text)
                         or (skip and 'Click: back in the cycle' or 'Click: skip it when cycling (its command still picks it)'))
                     .. ((#list > 1) and '\nDrag: move it in the cycle' or ''))
+                end
             elseif target and (set_tip ~= nil) then
                 set_tip('Drop: ' .. tostring(list[held]) .. ' goes here')
             end

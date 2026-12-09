@@ -2406,55 +2406,56 @@ function gcinclude.SetKey(cmd, oldKey, newKey)
     return true, say
 end
 
--- The bar's right-click on a mode's value: how this job's mode steps, saved as char.lua's settings.Modes[<job>]
--- (over the job file's CycleOrder / CycleStart / CycleSkip) and in use at once. action: 'earlier', 'later' (its place
--- in the cycle), 'move' (to place to), 'start' (the value it loads with; again: back to the usual one), 'skip' (its cycling passes over
--- it; again: not), 'reset' (this mode back to the job file's). Returns ok, and what to say.
+-- The bar's mode and toggle menus: how this job's mode steps and what it loads on, saved in char.lua's
+-- settings.Modes[<job>] (scope 'all': settings.Modes.all, every job; that job's own same field is taken out so it
+-- shows) over the job file's CycleOrder / CycleStart / CycleSkip, and in use at once. action: 'move' (value to place
+-- to), 'start' (the value it loads with; again: back to the usual one; a toggle: to, true or false), 'skip' (cycling
+-- passes over it; again: not), 'reset' (this name back to the job file's, in that scope). Returns ok, what to say.
 local function copy_data(t)
     if type(t) ~= 'table' then return t end
     local out = {}
     for k, v in pairs(t) do out[k] = copy_data(v) end
     return out
 end
--- A mode's values as it steps through them now (the editor's Cycling and load rows), nil: no such mode
-function gcinclude.CycleValues(cname) return gcdisplay.GetCycleValues(cname) end
-function gcinclude.SetModePref(cname, value, action, to) -- to: 'move' only, the place it goes
+function gcinclude.SetModePref(cname, value, action, to, scope)
     local job = (gcinclude.ActiveJobId ~= nil) and gcinclude.JobName(gcinclude.ActiveJobId) or nil
+    local toggle = gcinclude.ModeToggles():contains(cname)
     local list = gcdisplay.GetCycleValues(cname)
-    if (job == nil) or (type(list) ~= 'table') or not gcinclude.ModeCycles:contains(cname) then
-        return false, 'that mode cannot be changed here'
+    if (job == nil) or (not toggle and ((type(list) ~= 'table') or not gcinclude.ModeCycles:contains(cname))) then
+        return false, 'that cannot be changed here'
     end
-    local at, p = gcinclude.ModeIndex(list, value), gcinclude.ModePrefs(job)[cname]
-    if (at == nil) and (action ~= 'reset') then return false, tostring(value) .. ' is not in ' .. cname end
+    local key = (scope == 'all') and 'all' or job
+    local where = (scope == 'all') and 'every job' or job
+    local at = (not toggle) and gcinclude.ModeIndex(list, value) or nil
+    local p = gcinclude.ModePrefs(job)[cname]
+    if (not toggle) and (at == nil) and (action ~= 'reset') then return false, tostring(value) .. ' is not in ' .. cname end
     local files = key_files()
     local all = copy_data(files.Get('Modes'))
     if type(all) ~= 'table' then all = {} end
-    all[job] = (type(all[job]) == 'table') and all[job] or {}
-    local e = (type(all[job][cname]) == 'table') and all[job][cname] or {}
-    local say
-    if (action == 'earlier') or (action == 'later') then
-        local to = at + ((action == 'earlier') and -1 or 1)
-        if (to < 1) or (to > #list) then return false, tostring(value) .. ' is already ' .. ((to < 1) and 'first' or 'last') end
-        local order = {}
-        for i, v in ipairs(list) do order[i] = v end
-        order[at], order[to] = order[to], order[at]
-        e.order, say = order, cname .. ' order: ' .. table.concat(order, ', ')
+    all[key] = (type(all[key]) == 'table') and all[key] or {}
+    local e = (type(all[key][cname]) == 'table') and all[key][cname] or {}
+    local field, say
+    if toggle and (action == 'start') then
+        e.start, field = (to == true), 'start'
+        say = cname .. ' loads ' .. ((to == true) and 'on' or 'off') .. ' (' .. where .. ')'
     elseif (action == 'move') then
         to = tonumber(to)
         if (to == nil) or (to < 1) or (to > #list) or (to == at) then return false, 'nowhere to move it' end
         local order = {}
         for i, v in ipairs(list) do order[i] = v end
         table.insert(order, to, table.remove(order, at))
-        e.order, say = order, cname .. ' order: ' .. table.concat(order, ', ')
+        e.order, field, say = order, 'order', cname .. ' order: ' .. table.concat(order, ', ') .. ' (' .. where .. ')'
     elseif (action == 'start') then
-        local was = (type(p.start) == 'string') and (string.lower(p.start) == string.lower(list[at]))
-        if was then
-            -- back to the usual: false only when the job file's CycleStart would otherwise come back
+        field = 'start'
+        if (type(p.start) == 'string') and (string.lower(p.start) == string.lower(list[at])) then
+            -- back to the usual: false only when a lower layer would otherwise come back
             local jf = (type(gcinclude.CycleStart) == 'table') and gcinclude.CycleStart[cname] or nil
-            e.start = (jf ~= nil) and false or nil
-            say = cname .. ': loads on its usual value again'
+            local lower = (key ~= 'all') and (type(all.all) == 'table') and (type(all.all[cname]) == 'table')
+                and all.all[cname].start or nil
+            e.start = ((jf ~= nil) or (type(lower) == 'string')) and false or nil
+            say = cname .. ': loads on its usual value again (' .. where .. ')'
         else
-            e.start, say = list[at], cname .. ' loads on ' .. list[at]
+            e.start, say = list[at], cname .. ' loads on ' .. list[at] .. ' (' .. where .. ')'
         end
     elseif (action == 'skip') then
         local skip, on = {}, false
@@ -2462,19 +2463,69 @@ function gcinclude.SetModePref(cname, value, action, to) -- to: 'move' only, the
             if string.lower(tostring(v)) == string.lower(list[at]) then on = true else skip[#skip + 1] = v end
         end
         if not on then skip[#skip + 1] = list[at] end
-        e.skip = skip
+        e.skip, field = skip, 'skip'
         say = cname .. ': ' .. list[at] .. (on and ' back in its cycle' or ' skipped when cycling (still picked by name)')
+            .. ' (' .. where .. ')'
     elseif (action == 'reset') then
-        e, say = {}, cname .. ': back to ' .. job .. '.lua\'s order, start and skips'
+        e, say = {}, cname .. ': ' .. where .. '\'s own choices forgotten'
     else
         return false, 'unknown action'
     end
-    all[job][cname] = (next(e) ~= nil) and e or nil
-    if next(all[job]) == nil then all[job] = nil end
+    all[key][cname] = (next(e) ~= nil) and e or nil
+    if next(all[key]) == nil then all[key] = nil end
+    if (key == 'all') and (field ~= nil) and (type(all[job]) == 'table') and (type(all[job][cname]) == 'table') then
+        all[job][cname][field] = nil -- every job's now shows on this one too
+        if next(all[job][cname]) == nil then all[job][cname] = nil end
+        if next(all[job]) == nil then all[job] = nil end
+    end
     local ok, err = files.Write('own', { Modes = (next(all) ~= nil) and all or files.REMOVE })
     if not ok then return false, say .. '. Not saved: ' .. tostring(err) end
     gcinclude.ApplyModePrefs(job, false)
     return true, say .. '. Saved in char.lua'
+end
+
+-- One of this character's settings (char.lua), from the bar's menus: in use at once; a job file's own line for it
+-- still wins on its next load. Returns ok, what to say.
+function gcinclude.SetCharSetting(key, value)
+    local ok, err = key_files().Write('own', { [key] = value })
+    if not ok then return false, key .. ': not saved: ' .. tostring(err) end
+    return true, key .. ' = ' .. tostring(value) .. '. Saved in char.lua (a job file\'s own ' .. key .. ' still wins there)'
+end
+
+-- settings.BarHide: word ('th', 'idle'...) left off the bar (hide) or back on, saved in char.lua.
+function gcinclude.SetBarHide(word, hide)
+    local files = key_files()
+    local list, out, had = files.Get('BarHide'), {}, false
+    for _, w in ipairs((type(list) == 'table') and list or {}) do
+        if string.lower(tostring(w)) == string.lower(word) then had = true else out[#out + 1] = w end
+    end
+    if hide then out[#out + 1] = word end
+    if (hide == had) then return true, 'nothing to change' end
+    local ok, err = files.Write('own', { BarHide = out })
+    if not ok then return false, 'Not saved: ' .. tostring(err) end
+    return true, word .. (hide and ' off the bar (Settings, Bar & HUD: Hidden on the bar brings it back)'
+        or ' back on the bar') .. '. Saved in char.lua'
+end
+
+-- The set a mode's value or a toggle wears, by its name in the job file (nil: none there). For the bar's menus.
+local VALUE_SET = { IdleSet = function(v) return (v == 'Default') and 'Idle' or ('Idle_' .. v) end,
+    MeleeSet = function(v) return 'Tp_' .. v end,
+    TankSet = function(v) return (v ~= 'None') and ('Tank_' .. v) or nil end,
+    PupMode = function(v) return 'Pet_' .. v end,
+    Weapons = function(v) return (v ~= 'None') and ('Weapon_' .. v) or nil end }
+local TOGGLE_SET = { TH = 'TH', DTset = 'Dt', MDTset = 'mdt', Aminon = 'Aminon', SIR = 'SIR', PROC = 'Proc',
+    Kite = 'Kite' }
+function gcinclude.SetFor(name, v)
+    local n
+    if (v == nil) then n = TOGGLE_SET[name] elseif (VALUE_SET[name] ~= nil) then n = VALUE_SET[name](tostring(v)) end
+    if (n == nil) then return nil, nil end
+    local set = gcinclude.FindSet(n)
+    if (set ~= nil) and (gProfile ~= nil) and (type(gProfile.Sets) == 'table') then
+        for k, x in pairs(gProfile.Sets) do
+            if (x == set) then return k, set end -- the file's own spelling
+        end
+    end
+    return n, set
 end
 
 -- Zoning: from the server's reply to the zone line (0x000B, XiPackets GP_SERV_COMMAND_LOGOUT; LogoutState 4 =
@@ -3492,6 +3543,12 @@ function gcinclude.EditorRequest(kind)
     if not loadEditor() then return end
     if not gcinclude.Editor.IsOpen() then gcinclude.Editor.Open(gcinclude, nil, nil) end
     if gcinclude.Editor.IsOpen() and (gcinclude.Editor.Request ~= nil) then gcinclude.Editor.Request(kind) end
+end
+
+-- The bar's menus: /gcedit on that set, made first (empty, unsaved) when the job file has none.
+function gcinclude.EditorMake(setName)
+    if (gcinclude.FindSet(setName) ~= nil) then return gcinclude.EditorCommand(setName) end
+    gcinclude.EditorRequest('make:' .. setName)
 end
 
 function gcinclude.EditorCommand(setName, slot)

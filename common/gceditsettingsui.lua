@@ -1240,9 +1240,12 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     end
     local function own_modes(cname) -- this character's bar choices for this job's mode (char.lua), nil: none
         local all = (files.Get ~= nil) and files.Get('Modes') or nil
-        local j = (type(all) == 'table') and all[job_abbr()] or nil
-        local m = (type(j) == 'table') and j[cname] or nil
-        return (type(m) == 'table') and (next(m) ~= nil) and m or nil
+        for _, key in ipairs({ job_abbr(), 'all' }) do -- this job's, else every job's
+            local j = (type(all) == 'table') and all[key] or nil
+            local m = (type(j) == 'table') and j[cname] or nil
+            if (type(m) == 'table') and (next(m) ~= nil) then return m, key end
+        end
+        return nil
     end
     local function mode_row(f)
         local cname, base = f[4], f[2]
@@ -1305,10 +1308,12 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             if imgui.SmallButton('Clear##modeown_' .. cname) then
                 local all = {}
                 for k, x in pairs(files.Get('Modes') or {}) do all[k] = x end
-                local j = {}
-                for k, x in pairs((type(all[job_abbr()]) == 'table') and all[job_abbr()] or {}) do j[k] = x end
-                j[cname] = nil
-                all[job_abbr()] = (next(j) ~= nil) and j or nil
+                for _, key in ipairs({ job_abbr(), 'all' }) do
+                    local j = {}
+                    for k, x in pairs((type(all[key]) == 'table') and all[key] or {}) do j[k] = x end
+                    j[cname] = nil
+                    all[key] = (next(j) ~= nil) and j or nil
+                end
                 local ok, err = files.Write('own', { Modes = (next(all) ~= nil) and all or files.REMOVE })
                 if ok then
                     local e = engine_now()
@@ -1318,7 +1323,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                     feedback('Not saved: ' .. tostring(err))
                 end
             end
-            if imgui.IsItemHovered() then set_tip('Takes them out of char.lua now: what is set here is used.') end
+            if imgui.IsItemHovered() then set_tip('Takes them out of char.lua now (this job\'s and all jobs\' for it): what is set here is used.') end
         end
         imgui.SetCursorPosX(LABEL_W)
         if imgui.PushTextWrapPos ~= nil then imgui.PushTextWrapPos(0) end
@@ -1328,6 +1333,60 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             imgui.TextColored(palette.warn, f[5])
         end
         if imgui.PopTextWrapPos ~= nil then imgui.PopTextWrapPos() end
+    end
+    -- Toggles on load: each of this job's toggles loads on or off (CycleStart = { TH = true }); /sir by SIRDefault
+    -- too. A click: the other.
+    local TOGGLE_WORDS = { DTset = 'dt', MDTset = 'mdt', Aminon = 'aminon', SIR = 'sir', Kite = 'kite', TH = 'th',
+        PROC = 'proc', Burst = 'burst', Death = 'death', String = 'harp', SongLock = 'songlock' }
+    local TOGGLE_JOB = { RDM = { 'Burst' }, BLM = { 'Burst', 'Death' }, SCH = { 'Burst' }, GEO = { 'Burst' },
+        BRD = { 'String', 'SongLock' } }
+    local function toggles_row()
+        local e, names = engine_now(), {}
+        if (e ~= nil) and (e.ModeToggles ~= nil) then
+            for _, n in ipairs(e.ModeToggles()) do names[#names + 1] = n end
+        else
+            for _, n in ipairs({ 'DTset', 'MDTset', 'Aminon', 'SIR', 'Kite', 'TH', 'PROC' }) do names[#names + 1] = n end
+            for _, n in ipairs(TOGGLE_JOB[job_abbr()] or {}) do names[#names + 1] = n end
+        end
+        local byWord, words = {}, {}
+        for _, n in ipairs(names) do
+            local w = TOGGLE_WORDS[n] or string.lower(n)
+            byWord[w], words[#words + 1] = n, w
+        end
+        local cs = job_map('CycleStart')
+        local function usual(n) return (n == 'SIR') and (files.Job('SIRDefault') == true) end
+        local function on(w)
+            local n = byWord[w]
+            if type(cs[n]) == 'boolean' then return cs[n] end
+            return usual(n)
+        end
+        name_cell('toggles')
+        if imgui.IsItemHovered() then
+            set_tip('Each of ' .. job_abbr() .. "'s toggles: on or off after a load or job change.\n\nKey: CycleStart")
+        end
+        imgui.SameLine(LABEL_W)
+        local act = W.ModeTags('mode_toggles', words, { started = on, noDrag = true, indent = LABEL_W,
+            tip = function(w) return '/' .. w .. (on(w) and ': loads on' or ': loads off') end })
+        local w = (act ~= nil) and (act.start or act.skip) or nil
+        if (w ~= nil) and (editorState.document ~= nil) then
+            local n = byWord[w]
+            local want = not on(w)
+            local c2 = job_map('CycleStart')
+            c2[n] = (want ~= usual(n)) and want or nil
+            files.StageJob('CycleStart', (next(c2) ~= nil) and c2 or files.REMOVE)
+            feedback('/' .. w .. ' loads ' .. (want and 'on' or 'off') .. ' (written on Save).')
+        end
+        local own = {}
+        for _, n in ipairs(names) do
+            if own_modes(n) ~= nil then own[#own + 1] = TOGGLE_WORDS[n] or n end
+        end
+        if #own > 0 then
+            imgui.SetCursorPosX(LABEL_W)
+            imgui.TextColored(palette.warn, char_name() .. "'s bar choices win for: " .. table.concat(own, ', ')
+                .. ' (right-click the pill, forget)')
+        end
+        imgui.SetCursorPosX(LABEL_W)
+        imgui.TextColored(palette.dim, 'filled dot: on after a load or job change')
     end
     local function modes_tab()
         imgui.TextColored(palette.blue, job_abbr() .. ' modes')
@@ -1542,6 +1601,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         fit_line(W.Width(legend) + 8, true)
         imgui.TextColored(palette.dim, legend)
         for _, f in ipairs(mode_entries()) do mode_row(f) end
+        toggles_row()
         section('Bar', 'pills left off it; their commands still work')
         row('BarHide', editorState.ui.settingsTarget)
     end

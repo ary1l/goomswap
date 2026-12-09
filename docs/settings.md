@@ -68,6 +68,10 @@ settings = { Modes = { PLD = { TankSet = { order = { 'Main', 'None', 'MEVA' }, s
 `/idleset` is the base idle set, not an override: the auto `Idle_Regen` / `Idle_Refresh` (below `RegenGearHPP` /
 `RefreshGearMPP`, out of combat) still go over it, except on `Reraise`; auto `Dt` (below `DTGearHPP`) always does.
 
+Toggles load on or off the same way: `gcinclude.CycleStart = { TH = true }` (editor: **Cycling and load**, toggles),
+or from the bar (`Modes = { THF = { TH = { start = true } }, all = { SIR = { start = true } } }`). `Modes.all` is
+every job; a job's own entry wins over it.
+
 A value no longer in its mode (a removed `Weapon_` set) is left out, with one chat line at load.
 
 ## LuAshitacast's own

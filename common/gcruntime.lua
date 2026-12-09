@@ -804,26 +804,46 @@ do
         end
         gcinclude.ModeIndex = index_of
 
-        -- [cname] = { order, start, skip, own = { field = true } (from char.lua) } for job ('PLD')
+        -- The toggles a job can load on (start = true) or off: every one the job has.
+        function gcinclude.ModeToggles()
+            local out = T{}
+            for k in pairs(gcdisplay.GetToggles()) do out:append(k) end
+            table.sort(out)
+            return out
+        end
+        -- [name] = { order, start, skip, own = { field = 'all' | 'job' } } for job ('PLD'): each mode and toggle. The
+        -- job file's (CycleOrder / CycleStart / CycleSkip; a toggle's start true or false), then char.lua's
+        -- settings.Modes.all (every job), then settings.Modes[job], field by field.
         function gcinclude.ModePrefs(job)
             local out = {}
             local jf = { order = gcinclude.CycleOrder, start = gcinclude.CycleStart, skip = gcinclude.CycleSkip }
-            local own = gcinclude.settings.Modes
-            own = (type(own) == 'table') and (job ~= nil) and own[job] or nil
-            for _, cname in ipairs(gcinclude.ModeCycles) do
+            local m = gcinclude.settings.Modes
+            local layers = { { 'all', (type(m) == 'table') and m.all or nil },
+                { 'job', (type(m) == 'table') and (job ~= nil) and m[job] or nil } }
+            local names = {}
+            for _, n in ipairs(gcinclude.ModeCycles) do names[#names + 1] = n end
+            for _, n in ipairs(gcinclude.ModeToggles()) do names[#names + 1] = n end
+            for _, name in ipairs(names) do
                 local p = { own = {} }
                 for _, field in ipairs(MODE_FIELDS) do
-                    if type(jf[field]) == 'table' then p[field] = jf[field][cname] end
+                    if type(jf[field]) == 'table' then p[field] = jf[field][name] end
                 end
-                local o = (type(own) == 'table') and own[cname] or nil
-                if type(o) == 'table' then
-                    for _, field in ipairs(MODE_FIELDS) do
-                        if o[field] ~= nil then p[field], p.own[field] = o[field], true end
+                for _, l in ipairs(layers) do
+                    local o = (type(l[2]) == 'table') and l[2][name] or nil
+                    if type(o) == 'table' then
+                        for _, field in ipairs(MODE_FIELDS) do
+                            if o[field] ~= nil then p[field], p.own[field] = o[field], l[1] end
+                        end
                     end
                 end
-                out[cname] = p
+                out[name] = p
             end
             return out
+        end
+        -- A toggle's load value: its prefs' start, else on only for /sir with gcinclude.SIRDefault
+        function gcinclude.ToggleStart(name, p)
+            if type(p) == 'table' and type(p.start) == 'boolean' then return p.start end
+            return (name == 'SIR') and (gcinclude.SIRDefault == true)
         end
 
         -- Orders and skips now, kept on the value each mode is on; load: also each mode's start value (and a chat
@@ -864,6 +884,12 @@ do
                         local i = index_of(have, p.start)
                         if i ~= nil then gcdisplay.SetCycle(cname, have[i]) else bad[#bad + 1] = cname .. ' ' .. p.start end
                     end
+                end
+            end
+            if load then
+                for _, name in ipairs(gcinclude.ModeToggles()) do
+                    local p = prefs[name]
+                    if (p ~= nil) and (type(p.start) == 'boolean') then gcdisplay.SetToggle(name, p.start) end
                 end
             end
             if load and (#bad > 0) then

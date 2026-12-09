@@ -145,14 +145,29 @@ end
 function gcdisplay.MarkDefaults()
     DefToggles, DefCycles = {}, {}
     for k, v in pairs(Toggles) do DefToggles[k] = v end
-    for k, v in pairs(Cycles) do DefCycles[k] = v.Index end
+    for k, v in pairs(Cycles) do DefCycles[k] = v.Array[v.Index] end -- the value: a reorder keeps it
     version = version + 1
+end
+
+-- Each cycle's and toggle's load value (MarkDefaults) and value now: { cycles = { [name] = { load, now, index } },
+-- toggles = { [name] = { load, now } } }; the bar's 'all back to load values'.
+function gcdisplay.LoadValues()
+    local out = { cycles = {}, toggles = {} }
+    for k, c in pairs(Cycles) do
+        local i = nil
+        for n, v in ipairs(c.Array) do if (v == DefCycles[k]) then i = n end end
+        if (i ~= nil) then out.cycles[k] = { load = c.Array[i], now = c.Array[c.Index], index = i } end
+    end
+    for k, v in pairs(Toggles) do
+        if (DefToggles[k] ~= nil) then out.toggles[k] = { load = DefToggles[k], now = v } end
+    end
+    return out
 end
 
 function gcdisplay.IsDefault(kind, name)
     if (kind == 'toggle') then return (DefToggles[name] ~= nil) and (DefToggles[name] == Toggles[name]) end
     local c = Cycles[name]
-    return (c ~= nil) and (DefCycles[name] == c.Index)
+    return (c ~= nil) and (DefCycles[name] ~= nil) and (DefCycles[name] == c.Array[c.Index])
 end
 
 -- Bar colours: labels blue-grey, values white. One rounded capsule in three parts, split by thin lines: job | modes |
@@ -938,7 +953,7 @@ local function cells(line, cols, name, id)
                 if imgui.IsItemClicked(1) then
                     -- this box's pill: its Key row too (in its menu; a pill without one opens the Key row alone)
                     keyFor = ((name == nil) and (e.cmd ~= nil) and (inc ~= nil) and (inc.SetKey ~= nil))
-                        and { cmd = e.cmd, title = (e.tip ~= nil) and e.tip[1] or e.cmd } or nil
+                        and { cmd = e.cmd, title = (e.tip ~= nil) and e.tip[1] or e.cmd, id = c.id } or nil
                     if (e.menu ~= nil) then
                         menuFor, menuKey, menuCol = name, e.menu, e.col
                         imgui.OpenPopup((e.menu == 'wpn') and '##gcbar_wpn' or '##gcbar_mode')
@@ -1186,20 +1201,23 @@ local function key_row()
         end
     end
 end
+local own_prefs, pref_skipped, pref_w, dragging, pref_row, scope_row, menu_footer, toggle_load_row
+do
 -- This box's menus, beside each mode value: drag the value to move it in the cycle; its dot button loads the job on
 -- it, its slashed button skips it when cycling (gcinclude.SetModePref: saved in char.lua). Skipped values are dimmed.
 local barDrag = nil -- { cname, index }: the value being dragged
+local barScope = 'job' -- where this box's menus save: 'job' (this job) or 'all' (every job, char.lua Modes.all)
 local PREF_GAP = 3
 local COL_PREF_DIM, COL_SKIP = { 0.55, 0.55, 0.61, 0.55 }, { 1.00, 0.59, 0.55, 1.0 }
-local function own_prefs() -- this box's, nil for another box's menu
+own_prefs = function() -- this box's, nil for another box's menu
     if (menuFor ~= nil) or (inc == nil) or (inc.ModePrefs == nil) or (inc.ActiveJobId == nil) then return nil end
     return inc.ModePrefs(inc.JobName(inc.ActiveJobId))
 end
 local function same_value(a, b) return (a ~= nil) and (b ~= nil) and (string.lower(tostring(a)) == string.lower(tostring(b))) end
-local function pref_skipped(prefs, cname, v) -- dimmed in the menu
+pref_skipped = function(prefs, cname, v) -- dimmed in the menu
     return (prefs ~= nil) and gcdisplay.IsCycleSkipped(cname, v)
 end
-local function pref_w(prefs) -- the room the two buttons take after a value
+pref_w = function(prefs) -- the room the two buttons take after a value
     return (prefs ~= nil) and math.floor(2 * (B.lh + PREF_GAP * B.s) + 0.5) or 0
 end
 local function pref_said(ok, msg)
@@ -1210,9 +1228,9 @@ local function mouse_at()
     if not ok then return nil end
     return xy(a, b)
 end
-local function dragging() return (barDrag ~= nil) end
+dragging = function() return (barDrag ~= nil) end
 -- After a value's menu_item (same line): its drag, then its two buttons.
-local function pref_row(prefs, cname, v, i, n, tip) -- tip: the value's own click line
+pref_row = function(prefs, cname, v, i, n, tip) -- tip: the value's own click line
     local p = (prefs ~= nil) and prefs[cname] or nil
     if (p == nil) then return end
     local x1, y1 = xy(imgui.GetItemRectMin())
@@ -1226,7 +1244,7 @@ local function pref_row(prefs, cname, v, i, n, tip) -- tip: the value's own clic
         local ly = (barDrag[2] > i) and (y1 - 1) or (y2 + 1) -- where it lands
         imgui.GetWindowDrawList():AddLine(va(x1 + 4, ly), vb(x2 - 4, ly), imgui.GetColorU32(COL_HEAD), 2)
         if (imgui.IsMouseDown ~= nil) and not imgui.IsMouseDown(0) then
-            pref_said(inc.SetModePref(cname, barDrag[3], 'move', i))
+            pref_said(inc.SetModePref(cname, barDrag[3], 'move', i, barScope))
             barDrag = nil
         end
     elseif (barDrag ~= nil) and (barDrag[1] == cname) and (barDrag[2] == i) then
@@ -1253,7 +1271,7 @@ local function pref_row(prefs, cname, v, i, n, tip) -- tip: the value's own clic
             end
         end
         if hit and not dragging() then
-            pref_said(inc.SetModePref(cname, v, act))
+            pref_said(inc.SetModePref(cname, v, act, nil, barScope))
         end
         if hov and not dragging() then
             menu_tip((act == 'start') and (start and 'Loads on ' .. tostring(v) .. '. Click: back to its usual value'
@@ -1263,27 +1281,201 @@ local function pref_row(prefs, cname, v, i, n, tip) -- tip: the value's own clic
         end
     end
 end
--- The menu's end: let go of a drag anywhere; this mode's char.lua choices back to the job file's.
-local function pref_end(prefs, cnames)
-    if (barDrag ~= nil) and (imgui.IsMouseDown ~= nil) and not imgui.IsMouseDown(0) then barDrag = nil end
+-- A plain menu line as wide as its text: clicked or not. dim: drawn dimmed; on: as a set pill.
+local function line_item(id, text, dim, on, x)
+    if (x ~= nil) then imgui.SameLine(x) end
+    return menu_item(id, text, math.floor(textw(text) + 12 * B.s + 0.5), gcdisplay.PILL_PLAIN_LEAD, on == true,
+        'plain', nil, dim == true)
+end
+-- The top of this box's menus: where their changes save, this job or every job.
+scope_row = function(prefs)
     if (prefs == nil) then return end
-    for _, c in ipairs(cnames) do
-        local p = prefs[c]
-        if (p ~= nil) and (next(p.own) ~= nil) then
-            local text = 'back to the job file\'s (' .. (TIP_NAME[c] or c) .. ')'
-            if menu_item('##gcbar_pf_reset' .. c, text, math.floor(textw(text) + 12 * B.s + 0.5),
-                gcdisplay.PILL_PLAIN_LEAD, false, 'plain', nil, true) then
-                pref_said(inc.SetModePref(c, nil, 'reset'))
-            end
-            if imgui.IsItemHovered() then menu_tip('Forget this character\'s order, load-on and skips for it (char.lua)') end
+    local job = inc.JobName(inc.ActiveJobId) or 'this job'
+    label('Save for')
+    imgui.SameLine()
+    for i, sc in ipairs({ { 'job', job }, { 'all', 'all jobs' } }) do
+        if (i > 1) then imgui.SameLine() end
+        if line_item('##gcbar_scope_' .. sc[1], sc[2], barScope ~= sc[1], barScope == sc[1]) then barScope = sc[1] end
+        if imgui.IsItemHovered() then
+            menu_tip((sc[1] == 'job') and ('Load-on, order and skips you set here: ' .. job .. ' only')
+                or ('Load-on, order and skips you set here: every job (' .. job .. "'s own choice for the same thing "
+                .. 'is taken out so it shows). A job\'s own still wins over all jobs.'))
         end
     end
+end
+-- A setting's number with - and + (step), saved in char.lua (gcinclude.SetCharSetting).
+local function number_row(key, text, step, lo, hi)
+    local v = tonumber((cfg ~= nil) and cfg[key]) or 0
+    label(text .. ': ' .. ((v > 0) and tostring(v) or 'off'))
+    for i, d in ipairs({ { '-', -step }, { '+', step } }) do
+        imgui.SameLine()
+        local nv = math.max(lo, math.min(hi, v + d[2]))
+        if line_item('##gcbar_num_' .. key .. i, d[1], nv == v) and (nv ~= v) then pref_said(inc.SetCharSetting(key, nv)) end
+        if imgui.IsItemHovered() then menu_tip(key .. ' ' .. tostring(nv) .. ((nv == 0) and ' (off)' or '') .. '. Saved in char.lua') end
+    end
+end
+-- A list setting: how many, and a link to it in /gcedit Settings.
+local function list_row(key, text)
+    local v = (cfg ~= nil) and cfg[key] or nil
+    local n = (type(v) == 'table') and #v or 0
+    if line_item('##gcbar_list_' .. key, text .. ' (' .. n .. ')...', true) and (inc.EditorRequest ~= nil) then
+        inc.EditorRequest('setting:' .. key)
+        imgui.CloseCurrentPopup()
+    end
+    if imgui.IsItemHovered() then
+        local names = {}
+        for i, x in ipairs((type(v) == 'table') and v or {}) do if (i <= 8) then names[#names + 1] = tostring(x) end end
+        menu_tip(((n > 0) and (table.concat(names, ', ') .. ((n > 8) and ', ...' or '') .. '\n') or '')
+            .. 'Click: edit it in /gcedit Settings (' .. key .. ')')
+    end
+end
+-- Each pill's own settings in its menu
+local PILL_SETTINGS = {
+    IdleSet = function()
+        number_row('RegenGearHPP', 'Idle_Regen below HP %', 5, 0, 100)
+        number_row('RefreshGearMPP', 'Idle_Refresh below MP %', 5, 0, 100)
+    end,
+    Def = function() number_row('DTGearHPP', 'Dt by itself below HP %', 5, 0, 100) end,
+    SIR = function() list_row('SIRSkip', 'Spells /sir skips') end,
+    TH = function() list_row('THSkip', 'Spells /th skips') end,
+}
+-- The pill's word for BarHide (nil: the weapon pill, never hidden)
+local function hide_word(id)
+    if (id == 'Def') then return 'def' end
+    return BAR_LABEL[id] or TOGGLE_LABEL[id]
+end
+-- The whole box back to the values it loaded with (each a click on its pill: the same commands)
+local function back_to_load()
+    local loads = gcdisplay.LoadValues()
+    local order = { 'Weapons', 'Main', 'Sub', 'Range', 'Ammo' }
+    local seen = {}
+    for _, k in ipairs(order) do seen[k] = true end
+    for k in pairs(loads.cycles) do if not seen[k] then order[#order + 1] = k end end
+    local n = 0
+    for _, k in ipairs(order) do
+        local c = loads.cycles[k]
+        if (c ~= nil) and (c.now ~= c.load) and (BAR_CMD[k] ~= nil) then
+            run(nil, BAR_CMD[k] .. ' ' .. ((k == 'Hoxne') and string.lower(tostring(c.load)) or tostring(c.index)))
+            n = n + 1
+        end
+    end
+    for k, t in pairs(loads.toggles) do
+        if (t.now ~= t.load) and (BAR_TCMD[k] ~= nil) then
+            run(nil, BAR_TCMD[k])
+            n = n + 1
+        end
+    end
+    return n
+end
+-- The end of this box's menus: let go of a drag anywhere; per name its char.lua choices forgotten; the set it wears
+-- in /gcedit; off the bar; everything back to its load values.
+menu_footer = function(prefs, names, id, setName)
+    if (barDrag ~= nil) and (imgui.IsMouseDown ~= nil) and not imgui.IsMouseDown(0) then barDrag = nil end
+    if (prefs == nil) then return end
+    local x0, first = nil, true
+    local function next_item()
+        if first then
+            local wx = xy(imgui.GetWindowPos())
+            local ww = xy(imgui.GetWindowSize())
+            local _, y0 = xy(imgui.GetCursorScreenPos())
+            if (wx ~= nil) and (ww ~= nil) and (y0 ~= nil) and (ww > 12) then
+                imgui.GetWindowDrawList():AddLine(va(wx + 6, y0 - 1), vb(wx + ww - 6, y0 - 1), imgui.GetColorU32(COL_DIV), 1)
+            end
+            first = false
+        end
+    end
+    local sel = PILL_SETTINGS[id]
+    if (sel ~= nil) then next_item(); sel() end
+    for _, c in ipairs(names) do
+        local p = prefs[c]
+        if (p ~= nil) and (next(p.own) ~= nil) then
+            local where = {}
+            for _, l in pairs(p.own) do where[l] = true end
+            for _, sc in ipairs({ 'job', 'all' }) do
+                if where[sc] then
+                    next_item()
+                    local text = 'forget ' .. ((sc == 'all') and 'all jobs\'' or (inc.JobName(inc.ActiveJobId) .. '\'s'))
+                        .. ' choices' .. ((#names > 1) and (' (' .. (TIP_NAME[c] or c) .. ')') or '')
+                    if line_item('##gcbar_pf_reset' .. c .. sc, text, true) then pref_said(inc.SetModePref(c, nil, 'reset', nil, sc)) end
+                    if imgui.IsItemHovered() then menu_tip('Takes them out of char.lua: the job file\'s (or all jobs\') come back') end
+                end
+            end
+        end
+    end
+    if (setName ~= nil) and (inc.EditorMake ~= nil) then
+        next_item()
+        local have = (inc.FindSet ~= nil) and (inc.FindSet(setName) ~= nil)
+        if line_item('##gcbar_edit', (have and 'edit set ' or 'make set ') .. setName, not have) then
+            inc.EditorMake(setName)
+            imgui.CloseCurrentPopup()
+        end
+        if imgui.IsItemHovered() then
+            menu_tip(have and ('/gcedit on ' .. setName) or ('No ' .. setName .. ' set yet: /gcedit makes it (empty, unsaved) and opens it'))
+        end
+    end
+    local word = hide_word(id)
+    if (word ~= nil) and (inc.SetBarHide ~= nil) then
+        next_item()
+        if line_item('##gcbar_hide', 'hide from bar', true) then
+            pref_said(inc.SetBarHide(word, true))
+            imgui.CloseCurrentPopup()
+        end
+        if imgui.IsItemHovered() then menu_tip('Leaves the ' .. word .. ' pill off the bar; its command and key still work. Back: /gcedit Settings, Bar & HUD (BarHide)') end
+    end
+    next_item()
+    if line_item('##gcbar_back', 'all back to load values', true) then
+        local n = back_to_load()
+        if (inc.Say ~= nil) then inc.Say((n > 0) and ('Back to load values (' .. n .. ' changed)') or 'Already on the load values') end
+        imgui.CloseCurrentPopup()
+    end
+    if imgui.IsItemHovered() then menu_tip('Every mode and toggle of this box back to what it had after the last load') end
+end
+-- A toggle's load-on: its dot button and name (this box's toggle menus)
+toggle_load_row = function(prefs, name, text)
+    local p = prefs[name]
+    if (p == nil) then return end
+    local on = inc.ToggleStart(name, p)
+    local sz = B.lh
+    local bx, by = xy(imgui.GetCursorScreenPos())
+    local hit = imgui.Button('##gcbar_tl_' .. name, va(sz, sz))
+    local hov = imgui.IsItemHovered()
+    if (bx ~= nil) and (by ~= nil) then
+        local dl, cx, cy, r = imgui.GetWindowDrawList(), bx + sz / 2, by + sz / 2, sz * 0.24
+        if on then dl:AddCircleFilled(va(cx, cy), r, imgui.GetColorU32(COL_HEAD), 12)
+        else dl:AddCircle(va(cx, cy), r, imgui.GetColorU32(hov and COL_KEY or COL_PREF_DIM), 12, 1.2) end
+    end
+    if hit then pref_said(inc.SetModePref(name, nil, 'start', not on, barScope)) end
+    if hov then menu_tip(on and ('Loads on. Click: load off') or ('Loads off. Click: load on after a reload or job change')) end
+    imgui.SameLine(0, PREF_GAP * B.s)
+    label(text .. (on and ': loads on' or ': loads off'))
+end
 end
 local function key_menu() -- a pill without a menu of its own (sir, kite, def...): its Key row alone
     local vars = push_menu()
     local shown = imgui.BeginPopup('##gcbar_key')
     if shown then
         if (keyFor ~= nil) then label(keyFor.title) end
+        local prefs = own_prefs()
+        local id = (keyFor ~= nil) and keyFor.id or nil
+        local names = {}
+        if (prefs ~= nil) and (id ~= nil) then
+            scope_row(prefs)
+            if (id == 'Def') then
+                for _, d in ipairs(DEF_PARTS) do
+                    if (prefs[d[1]] ~= nil) then
+                        names[#names + 1] = d[1]
+                        toggle_load_row(prefs, d[1], d[2])
+                    end
+                end
+            elseif (prefs[id] ~= nil) then
+                names[1] = id
+                toggle_load_row(prefs, id, TOGGLE_LABEL[id] or id)
+            end
+        end
+        local setName = nil
+        if (#names == 1) and (inc.SetFor ~= nil) then setName = inc.SetFor(names[1]) end
+        if (id == 'Def') and (inc.SetFor ~= nil) then setName = inc.SetFor('DTset') end
+        menu_footer(prefs, names, id, setName)
         key_row()
         imgui.EndPopup()
     end
@@ -1321,6 +1513,7 @@ local function weapon_menu(drop)
             end
         else
             local prefs = own_prefs()
+            scope_row(prefs)
             if (prefs ~= nil) then -- each column wider by the two buttons
                 local shift = 0
                 for _, c in ipairs(cols) do c.x, shift = c.x + shift, shift + pref_w(prefs) end
@@ -1355,7 +1548,7 @@ local function weapon_menu(drop)
             end
             local keys = {}
             for _, c in ipairs(cols) do keys[#keys + 1] = c.key end
-            pref_end(prefs, keys)
+            menu_footer(prefs, keys, 'wpn', nil)
             if (menuFor == nil) then -- one last row: + new mode... under the modes, + add... under each pick list
                 for i, c in ipairs(cols) do
                     local a = MENU_ADD[c.key]
@@ -1386,20 +1579,30 @@ local function mode_menu(drop)
         else
             local w = 0
             local own = (k == 'MeleeSet') and (menuFor == nil) -- this box's melee modes: + new mode...
-            for _, v in ipairs(list) do w = math.max(w, textw(tostring(v))) end
+            for _, v in ipairs(list) do w = math.max(w, textw(tostring(v) .. ' (no set)')) end
             if own then w = math.max(w, textw(NEW_MODE)) end
             w = math.floor(w + (gcdisplay.PILL_LEAD + gcdisplay.PILL_TAIL) * B.s + 0.5)
             local prefs = own_prefs()
+            scope_row(prefs)
             for i, v in ipairs(list) do
                 local kind, col = gcdisplay.ModeKind(k, v)
-                if menu_item('##gcbar_mi' .. tostring(k) .. '_' .. i, tostring(v), w, gcdisplay.PILL_LEAD, v == now[k],
-                    kind, col, pref_skipped(prefs, k, v)) and not dragging() then
-                    run(menuFor, BAR_CMD[k] .. ' ' .. i)
+                -- the set it wears (this box): missing ones say so; ctrl+click opens or makes it in /gcedit
+                local setName, set = nil, nil
+                if (prefs ~= nil) and (inc.SetFor ~= nil) then setName, set = inc.SetFor(k, v) end
+                local text = tostring(v) .. (((setName ~= nil) and (set == nil)) and ' (no set)' or '')
+                if menu_item('##gcbar_mi' .. tostring(k) .. '_' .. i, text, w, gcdisplay.PILL_LEAD, v == now[k],
+                    kind, col, pref_skipped(prefs, k, v) or ((setName ~= nil) and (set == nil))) and not dragging() then
+                    if (setName ~= nil) and ctrl_down() then
+                        inc.EditorMake(setName)
+                    else
+                        run(menuFor, BAR_CMD[k] .. ' ' .. i)
+                    end
                     imgui.CloseCurrentPopup()
                 end
-                pref_row(prefs, k, v, i, #list)
+                pref_row(prefs, k, v, i, #list, (setName ~= nil)
+                    and ('Click: pick\nCtrl+click: ' .. ((set ~= nil) and 'edit ' or 'make ') .. setName .. ' in /gcedit') or nil)
             end
-            pref_end(prefs, { k })
+            menu_footer(prefs, { k }, k, nil)
             if own then
                 new_mode_item('##gcbar_newms', nil, w, 'mset',
                     'A /mset mode of your own: /gcedit opens on its popup (the name, then the sets to make for it).')
