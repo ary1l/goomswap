@@ -6,17 +6,35 @@ A LuAshitacast framework for FFXI on **Ashita v4**: one shared engine, a Lua job
 set editor (in game and as a desktop app). You build sets by picking gear you own; the editor writes the Lua, no text
 editor needed.
 
+- **Get gear / Pack:** one command (`/gcswap`, at a Porter Moogle) takes this job's gear off storage slips and into
+  your bags, then packs what the job doesn't use back onto slips. Editor buttons do each step (Packer + Porter).
+- **Editor:** every slot shows if you own the piece and where it is; **To fill** lists empty slots; Stats totals the
+  set with the stats that matter for it first; drag gear between bags.
 - **Sets by name:** name a set after an action (`Savage Blade`, `Cure IV`, `Burst`) and it is worn. Sets stack slot by
   slot: base → weapon mode → melee mode → the action's own set → buffs ([how](docs/sets.md#how-sets-stack)).
 - **Modes:** weapon modes with per-slot picks and `_1h` sets when you can't dual wield; melee, WS, defense, idle and
-  nuke modes; TP and Aftermath keep weapons on.
-- **Done for you:** magic burst set when a nuke lands in a live skillchain of its element; obi/Orpheus; actions that
-  can't go off (silenced, KO, recast...) cancelled before gear moves; items some spells need equipped.
-- **Rules without code:** "while Cover is up, wear Fealty" made in the editor ([Rules](docs/rules.md)).
-- **Editor:** every slot shows if you own the piece and where it is; Stats totals the set with the stats that matter
-  for it first; moves gear between bags; gets a job's gear out / packs it away (Packer + Porter).
+  nuke modes; TP and Aftermath keep weapons on. `/autogear` swaps to regen/refresh/DT idle sets at set HP/MP.
+- **Done for you:** burst set when a nuke lands in a live skillchain of its element; obi/Orpheus; actions that can't
+  go off (silenced, KO, recast...) cancelled before gear moves; items some spells need equipped.
+- **Rules:** "while Cover is up, wear Fealty" made in the editor ([Rules](docs/rules.md)).
 - **Bring sets in:** from a GearSwap file, or a starting file built from gear you own.
 - **Bar and HUD:** modes as clickable pills, every boxed character under it; worn-gear grid.
+
+### Compared with other frameworks
+
+| | GoomSwap | GetAwayCoxn (LAC) | Mote (GS) | Selindrile (GS) | Mirdain (GS) |
+|---|---|---|---|---|---|
+| Sets edited in | editor | Lua | Lua | Lua | Lua |
+| Built-in: get set gear out of storage | yes (Packer) | — | — | yes (Organizer) | — |
+| Built-in: pack unused gear onto slips | yes (Porter) | — | — | — | — |
+| Burst set on a live skillchain | yes | toggle | — | toggle | yes |
+| Obi / Orpheus by day, weather, distance | yes | — | obi only | yes | yes |
+| Dual-wield-aware sets | yes | — | — | yes | yes |
+| Cancels actions that can't go off | yes | some | recast only | yes | yes |
+| Modes on screen | clickable bar, all boxes | text | chat only | text | text |
+
+LAC = LuAshitacast (Ashita), GS = GearSwap (Windower). From each project's code on GitHub, December 2026;
+— = not found. GoomSwap started from [GetAwayCoxn's profiles](https://github.com/GetAwayCoxn/Luashitacast-Profiles).
 
 ![The companion app](docs/companion.png)
 
