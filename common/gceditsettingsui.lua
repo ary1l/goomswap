@@ -1038,7 +1038,10 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     -- [4]: the cycle's name, gcinclude.CycleOrder's key (gcruntime SetVariables), as the engine makes it
     local BUILT_IN = {
         { '/idleset', { 'Default', 'Refresh', 'Regen', 'Regain', 'Reraise' },
-            'Idle_<value> over Idle (Idle_Refresh...)', 'IdleSet' },
+            'Idle_<value> over Idle (Idle_Refresh...)', 'IdleSet',
+            -- gcinclude.SetRegenRefreshGear: after the idle sets, out of combat, not on Reraise; Dt any time
+            'The auto sets still go over it: Idle_Regen / Idle_Refresh below their HP / MP % (out of combat; not on '
+                .. 'Reraise, which keeps its gear), Dt below its HP %. Auto idle sets off (AutoGear) for none.' },
         { '/wsset', { 'Default', 'Low', 'High', 'PDL', 'Acc', 'SubtleBlow' },
             "the WS set's _LowBuff, _HighBuff, _PDL, _Acc or _SubtleBlow", 'WsSet' } }
     local TANK = { '/tankset', { 'None', 'Main', 'MEVA' }, 'Tank_Main or Tank_MEVA', 'TankSet' }
@@ -1195,8 +1198,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     -- { label, values (the job's own order), what it wears, cycle name }: the modes this job has
     local function mode_entries()
         local out, e = {}, engine_now()
-        local function add(label, vals, wears, cname)
-            if (type(vals) == 'table') and (#vals > 1) then out[#out + 1] = { label, vals, wears, cname } end
+        local function add(label, vals, wears, cname, note)
+            if (type(vals) == 'table') and (#vals > 1) then out[#out + 1] = { label, vals, wears, cname, note } end
         end
         local function live(cname) -- the loaded job's values (picks come from Weapon_ sets too)
             local v = (e ~= nil) and (e.CycleValues ~= nil) and e.CycleValues(cname) or nil
@@ -1220,7 +1223,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         local ms = files.Job('MeleeModes')
         add('/mset', ((type(ms) == 'table') and (#ms > 0)) and ms or { 'Default', 'SubtleBlow', 'Acc' },
             '<set>_<value> over <set>_Default (Tp_Acc...)', 'MeleeSet')
-        for _, f in ipairs(BUILT_IN) do add(f[1], f[2], f[3], f[4]) end
+        for _, f in ipairs(BUILT_IN) do add(f[1], f[2], f[3], f[4], f[5]) end
         if NUKE_JOBS[job_abbr()] then
             local nm = files.Job('NukeModes')
             add('/nukeset', ((type(nm) == 'table') and (#nm > 0)) and nm or NUKE_DEFAULT[job_abbr()] or { 'Power', 'Macc' },
@@ -1320,6 +1323,10 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         imgui.SetCursorPosX(LABEL_W)
         if imgui.PushTextWrapPos ~= nil then imgui.PushTextWrapPos(0) end
         imgui.TextColored(palette.dim, 'wears ' .. f[3])
+        if f[5] ~= nil then
+            imgui.SetCursorPosX(LABEL_W)
+            imgui.TextColored(palette.warn, f[5])
+        end
         if imgui.PopTextWrapPos ~= nil then imgui.PopTextWrapPos() end
     end
     local function modes_tab()

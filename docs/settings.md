@@ -65,6 +65,9 @@ gcinclude.CycleSkip  = { TankSet = { 'MEVA' } };
 settings = { Modes = { PLD = { TankSet = { order = { 'Main', 'None', 'MEVA' }, start = 'Main', skip = { 'MEVA' } } } } }
 ```
 
+`/idleset` is the base idle set, not an override: the auto `Idle_Regen` / `Idle_Refresh` (below `RegenGearHPP` /
+`RefreshGearMPP`, out of combat) still go over it, except on `Reraise`; auto `Dt` (below `DTGearHPP`) always does.
+
 A value no longer in its mode (a removed `Weapon_` set) is left out, with one chat line at load.
 
 ## LuAshitacast's own
