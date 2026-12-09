@@ -45,7 +45,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     -- Settings drawn as controls, not Lua text: names as chips, name -> value rows, keybinds. Anything else (or a
     -- value of another shape) keeps its Lua box.
     local LIST = { SIRSkip = true, THSkip = true, MBSkills = true, ElementSkills = true, HoldExempt = true,
-        MoonshadeSkip = true, CapacityCapes = true, HUDOwners = true, MyBoxes = true, EditorIgnoreSuggestions = true,
+        MoonshadeSkip = true, CapacityCapes = true, GearBags = true, PutAwayBags = true, HUDOwners = true, MyBoxes = true, EditorIgnoreSuggestions = true,
         HoxneLockSlots = true, MainModes = true, SubModes = true, RangeModes = true, NukeModes = true,
         BluMagPhysical = true, BluMagDebuff = true, BluMagStun = true, BluMagBuff = true, BluMagSkill = true,
         BluMagCure = true, BluMagEnmity = true, BluMagTH = true, AmmoModes = true, MeleeModes = true }
@@ -319,6 +319,18 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 local out = {}
                 for _, w in ipairs(BAR_WORDS) do
                     if string.sub(w, 1, #t) == string.lower(t) then out[#out + 1] = w end
+                end
+                return out
+            end })
+        end
+        if (kind == 'list') and ((key == 'GearBags') or (key == 'PutAwayBags')) then -- bag names, in order (drag)
+            local names = (key == 'GearBags') and { 'Inventory', 'Wardrobe', 'Wardrobe 2', 'Wardrobe 3', 'Wardrobe 4',
+                'Wardrobe 5', 'Wardrobe 6', 'Wardrobe 7', 'Wardrobe 8' }
+                or { 'Satchel', 'Sack', 'Case', 'Safe', 'Safe 2', 'Locker', 'Storage' }
+            return W.List(id, v, { hint = names[1] .. '...', suggest = function(t)
+                local out = {}
+                for _, w in ipairs(names) do
+                    if string.sub(string.lower(w), 1, #t) == string.lower(t) then out[#out + 1] = w end
                 end
                 return out
             end })

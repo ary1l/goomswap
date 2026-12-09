@@ -1,8 +1,9 @@
 -- Get gear and Pack without Thorny's Packer plugin or Porter addon: GoomSwap does both itself.
 --   Get gear: by a Porter Moogle, this job's pieces you don't own come off your storage slips first (Unpack); then
 --     the pieces this job uses are moved out of your other bags (Satchel, Sack, Case; Safe, Storage, Locker, Safe 2
---     where in reach) into the Wardrobes (Inventory when they are full). Gear in the Wardrobes this job doesn't use
---     is moved out to make room, only when there is none.
+--     where in reach) into your gear bags, the first with room (settings.GearBags, in order: Wardrobe 1-8, then
+--     Inventory). Gear there this job doesn't use goes out to settings.PutAwayBags (Satchel, Sack, Case, Safe,
+--     Safe 2, Locker, Storage, in order) only when there is no room. Nothing goes to a bag not in those lists.
 --   Pack: by a Porter Moogle, the gear this job does not use that one of your slips can hold goes onto that slip.
 -- Gear only, with one exception: an item with no equip slot (its resource Slots is 0) is never traded or stored, and
 -- moves only as a supply: one named in a Packer list (char.lua's: every job; the job file's profile.Packer: this job)
@@ -50,6 +51,28 @@ M.WARDROBES = { 8, 10, 11, 12, 13, 14, 15, 16 }
 M.STORE_BAGS = { 5, 6, 7, 1, 9, 4, 2 }               -- Satchel, Sack, Case, Safe, Safe 2, Locker, Storage
 M.ALL_BAGS = { 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 } -- not Temporary (3)
 local KEYWORDS = { displaced = true, remove = true, ignore = true }
+-- Bag names for the GearBags / PutAwayBags settings (any case, spaces ignored), by id.
+M.BAG_IDS = { inventory = 0, safe = 1, mogsafe = 1, storage = 2, locker = 4, satchel = 5, sack = 6, case = 7,
+    wardrobe = 8, wardrobe1 = 8, safe2 = 9, mogsafe2 = 9, wardrobe2 = 10, wardrobe3 = 11, wardrobe4 = 12,
+    wardrobe5 = 13, wardrobe6 = 14, wardrobe7 = 15, wardrobe8 = 16 }
+M.GEAR_BAGS = { 8, 10, 11, 12, 13, 14, 15, 16, 0 } -- defaults: the Wardrobes in order, then Inventory
+-- Bags as the settings name them, in order: ids and what was refused. equip: only Inventory and the Wardrobes (gear
+-- you can wear); else only the storage bags (never Inventory or a Wardrobe).
+function M.Bags(list, equip, default)
+    if type(list) ~= 'table' then return default, {} end
+    local out, bad, seen = {}, {}, {}
+    for _, v in ipairs(list) do
+        local id = (type(v) == 'number') and v or M.BAG_IDS[string.gsub(string.lower(tostring(v)), '%s', '')]
+        local isEquip = false
+        for _, b in ipairs(M.EQUIP_BAGS) do if b == id then isEquip = true end end
+        if (id == nil) or (id == 3) or (id < 0) or (id > 16) or (isEquip ~= equip) then
+            bad[#bad + 1] = tostring(v)
+        elseif not seen[id] then
+            seen[id], out[#out + 1] = true, id
+        end
+    end
+    return out, bad
+end
 local NEVER = { linkshell = true, linkpearl = true, pearlsack = true }
 -- An item GoomSwap may move: gear, in no use (Flags 0: not worn, in a bazaar or an equipped linkshell), not a
 -- linkshell / linkpearl / pearlsack.
@@ -312,19 +335,21 @@ function M.New(g, orders)
         local want = {}
         for _, c in ipairs(items) do if used[c] and (c.bag == 0) and M.Movable(c) then want[#want + 1] = c end end
         for _, c in ipairs(fetch) do want[#want + 1] = c end
-        local need = #want
+        local need = 0 -- pieces that need a gear bag's room (gear in Inventory, when Inventory is a gear bag, can stay)
+        for _, c in ipairs(want) do if (c.bag ~= 0) or not run.invIsGearBag then need = need + 1 end end
+        local gearBags, putBags = run.gearBags, run.putBags
         local room = 0
-        for _, b in ipairs(M.WARDROBES) do room = room + free[b] end
+        for _, b in ipairs(gearBags) do if b ~= 0 then room = room + free[b] end end
         -- no room: gear in the Wardrobes no order names goes out to a storage bag, as much as is needed
         -- (a move between two bags that aren't Inventory goes through it: gcmove; it needs one free Inventory slot)
         if (room < need) and (free[0] > 0) then
             local keep = names(list)
             for _, c in ipairs(items) do
                 if room >= need then break end
-                local inWardrobe = false
-                for _, b in ipairs(M.WARDROBES) do if c.bag == b then inWardrobe = true end end
-                if inWardrobe and M.Movable(c) and (not keep[c.lname]) then
-                    for _, b in ipairs(M.STORE_BAGS) do
+                local inGearBag = false -- only your gear bags are made room in (never Inventory)
+                for _, b in ipairs(gearBags) do if (b ~= 0) and (c.bag == b) then inGearBag = true end end
+                if inGearBag and M.Movable(c) and (not keep[c.lname]) then
+                    for _, b in ipairs(putBags) do
                         if free[b] > 0 then
                             moves[#moves + 1] = { c, b }
                             free[b], free[c.bag], room = free[b] - 1, free[c.bag] + 1, room + 1
@@ -356,30 +381,36 @@ function M.New(g, orders)
             end
         end
         for _, c in ipairs(want) do
-            local to = nil
-            for _, b in ipairs(M.WARDROBES) do if (to == nil) and (free[b] > 0) then to = b end end
-            if (to == nil) and (c.bag ~= 0) and (free[0] > 0) then to = 0 end
+            local to = nil -- the first of your gear bags with room (Inventory only if it is in them; gear in it stays
+            -- there unless a bag before Inventory has room)
+            for _, b in ipairs(gearBags) do
+                if (to == nil) and (b == c.bag) then break end
+                if (to == nil) and (free[b] > 0) then to = b end
+            end
             if (to ~= nil) and (to ~= 0) and (c.bag ~= 0) and (free[0] < 1) then to = nil end -- can't route
             if to ~= nil then
                 moves[#moves + 1] = { c, to }
                 free[to], free[c.bag] = free[to] - 1, free[c.bag] + 1
-            elseif c.bag ~= 0 then
+            elseif c.bag ~= 0 then -- (gear left in Inventory is still wearable: not counted)
                 run.short = (run.short or 0) + 1
             end
         end
         return moves
     end
     local function queue_moves(moves)
-        local byTo, order = {}, {}
+        -- in the order planned (room made first, then what fills it): one gcmove call per run of the same target,
+        -- so nothing goes into a bag before what leaves it has gone (gcmove runs its queue in order)
+        local n, batch, batchTo = 0, nil, nil
+        local function flush()
+            if batch ~= nil then n = n + (g.move(batch, batchTo) or 0) end
+            batch, batchTo = nil, nil
+        end
         for _, m in ipairs(moves) do
             local c, to = m[1], m[2]
-            if byTo[to] == nil then byTo[to], order[#order + 1] = {}, to end
-            local list = byTo[to]
-            list[#list + 1] = { bag = c.bag, index = c.index, id = c.id, name = g.nameOf(c.id), extra = c.extra }
+            if to ~= batchTo then flush(); batch, batchTo = {}, to end
+            batch[#batch + 1] = { bag = c.bag, index = c.index, id = c.id, name = g.nameOf(c.id), extra = c.extra }
         end
-        -- one gcmove call per target, in the order planned (evictions first)
-        local n = 0
-        for _, to in ipairs(order) do n = n + (g.move(byTo[to], to) or 0) end
+        flush()
         return n
     end
 
@@ -430,7 +461,7 @@ function M.New(g, orders)
             local t = (#parts > 0) and (table.concat(parts, ', ') .. '.') or 'nothing to do.'
             local bad = {}
             if (run.short or 0) > 0 then
-                bad[#bad + 1] = run.short .. ' piece(s) or stack(s) did not fit: your Wardrobes / Inventory are full'
+                bad[#bad + 1] = run.short .. ' piece(s) or stack(s) did not fit: your gear bags (GearBags) or Inventory are full'
             end
             for _, n in ipairs(run.notes or {}) do bad[#bad + 1] = n end
             if #bad > 0 then
@@ -676,6 +707,16 @@ function M.New(g, orders)
     function r.Start(label, steps)
         if run ~= nil then g.err(run.label .. ' is still running.'); return false end
         run = { label = label, steps = steps, orders = orders() }
+        local gearList, putList = nil, nil
+        if g.bagPrefs ~= nil then gearList, putList = g.bagPrefs() end
+        local bad1, bad2
+        run.gearBags, bad1 = M.Bags(gearList, true, M.GEAR_BAGS)
+        run.putBags, bad2 = M.Bags(putList, false, M.STORE_BAGS)
+        for _, b in ipairs(run.gearBags) do if b == 0 then run.invIsGearBag = true end end
+        if #bad1 > 0 then g.err(label .. ': GearBags takes Inventory and Wardrobe 1-8 only; left out: '
+            .. table.concat(bad1, ', ') .. '.') end
+        if #bad2 > 0 then g.err(label .. ': PutAwayBags takes Satchel, Sack, Case, Safe, Safe 2, Locker, Storage only; '
+            .. 'left out: ' .. table.concat(bad2, ', ') .. '.') end
         if g.free(0) == 0 then -- said at once; the run goes on (Get gear can free some by moving gear to the Wardrobes)
             g.err(label .. ': Inventory is full. Gear moves between other bags and anything off or onto a slip need '
                 .. 'a free Inventory slot.')
@@ -742,6 +783,7 @@ function M.Game(engine, gcmove, slips, augmentInfo, listen)
     local nameIds = nil -- lowercase name -> ids a slip holds (Porter integration.lua CreateItemList)
     local g = { slips = slips, bits = ashita.bits.unpack_be, listen = listen, now = os.clock,
         say = engine.Say, err = engine.Err, available = gcmove.Available, free = gcmove.Free,
+        bagPrefs = function() local st = engine.settings or {}; return st.GearBags, st.PutAwayBags end,
         move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter }
     function g.scan()
         local inv, out = AshitaCore:GetMemoryManager():GetInventory(), {}

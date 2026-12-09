@@ -29,8 +29,9 @@ Twilight Cloak), Honor March (Marsyas), Aria of Passion (Loughnashade). List: `g
 ## Items
 
 - **Get gear** (`/gcswap gear`, editor button): every set's gear plus the Packer lists. Gear goes from your other
-  bags into the Wardrobes (Inventory once they're full). Gear in the Wardrobes that this job doesn't use moves out,
-  but only when room is needed. Supplies in a Packer list (food, Remedies, Silent Oil...) come into Inventory as whole
+  bags into the first of `GearBags` with room (default Wardrobe 1-8, then Inventory). Gear there that this job doesn't
+  use moves out to `PutAwayBags` (default Satchel, Sack, Case, Safe, Safe 2, Locker, Storage), but only when room is
+  needed. No other bag is ever used. Both are set in `/gcedit` Settings, Items & Packer; drag to reorder. Supplies in a Packer list (food, Remedies, Silent Oil...) come into Inventory as whole
   stacks until it holds the count. By a Porter Moogle, pieces you own nowhere come off your storage slips first.
 - **Pack** (`/gcswap pack`, by a Porter Moogle): gear this job doesn't use goes onto your storage slips.
 - `/gcswap`: both, like Windower's `//po swap`. `/gcswap stop` is the escape: it ends the run, drops queued bag

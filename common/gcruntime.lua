@@ -247,6 +247,12 @@ do
             -- 'swap' Get gear, then by a porter moogle Pack what the job does not use (/gcswap); 'off' neither.
             -- Replaces AutoGearOnJob / AutoPackOnJob, still read while this is off (gcinclude.AutoSwapMode).
             AutoSwapOnJob = 'off',
+            -- Get gear's bags (gcmoogle.lua), in order. GearBags: where this job's gear goes, the first with room
+            -- (Inventory and Wardrobes only; leave Inventory out to keep gear out of it). PutAwayBags: where gear
+            -- this job doesn't use goes when a gear bag needs room (storage bags only). Nothing goes anywhere else.
+            GearBags = T{ 'Wardrobe', 'Wardrobe 2', 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe 5', 'Wardrobe 6',
+                'Wardrobe 7', 'Wardrobe 8', 'Inventory' },
+            PutAwayBags = T{ 'Satchel', 'Sack', 'Case', 'Safe', 'Safe 2', 'Locker', 'Storage' },
             HoxneAutoUse = true, -- Hoxne Locked: use the Ampulla when it is in ammo and Enchantment isn't up
         }
 

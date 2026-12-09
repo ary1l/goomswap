@@ -1514,8 +1514,8 @@ local function draw_set(set)
     end
     if imgui.IsItemHovered() then
         set_tip('/gcswap gear: this job file\'s gear, its Packer list, char.lua\'s Packer and the items GoomSwap '
-            .. 'wears, from your other bags into the Wardrobes (gear) and Inventory (supplies, up to their counts). '
-            .. 'Gear in the Wardrobes this job does not use moves out only when there is no room.\n\nBy a Porter '
+            .. 'wears, from your other bags into your GearBags (gear) and Inventory (supplies, up to their counts). '
+            .. 'Gear there this job does not use moves to your PutAwayBags only when there is no room.\n\nBy a Porter '
             .. 'Moogle, pieces you own nowhere come off your storage slips first.\n\nGear only, plus the Packer '
             .. 'supplies; worn, bazaar and linkshell items are never moved; stacks are never split.\n\n'
             .. 'It reads the loaded job file: Save first. /gcswap stop stops it.')

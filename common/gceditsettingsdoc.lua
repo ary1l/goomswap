@@ -84,6 +84,12 @@ local settings = {
         .. '(books 1-40, pages 1-10). 8 alone: the book only; /2 alone: page 2 of the book you are on. Set it for one '
         .. 'job (Change for: that job, or the This job tab) so each job opens on its own.\noff (or the box emptied): no '
         .. 'macro swap, your macros stay as they are; on one job, off wins over a book set for all jobs.', '8/2' },
+    GearBags = { 'Where Get gear puts this job\'s gear, the first bag with room, in this order. Inventory and '
+        .. 'Wardrobe 1-8 only; leave Inventory out to keep gear out of it. Wardrobes not listed are never touched.',
+        "{ 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe' }" },
+    PutAwayBags = { 'Where Get gear moves gear this job does not use, in this order, only when a gear bag needs room. '
+        .. 'Satchel, Sack, Case, Safe, Safe 2, Locker, Storage only (the last four in your Mog House or by a Nomad '
+        .. 'Moogle).', "{ 'Case', 'Sack' }" },
     CapacityCapes = { '/capacity wears the carried one worth most (Mecisto. Mantle by its augment).', "{ 'Aptitude Mantle +1', 'Mecisto. Mantle' }" },
     JubileeSlot = { 'The ring slot /jubilee uses.', 'Ring1' },
     BarHide = { "Bar pills left off, by the word on them: melee ws idle nuke weapon tank pup hoxne def sir th kite proc "
@@ -177,7 +183,7 @@ local names = {
     OrpheusPoints = "Orpheus's Sash curve", ElementGear = 'Obi, Orpheus and element gear', MBWindow = 'Magic burst window (s)',
     MBSkills = 'Skills that magic burst', ElementSkills = 'Spell skills that get element gear', ElementalWS = 'Elemental weapon skills',
     CombatWindow = 'Combat window (s)', SIRSkip = 'Spells /sir skips', SIRDefault = 'Start with /sir on', THSkip = 'Spells /th skips', HoxneItem = 'Hoxne item',
-    HoxneLockSlots = 'Hoxne locked slots', HoxneAutoUse = 'Use the Ampulla by itself', AutoSwapOnJob = 'Gear on job change',
+    HoxneLockSlots = 'Hoxne locked slots', HoxneAutoUse = 'Use the Ampulla by itself', AutoSwapOnJob = 'Gear on job change', GearBags = 'Get gear: gear bags', PutAwayBags = 'Get gear: put-away bags',
     AutoGearOnJob = 'Get gear on job change (old)', AutoPackOnJob = 'Pack on job change (old)', Keybinds = 'Keys',
     XIRollSet = 'Set at a roll of 11', HUDOwners = 'HUD owners (your mains)', Theme = 'Colour theme',
     HUDAbbr = 'Short names you can type', WeaponClass = 'Weapon colours', LockstyleSet = 'Lockstyle set',
@@ -200,7 +206,7 @@ local categories = {
     { 'Casting', { 'SIRSkip', 'THSkip', 'ElementGear', 'ElementSkills', 'MBWindow', 'MBSkills',
         'ElementReport', 'ReceivedSets', 'ReceivedWindow', 'MyBoxes' } },
     { 'Weapon skills', { 'WScheck', 'WSdistance', 'MoonshadeTP', 'MoonshadeSlot', 'MoonshadeSkip' } },
-    { 'Items & Packer', { 'Packer', 'AutoSwapOnJob', 'EnchantDelays', 'EnchantWindow', 'warp_Ring', 'mea_Ring', 'dem_Ring', 'holla_Ring',
+    { 'Items & Packer', { 'Packer', 'AutoSwapOnJob', 'GearBags', 'PutAwayBags', 'EnchantDelays', 'EnchantWindow', 'warp_Ring', 'mea_Ring', 'dem_Ring', 'holla_Ring',
         'CapacityCapes', 'JubileeSlot' } },
     { 'Keys', { 'Keybinds', 'BarKeys' } },
     { 'Bar & HUD', { 'DisplayBar', 'BarKeys', 'BarHide', 'BarMenuHover', 'DisplayBarX', 'DisplayBarY', 'HUDOwners', 'HUDAbbr', 'WeaponClass',
