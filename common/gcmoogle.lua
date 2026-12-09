@@ -119,7 +119,7 @@ local function integrate(base, orders)
         if not found then base[#base + 1] = o end
     end
 end
--- sets: profile.Sets; packer: profile.Packer (gcinclude.FillPacker's: the job file's, char.lua's and GoomSwap's own;
+-- sets: profile.Sets; packer: profile.Packer (gcinclude.FillPacker's: the job file's and GoomSwap's own;
 -- its orders are .supply: a non-gear one is kept in Inventory). Each set counts its own copies (two of a ring:
 -- 2); across sets the larger count wins.
 function M.Orders(sets, packer)

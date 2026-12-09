@@ -1891,7 +1891,7 @@ return {
     function config.Apply(engine, values)
         local ok, err = config.Check(values)
         if not ok then return nil, err end
-        if values.Packer ~= nil then engine.CharPacker = values.Packer end -- char.lua's replaces the shared one
+        -- (a top-level Packer here is not read: Packer is per character, per job, in each job file)
         for key, value in pairs(values.settings or {}) do
             local d = engine.settings[key] -- a T{} default: a plain { ... } gets its methods (HoldExempt:contains)
             if (type(value) == 'table') and (type(d) == 'table') and (getmetatable(value) == nil) then
@@ -1943,7 +1943,7 @@ return {
         engine.SharedConfigPath, engine.CheckConfig = config.SharedPath, config.Check
         engine.DefaultSettings = {}
         for k, v in pairs(engine.settings) do engine.DefaultSettings[k] = v end
-        engine.CharPacker, engine.SharedConfig, engine.CharConfig = nil, nil, nil
+        engine.SharedConfig, engine.CharConfig = nil, nil
         for _, layer in ipairs({ { 'SharedConfig', config.SharedPath(), 'goomswap-shared.lua' },
             { 'CharConfig', config.Path(), 'char.lua' } }) do
             if exists(layer[2]) then

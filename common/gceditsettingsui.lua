@@ -949,43 +949,6 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local M = { Parse = parse, Doc = DOC, Job = JOB, Optional = OPTIONAL, LuaText = LUA_TEXT, Advanced = ADVANCED,
         Limits = LIMITS } -- for tests
     -- The window's contents (gcedit opens and closes the window around it).
-    -- An every-job Packer list (char.lua's or the shared file's) is no longer read: Packer is per character, per job
-    -- (the job file's profile.Packer). Offered into this job's list (staged for Save), then removed (written now).
-    local function old_packer_row(which)
-        local cur = files.Top(which, 'Packer')
-        if (type(cur) ~= 'table') or (next(cur) == nil) then return end
-        imgui.TextColored(palette.warn, 'Packer (every job, ' .. target_name(which) .. ') is no longer read: '
-            .. 'Packer is per job now.')
-        local jobV, jobHow = files.Job('profile.Packer')
-        local editable = (files.JobFile() ~= nil) and ((jobHow == 'none') or (jobHow == 'file') or (jobHow == 'staged'))
-        if editable then
-            imgui.SameLine()
-            if imgui.SmallButton('Copy into ' .. job_abbr() .. '##oldpk_copy_' .. which) then
-                local merged = {}
-                for _, x in ipairs((type(jobV) == 'table') and jobV or {}) do merged[#merged + 1] = x end
-                for k, x in pairs(cur) do
-                    if type(k) == 'number' then
-                        merged[#merged + 1] = x
-                    elseif (type(k) == 'string') and (x ~= false) then
-                        local n = x
-                        if (n == 'stack') or (n == true) then n = stack_of(k) end
-                        merged[#merged + 1] = (n == 1) and k or { Name = k, Quantity = n }
-                    end
-                end
-                files.StageJob('profile.Packer', merged)
-                feedback('Copied into ' .. job_abbr() .. '\'s Packer: written by Save. Then Remove the old list.')
-            end
-            if imgui.IsItemHovered() then set_tip('Its items join this job\'s Packer (a stack as its size), on Save.') end
-        end
-        imgui.SameLine()
-        if imgui.SmallButton('Remove##oldpk_rm_' .. which) then
-            local ok, err = files.WriteTop(which, 'Packer', files.REMOVE)
-            feedback(ok and ('Old Packer removed from ' .. target_name(which) .. '.') or ('Not removed: ' .. tostring(err) .. '.'))
-        end
-        if imgui.IsItemHovered() then set_tip('Takes the list out of ' .. target_name(which) .. ' now. Copy it first '
-            .. 'into each job that wants it.') end
-    end
-    local function old_packer_rows() old_packer_row('own'); old_packer_row('shared') end
     local function job_entry(name)
         for _, entry in ipairs(JOB) do
             if entry[1] == name then return entry end
@@ -1037,7 +1000,6 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         if key == 'Packer' then -- per character, per job: the job file's list, whatever Change for says
             local e = (files.JobFile() ~= nil) and job_entry('profile.Packer') or nil
             if e ~= nil then packer_job_row(e) else imgui.TextColored(palette.dim, 'Packer: open a job file (it is kept per job).') end
-            old_packer_rows()
         else
             row(key, target)
         end
@@ -1729,7 +1691,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             job_options()
         elseif ui.settingsCat == 'All (advanced)' then
             for _, key in ipairs(keys()) do line(key, target) end
-            old_packer_rows() -- the job's own Packer is among its options below
+            -- the job's own Packer is among its options below
             imgui.Separator()
             imgui.TextColored(palette.blue, job_name() .. "'s own options")
             job_options()

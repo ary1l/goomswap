@@ -1545,33 +1545,24 @@ ctx.list_form = function(v) -- char.lua's map, else LAC's list (as the settings 
     for k in pairs(v) do if type(k) == 'number' then return 'list' end end
     return 'map'
 end
-ctx.packer_every = function() return nil end -- every-job Packer lists are no longer read: Packer is per job
 ctx.packer_job = function() -- the open job file's profile.Packer and whether it can be changed here
     if settingsFiles.JobFile() == nil then return nil, false end
     local v, how = settingsFiles.Job('profile.Packer')
     return v, (how == 'none') or (how == 'file') or (how == 'staged')
 end
--- where: 'every' (char.lua, written now) or 'job' (staged for Save); n: a number, 'stack', 'all' or nil (out)
-ctx.packer_set = function(where, name, n)
+-- This job's Packer (staged for Save); n: a number, 'stack', 'all' or nil (out)
+ctx.packer_set = function(_, name, n)
     local said = (n == nil) and 'taken out of' or ('kept at ' .. tostring(n) .. ' in')
-    if where == 'every' then
-        local cur = ctx.packer_every()
-        local nv = ctx.packer_with(cur, (cur == nil) and 'map' or ctx.list_form(cur), name, n)
-        local ok, err = settingsFiles.WriteTop('own', 'Packer', (next(nv) ~= nil) and nv or settingsFiles.REMOVE)
-        feedback(ok and (name .. ' ' .. said .. ' Packer (every job, char.lua).')
-            or ('Packer not saved: ' .. tostring(err) .. '.'))
-    else
-        local cur, editable = ctx.packer_job()
-        if not editable then feedback('This job\'s Packer is code in the file: edit it there.'); return end
-        local nv = ctx.packer_with(cur, 'list', name, n)
-        settingsFiles.StageJob('profile.Packer', (next(nv) ~= nil) and nv or settingsFiles.REMOVE)
-        feedback(name .. ' ' .. said .. ' Packer (' .. settingsFiles.JobFile() .. '): written by Save.')
-    end
+    local cur, editable = ctx.packer_job()
+    if not editable then feedback('This job\'s Packer is code in the file: edit it there.'); return end
+    local nv = ctx.packer_with(cur, 'list', name, n)
+    settingsFiles.StageJob('profile.Packer', (next(nv) ~= nil) and nv or settingsFiles.REMOVE)
+    feedback(name .. ' ' .. said .. ' Packer (' .. settingsFiles.JobFile() .. '): written by Save.')
 end
 -- Inventory's stacks past this job's Packer counts ('all' and items not in a
 -- Packer list: none). Biggest stacks are kept; whole stacks move (a split stack would need the game's menu).
 ctx.packer_extras = function(rows)
-    local every, job = ctx.packer_every(), (ctx.packer_job())
+    local job = ctx.packer_job()
     local by, order = {}, {}
     for _, r in ipairs(rows) do
         if (gcmove.STUCK or {})[r.flags] == nil then
@@ -1582,8 +1573,7 @@ ctx.packer_extras = function(rows)
     local out = {}
     for _, ln in ipairs(order) do
         local list = by[ln]
-        local a, b = ctx.packer_count(every, list[1].name), ctx.packer_count(job, list[1].name)
-        local n = ((a == 'all') or (b == 'all')) and 'all' or ((a or b) and math.max(a or 0, b or 0)) or nil
+        local n = ctx.packer_count(job, list[1].name)
         if (type(n) == 'number') and (#list > 1) then
             table.sort(list, function(x, y) return x.count > y.count end)
             local kept = 0
@@ -1635,8 +1625,7 @@ ctx.draw_packer_menu = function(B)
                 B.packerN[1] = ''
                 imgui.CloseCurrentPopup()
             end
-            local here = (t[1] == 'every') and ctx.packer_every() or job
-            if ctx.packer_count(here, r.name) ~= nil then pick('Take out of Packer', nil) end
+            if ctx.packer_count(job, r.name) ~= nil then pick('Take out of Packer', nil) end
         end
     end
     imgui.EndPopup()

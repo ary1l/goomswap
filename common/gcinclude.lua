@@ -1477,9 +1477,8 @@ function gcinclude.FillPacker(again) -- again: rebuild (Get gear: what you own n
         return owned[string.lower(name)] == true
     end
     gcinclude.FilePacker = gProfile.Packer -- as the job file has it
-    -- char.lua's / the shared file's every-job Packer is no longer read: Packer is per character, per job (the job
-    -- file's profile.Packer); /gcedit Settings offers the old list into each job
-    gProfile.Packer = gcpackerlist.Build({ file = gProfile.Packer, char = nil, sets = gProfile.Sets,
+    -- Packer is per character, per job: the job file's profile.Packer only (char.lua's is not read)
+    gProfile.Packer = gcpackerlist.Build({ file = gProfile.Packer, sets = gProfile.Sets,
         engineSets = gcinclude.sets, items = gcinclude.PackerItems(), stackOf = gcinclude.StackOf, owns = owns })
     gProfile.GcPackerFilled = true
 end
