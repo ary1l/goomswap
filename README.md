@@ -1,5 +1,7 @@
 # GoomSwap
 
+[![Downloads](https://img.shields.io/github/downloads/ary1l/goomswap/total?label=downloads)](https://github.com/ary1l/goomswap/releases)
+
 Automatic gear swapping for FFXI on **Ashita v4** (not Windower). Edit your sets in the companion app.
 
 ![The companion app](docs/companion.png)
@@ -50,6 +52,10 @@ config/addons/luashitacast/
 - **Own LuAshitacast file:** **Adopt** in the editor. ([details](docs/rules.md#adopt-a-plain-luashitacast-file))
 
 Then fill empty slots (**To fill** tab) and click **Save + reload**.
+
+**Stats** tab: what the set is for comes first. A WS set shows its WSD and PDL, a TP set its Store TP, a burst set
+its MAB, Magic burst damage and magic crit. Gear that works while a buff is up (`Climactic Flourish: ...`) is a tick
+box under **Conditions**. ([details](docs/gcedit.md))
 
 ## Main commands
 

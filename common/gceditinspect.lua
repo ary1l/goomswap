@@ -226,7 +226,7 @@ local function set_stats(set)
             if equipment.sources[slot] ~= set.name then inherited = inherited + 1 end
         end
     end
-    local model = statModel.Build(items, coverage, editorState.ui.statConditions)
+    local model = statModel.Build(items, coverage, editorState.ui.statConditions, statModel.AutoBuffs(set))
     model.definitions, model.sources = equipment.definitions, equipment.sources
     model.layers, model.layered, model.layerWarnings = equipment.layers, equipment.layered, equipment.warnings
     model.inherited, model.unresolved = inherited, coverage.unchanged + coverage.code + ignored

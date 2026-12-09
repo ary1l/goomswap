@@ -1267,8 +1267,9 @@ function views.Controls(imgui, colors, editor)
             .. 'Custom job code and live weapon-hold rules are not simulated.')
     end
 end
--- Conditions the gear's texts name (Latent effect, Set, Enchantment): a ticked one's bonuses count in the totals.
--- All off at first; each is its item's own. Days, times, weather and areas are not here: each stat shows its total
+-- Conditions the gear's texts name (Latent effect, Set, Enchantment, a buff: "Climactic Flourish: ..."): a ticked
+-- one's bonuses count in the totals. All off at first, but a Buffs set's own buff; each is its item's own, a buff
+-- every item's that names it. Days, times, weather and areas are not here: each stat shows its total
 -- then in brackets (gceditstats: model.display).
 function views.Conditions(imgui, colors, editor, models)
     local list, seen = {}, {}
@@ -1279,6 +1280,7 @@ function views.Conditions(imgui, colors, editor, models)
                 e = { key = c.key, label = c.label, kind = c.kind, lines = {}, has = {} }
                 seen[c.key], list[#list + 1] = e, e
             end
+            e.auto = e.auto or c.auto -- this Buffs set's own buff: on by itself
             for _, line in ipairs(c.lines) do
                 if not e.has[line] then e.has[line], e.lines[#e.lines + 1] = true, line end
             end
@@ -1292,7 +1294,7 @@ function views.Conditions(imgui, colors, editor, models)
     end)
     editor.ui.statConditions = editor.ui.statConditions or {}
     local on, n = editor.ui.statConditions, 0
-    for _, e in ipairs(list) do if on[e.key] then n = n + 1 end end
+    for _, e in ipairs(list) do if on[e.key] or e.auto then n = n + 1 end end
     if not ui.Panels.Section(imgui, colors, 'Conditions (' .. n .. ' of ' .. #list .. ' on)##stats_conditions') then
         return
     end
@@ -1300,17 +1302,19 @@ function views.Conditions(imgui, colors, editor, models)
     for i, e in ipairs(list) do
         if e.kind ~= kind then
             kind = e.kind
-            imgui.TextColored(colors.blue, (kind == 'Condition') and 'When / where' or kind)
+            imgui.TextColored(colors.blue, (kind == 'Condition') and 'When / where'
+                or ((kind == 'Buff') and 'While up' or kind))
             if kind == 'Set' then
                 ui.Panels.Tip(imgui, colors, 'The same set bonus on several pieces counts once.')
             end
         end
-        local box = { on[e.key] == true }
-        if imgui.Checkbox(e.label .. '##stats_cond' .. i, box) then
+        local box = { (on[e.key] == true) or (e.auto == true) }
+        if imgui.Checkbox(e.label .. '##stats_cond' .. i, box) and not e.auto then
             on[e.key] = box[1] or nil
             editor.ui.statConditionsRev = (editor.ui.statConditionsRev or 0) + 1
         end
-        ui.Panels.Tip(imgui, colors, table.concat(e.lines, '\n'))
+        ui.Panels.Tip(imgui, colors, table.concat(e.lines, '\n')
+            .. (e.auto and '\nOn: this set is worn while it is up.' or ''))
     end
 end
 local function layers(imgui, colors, model, name)
@@ -1329,9 +1333,10 @@ local previewHelp = 'Change subtracts the left set from the right set. A positiv
     .. 'Totals add listed gear bonuses. Zero means no listed numeric contribution, not that an unknown slot is empty.\n'
     .. 'Live modes/settings, current worn gear, custom logic, buffs and combat formulas are not simulated; caps are '
     .. 'shown over the totals (over: wasted), not applied to them.\n'
-    .. 'Effects that cannot be added up (Occasionally..., ranges, unticked conditions) are listed under Not in the '
-    .. 'totals, below.\n'
-    .. 'Tick a condition under Conditions (Latent effect, Set...) to count its bonuses. A day, time, weather or area '
+    .. 'Effects that cannot be added up (Occasionally..., ranges) are listed under Not in the totals, below '
+    .. '(folded: click to open).\n'
+    .. 'Tick a condition under Conditions (Latent effect, Set, a buff such as Climactic Flourish...) to count its '
+    .. 'bonuses; a Buffs set has its own buff on. A day, time, weather or area '
     .. 'bonus shows beside its stat: the total then, in brackets (+212 On Darksdays).'
 local reasons = {
     ['Conditional or variable effect'] = 'Conditional: ',
@@ -1347,9 +1352,10 @@ local function notes(imgui, colors, model, id, name)
     end
     local n = #model.notes + model.code
     if n == 0 then return end
-    do -- always shown, after the totals: every effect the totals leave out
-        imgui.Spacing()
-        text(imgui, colors.blue, (name and (name .. ': ') or '') .. 'Not in the totals (' .. n .. ')')
+    imgui.Spacing()
+    -- after the totals, folded (a click opens it): every effect the totals leave out
+    if ui.Panels.Section(imgui, colors, (name and (name .. ': ') or '') .. 'Not in the totals (' .. n .. ')##notes_'
+        .. tostring(id or name or '')) then
         if model.code > 0 then text(imgui, colors.warn, model.code .. ' code-defined slots were not evaluated.') end
         for _, group in ipairs(model.noteGroups) do
             text(imgui, colors.text, group.slot .. ': ' .. group.item)
@@ -1621,8 +1627,9 @@ local function tp_meter(imgui, colors, tp, tw)
     end
 end
 -- pinned: this job's pinned stats' rows (gceditstats Pinned), first and always shown; onPin(name): a click on a
--- stat's name pins or unpins it (the same pins as Compare's). tp: the TP meter's (tp_meter).
-function views.DrawSummary(imgui, colors, name, model, pinned, onPin, tp)
+-- stat's name pins or unpins it (the same pins as Compare's). tp: the TP meter's (tp_meter). focus: the stats the
+-- set's kind is about (gceditstats Focus: { label, rows }), before the pinned ones, at 0 too.
+function views.DrawSummary(imgui, colors, name, model, pinned, onPin, tp, focus)
     local fs = imgui.GetFontSize() or 16
     local function tw(t)
         local w = imgui.CalcTextSize(t)
@@ -1657,16 +1664,25 @@ function views.DrawSummary(imgui, colors, name, model, pinned, onPin, tp)
         model.colW = { nw + fs, vw }
     end
     pinned = pinned or {}
-    local isPinned, colW = {}, { model.colW[1], model.colW[2] }
-    for _, row in ipairs(pinned) do
-        isPinned[string.lower(row.name)] = true
-        colW[1], colW[2] = math.max(colW[1], tw(row.name) + fs), math.max(colW[2], tw(row.text))
+    local focused = (focus ~= nil) and focus.rows or {}
+    local isPinned, colW = {}, { model.colW[1], model.colW[2] } -- (focus rows too: each shown once, first)
+    for _, rows in ipairs({ focused, pinned }) do
+        for _, row in ipairs(rows) do
+            isPinned[string.lower(row.name)] = true
+            colW[1], colW[2] = math.max(colW[1], tw(row.name) + fs), math.max(colW[2], tw(row.text))
+        end
     end
     local gap = fs * 2 -- between one stat's value and the next stat's name
     local pairW = colW[1] + colW[2] + gap
     local pairs = math.max(1, math.min(3, math.floor(width / pairW)))
-    local list = {} -- pinned (under 'Pinned'), then the rest by group
-    for _, row in ipairs(pinned) do list[#list + 1] = { row = row, group = 'Pinned', pin = true } end
+    local list, shown = {}, {} -- the set kind's (under its label), pinned (under 'Pinned'), then the rest by group
+    for _, row in ipairs(focused) do
+        shown[string.lower(row.name)] = true
+        list[#list + 1] = { row = row, group = focus.label, focus = true }
+    end
+    for _, row in ipairs(pinned) do
+        if not shown[string.lower(row.name)] then list[#list + 1] = { row = row, group = 'Pinned', pin = true } end
+    end
     for _, row in ipairs(model.display or model.rows) do
         if not isPinned[string.lower(row.name)] then list[#list + 1] = { row = row, group = row.group } end
     end
@@ -1686,7 +1702,9 @@ function views.DrawSummary(imgui, colors, name, model, pinned, onPin, tp)
             end
             if index % pairs == 0 then imgui.TableNextRow() end
             imgui.TableNextColumn(); stat_name(imgui, colors, row.name)
-            if onPin ~= nil then
+            if entry.focus then
+                if imgui.IsItemHovered() then imgui.SetTooltip('Shown first for ' .. focus.label .. ' sets.') end
+            elseif onPin ~= nil then
                 if imgui.IsItemHovered() then
                     imgui.SetTooltip(entry.pin and 'Click: unpin' or 'Click: pin to the top (always shown; Compare too)')
                 end

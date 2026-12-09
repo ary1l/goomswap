@@ -440,9 +440,27 @@ local function sorted(values, keepWhen) -- keepWhen: also rows at 0 with a "when
     return rows
 end
 
--- conditions: { [key] = true } for the toggles that are on (model.conditions lists each one's key).
-function stats.Build(items, coverage, conditions)
-    coverage, conditions = coverage or {}, conditions or {}
+-- A buff's condition key: 'buff:' and its name, case and spaces aside ('Climactic Flourish', a Buffs set's key).
+function stats.BuffKey(name) return 'buff:' .. normalize(name) end
+-- "Climactic Flourish: Critical hit rate+1 ..." (Maculele Tiara +3): a line owned by a job ability or a spell, so
+-- while its effect is up; the name as the resources spell it, else nil. Not a stat ("DEF:"), a number, a pet or slot
+-- owner, or a weapon skill (ability ids under 0x200: "Exudation: DMG:+15%" is that WS's damage).
+local function buff_owner(owner)
+    owner = owner:gsub('"', '')
+    local lower = owner:lower()
+    if owner:find('%d') or (aliases[normalize(owner)] ~= nil) or (owners[lower] ~= nil) or (slotOwners[lower] ~= nil)
+        or (AshitaCore == nil) then return nil end
+    local ok, res = pcall(function() return AshitaCore:GetResourceManager() end)
+    if (not ok) or (res == nil) then return nil end
+    local ability = res:GetAbilityByName(owner, 0)
+    if (ability ~= nil) and (ability.Id ~= nil) and (ability.Id >= 0x200) then return owner end
+    if res:GetSpellByName(owner, 0) ~= nil then return owner end
+    return nil
+end
+-- conditions: { [key] = true } for the toggles that are on (model.conditions lists each one's key); auto: the same,
+-- on for this set by itself (a Buffs set's buff: stats.BuffKey), ticked and not to untick.
+function stats.Build(items, coverage, conditions, auto)
+    coverage, conditions, auto = coverage or {}, conditions or {}, auto or {}
     local model = { values = {}, rows = {}, notes = {}, noteGroups = {}, grants = {}, pieces = #items,
         unchanged = coverage.unchanged or 0,
         rules = coverage.rules or 0, code = coverage.code or 0, baseOnly = 0, pending = coverage.pending }
@@ -492,11 +510,16 @@ function stats.Build(items, coverage, conditions)
             or lower:match('^on %a+days? and %a+days?$') or lower:match('^%a+ weather$')
             or lower:match("^in areas under %a+%.? army control$") then
             key, label = 'env:' .. normalize(lower):gsub('sday', 'day'), owner
-        else return nil end
-        if kind then key, label = kind .. ':' .. item.name, item.name end
+        else
+            local buff = buff_owner(owner)
+            if buff == nil then return nil end
+            kind, key, label = 'Buff', stats.BuffKey(buff), buff
+        end
+        if kind and (kind ~= 'Buff') then key, label = kind .. ':' .. item.name, item.name end
         local info = toggles[key]
         if not info then
-            info = { key = key, label = label, kind = kind or 'Condition', lines = {}, on = conditions[key] == true }
+            info = { key = key, label = label, kind = kind or 'Condition', lines = {},
+                on = (conditions[key] == true) or (auto[key] == true), auto = auto[key] == true }
             toggles[key] = info
         end
         return info
@@ -768,9 +791,10 @@ function stats.Build(items, coverage, conditions)
                             count(item, line, scope, original, true)
                         end
                         info.useful = true
-                    else
-                        if accumulate(item, line, scope, {}, true) then info.useful = true end
-                        note(item, original, 'Conditional or variable effect')
+                    else -- off: under Conditions (its lines in the hover), a note only for what it cannot count
+                        local ok, rest2 = accumulate(item, line, scope, {}, true)
+                        if ok then info.useful = true end
+                        if (not ok) or (#rest2 > 0) then note(item, original, 'Conditional or variable effect') end
                     end
                 elseif condition or inlineConditional or variable then
                     note(item, original, 'Conditional or variable effect')
@@ -950,6 +974,71 @@ function stats.TogglePin(saved, job, name)
     end
     if not found then list[#list + 1] = name end
     out[job or 'all'] = list
+    return out
+end
+-- == What a set is for: the stats its kind is about, first in the Stats tab and shown at 0 too ==
+local FOCUS = {
+    ws = { 'Weapon skill', { 'Weapon skill damage', 'Physical damage limit', 'TP Bonus', 'Attack', 'Accuracy',
+        'Critical hit damage' } },
+    magicws = { 'Magic weapon skill', { 'Weapon skill damage', 'Magic attack bonus', 'Magic damage', 'Magic accuracy',
+        'TP Bonus' } },
+    tp = { 'Melee', { 'Store TP', 'Double Attack', 'Triple Attack', 'Quadruple Attack', 'Dual Wield', 'Accuracy',
+        'Attack', 'Critical hit rate', 'Subtle Blow', 'Subtle Blow II' } },
+    burst = { 'Magic burst', { 'Magic burst damage', 'Magic burst damage II', 'Magic attack bonus', 'Magic damage',
+        'Magic accuracy', 'Magic critical hit rate', 'Magic critical hit damage', 'INT', 'Elemental magic skill' } },
+    nuke = { 'Nuke', { 'Magic attack bonus', 'Magic damage', 'Magic accuracy', 'Magic critical hit rate',
+        'Magic critical hit damage', 'INT', 'Elemental magic skill' } },
+    precast = { 'Precast', { 'Fast Cast', 'Quick Magic' } },
+    preshot = { 'Preshot', { 'Snapshot', 'Rapid Shot' } },
+    midshot = { 'Ranged attack', { 'Ranged accuracy', 'Ranged attack', 'Store TP', 'AGI' } },
+    cure = { 'Cure', { 'Cure potency', 'Cure potency II', 'Healing magic skill', 'MND', 'Conserve MP' } },
+    enfeebling = { 'Enfeebling', { 'Magic accuracy', 'Enfeebling magic skill', 'Enfeebling magic effect',
+        'Enfeebling magic duration', 'MND', 'INT' } },
+    enhancing = { 'Enhancing', { 'Enhancing magic duration', 'Enhancing magic skill' } },
+    dark = { 'Dark magic', { 'Dark magic skill', 'Drain and Aspir potency', 'Magic accuracy', 'INT' } },
+    idle = { 'Idle', { 'Refresh', 'Regen', 'Movement speed' } },
+}
+-- The kind, from the set's name, its built-in heading and its parent's name (Buffs_Ws['Aftermath: Lv.3']: a WS set).
+-- elementalWS: GoomSwap settings' ElementalWS (Aeolian Edge: a magic WS). nil: no kind of its own (Midcast, Dt...).
+local function focus_kind(set, elementalWS)
+    local name = set.parentName or set.name
+    local l, g = string.lower(name), set.builtin or set.group
+    if string.find(l, 'bloodpact', 1, true) then return nil end -- the avatar's, not yours
+    if string.match(l, '^precast') or string.match(l, '_precast$') then return 'precast' end
+    if string.match(l, '^preshot') then return 'preshot' end
+    if string.match(l, '^midshot') then return 'midshot' end
+    if (g == 'Weapon skills') or (g == 'Named weapon skills') or string.match(l, '^hoxne_ws') or (l == 'buffs_ws') then
+        local base = string.match(name, '^([^_]+)_') or name -- ['Aeolian Edge_Acc'] is Aeolian Edge's
+        if (type(elementalWS) == 'table') and (g == 'Named weapon skills')
+            and ((elementalWS[name] ~= nil) or (elementalWS[base] ~= nil)) then return 'magicws' end
+        return 'ws'
+    end
+    if (g == 'Melee') or string.match(l, '^hoxne_tp') or (l == 'buffs_tp') then return 'tp' end
+    if g == 'Idle' then return 'idle' end
+    if (g == 'Spells (by name)') or (g == 'Job abilities') then -- (Actinic Burst: a spell, not a burst set)
+        if string.find(l, '^cur[ea]') then return 'cure' end
+        return nil
+    end
+    if string.match(l, 'burst$') then return 'burst' end -- Burst, HelixBurst, ['Elemental Magic_Burst']
+    if string.find(l, 'elemental magic', 1, true) or string.find(l, 'nuke', 1, true) then return 'nuke' end
+    if string.find(l, 'cur[ea]') or string.find(l, 'healing', 1, true) then return 'cure' end
+    if string.find(l, 'enfeebl', 1, true) then return 'enfeebling' end
+    if string.find(l, 'enhanc', 1, true) then return 'enhancing' end
+    if string.find(l, 'dark magic', 1, true) then return 'dark' end
+    return nil
+end
+-- { label, rows } for the set's kind (rows as Pinned's: each stat, else at 0), or nil. settings: GoomSwap's.
+function stats.Focus(model, set, settings)
+    local kind = (set ~= nil) and focus_kind(set, (type(settings) == 'table') and settings.ElementalWS or nil) or nil
+    if kind == nil then return nil end
+    return { label = FOCUS[kind][1], rows = stats.Pinned(model, FOCUS[kind][2]) }
+end
+-- A Buffs set's buffs (Buffs_Tp['Impetus&Footwork']: both), on by themselves in Build (auto); nil for any other set.
+function stats.AutoBuffs(set)
+    local parent = (set ~= nil) and set.parentName or nil
+    if (parent == nil) or (set.key == nil) or not string.match(string.lower(parent), '^buffs') then return nil end
+    local out = {}
+    for buff in string.gmatch(set.key, '[^&]+') do out[stats.BuffKey(buff)] = true end
     return out
 end
 -- == TP per hit (BG-Wiki: Tactical Points, Dual Wield, Martial Arts, Store TP, Merit Points; LandSandBoat

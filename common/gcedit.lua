@@ -3099,7 +3099,8 @@ local function body()
             local model = set_stats(set)
             editorUI.Stats.Conditions(imgui, palette, editorState, { model })
             editorUI.Stats.DrawSummary(imgui, palette, set.name, model, statModel.Pinned(model, stat_pins()),
-                editorState.ui.toggleComparePin, stat_tp(model))
+                editorState.ui.toggleComparePin, stat_tp(model),
+                statModel.Focus(model, set, (gearEngine ~= nil) and gearEngine.settings or nil))
         elseif editorState.selection.tab == 'action' then
             imgui.PushTextWrapPos(0)
             draw_layers(set)
