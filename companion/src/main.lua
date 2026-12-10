@@ -71,6 +71,50 @@ local function job_of(c) -- its main job's abbreviation (GEO), from the item dat
     return (names ~= nil) and (id ~= nil) and names[id] or nil
 end
 local function when(t) return t and os.date('%b %d %H:%M', t) or '?' end
+-- an Ashita folder as the updater compares them: forward slashes, one at the end
+local function install_root(i)
+    if type(i) ~= 'string' then return nil end
+    i = string.gsub(i, '\\', '/')
+    if string.sub(i, -1) ~= '/' then i = i .. '/' end
+    return i
+end
+-- what a game folder has (GoomSwap's and goomui's versions, goomui's icons): read again every 10 s, not each frame
+local healthOf = {}
+local function health(root)
+    if root == nil then return nil end
+    local h, t = healthOf[root], love.timer.getTime()
+    if (h == nil) or (t - h.at > 10) then
+        local gs, gu = updater.SOURCES[1], updater.SOURCES[2]
+        h = { at = t, gs = gs.installed(root) }
+        if gu.present(root) then
+            h.gu = gu.installed(root) or '?'
+            h.icons = fs.exists(root .. 'config/addons/goomui/icons/')
+        end
+        healthOf[root] = h
+    end
+    return h
+end
+-- what a character's game folder needs: words, and whether Home's update would fix it
+local function health_needs(c, out)
+    local h = health(install_root((c.world.hello or {}).install))
+    if h == nil then return false end
+    local upd, app_v, newest = false, updater.appVersion, updater.latest.goomui
+    if h.gs and app_v then
+        if updater.Newer(app_v, h.gs) then
+            out[#out + 1] = 'GoomSwap ' .. h.gs .. ' > ' .. app_v
+            upd = true
+        elseif updater.Newer(h.gs, app_v) then
+            out[#out + 1] = 'this app is older (' .. app_v .. ')'
+            upd = true
+        end
+    end
+    if h.gu and newest and (h.gu ~= '?') and updater.Newer(newest.version, h.gu) then
+        out[#out + 1] = 'goomui ' .. h.gu .. ' > ' .. newest.version
+        upd = true
+    end
+    if h.gu and not h.icons then out[#out + 1] = 'goomui icons not installed' end
+    return upd
+end
 
 -- == Notes: what the app says comes up at the bottom right (a word 4 s, a problem 9 s; a hovered one waits; a
 -- click puts it away), and the last 30 stay in the strip's Log. The strip's own line says what is open. ==
@@ -961,7 +1005,7 @@ local function draw_chars()
         elseif cimgui.BeginTable('##chars_t', 5, bit.bor(cimgui.ImGuiTableFlags_RowBg,
             cimgui.ImGuiTableFlags_BordersInnerH, cimgui.ImGuiTableFlags_SizingStretchProp),
             cimgui.ImVec2_Float(0, 0), 0) then
-            for _, t in ipairs({ { 'Character', 1.2 }, { 'Game', 1.6 }, { 'Job file', 1.6 }, { 'Needs', 1.4 },
+            for _, t in ipairs({ { 'Character', 1.2 }, { 'Game', 1.6 }, { 'Job file', 1.6 }, { 'Needs', 2.0 },
                 { '', 1.5 } }) do
                 cimgui.TableSetupColumn(t[1], cimgui.ImGuiTableColumnFlags_WidthStretch, t[2], 0)
             end
@@ -996,8 +1040,10 @@ local function draw_chars()
                 if (c == app.active) and (changes() > 0) then needs[#needs + 1] = changes() .. ' unsaved' end
                 if c.online and c.stale then needs[#needs + 1] = 'reload in game' end
                 if c.reopen ~= nil then needs[#needs + 1] = 'its game reloading' end
+                local upd = health_needs(c, needs)
                 cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((#needs > 0) and P.warn or P.dim))
-                cimgui.TextUnformatted((#needs > 0) and table.concat(needs, ', ') or '-')
+                if #needs == 0 then cimgui.TextUnformatted('-') end
+                for _, n in ipairs(needs) do cimgui.TextWrapped('%s', n) end
                 cimgui.PopStyleColor(1)
                 cimgui.TableNextColumn()
                 if c == app.active then
@@ -1009,6 +1055,14 @@ local function draw_chars()
                 if c.online and c.stale then
                     cimgui.SameLine()
                     if button('Reload in game##chrl' .. i, P.warnBg, P.warn) then reload_in_game(c) end
+                end
+                if upd and app.pending then
+                    cimgui.SameLine()
+                    if button('Update##chup' .. i, P.okBg, P.ok) then
+                        app.showChars = false
+                        home_open(true)
+                    end
+                    tip('Home has the update, one click.')
                 end
                 if not c.online then
                     cimgui.SameLine()
@@ -1163,7 +1217,95 @@ local function home_says()
     return 'Waiting for the game...'
 end
 
-local function update_panel(P)
+-- == Diagnostics: what a problem report needs, with names and the Windows user name left out ==
+local function private_path(p)
+    p = string.gsub(tostring(p), '\\', '/')
+    p = string.gsub(p, '([Uu]sers/)[^/]+', '%1<you>')
+    p = string.gsub(p, '(/home/)[^/]+', '%1<you>')
+    return p
+end
+local function diagnostics()
+    local out = {}
+    local function add(...) out[#out + 1] = string.format(...) end
+    local lv = { love.getVersion() }
+    add('GoomSwap.exe %s (%s, LOVE %d.%d.%d)', tostring(updater.appVersion), love.system.getOS(), lv[1], lv[2], lv[3])
+    add('Link: %s', (L.server ~= nil) and ('listening on ' .. L.PORT) or ('not listening: ' .. tostring(L.err)))
+    add('Item data: %s', (app.db ~= nil) and ('layout ' .. tostring(app.db.version)) or 'none')
+    for _, root in ipairs(updater.installs()) do
+        local gs, gu = updater.SOURCES[1], updater.SOURCES[2]
+        add('Ashita %s: GoomSwap %s, goomui %s', private_path(root), tostring(gs.installed(root) or '?'),
+            gu.present(root) and tostring(gu.installed(root) or '?') or 'not installed')
+    end
+    local names = {}
+    for i, key in ipairs(L.order) do
+        local c = L.chars[key]
+        local h, pl = c.world.hello or {}, c.world.player or {}
+        if h.char then names[#names + 1] = { h.char, 'Character ' .. i } end
+        add('Character %d: %s, %s %s, link v%s, file %s, loaded %s', i, c.online and 'online' or 'offline',
+            tostring(job_of(c) or '?'), tostring(pl.mainLevel or ''), tostring(h.v or '?'),
+            tostring(h.profile and string.match(string.gsub(h.profile, '\\', '/'), '([^/]+)$') or 'none'),
+            h.loadedAt and os.date('%Y-%m-%d %H:%M', h.loadedAt) or '?')
+    end
+    local l = updater.latest
+    add('Updates: %s; newest GoomSwap %s, goomui %s%s', updater.Auto() and 'checked' or 'off',
+        tostring(l.goomswap and l.goomswap.version or '?'), tostring(l.goomui and l.goomui.version or '?'),
+        updater.err and ('; last: ' .. updater.err) or '')
+    add('Recent notes:')
+    for i = 1, math.min(12, #notes.list) do
+        local n = notes.list[i]
+        local text = n.text
+        for _, nm in ipairs(names) do text = string.gsub(text, nm[1], nm[2]) end
+        add('  %s %s%s', os.date('%H:%M', n.at), n.bad and '[problem] ' or '', private_path(text))
+    end
+    return table.concat(out, '\n')
+end
+local function url_encode(s)
+    return (string.gsub(s, '[^%w%-%._~]', function(c) return string.format('%%%02X', string.byte(c)) end))
+end
+-- a new GitHub issue, filled in (the text the person types goes first; the diagnostics fold away at the end)
+local function report_problem()
+    local d = diagnostics()
+    local function body(text)
+        return 'What happened:\n\n\nWhat you expected:\n\n\n<details><summary>Diagnostics</summary>\n\n```\n'
+            .. text .. '\n```\n</details>\n'
+    end
+    local b = url_encode(body(d))
+    while (#b > 6000) and (#d > 200) do -- (a link's length has a limit: the oldest notes go first)
+        d = string.sub(d, 1, #d - 300)
+        b = url_encode(body(d .. '\n...'))
+    end
+    love.system.openURL('https://github.com/ary1l/goomswap/issues/new?body=' .. b)
+end
+
+-- a release's notes (from the update check's saved answer), in a short scrolling box; the page link under it
+local notesCache = {}
+local function release_notes(P, key, version, page, title, id, w)
+    local ck = key .. ' ' .. tostring(version)
+    if notesCache[ck] == nil then notesCache[ck] = updater.Notes(key, version) or false end
+    local lines = notesCache[ck]
+    cimgui.TextDisabled('%s', 'What\'s new in ' .. title)
+    if lines and (#lines > 0) then
+        local lh = cimgui.GetTextLineHeightWithSpacing()
+        cimgui.BeginChild_Str('##notes' .. id, cimgui.ImVec2_Float(w or 0, math.min(#lines, 8) * lh + 10), cimgui.ImGuiChildFlags_Borders, 0)
+        for _, l in ipairs(lines) do
+            if l.heading then
+                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.sel))
+                cimgui.TextWrapped('%s', l[1])
+                cimgui.PopStyleColor(1)
+            else
+                cimgui.TextWrapped('%s', l[1])
+            end
+        end
+        cimgui.EndChild()
+    else
+        cimgui.TextUnformatted('(no notes written for this one)')
+    end
+    if page then
+        if button('On GitHub##notes_page' .. id, P.btn, nil, true) then love.system.openURL(page) end
+    end
+end
+
+local function update_panel(P, w)
     for _, it in ipairs(app.pending) do
         local folder = (it.src.key == 'goomswap') and 'common' or 'addons\\goomui'
         if it.app then cimgui.TextUnformatted('This app: ' .. tostring(updater.appVersion) .. '  >  ' .. it.version) end
@@ -1189,13 +1331,8 @@ local function update_panel(P)
     end
     if button('Update now##upd_go', P.save, nil, true) then updater.Update() end
     for i, it in ipairs(app.pending) do
-        if it.page then
-            cimgui.SameLine()
-            if button('What\'s new' .. ((#app.pending > 1) and (' (' .. it.src.name .. ')') or '') .. '##upd_notes' .. i,
-                P.btn, nil, true) then
-                love.system.openURL(it.page)
-            end
-        end
+        cimgui.Spacing()
+        release_notes(P, it.src.key, it.version, it.page, ((#app.pending > 1) and (it.src.name .. ' ') or '') .. it.version, i, w)
     end
 end
 
@@ -1278,12 +1415,12 @@ local function draw_home()
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
         cimgui.TextUnformatted('Update: ' .. pending_words())
         cimgui.PopStyleColor(1)
-        update_panel(P)
+        update_panel(P, colW)
         cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
-    elseif app.justUpdated and (updater.latest.goomswap ~= nil) and (updater.latest.goomswap.page ~= nil) then
-        if button('What\'s new in ' .. app.justUpdated.to .. '##home_new', P.okBg, P.ok, true) then
-            love.system.openURL(updater.latest.goomswap.page)
-        end
+    elseif app.justUpdated then
+        local l = updater.latest.goomswap
+        release_notes(P, 'goomswap', app.justUpdated.to,
+            (l ~= nil) and (l.version == app.justUpdated.to) and l.page or nil, app.justUpdated.to, 'ju', colW)
         cimgui.Dummy(cimgui.ImVec2_Float(colW, 6))
     end
     if #L.order > 0 then
@@ -1340,6 +1477,16 @@ local function draw_home()
         updater.Check()
     end
     if updater.err and (updater.state ~= 'failed') then cimgui.TextDisabled('%s', 'Last check: ' .. updater.err) end
+    -- help: what's needed to look into a problem
+    cimgui.Dummy(cimgui.ImVec2_Float(colW, 4))
+    if cimgui.SmallButton('Copy diagnostics##home_diag') then
+        love.system.setClipboardText(diagnostics())
+        E.Note('Diagnostics copied: paste them where you ask for help.')
+    end
+    tip('Versions, game folders, the link, and recent notes, ready to paste.\nCharacter names and your Windows user name are left out.')
+    cimgui.SameLine(0, 8)
+    if cimgui.SmallButton('Report a problem##home_report') then report_problem() end
+    tip('Opens a new GitHub issue with the diagnostics filled in (you need a GitHub login). Nothing is sent until you press Submit there.')
     cimgui.PopTextWrapPos()
     cimgui.EndGroup()
     cimgui.End()
@@ -1555,13 +1702,6 @@ local function app_version()
     return string.match(t, "gcinclude%.Version = '([^']+)'")
 end
 
--- an Ashita folder as the updater compares them: forward slashes, one at the end
-local function install_root(i)
-    if type(i) ~= 'string' then return nil end
-    i = string.gsub(i, '\\', '/')
-    if string.sub(i, -1) ~= '/' then i = i .. '/' end
-    return i
-end
 
 function love.load(args)
     pcall(function() love.window.setIcon(love.image.newImageData('goomy.png')) end)

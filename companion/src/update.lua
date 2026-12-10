@@ -211,6 +211,70 @@ function U.Check()
     end
 end
 
+-- == release notes (the release's text, from the answer already saved by the check) ==
+local function utf8(n)
+    if n < 0x80 then return string.char(n) end
+    if n < 0x800 then return string.char(0xC0 + math.floor(n / 64), 0x80 + n % 64) end
+    if n < 0x10000 then return string.char(0xE0 + math.floor(n / 4096), 0x80 + math.floor(n / 64) % 64, 0x80 + n % 64) end
+    return string.char(0xF0 + math.floor(n / 262144), 0x80 + math.floor(n / 4096) % 64, 0x80 + math.floor(n / 64) % 64,
+        0x80 + n % 64)
+end
+local ESC = { n = '\n', r = '', t = '  ', b = '', f = '', ['/'] = '/', ['"'] = '"', ['\\'] = '\\' }
+-- a JSON string field's text (the first one of that name), nil when it is missing or null
+local function json_str(text, key)
+    local _, e = string.find(text, '"' .. key .. '"%s*:%s*"')
+    if e == nil then return nil end
+    local out, i, n = {}, e + 1, #text
+    while i <= n do
+        local c = string.sub(text, i, i)
+        if c == '"' then return table.concat(out) end
+        if c == '\\' then
+            local d = string.sub(text, i + 1, i + 1)
+            if d == 'u' then
+                local u = tonumber(string.sub(text, i + 2, i + 5), 16) or 63
+                i = i + 6
+                if (u >= 0xD800) and (u < 0xDC00) and (string.sub(text, i, i + 1) == '\\u') then
+                    local lo = tonumber(string.sub(text, i + 2, i + 5), 16) or 0
+                    if (lo >= 0xDC00) and (lo < 0xE000) then u, i = 0x10000 + (u - 0xD800) * 1024 + (lo - 0xDC00), i + 6 end
+                end
+                out[#out + 1] = utf8(u)
+            else
+                out[#out + 1] = ESC[d] or d
+                i = i + 2
+            end
+        else
+            out[#out + 1] = c
+            i = i + 1
+        end
+    end
+    return nil
+end
+-- a source's release notes as lines, plain: { { text, heading = bool } }; nil when the saved answer is not that version
+function U.Notes(key, version)
+    local text = love.filesystem.read('update/' .. key .. '.json')
+    if text == nil then return nil end
+    local tag = string.match(text, '"tag_name"%s*:%s*"([^"]+)"')
+    if (tag == nil) or ((version ~= nil) and (string.gsub(tag, '^v', '') ~= version)) then return nil end
+    local lines = {}
+    for line in string.gmatch((json_str(text, 'body') or '') .. '\n', '([^\n]*)\n') do
+        line = string.gsub(line, '%s+$', '')
+        if not string.find(line, '^%*%*Full Changelog%*%*') and not string.find(line, '^<!%-%-') then
+            line = string.gsub(line, ' by @[%w%-]+ in https?://%S+', '')
+            line = string.gsub(line, '%[([^%]]*)%]%([^%)]*%)', '%1')
+            line = string.gsub(line, '%*%*', '')
+            line = string.gsub(line, '`', '')
+            local h = string.match(line, '^#+%s*(.*)$')
+            if h then
+                lines[#lines + 1] = { h, heading = true }
+            elseif line ~= '' then
+                local indent, rest = string.match(line, '^(%s*)[%*%-]%s+(.*)$')
+                lines[#lines + 1] = { indent and (indent .. '- ' .. rest) or line }
+            end
+        end
+    end
+    return lines
+end
+
 -- what an update would change: { { src, version, app, roots = { { root, version } } } }, nil when nothing
 function U.Pending()
     local out = {}
