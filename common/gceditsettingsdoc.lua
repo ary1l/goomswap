@@ -87,6 +87,9 @@ local settings = {
     GearBags = { 'Where Get gear puts this job\'s gear, the first bag with room, in this order. Inventory and '
         .. 'Wardrobe 1-8 only; leave Inventory out to keep gear out of it. Wardrobes not listed are never touched.',
         "{ 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe' }" },
+    PackExclude = { 'Pack never stores these on your storage slips, on any job. Item names, any capitals. Change '
+        .. 'for: all jobs saves it for this character only. /gcswap preview shows what Pack would store. In the Bags tab, '
+        .. 'Unused gear: right-click a piece, Never pack.', "{ 'Nyame Helm', 'Malignance Boots' }" },
     PutAwayBags = { 'Where Get gear moves gear this job does not use, in this order, only when a gear bag needs room. '
         .. 'Satchel, Sack, Case, Safe, Safe 2, Locker, Storage only (Safe, Safe 2, Locker, Storage in your Mog House or by a Nomad '
         .. 'Moogle).', "{ 'Case', 'Sack' }" },
@@ -183,7 +186,7 @@ local names = {
     OrpheusPoints = "Orpheus's Sash curve", ElementGear = 'Obi, Orpheus and element gear', MBWindow = 'Magic burst window (s)',
     MBSkills = 'Skills that magic burst', ElementSkills = 'Spell skills that get element gear', ElementalWS = 'Elemental weapon skills',
     CombatWindow = 'Combat window (s)', SIRSkip = 'Spells /sir skips', SIRDefault = 'Start with /sir on', THSkip = 'Spells /th skips', HoxneItem = 'Hoxne item',
-    HoxneLockSlots = 'Hoxne locked slots', HoxneAutoUse = 'Use the Ampulla by itself', AutoSwapOnJob = 'Gear on job change', GearBags = 'Get gear: gear bags', PutAwayBags = 'Get gear: put-away bags',
+    HoxneLockSlots = 'Hoxne locked slots', HoxneAutoUse = 'Use the Ampulla by itself', AutoSwapOnJob = 'Gear on job change', GearBags = 'Get gear: gear bags', PutAwayBags = 'Get gear: put-away bags', PackExclude = 'Pack: never store',
     AutoGearOnJob = 'Get gear on job change (old)', AutoPackOnJob = 'Pack on job change (old)', Keybinds = 'Keys',
     XIRollSet = 'Set at a roll of 11', HUDOwners = 'HUD owners (your mains)', Theme = 'Colour theme',
     HUDAbbr = 'Short names you can type', WeaponClass = 'Weapon colours', LockstyleSet = 'Lockstyle set',
@@ -206,7 +209,7 @@ local categories = {
     { 'Casting', { 'SIRSkip', 'THSkip', 'ElementGear', 'ElementSkills', 'MBWindow', 'MBSkills',
         'ElementReport', 'ReceivedSets', 'ReceivedWindow', 'MyBoxes' } },
     { 'Weapon skills', { 'WScheck', 'WSdistance', 'MoonshadeTP', 'MoonshadeSlot', 'MoonshadeSkip' } },
-    { 'Items & Packer', { 'Packer', 'AutoSwapOnJob', 'GearBags', 'PutAwayBags', 'EnchantDelays', 'EnchantWindow', 'warp_Ring', 'mea_Ring', 'dem_Ring', 'holla_Ring',
+    { 'Items & Packer', { 'Packer', 'AutoSwapOnJob', 'GearBags', 'PutAwayBags', 'PackExclude', 'EnchantDelays', 'EnchantWindow', 'warp_Ring', 'mea_Ring', 'dem_Ring', 'holla_Ring',
         'CapacityCapes', 'JubileeSlot' } },
     { 'Keys', { 'Keybinds', 'BarKeys' } },
     { 'Bar & HUD', { 'DisplayBar', 'BarKeys', 'BarHide', 'BarMenuHover', 'DisplayBarX', 'DisplayBarY', 'HUDOwners', 'HUDAbbr', 'WeaponClass',

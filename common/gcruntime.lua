@@ -253,6 +253,9 @@ do
             GearBags = T{ 'Wardrobe', 'Wardrobe 2', 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe 5', 'Wardrobe 6',
                 'Wardrobe 7', 'Wardrobe 8', 'Inventory' },
             PutAwayBags = T{ 'Satchel', 'Sack', 'Case', 'Safe', 'Safe 2' }, -- Locker / Storage: add them if you want
+            -- Pack never stores these on a slip (item names, any capitals), on any job; /gcedit's Bags tab, Unused
+            -- gear: right-click a piece, Never pack. Set it for one character (char.lua) or every one (shared)
+            PackExclude = T{},
             HoxneAutoUse = true, -- Hoxne Locked: use the Ampulla when it is in ammo and Enchantment isn't up
         }
 
