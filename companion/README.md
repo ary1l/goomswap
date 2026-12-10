@@ -35,8 +35,8 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
   kept in `luashitacast\goomswap-backup\<old version>`), goomui where it is installed (`addons\goomui`; replaced
   files in `config\addons\goomui\backup\<old version>`). Connected games reload both, and the app restarts if it
   changed. Job files, settings, hotbars and icons already there are not touched. Where goomui has no icons, it puts
-  in Thorny's [tHotBar](https://github.com/ThornyFFXI/tHotBar) 2.21 ones (MIT: abilities, spells, misc, skillchains;
-  no weapon skill art) in `config\addons\goomui\icons`; a set of your own there is left alone.
+  in goomui's icon set (`goomui_icons.zip` on goomui's `icons-1` pre-release) in `config\addons\goomui\icons`; a
+  set of your own there is left alone.
 - **On top** keeps the window over a windowed/borderless game. Theme, font and **Scale** are in the Editor menu.
 - **Hotbars** (with [goomui](https://github.com/ary1l/goomui)): that character's goomui bars. Drag a spell, ability,
   weapon skill, item, macro or GoomSwap mode onto a slot (or click it, then a slot); drag a slot onto another to swap;

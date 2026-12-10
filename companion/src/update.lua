@@ -52,12 +52,12 @@ local function write(path, data)
 end
 local function gc_version(text) return text and string.match(text, "gcinclude%.Version = '([^']+)'") or nil end
 local function addon_version(text) return text and string.match(text, "addon%.version%s*=%s*'([^']+)'") or nil end
--- goomui's icons: the tHotBar version the app put in (icons\source.txt), 'own' for icons put there by hand (never
--- replaced), nil for none
+-- goomui's icons: the version of goomui's set the app put in (icons\source.txt), 'own' for icons put there by hand
+-- (never replaced), nil for none
 local iconsSeen = {} -- root -> { at, v }: a folder listing is kept 10 s (asked each frame while Set up shows)
 local function icons_version(root)
     local d = root .. 'config/addons/goomui/icons/'
-    local v = string.match(read(d .. 'source.txt') or '', '^tHotBar ([%w%.]+)')
+    local v = string.match(read(d .. 'source.txt') or '', '^goomui%-icons ([%w%.]+)')
     if v ~= nil then return v end
     local c, t = iconsSeen[root], os.time()
     if (c ~= nil) and (t - c.at < 10) then return c.v end
@@ -91,12 +91,13 @@ local SOURCES = {
         tree = 'https://github.com/ThornyFFXI/LuAshitacast/tree/%s',
         present = function() return true end, -- (every GoomSwap game runs it)
         installed = function(root) return addon_version(read(root .. 'addons/luashitacast/luashitacast.lua')) end },
-    -- goomui's icons where it has none: Thorny's tHotBar's own (MIT; 32 px abilities, spells, misc, skillchains),
-    -- from its tag's source zip, pinned. Never over an icon already there (a hand-made set is left alone).
+    -- goomui's own icon set (64 px, refined: abilities, spells, weapon skills, misc, skillchains), the zip on goomui's
+    -- pre-release icons-<n> (a pre-release: GitHub's latest release stays goomui's own), pinned. Put in where goomui
+    -- has no icons, and over an older set of these; never over a set of one's own.
     { key = 'icons', name = 'goomui icons', reload = '/addon reload goomui',
-        pinned = '2.21',
-        archive = 'https://github.com/ThornyFFXI/tHotBar/archive/refs/tags/%s.zip',
-        tree = 'https://github.com/ThornyFFXI/tHotBar/tree/%s',
+        pinned = 'icons-1', version = '1',
+        archive = 'https://github.com/ary1l/goomui/releases/download/%s/goomui_icons.zip',
+        tree = 'https://github.com/ary1l/goomui/releases/tag/%s',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
         installed = icons_version },
 }
@@ -225,7 +226,7 @@ function U.Check()
     local left = #SOURCES
     for _, src in ipairs(SOURCES) do
         if src.pinned then -- (nothing to ask: the version is set here)
-            U.latest[src.key] = { tag = src.pinned, version = (string.gsub(src.pinned, '^v', '')),
+            U.latest[src.key] = { tag = src.pinned, version = src.version or (string.gsub(src.pinned, '^v', '')),
                 url = string.format(src.archive, src.pinned), page = string.format(src.tree, src.pinned) }
             left = left - 1
             if left == 0 then U.state = 'idle' end
@@ -491,49 +492,37 @@ function INSTALL.goomui(item, sentLac)
     end)
 end
 
--- every file under from (the mounted zip) into dir, but never over one already there; n written
-local function copy_new(from, dir, rel, n)
+-- every file under from (the mounted zip) into dir, over one already there only when over; n written
+local function copy_icons(from, dir, over, rel, n)
     rel, n = rel or '', n or 0
     mkdirs(dir, rel)
     for _, name in ipairs(love.filesystem.getDirectoryItems(from .. rel)) do
         local info = love.filesystem.getInfo(from .. rel .. name)
         if info ~= nil then
             if info.type == 'directory' then
-                n = copy_new(from, dir, rel .. name .. '/', n)
-            elseif (info.type == 'file') and not fs.exists(dir .. rel .. name) then
-                if not write(dir .. rel .. name, love.filesystem.read(from .. rel .. name)) then
-                    error('could not write ' .. dir .. rel .. name)
+                n = copy_icons(from, dir, over, rel .. name .. '/', n)
+            elseif (info.type == 'file') and (over or not fs.exists(dir .. rel .. name)) then
+                local data = love.filesystem.read(from .. rel .. name)
+                if read(dir .. rel .. name) ~= data then
+                    if not write(dir .. rel .. name, data) then error('could not write ' .. dir .. rel .. name) end
+                    n = n + 1
                 end
-                n = n + 1
             end
         end
     end
     return n
 end
-local ICON_DIRS = { 'abilities', 'spells', 'misc', 'skillchains' } -- (tHotBar has no weapon skill art: none taken)
 function INSTALL.icons(item, sentLac)
     with_zip('icons.zip', 'gsu_icons', function()
-        local top, lic
-        for _, d in ipairs(love.filesystem.getDirectoryItems('gsu_icons')) do
-            for _, r in ipairs({ 'addons/thotbar/', 'addons/tHotBar/', '' }) do
-                local p = 'gsu_icons/' .. d .. '/' .. r
-                if (top == nil) and love.filesystem.getInfo(p .. 'resources/spells') then
-                    top, lic = p .. 'resources/', 'gsu_icons/' .. d .. '/LICENSE'
-                end
-            end
-        end
-        if top == nil then error('the tHotBar zip has no resources/spells') end
+        local top = 'gsu_icons/goomui/icons/'
+        if not love.filesystem.getInfo(top .. 'spells') then error('the icons zip has no goomui/icons/spells') end
         for _, r in ipairs(item.roots) do
             local dir = mkdirs(r.root, 'config/addons/goomui/icons')
-            local n = 0
-            for _, sub in ipairs(ICON_DIRS) do
-                if love.filesystem.getInfo(top .. sub) then n = copy_new(top .. sub .. '/', dir .. sub .. '/', nil, n) end
-            end
-            local l = love.filesystem.read(lic)
-            if l ~= nil then write(dir .. 'tHotBar-LICENSE.txt', l) end
-            write(dir .. 'source.txt', 'tHotBar ' .. item.version .. '\n')
-            H.note(string.format('%s: goomui icons put in (%d, tHotBar %s\'s, Thorny, MIT).', r.root, n, item.version),
-                false)
+            -- (none there: never over a stray file; an older set of these: replaced)
+            local n = copy_icons(top, dir, r.version ~= nil)
+            write(dir .. 'source.txt', 'goomui-icons ' .. item.version .. '\n')
+            iconsSeen[r.root] = nil
+            H.note(string.format('%s: goomui icons %s put in (%d files).', r.root, item.version, n), false)
             -- (goomui keeps a missing picture missing until it loads again)
             if not sentLac['goomui:' .. r.root] and fs.exists(r.root .. 'addons/goomui/goomui.lua') then
                 reload_later(r.root, '/addon reload goomui', sentLac[r.root] or 0)

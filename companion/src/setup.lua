@@ -225,14 +225,14 @@ local function draw_root(P, root)
     elseif C.Checkbox('Also goomui (hotbars, party lists; the app edits its bars)##su_gu', box) then
         U.Want('goomui', root, box[0])
     end
-    -- goomui's icons: tHotBar's (MIT) put in by the update where it has none; a set of one's own is left alone
+    -- goomui's icons: goomui's set put in by the update where it has none; a set of one's own is left alone
     local icons = ((gu ~= nil) or box[0]) and U.SOURCES[4].installed(root) or nil
     if (gu ~= nil) or box[0] then
-        step(P, icons ~= nil, 'goomui icons' .. (((icons ~= nil) and (icons ~= 'own')) and (' (tHotBar ' .. icons .. ')')
+        step(P, icons ~= nil, 'goomui icons' .. (((icons ~= nil) and (icons ~= 'own')) and (' (set ' .. icons .. ')')
             or ((icons == 'own') and ' (your own)' or '')))
         if icons == nil then
-            detail('None in config\\addons\\goomui\\icons: Install now puts Thorny\'s tHotBar ' .. U.SOURCES[4].pinned
-                .. ' icons in (MIT; abilities, spells, misc, skillchains). A refined set of your own can go there instead.')
+            detail('None in config\\addons\\goomui\\icons: Install now puts goomui\'s icon set in (abilities,'
+                .. ' spells, weapon skills). A set of your own there is left alone.')
         end
     end
     local busy = (U.state == 'downloading') or (U.state == 'installing')
@@ -248,7 +248,7 @@ local function draw_root(P, root)
             detail('Puts in common\\ and examples\\ (config\\addons\\luashitacast)' .. ((not lac)
                 and ', LuAshitacast (addons\\luashitacast)' or '') .. (((gu == nil) and box[0])
                 and ' and goomui (addons\\goomui)' or '') .. ((((gu ~= nil) or box[0]) and (icons == nil))
-                and ', goomui icons (tHotBar\'s)' or '') .. ' from GitHub. Job files and settings are not touched.')
+                and ', goomui\'s icons' or '') .. ' from GitHub. Job files and settings are not touched.')
             indent_buttons()
             if K.button('Install now##su_inst', P.save) then U.Update() end
         end
