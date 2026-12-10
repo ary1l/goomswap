@@ -49,3 +49,4 @@ What you have on, 4x4 like the equipment window, with marks:
 - **Hover** a slot: the item and the set that put it on. **Right-click**: open that set in the editor.
 - **Ctrl+click**: lock / unlock. **Alt+click**: take it off. **Shift+click**: pick another piece for the slot.
 - `/gcgear scale 0.5`–`3`, `/gcgear alpha 0.2`–`1`, `/gcgear reset`. Replaces equipmon.
+- `/gcgear lock [on|off]`: the grid stays put, so clicking a slot can't drag it. `/gcgear pos x y` still moves it.

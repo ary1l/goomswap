@@ -15,10 +15,10 @@ if not okD3d then d3d8 = nil end
 
 local inc, disp = nil, nil -- gcinclude, gcdisplay (Bind)
 
--- Saved per character in config\addons\luashitacast\gcbar\<Name>_gear.txt as "x,y,on,scale,alpha,bg" (x,y 'auto'
--- until dragged). The window starts off and bare (bg off: icons only, as equipmon without its backgrounds); alpha:
+-- Saved per character in config\addons\luashitacast\gcbar\<Name>_gear.txt as "x,y,on,scale,alpha,bg,lock" (x,y
+-- 'auto' until dragged; lock: 'lock' or 'move', /gcgear lock). The window starts off and bare (bg off: icons only, as equipmon without its backgrounds); alpha:
 -- the icons' opacity (the marks stay solid).
-local cfg = { on = false, x = nil, y = nil, scale = 1, alpha = 1, bg = false }
+local cfg = { on = false, x = nil, y = nil, scale = 1, alpha = 1, bg = false, locked = false }
 local placed, savedX, savedY = false, nil, nil -- the window put where cfg says (again after pos, reset or scale)
 
 -- The game's equipment slots (0 Main .. 15 Back; LAC's slot numbers are these + 1), in the equipment window's order.
@@ -553,8 +553,8 @@ local function save_cfg()
     local f = io.open(dir .. file, 'w')
     if (f == nil) then return end
     local function n(v) return (tonumber(v) ~= nil) and string.format('%d', v) or 'auto' end
-    f:write(string.format('%s,%s,%s,%s,%s,%s', n(cfg.x), n(cfg.y), cfg.on and 'on' or 'off', tostring(cfg.scale),
-        tostring(cfg.alpha), cfg.bg and 'on' or 'off'))
+    f:write(string.format('%s,%s,%s,%s,%s,%s,%s', n(cfg.x), n(cfg.y), cfg.on and 'on' or 'off', tostring(cfg.scale),
+        tostring(cfg.alpha), cfg.bg and 'on' or 'off', cfg.locked and 'lock' or 'move'))
     f:close()
 end
 local function load_cfg()
@@ -568,7 +568,10 @@ local function load_cfg()
     for part in string.gmatch(text, '[^,\r\n]+') do v[#v + 1] = part end
     if (#v < 4) then return end
     local alpha, bg = v[5], v[6]
-    if (#v >= 7) then alpha, bg = v[6], v[7] end -- an older file: the bar map's on/off was 5th
+    -- 7th 'lock' / 'move': the lock; an older file's 7th is on/off (the bar map's on/off was 5th)
+    local hasLock = (v[7] == 'lock') or (v[7] == 'move')
+    if (#v >= 7) and not hasLock then alpha, bg = v[6], v[7] end
+    cfg.locked = (v[7] == 'lock')
     cfg.x, cfg.y = tonumber(v[1]), tonumber(v[2])
     if (cfg.x == nil) or (cfg.y == nil) then cfg.x, cfg.y = nil, nil end
     cfg.on = (v[3] == 'on')
@@ -871,13 +874,14 @@ local function render()
         FLAGS = bit.bor(ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoFocusOnAppearing,
             ImGuiWindowFlags_NoTitleBar, ImGuiWindowFlags_NoScrollbar, ImGuiWindowFlags_NoResize)
     end
+    local flags = cfg.locked and bit.bor(FLAGS, ImGuiWindowFlags_NoMove) or FLAGS -- locked: clicks never drag it
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, cfg.bg and PAD or NO_PAD)
     imgui.PushStyleVar(ImGuiStyleVar_WindowRounding, 6)
     imgui.PushStyleVar(ImGuiStyleVar_WindowBorderSize, cfg.bg and 1 or 0)
     imgui.PushStyleColor(ImGuiCol_WindowBg, cfg.bg and COL_BG or CLEAR)
     imgui.PushStyleColor(ImGuiCol_Border, COL_EDGE)
     local ok, why = true, nil
-    if imgui.Begin('GoomSwap gear##gcgear', true, FLAGS) then ok, why = pcall(window_body, cell, gap) end
+    if imgui.Begin('GoomSwap gear##gcgear', true, flags) then ok, why = pcall(window_body, cell, gap) end
     imgui.End()
     imgui.PopStyleColor(2)
     imgui.PopStyleVar(3)
@@ -913,7 +917,7 @@ function gcgear.Stop()
     textures = {}
 end
 
--- /gcgear [on|off] | pos x y | reset | scale N | alpha N | bg [on|off]
+-- /gcgear [on|off] | pos x y | reset | scale N | alpha N | bg [on|off] | lock [on|off]
 function gcgear.HandleCommand(args)
     local arg = (args[2] ~= nil) and string.lower(args[2]) or nil
     if (arg == 'pos') and (tonumber(args[3]) ~= nil) and (tonumber(args[4]) ~= nil) then
@@ -944,6 +948,15 @@ function gcgear.HandleCommand(args)
         save_cfg()
         inc.Say('Gear grid background: ' .. (cfg.bg and 'On' or 'Off'))
         return
+    elseif (arg == 'lock') then -- the window stays put: a click on a slot can't drag it (/gcgear pos still moves it)
+        local v = (args[3] ~= nil) and string.lower(args[3]) or nil
+        if (v == 'on') then cfg.locked = true
+        elseif (v == 'off') then cfg.locked = false
+        elseif (v == nil) then cfg.locked = not cfg.locked
+        else inc.Err('usage: /gcgear lock [on|off]'); return end
+        save_cfg()
+        inc.Say('Gear grid position: ' .. (cfg.locked and 'Locked' or 'Unlocked (drag to move)'))
+        return
     elseif (arg == 'scale') then
         local n = tonumber(args[3])
         if (n == nil) then inc.Say('Gear grid scale: ' .. tostring(cfg.scale) .. ' (/gcgear scale 0.5-3)'); return end
@@ -956,7 +969,7 @@ function gcgear.HandleCommand(args)
     elseif (arg == 'off') then cfg.on = false
     elseif (arg == nil) then cfg.on = not cfg.on
     else
-        inc.Err('usage: /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off]')
+        inc.Err('usage: /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off]')
         return
     end
     save_cfg()
