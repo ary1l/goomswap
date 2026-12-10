@@ -95,7 +95,7 @@ local SOURCES = {
     -- pre-release icons-<n> (a pre-release: GitHub's latest release stays goomui's own), pinned. Put in where goomui
     -- has no icons, and over an older set of these; never over a set of one's own.
     { key = 'icons', name = 'goomui icons', reload = '/addon reload goomui',
-        pinned = 'icons-1', version = '1',
+        pinned = 'icons-2', version = '2',
         archive = 'https://github.com/ary1l/goomui/releases/download/%s/goomui_icons.zip',
         tree = 'https://github.com/ary1l/goomui/releases/tag/%s',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
