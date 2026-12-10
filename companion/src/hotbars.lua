@@ -6,7 +6,7 @@
 -- /goomui > Hotbars).
 -- Kept as goomui has them (modules/hotbar.lua, modules/hbui.lua): the slots' layers (palette > job > all jobs), the
 -- job key (WAR, or WAR/SAM with per-subjob layouts), a slot's entry ({ kind, id, name, lines }), the default target
--- (<t> when the action's Targets has a bit of 0xFC, else <me>; weapon skills <t>), the id ranges (weapon skills
+-- (<t> when the action's Targets has a bit of 0xFC, else <me>; weapon skills too), the id ranges (weapon skills
 -- 1-0x1FF, job abilities 0x200-0x600) and icon names (spells\<Index>.png, weaponskills\<Id>.png,
 -- abilities\<Id - 0x200>.png or 1hr.png for recast timer 0 / 254) from config\addons\goomui\icons.
 local ffi = require('ffi')
@@ -150,14 +150,21 @@ local function edit(fn)
         K.note('goomui\'s hotbar file could not be written.', true)
         return
     end
-    st.undo[#st.undo + 1] = text
+    st.undo[#st.undo + 1] = { before = text, after = now }
     if #st.undo > 30 then table.remove(st.undo, 1) end
     st.S, st.text = S, now
 end
+-- (only while the file is still as this app wrote it: a change made in game since is never written over)
 local function undo()
-    local text = table.remove(st.undo)
-    if (text == nil) or (parse(text) == nil) then return end
-    if write_text(st.path .. 'hotbar.lua', text) then st.S, st.text = parse(text), text end
+    local u = st.undo[#st.undo]
+    if (u == nil) or (parse(u.before) == nil) then return end
+    if read(st.path .. 'hotbar.lua') ~= u.after then
+        st.undo = {}
+        K.note('The bars changed in game since: undo there (/goomui hb undo).', true)
+        return
+    end
+    table.remove(st.undo)
+    if write_text(st.path .. 'hotbar.lua', u.before) then st.S, st.text = parse(u.before), u.before end
 end
 
 -- == goomui's layers (modules/hotbar.lua job_store, all_store, slot_raw, resolve) ==
@@ -321,7 +328,6 @@ local function spell_on_job(r)
     return (bit.band(bit.rshift(jpm, sub), 1) == 0) and (sr ~= nil) and (sr >= 0) and ((p.subLevel or 0) >= sr)
 end
 local function default_target(kind, r)
-    if kind == 'ws' then return '<t>' end
     return (bit.band(tonumber(r.Targets) or 0, 0xFC) ~= 0) and '<t>' or '<me>'
 end
 local function has_targets() -- the game's data is new enough (DB_V 3: Targets)
@@ -418,10 +424,16 @@ local function tip_entry(name, lines, extra)
     C.EndTooltip()
 end
 
+local PRI = { pal = 3, job = 2, all = 1 } -- which layer wins (goomui's slot_raw order; pets are goomui's)
+-- a slot's entry in a layer over the edited one would hide it: that one is taken out, a move (goomui hbui U.put)
 local function assign(b, n, entry)
     edit(function(S)
         for _, x in ipairs(S.bars) do
             if x.id == b.id then
+                local _, where = slot_raw(S, x, st.ctx, st.pal, n)
+                if (where ~= nil) and (where ~= st.layer) and (PRI[where] > PRI[st.layer]) then
+                    layer_of(S, x, st.ctx, where, st.pal)[tostring(n)] = nil
+                end
                 layer_of(S, x, st.ctx, st.layer, st.pal)[tostring(n)] = deep_copy(entry)
                 return true
             end
@@ -454,6 +466,21 @@ local function swap(b, from, to) -- two slots of the chosen layer (what each sho
             end
         end
         return false
+    end)
+end
+
+-- a crossbar as goomui's Hotbars page adds one (modules/hotbar.lua new_cross: the same fields and defaults)
+local function add_cross()
+    edit(function(S)
+        for _, b in ipairs(S.bars) do if b.cross then return false end end
+        local id = tonumber(S.next_id) or 2
+        for _, b in ipairs(S.bars) do if (tonumber(b.id) or 0) >= id then id = b.id + 1 end end
+        S.bars[#S.bars + 1] = { id = id, name = 'Crossbar', on = true, cross = true, rows = 6, cols = 8, x = 600,
+            y = 700, size = 44, gap = 4, scale = 1.0, device = 'xbox', dbl_tap = true, priority = true, tap = 0.4,
+            inv_pass = true, idle = 'show', bind_hold = 1.0, map = {}, keys = {} }
+        S.next_id = id + 1
+        st.barId = id
+        return true
     end)
 end
 
@@ -689,6 +716,14 @@ function HB.Draw(P)
         C.SameLine(0, 16)
         if K.button(string.format('Undo (%d)##hbundo', #st.undo), P.btn) and (#st.undo > 0) then undo() end
         K.tip('Puts back the file as it was before this app\'s last change (in game: /goomui hb undo).')
+        local hasCross = false
+        for _, b in ipairs(S.bars) do if b.cross then hasCross = true end end
+        if not hasCross then
+            C.SameLine(0, 16)
+            if K.button('Add crossbar##hbaddx', P.btn) then add_cross() end
+            K.tip('A controller crossbar (6 trigger sets x 8 buttons), as goomui\'s Hotbars page adds it. Its'
+                .. ' controller and buttons are set in game: /goomui > Hotbars > Crossbar.')
+        end
         C.Separator()
         if bar ~= nil then
             local libW = math.min(380, math.max(280, w * 0.3))
