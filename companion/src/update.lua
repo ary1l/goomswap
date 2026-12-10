@@ -67,6 +67,14 @@ local SOURCES = {
         page = '^https://github%.com/ary1l/goomui/releases/tag/',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
         installed = function(root) return addon_version(read(root .. 'addons/goomui/goomui.lua')) end },
+    -- Thorny's LuAshitacast (MIT), unchanged: the version GoomSwap is tested with (pinned: moved on by hand, here),
+    -- from its tag's source zip. Never older over newer: a newer one there is left alone.
+    { key = 'lac', name = 'LuAshitacast', reload = '/addon reload luashitacast',
+        pinned = 'v2.14',
+        archive = 'https://github.com/ThornyFFXI/LuAshitacast/archive/refs/tags/%s.zip',
+        tree = 'https://github.com/ThornyFFXI/LuAshitacast/tree/%s',
+        present = function() return true end, -- (every GoomSwap game runs it)
+        installed = function(root) return addon_version(read(root .. 'addons/luashitacast/luashitacast.lua')) end },
 }
 U.SOURCES = SOURCES
 
@@ -192,6 +200,12 @@ function U.Check()
     U.state, U.err = 'checking', nil
     local left = #SOURCES
     for _, src in ipairs(SOURCES) do
+        if src.pinned then -- (nothing to ask: the version is set here)
+            U.latest[src.key] = { tag = src.pinned, version = (string.gsub(src.pinned, '^v', '')),
+                url = string.format(src.archive, src.pinned), page = string.format(src.tree, src.pinned) }
+            left = left - 1
+            if left == 0 then U.state = 'idle' end
+        else
         fetch(src.api, src.key .. '.json', function(ok, err)
             local text = ok and love.filesystem.read('update/' .. src.key .. '.json') or nil
             local tag = text and string.match(text, '"tag_name"%s*:%s*"([^"]+)"')
@@ -219,6 +233,7 @@ function U.Check()
             left = left - 1
             if left == 0 then U.state = 'idle' end
         end)
+        end
     end
 end
 
@@ -445,6 +460,33 @@ function INSTALL.goomui(item, sentLac)
                     r.root, item.version, n, r.version), false)
                 -- (after GoomSwap's reload, when that came too: the game's new GoomSwap lets the app send it)
                 reload_later(r.root, '/addon reload goomui', sentLac[r.root] or 0)
+            end
+        end
+    end)
+end
+
+function INSTALL.lac(item, sentLac)
+    with_zip('lac.zip', 'gsu_lac', function()
+        local top
+        for _, d in ipairs(love.filesystem.getDirectoryItems('gsu_lac')) do
+            if love.filesystem.getInfo('gsu_lac/' .. d .. '/luashitacast.lua') then top = 'gsu_lac/' .. d .. '/' end
+        end
+        if top == nil then error('the LuAshitacast zip has no luashitacast.lua') end
+        local v = addon_version(love.filesystem.read(top .. 'luashitacast.lua'))
+        if v ~= item.version then error('the LuAshitacast zip holds ' .. tostring(v) .. ', not ' .. item.version) end
+        local skip = function(_, name) return string.sub(name, 1, 1) == '.' end
+        for _, r in ipairs(item.roots) do
+            local backup = (r.version == nil) and (r.root .. 'config/addons/luashitacast/luashitacast-backup/new/')
+                or mkdirs(r.root, 'config/addons/luashitacast/luashitacast-backup/' .. r.version)
+            local n = copy_tree(top, r.root .. 'addons/luashitacast/', backup, skip)
+            if r.version == nil then
+                H.note(string.format('%s: LuAshitacast %s put in (Thorny\'s, MIT). In game: /addon load luashitacast'
+                    .. ' (the setup can add it to the startup script).', r.root, item.version), false)
+            else
+                H.note(string.format('%s: LuAshitacast %s (%d files; the old ones in config\\addons\\luashitacast\\'
+                    .. 'luashitacast-backup\\%s).', r.root, item.version, n, r.version), false)
+                -- (after GoomSwap's reload, when that came too: its new link lets the app send this)
+                reload_later(r.root, '/addon reload luashitacast', sentLac[r.root] or 0)
             end
         end
     end)

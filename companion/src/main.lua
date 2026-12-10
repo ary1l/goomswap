@@ -86,7 +86,7 @@ local function health(root)
     local h, t = healthOf[root], love.timer.getTime()
     if (h == nil) or (t - h.at > 10) then
         local gs, gu = updater.SOURCES[1], updater.SOURCES[2]
-        h = { at = t, gs = gs.installed(root) }
+        h = { at = t, gs = gs.installed(root), lac = updater.SOURCES[3].installed(root) }
         if gu.present(root) then
             h.gu = gu.installed(root) or '?'
             h.icons = fs.exists(root .. 'config/addons/goomui/icons/')
@@ -111,6 +111,11 @@ local function health_needs(c, out)
     end
     if h.gu and newest and (h.gu ~= '?') and updater.Newer(newest.version, h.gu) then
         out[#out + 1] = 'goomui ' .. h.gu .. ' > ' .. newest.version
+        upd = true
+    end
+    local pin = updater.SOURCES[3].pinned and string.gsub(updater.SOURCES[3].pinned, '^v', '')
+    if h.lac and pin and updater.Newer(pin, h.lac) then
+        out[#out + 1] = 'LuAshitacast ' .. h.lac .. ' > ' .. pin
         upd = true
     end
     if h.gu and not h.icons then out[#out + 1] = 'goomui icons not installed' end
@@ -1241,7 +1246,8 @@ local function diagnostics()
     add('Item data: %s', (app.db ~= nil) and ('layout ' .. tostring(app.db.version)) or 'none')
     for _, root in ipairs(updater.installs()) do
         local gs, gu = updater.SOURCES[1], updater.SOURCES[2]
-        add('Ashita %s: GoomSwap %s, goomui %s', private_path(root), tostring(gs.installed(root) or '?'),
+        add('Ashita %s: GoomSwap %s, LuAshitacast %s, goomui %s', private_path(root), tostring(gs.installed(root) or '?'),
+            tostring(updater.SOURCES[3].installed(root) or 'not installed'),
             gu.present(root) and tostring(gu.installed(root) or '?') or 'not installed')
     end
     local names = {}
@@ -1315,7 +1321,7 @@ end
 
 local function update_panel(P, w)
     for _, it in ipairs(app.pending) do
-        local folder = (it.src.key == 'goomswap') and 'common' or 'addons\\goomui'
+        local folder = ({ goomswap = 'common', goomui = 'addons\\goomui', lac = 'addons\\luashitacast' })[it.src.key] or ''
         if it.app then cimgui.TextUnformatted('This app: ' .. tostring(updater.appVersion) .. '  >  ' .. it.version) end
         for _, r in ipairs(it.roots) do
             cimgui.TextUnformatted(string.format('%s%s: %s  >  %s', r.root, folder, r.version or '?', it.version))
@@ -1323,8 +1329,8 @@ local function update_panel(P, w)
     end
     if #updater.installs() == 0 then cimgui.TextDisabled('No game folder known yet: a game connecting once adds it.') end
     cimgui.TextDisabled('Downloads from GitHub. Files replaced are kept first (luashitacast\\goomswap-backup,'
-        .. ' config\\addons\\goomui\\backup); connected games reload GoomSwap and goomui, and the app starts again if'
-        .. ' it changed. Job files, settings, hotbars and icons are not touched.')
+        .. ' luashitacast\\luashitacast-backup, config\\addons\\goomui\\backup); connected games reload what changed,'
+        .. ' and the app starts again if it changed. Job files, settings, hotbars and icons are not touched.')
     cimgui.Spacing()
     if (updater.state == 'downloading') or (updater.state == 'installing') then
         app.animating = true
@@ -1339,8 +1345,15 @@ local function update_panel(P, w)
     end
     if button('Update now##upd_go', P.save, nil, true) then updater.Update() end
     for i, it in ipairs(app.pending) do
+        if it.src.pinned then -- (LuAshitacast: no notes here; its page)
+            cimgui.Spacing()
+            if it.page and button(it.src.name .. ' ' .. it.version .. ' on GitHub##notes_page' .. i, P.btn, nil, true) then
+                love.system.openURL(it.page)
+            end
+        else
         cimgui.Spacing()
         release_notes(P, it.src.key, it.version, it.page, ((#app.pending > 1) and (it.src.name .. ' ') or '') .. it.version, i, w)
+        end
     end
 end
 

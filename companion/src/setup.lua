@@ -203,13 +203,11 @@ local function indent_buttons() C.SetCursorPosX(C.GetCursorPosX() + 28) end
 
 local function draw_root(P, root)
     local lac = fs.exists(root .. 'addons/luashitacast/luashitacast.lua')
-    step(P, lac, 'LuAshitacast addon')
+    local lacV = lac and U.SOURCES[3].installed(root) or nil
+    step(P, lac, 'LuAshitacast addon' .. (lacV and (' (' .. lacV .. ')') or ''))
     if not lac then
-        detail('Not in addons\\luashitacast. Download it (Thorny\'s, free) and put its folder there.')
-        indent_buttons()
-        if K.button('Open LuAshitacast\'s page##su_lac', P.btn) then
-            love.system.openURL('https://github.com/ThornyFFXI/LuAshitacast')
-        end
+        detail('Not in addons\\luashitacast: Install now (below) puts Thorny\'s LuAshitacast ' .. U.SOURCES[3].pinned
+            .. ' in, unchanged (MIT; its LICENSE comes with it).')
     end
     local debuff = fs.exists(root .. 'addons/debuff/debuff.lua')
     step(P, debuff, 'debuff addon (comes with Ashita)')
@@ -237,7 +235,8 @@ local function draw_root(P, root)
             for _, r in ipairs(it.roots) do if string.lower(r.root) == string.lower(root) then here = true end end
         end
         if here then
-            detail('Puts in common\\ and examples\\ (config\\addons\\luashitacast)' .. (((gu == nil) and box[0])
+            detail('Puts in common\\ and examples\\ (config\\addons\\luashitacast)' .. ((not lac)
+                and ', LuAshitacast (addons\\luashitacast)' or '') .. (((gu == nil) and box[0])
                 and ' and goomui (addons\\goomui)' or '') .. ' from GitHub. Job files and settings are not touched.')
             indent_buttons()
             if K.button('Install now##su_inst', P.save) then U.Update() end

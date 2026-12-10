@@ -16,3 +16,6 @@ To run the app from source instead: put cimgui-love's `cimgui` folder and `cimgu
 builds the app, zips the release (`goomswap-<version>.zip`), tags it and publishes it with GitHub's notes; players'
 apps offer it within 6 hours (or at their next start). Commit the rebuilt exe too, so the repository's matches (the
 workflow warns when it doesn't).
+
+**Moving LuAshitacast on:** test GoomSwap with Thorny's new tag, then set `pinned` in `companion/src/update.lua`
+(`SOURCES`, key `lac`) to it and release. Players' apps put it in where theirs is older (never over a newer one).

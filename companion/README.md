@@ -24,11 +24,13 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
 - **Home** (the mascot's face, far left): Goomy, Shiny Goomy, Meeble or Daifuku (the theme's, or pick one), the
   release notes, the characters, updates. **Copy diagnostics** (versions, game folders, the link, recent notes;
   character names and your Windows user name left out) and **Report a problem** (a GitHub issue with them filled in).
-- **Set up** (Home, or drop your Ashita folder on the window): checks LuAshitacast and debuff, puts GoomSwap (and
+- **Set up** (Home, or drop your Ashita folder on the window): checks debuff, puts LuAshitacast, GoomSwap (and
   goomui, if ticked) in, adds the missing `/addon load` lines to the startup script your boot config names (it asks
   first and keeps a copy beside it), and adds a job file from `examples` for each character folder (never over one).
 - **Characters** also shows each game folder's health: GoomSwap or goomui older than the newest, goomui's icons missing.
-- **Update** shows when GoomSwap or [goomui](https://github.com/ary1l/goomui) has a newer release: one click downloads
+- **Update** shows when GoomSwap, [goomui](https://github.com/ary1l/goomui) or LuAshitacast has a newer version
+  (LuAshitacast: the one GoomSwap is tested with, Thorny's own, unchanged; a newer one you have is left alone; replaced
+  files in `luashitacast\luashitacast-backup\<old version>`). One click downloads
   it from GitHub and puts it in each game folder the app knows: GoomSwap's `common` and `examples` (replaced files
   kept in `luashitacast\goomswap-backup\<old version>`), goomui where it is installed (`addons\goomui`; replaced
   files in `config\addons\goomui\backup\<old version>`). Connected games reload both, and the app restarts if it
