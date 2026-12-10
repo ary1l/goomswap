@@ -29,7 +29,10 @@ fetch "$CIMGUI_URL" "$CIMGUI_SHA" "$D/cimgui-love-win64.zip"
 [ -d "$B/node_modules" ] || (cd "$B" && npm ci --silent)
 
 # the app (game.love): src/ and cimgui-love's Lua side; LÖVE's DLLs and licence and cimgui-love's beside the exe
-cp "$C"/src/main.lua "$C"/src/conf.lua "$C"/src/link.lua "$C"/src/hotbars.lua "$C"/src/goomy.png "$C"/src/goomy_wave.png "$W/game/"
+cp "$C"/src/main.lua "$C"/src/conf.lua "$C"/src/link.lua "$C"/src/hotbars.lua "$C"/src/update.lua "$C"/src/goomy.png "$C"/src/goomy_wave.png "$W/game/"
+# the release this app is (the updater compares it with GitHub's newest): common\gcinclude.lua's gcinclude.Version
+sed -n "s/^gcinclude\.Version = '\([^']*\)'.*/\1/p" "$(dirname "$C")"/common/gcinclude.lua > "$W/game/version.txt"
+[ -s "$W/game/version.txt" ] || { echo "No gcinclude.Version in common/gcinclude.lua" >&2; exit 1; }
 # the link's two files are the game's own, so both ends always speak the same
 cp "$(dirname "$C")"/common/gcserial.lua "$(dirname "$C")"/common/gclinkauth.lua "$W/game/"
 cp "$C"/src/shim/*.lua "$W/game/shim/"

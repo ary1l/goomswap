@@ -23,6 +23,7 @@ local E = require('shim.ashita')
 local L = require('link')
 local fs = require('shim.fs')
 local hotbars = require('hotbars') -- goomui's hotbars (the strip's Hotbars button)
+local updater = require('update') -- GoomSwap's newest release: the strip's Update button
 
 local STRIP = 34 -- the character strip's least height (more for a bigger font); the editor fills the rest
 local BANNER = 26 -- the offline bar under the strip, while the open character's game is away
@@ -477,6 +478,15 @@ local function log_popup()
         notes.list, notes.shown = {}, {}
         cimgui.CloseCurrentPopup()
     end
+    cimgui.Separator()
+    local box = ffi.new('bool[1]', updater.Auto())
+    if cimgui.Checkbox('Check for GoomSwap updates##gcapp_upd', box) then updater.SetAuto(box[0]) end
+    tip('At start and every 6 hours: asks GitHub for GoomSwap\'s newest release (nothing about you is sent).')
+    cimgui.SameLine()
+    if cimgui.SmallButton('Check now##gcapp_updnow') then updater.Check() end
+    local st = (updater.state == 'checking') and 'Checking...' or (updater.err and ('Last check: ' .. updater.err))
+        or (updater.latest and ('Newest: ' .. updater.latest.version .. ', this app: ' .. tostring(updater.appVersion)))
+    if st then cimgui.TextDisabled('%s', st) end
     cimgui.EndPopup()
 end
 
@@ -525,6 +535,11 @@ local function icon(dl, kind, P)
     elseif kind == 'pin' then
         dl:AddCircleFilled(V(7, 4.6), 3, col, 12)
         dl:AddLine(V(7, 7.6), V(7, 13.2), col, 1.6)
+    elseif kind == 'update' then -- an arrow down
+        dl:AddLine(V(7, 1.5), V(7, 10.5), col, 1.8)
+        dl:AddLine(V(3, 7), V(7, 11), col, 1.8)
+        dl:AddLine(V(11, 7), V(7, 11), col, 1.8)
+        dl:AddLine(V(2, 13), V(12, 13), soft, 1.6)
     elseif kind == 'bars' then -- a row of slots
         for i = 0, 2 do dl:AddRectFilled(V(1 + i * 4.6, 4), V(4.6 + i * 4.6, 10), col, 1, 0) end
     elseif kind == 'theme' then -- the theme's own accents
@@ -631,6 +646,8 @@ local function draw_strip()
         .. string.sub(themeName, 2)) or 'Theme') .. '##theme' -- the theme in use (Meeble), else Theme
     local labels = { '    Characters##chars', logLabel, '    On top##pin' }
     if app.active ~= nil then table.insert(labels, 1, '    Hotbars##hotbars') end
+    local upd = app.pending and ('    Update ' .. updater.latest.version .. '##update') or nil
+    if upd then table.insert(labels, 1, upd) end
     if themes then table.insert(labels, 1, themeLabel) end
     if unsaved then table.insert(labels, 1, unsaved) end
     local right = 0
@@ -660,6 +677,12 @@ local function draw_strip()
         icon(dl, 'theme', P)
         tip('Editor colours: a theme, its base, and whether backgrounds take its colour.')
         theme_popup(P)
+        cimgui.SameLine()
+    end
+    if upd then
+        if button(upd, app.showUpdate and P.save or P.okBg, (not app.showUpdate) and P.ok or nil) then app.showUpdate = not app.showUpdate end
+        icon(dl, 'update', P)
+        tip('GoomSwap ' .. updater.latest.version .. ' is out: what it updates, then one click.')
         cimgui.SameLine()
     end
     if app.active ~= nil then
@@ -776,7 +799,7 @@ end
 
 -- no file open (no game yet, or none seen before): Goomy, what the app waits for, and each step as it is done
 local function draw_welcome()
-    if editing() or (hotbars.IsOpen() and (app.active ~= nil)) then return end
+    if editing() or (hotbars.IsOpen() and (app.active ~= nil)) or (app.showUpdate and app.pending) then return end
     local x, y, w, h = imgui.FillRect()
     card('##welcome', x + w / 2, y + h / 2, 0.5, 0.5, math.min(560, w - 40), nil, function(P)
         local inner = cimgui.GetContentRegionAvail().x
@@ -1054,6 +1077,46 @@ local function draw_import_ask()
     end)
 end
 
+-- the Update card: what it changes (this app, each game's common\), then one click
+local function draw_update()
+    if not (app.showUpdate and app.pending) then return end
+    local l, pend = updater.latest, app.pending
+    local x, y, w, h = imgui.FillRect()
+    card('##update', x + w / 2, y + h / 3, 0.5, 0.5, math.min(600, w - 40), pal().ok, function(P)
+        if card_title(P, 'GoomSwap ' .. l.version, 'update') then app.showUpdate = false end
+        cimgui.PushTextWrapPos(0)
+        if pend.app then cimgui.TextUnformatted('This app: ' .. tostring(updater.appVersion) .. '  >  ' .. l.version) end
+        for _, r in ipairs(pend.roots) do
+            cimgui.TextUnformatted(string.format('%s  common: %s  >  %s', r.root, r.version or '?', l.version))
+        end
+        if #pend.roots == 0 then cimgui.TextDisabled('No game folder known yet: a game connecting once adds it.') end
+        cimgui.TextDisabled('Downloads the release from GitHub. common and examples are copied in (the files they'
+            .. ' replace kept in luashitacast\\goomswap-backup), connected games reload, and the app starts again'
+            .. ' if it changed. Your job files and settings are not touched.')
+        cimgui.PopTextWrapPos()
+        cimgui.Spacing()
+        local busy = (updater.state == 'downloading') or (updater.state == 'installing')
+        if busy then
+            app.animating = true
+            cimgui.TextUnformatted(((updater.state == 'downloading') and 'Downloading' or 'Installing')
+                .. string.rep('.', math.floor(love.timer.getTime() * 3) % 4))
+        else
+            if updater.err and (updater.state == 'failed') then
+                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.bad))
+                cimgui.TextWrapped('%s', updater.err)
+                cimgui.PopStyleColor(1)
+            end
+            if button('Update now##upd_go', P.save, nil, true) then updater.Update() end
+            if l.page then
+                cimgui.SameLine()
+                if button('What\'s new##upd_notes', P.btn, nil, true) then love.system.openURL(l.page) end
+            end
+            cimgui.SameLine()
+            if button('Later##upd_no', P.btn, P.dim, true) then app.showUpdate = false end
+        end
+    end)
+end
+
 -- the notes on screen, newest at the bottom right, each fading out at its end
 local function draw_notes()
     local t = love.timer.getTime()
@@ -1252,6 +1315,25 @@ local function load_window()
     love.window.setPosition(tonumber(x), tonumber(y), tonumber(d))
 end
 
+-- this app's release: version.txt in the built app (build.sh, from common\gcinclude.lua); run from source, that file
+local function app_version()
+    local v = love.filesystem.read('version.txt')
+    if v ~= nil then return (string.match(v, '[%w%.%-]+')) end
+    local f = io.open(love.filesystem.getSource() .. '/../../common/gcinclude.lua', 'r')
+    if f == nil then return nil end
+    local t = f:read('*a')
+    f:close()
+    return string.match(t, "gcinclude%.Version = '([^']+)'")
+end
+
+-- an Ashita folder as the updater compares them: forward slashes, one at the end
+local function install_root(i)
+    if type(i) ~= 'string' then return nil end
+    i = string.gsub(i, '\\', '/')
+    if string.sub(i, -1) ~= '/' then i = i .. '/' end
+    return i
+end
+
 function love.load(args)
     pcall(function() love.window.setIcon(love.image.newImageData('goomy.png')) end)
     pcall(load_window)
@@ -1296,7 +1378,33 @@ function love.load(args)
         end
     end
     if love.filesystem.read('pin.txt') == 'on' then pin(true) end
-    if not L.Start() then E.Note('The link to the games is off: ' .. tostring(L.err), true) end
+    if not L.Start() then -- (just updated: the old app may still be closing; tried again for a few seconds)
+        app.linkRetry = love.timer.getTime() + 8
+    end
+    updater.Init(fs, {
+        installs = function() -- each game's Ashita folder the app knows (connected or saved characters)
+            local out, seen = {}, {}
+            for _, key in ipairs(L.order) do
+                local i = install_root((L.chars[key].world.hello or {}).install)
+                if (i ~= nil) and not seen[string.lower(i)] then seen[string.lower(i)] = true; out[#out + 1] = i end
+            end
+            return out
+        end,
+        note = function(t, bad) E.Note(t, bad) end,
+        reload = function(root)
+            for _, key in ipairs(L.order) do
+                local c = L.chars[key]
+                local i = install_root((c.world.hello or {}).install)
+                if c.online and (i ~= nil) and (string.lower(i) == string.lower(root)) then reload_in_game(c) end
+            end
+        end,
+        busy = function()
+            if (app.editor ~= nil) and app.editor.IsOpen() and app.editor.Dirty() then
+                return 'Unsaved edits: save them (or undo them) before updating.'
+            end
+        end,
+        closeLink = function() if L.server ~= nil then L.server:close(); L.server = nil end end,
+    }, app_version())
     -- the characters seen before: their files open now, offline, until their games connect
     local saved = L.LoadSaved()
     for _, c in ipairs(saved) do
@@ -1321,6 +1429,18 @@ local function save_changed(all)
 end
 
 function love.update(dt)
+    if app.linkRetry ~= nil then
+        if L.Start() then app.linkRetry = nil
+        elseif love.timer.getTime() > app.linkRetry then
+            app.linkRetry = nil
+            E.Note('The link to the games is off: ' .. tostring(L.err), true)
+        end
+    end
+    updater.Poll()
+    if (updater.latest ~= nil) and (love.timer.getTime() - (app.pendingAt or -10) > 5) then
+        app.pendingAt = love.timer.getTime() -- (reads each game's common\gcinclude.lua: every 5 s, not each frame)
+        app.pending = updater.Pending()
+    end
     -- behind the game, or left alone in front: about 20 frames a second is plenty (input wakes it at once)
     if ((not focused) or (love.timer.getTime() - inputAt > IDLE_AFTER)) and not app.animating then love.timer.sleep(0.04) end
     -- a close warned of unsaved edits: once they are saved or undone, the next close with new ones warns again
@@ -1425,6 +1545,7 @@ function love.draw()
     draw_welcome()
     draw_chars()
     draw_import_ask()
+    draw_update()
     draw_notes()
     keep_min_size()
     cimgui.Render()
