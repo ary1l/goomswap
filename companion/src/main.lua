@@ -480,12 +480,13 @@ local function log_popup()
     end
     cimgui.Separator()
     local box = ffi.new('bool[1]', updater.Auto())
-    if cimgui.Checkbox('Check for GoomSwap updates##gcapp_upd', box) then updater.SetAuto(box[0]) end
+    if cimgui.Checkbox('Check for updates (GoomSwap, goomui)##gcapp_upd', box) then updater.SetAuto(box[0]) end
     tip('At start and every 6 hours: asks GitHub for GoomSwap\'s newest release (nothing about you is sent).')
     cimgui.SameLine()
     if cimgui.SmallButton('Check now##gcapp_updnow') then updater.Check() end
     local st = (updater.state == 'checking') and 'Checking...' or (updater.err and ('Last check: ' .. updater.err))
-        or (updater.latest and ('Newest: ' .. updater.latest.version .. ', this app: ' .. tostring(updater.appVersion)))
+        or (updater.latest.goomswap and ('Newest: ' .. updater.latest.goomswap.version .. ', this app: '
+            .. tostring(updater.appVersion)))
     if st then cimgui.TextDisabled('%s', st) end
     cimgui.EndPopup()
 end
@@ -577,6 +578,54 @@ local function theme_popup(P)
 end
 local function tip(t) if cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', t) end end
 
+-- == Home: the mascot (the theme's, or the one picked), what it has to say, the update, the characters ==
+-- The mascots: Goomy (pixel art: drawn at whole sizes, unblurred), Shiny Goomy (its art's middle), Meeble and Daifuku
+-- (the meeble and daifuku themes'). The app has them inside it (build.sh copies them from common\); run from source,
+-- from common\ itself.
+local MASCOTS = {
+    { key = 'goomy', name = 'Goomy', file = 'goomy_wave.png', face = 'goomy.png', scale = 2, pixel = true },
+    { key = 'shiny', name = 'Shiny Goomy', file = 'goomy_shiny.png', face = 'goomy.png', h = 176,
+        uv = { 60 / 512, 116 / 512, 453 / 512, 504 / 512 } },
+    { key = 'meeble', name = 'Meeble', file = 'meeble_sit.png', face = 'meeble.png', h = 163 },
+    { key = 'daifuku', name = 'Daifuku', file = 'daifuku_body.png', face = 'daifuku.png', h = 150 },
+}
+local MASCOT_BY = {}
+for _, m in ipairs(MASCOTS) do MASCOT_BY[m.key] = m end
+local TIPS = {
+    'Ctrl+Tab: the next character. Ctrl+S: review and save.',
+    'Drop a GearSwap file on this window: it comes in as a draft.',
+    'Hotbars: drag spells and abilities onto goomui\'s bars.',
+    'On top keeps me over a windowed or borderless game.',
+    'Right-click a character on the strip to forget one that left.',
+    'Every save keeps the old file as a backup.',
+}
+local home = { hop = -10, tip = 0, pick = nil }
+local function mascot_image(name, pixel)
+    local t = textures.Own(name)
+    if (t == nil) and folder then t = textures.Png(source .. '/../../common/' .. name) end
+    if t == nil then t = art_image(name) end
+    if (t ~= nil) and pixel and not t.nearest then textures.Filter(t.id, 'nearest'); t.nearest = true end
+    return t
+end
+local function mascot()
+    local k = home.pick
+    if (k == nil) or (k == 'auto') then
+        local th = editing() and (app.editor.ThemeName ~= nil) and app.editor.ThemeName() or nil
+        k = MASCOT_BY[th] and th or 'goomy'
+    end
+    return MASCOT_BY[k] or MASCOTS[1]
+end
+-- the waiting updates in a few words: 'GoomSwap 0.9.5', 'goomui 2.1', 'GoomSwap 0.9.5 and goomui 2.1'
+local function pending_words()
+    local out = {}
+    for _, it in ipairs(app.pending or {}) do out[#out + 1] = it.src.name .. ' ' .. it.version end
+    return table.concat(out, ' and ')
+end
+local function home_open(on)
+    app.showHome = on
+    if on then hotbars.Close() end
+end
+
 -- the strip: a button per character (a dot: green connected, amber quiet, grey not; its job in the job's colour),
 -- the open file, and at the right: unsaved edits, Characters, the Log, the pin
 local function draw_strip()
@@ -596,9 +645,24 @@ local function draw_strip()
         cimgui.ImGuiWindowFlags_NoMove, cimgui.ImGuiWindowFlags_NoScrollbar, cimgui.ImGuiWindowFlags_NoSavedSettings))
     local space = text_w(' ')
     local dl = cimgui.GetWindowDrawList()
+    -- Home: the mascot's face (the theme's, or the one picked)
+    local m = mascot()
+    if button('     ##home', app.showHome and P.save or P.btn) then home_open(not app.showHome) end
+    do
+        local face = mascot_image(m.face, m.pixel)
+        local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
+        if face ~= nil then
+            local fh = math.min(mx.y - mn.y - 4, 22)
+            local fw = face.w * fh / face.h
+            local fx, fy = (mn.x + mx.x - fw) / 2, (mn.y + mx.y - fh) / 2
+            dl:AddImage(textures.Ref(face.id), cimgui.ImVec2_Float(fx, fy), cimgui.ImVec2_Float(fx + fw, fy + fh),
+                cimgui.ImVec2_Float(0, 0), cimgui.ImVec2_Float(1, 1), 0xFFFFFFFF)
+        end
+    end
+    tip('Home: ' .. m.name .. ', updates, characters.')
     for i, key in ipairs(L.order) do
         local c = L.chars[key]
-        if i > 1 then cimgui.SameLine() end
+        cimgui.SameLine()
         local on = (app.active == c)
         local name, job = name_of(c), job_of(c)
         -- room for the dot before the name, and for the job after it (drawn over in its colour)
@@ -646,7 +710,8 @@ local function draw_strip()
         .. string.sub(themeName, 2)) or 'Theme') .. '##theme' -- the theme in use (Meeble), else Theme
     local labels = { '    Characters##chars', logLabel, '    On top##pin' }
     if app.active ~= nil then table.insert(labels, 1, '    Hotbars##hotbars') end
-    local upd = app.pending and ('    Update ' .. updater.latest.version .. '##update') or nil
+    local upd = app.pending and (((#app.pending == 1) and ('    Update ' .. ((app.pending[1].src.key == 'goomswap')
+        and app.pending[1].version or pending_words())) or ('    Updates (' .. #app.pending .. ')')) .. '##update') or nil
     if upd then table.insert(labels, 1, upd) end
     if themes then table.insert(labels, 1, themeLabel) end
     if unsaved then table.insert(labels, 1, unsaved) end
@@ -656,12 +721,12 @@ local function draw_strip()
     -- the open file (or what the app is doing), cut to the room left
     local text = app.dbState or app.status
     if text ~= '' then
-        if #L.order > 0 then cimgui.SameLine(0, 16) end
+        cimgui.SameLine(0, 16)
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.dim))
         cimgui.TextUnformatted(fit(text, rightX - cimgui.GetCursorPosX() - 12))
         cimgui.PopStyleColor(1)
     end
-    if (#L.order > 0) or (text ~= '') then cimgui.SameLine(rightX, 0) else cimgui.SetCursorPosX(rightX) end
+    cimgui.SameLine(rightX, 0) -- (Home's button is always on the line)
     if unsaved then
         if button(unsaved, P.warnBg, P.warn) then ask_save() end
         local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
@@ -680,13 +745,21 @@ local function draw_strip()
         cimgui.SameLine()
     end
     if upd then
-        if button(upd, app.showUpdate and P.save or P.okBg, (not app.showUpdate) and P.ok or nil) then app.showUpdate = not app.showUpdate end
+        -- (it glows while an update waits)
+        local glow = 0.5 + 0.5 * math.sin(love.timer.getTime() * 3)
+        if not app.showHome then app.animating = true end
+        if button(upd, app.showHome and P.save or mixc(P.okBg, P.ok, 0.25 * glow), (not app.showHome) and P.ok or nil) then
+            home_open(not app.showHome)
+        end
         icon(dl, 'update', P)
-        tip('GoomSwap ' .. updater.latest.version .. ' is out: what it updates, then one click.')
+        tip(pending_words() .. ': what it updates, then one click.')
         cimgui.SameLine()
     end
     if app.active ~= nil then
-        if button('    Hotbars##hotbars', hotbars.IsOpen() and P.save or P.btn) then hotbars.Toggle() end
+        if button('    Hotbars##hotbars', hotbars.IsOpen() and P.save or P.btn) then
+            app.showHome = false
+            hotbars.Toggle()
+        end
         icon(dl, 'bars', P)
         tip(hotbars.IsOpen() and 'Back to the set editor.' or 'goomui\'s hotbars for this character: drag actions onto'
             .. ' slots (goomui reads the change in game).')
@@ -799,7 +872,7 @@ end
 
 -- no file open (no game yet, or none seen before): Goomy, what the app waits for, and each step as it is done
 local function draw_welcome()
-    if editing() or (hotbars.IsOpen() and (app.active ~= nil)) or (app.showUpdate and app.pending) then return end
+    if editing() or (hotbars.IsOpen() and (app.active ~= nil)) or app.showHome then return end
     local x, y, w, h = imgui.FillRect()
     card('##welcome', x + w / 2, y + h / 2, 0.5, 0.5, math.min(560, w - 40), nil, function(P)
         local inner = cimgui.GetContentRegionAvail().x
@@ -1077,44 +1150,200 @@ local function draw_import_ask()
     end)
 end
 
--- the Update card: what it changes (this app, each game's common\), then one click
-local function draw_update()
-    if not (app.showUpdate and app.pending) then return end
-    local l, pend = updater.latest, app.pending
-    local x, y, w, h = imgui.FillRect()
-    card('##update', x + w / 2, y + h / 3, 0.5, 0.5, math.min(600, w - 40), pal().ok, function(P)
-        if card_title(P, 'GoomSwap ' .. l.version, 'update') then app.showUpdate = false end
-        cimgui.PushTextWrapPos(0)
-        if pend.app then cimgui.TextUnformatted('This app: ' .. tostring(updater.appVersion) .. '  >  ' .. l.version) end
-        for _, r in ipairs(pend.roots) do
-            cimgui.TextUnformatted(string.format('%s  common: %s  >  %s', r.root, r.version or '?', l.version))
+-- what the mascot says: the news first, else how things stand, else (clicked) a tip
+local function home_says()
+    if home.tip > 0 then return TIPS[(home.tip - 1) % #TIPS + 1] end
+    if app.justUpdated then return 'All new: ' .. app.justUpdated.to .. '! (from ' .. app.justUpdated.from .. ')' end
+    if app.pending then return pending_words() .. ((#app.pending == 1) and ' is' or ' are') .. ' out. One click below.' end
+    if L.server == nil then return 'Port ' .. L.PORT .. ' is taken: is GoomSwap.exe already open?' end
+    local on = 0
+    for _, key in ipairs(L.order) do if L.chars[key].online then on = on + 1 end end
+    if on > 0 then return string.format('%d character%s connected. All up to date.', on, (on == 1) and '' or 's') end
+    if #L.order > 0 then return 'Nobody online: their files still open here.' end
+    return 'Waiting for the game...'
+end
+
+local function update_panel(P)
+    for _, it in ipairs(app.pending) do
+        local folder = (it.src.key == 'goomswap') and 'common' or 'addons\\goomui'
+        if it.app then cimgui.TextUnformatted('This app: ' .. tostring(updater.appVersion) .. '  >  ' .. it.version) end
+        for _, r in ipairs(it.roots) do
+            cimgui.TextUnformatted(string.format('%s%s: %s  >  %s', r.root, folder, r.version or '?', it.version))
         end
-        if #pend.roots == 0 then cimgui.TextDisabled('No game folder known yet: a game connecting once adds it.') end
-        cimgui.TextDisabled('Downloads the release from GitHub. common and examples are copied in (the files they'
-            .. ' replace kept in luashitacast\\goomswap-backup), connected games reload, and the app starts again'
-            .. ' if it changed. Your job files and settings are not touched.')
-        cimgui.PopTextWrapPos()
-        cimgui.Spacing()
-        local busy = (updater.state == 'downloading') or (updater.state == 'installing')
-        if busy then
-            app.animating = true
-            cimgui.TextUnformatted(((updater.state == 'downloading') and 'Downloading' or 'Installing')
-                .. string.rep('.', math.floor(love.timer.getTime() * 3) % 4))
-        else
-            if updater.err and (updater.state == 'failed') then
-                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.bad))
-                cimgui.TextWrapped('%s', updater.err)
-                cimgui.PopStyleColor(1)
-            end
-            if button('Update now##upd_go', P.save, nil, true) then updater.Update() end
-            if l.page then
-                cimgui.SameLine()
-                if button('What\'s new##upd_notes', P.btn, nil, true) then love.system.openURL(l.page) end
-            end
+    end
+    if #updater.installs() == 0 then cimgui.TextDisabled('No game folder known yet: a game connecting once adds it.') end
+    cimgui.TextDisabled('Downloads from GitHub. Files replaced are kept first (luashitacast\\goomswap-backup,'
+        .. ' config\\addons\\goomui\\backup); connected games reload GoomSwap and goomui, and the app starts again if'
+        .. ' it changed. Job files, settings, hotbars and icons are not touched.')
+    cimgui.Spacing()
+    if (updater.state == 'downloading') or (updater.state == 'installing') then
+        app.animating = true
+        cimgui.TextUnformatted(((updater.state == 'downloading') and 'Downloading' or 'Installing')
+            .. string.rep('.', math.floor(love.timer.getTime() * 3) % 4))
+        return
+    end
+    if updater.err and (updater.state == 'failed') then
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.bad))
+        cimgui.TextWrapped('%s', updater.err)
+        cimgui.PopStyleColor(1)
+    end
+    if button('Update now##upd_go', P.save, nil, true) then updater.Update() end
+    for i, it in ipairs(app.pending) do
+        if it.page then
             cimgui.SameLine()
-            if button('Later##upd_no', P.btn, P.dim, true) then app.showUpdate = false end
+            if button('What\'s new' .. ((#app.pending > 1) and (' (' .. it.src.name .. ')') or '') .. '##upd_notes' .. i,
+                P.btn, nil, true) then
+                love.system.openURL(it.page)
+            end
         end
-    end)
+    end
+end
+
+local function draw_home()
+    if not app.showHome then return end
+    local P, t = pal(), love.timer.getTime()
+    local x, y, w, h = imgui.FillRect()
+    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(x, y), cimgui.ImGuiCond_Always, cimgui.ImVec2_Float(0, 0))
+    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, h), cimgui.ImGuiCond_Always)
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(0, 0))
+    cimgui.Begin('##home', nil, flags(cimgui.ImGuiWindowFlags_NoDecoration, cimgui.ImGuiWindowFlags_NoMove,
+        cimgui.ImGuiWindowFlags_NoBackground, cimgui.ImGuiWindowFlags_NoBringToFrontOnFocus))
+    local colW = math.min(640, w - 48)
+    local cx = (w - colW) / 2
+    local dl = cimgui.GetWindowDrawList()
+    -- the mascot, bobbing (a hop when clicked), and its speech bubble beside it
+    local m = mascot()
+    local img = mascot_image(m.file, m.pixel)
+    local top = y + math.max(24, h * 0.08)
+    local mw, mh = 120, 150
+    if img ~= nil then
+        mh = m.scale and (img.h * m.scale) or m.h
+        local uw = m.uv and ((m.uv[3] - m.uv[1]) * img.w) or img.w
+        local uh = m.uv and ((m.uv[4] - m.uv[2]) * img.h) or img.h
+        mw = m.scale and (img.w * m.scale) or math.floor(uw * mh / uh + 0.5)
+    end
+    local focusedNow = love.window.hasFocus()
+    local since = t - home.hop
+    local bob = focusedNow and (math.sin(t * 2.2) * 3) or 0
+    local hop = (since < 0.45) and (-math.sin(since / 0.45 * math.pi) * 22) or 0
+    if focusedNow then app.animating = true end
+    local mx, my = x + cx, top + bob + hop
+    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(mx, top - 4))
+    if cimgui.InvisibleButton('##mascot', cimgui.ImVec2_Float(mw, mh + 8), 0) then
+        home.hop, home.tip = t, home.tip + 1
+        app.justUpdated = nil
+    end
+    tip('Click me for a tip.')
+    if img ~= nil then
+        local uv = m.uv or { 0, 0, 1, 1 }
+        -- (a soft shadow that shrinks as it hops)
+        local sh = 1 + hop / 60
+        dl:AddEllipseFilled(cimgui.ImVec2_Float(mx + mw / 2, top + mh + 2), cimgui.ImVec2_Float(mw * 0.34 * sh, 6 * sh),
+            u32({ 0, 0, 0, 1 }, 0.35), 0, 24)
+        dl:AddImage(textures.Ref(img.id), cimgui.ImVec2_Float(mx, my), cimgui.ImVec2_Float(mx + mw, my + mh),
+            cimgui.ImVec2_Float(uv[1], uv[2]), cimgui.ImVec2_Float(uv[3], uv[4]), 0xFFFFFFFF)
+    end
+    -- the bubble
+    local says = home_says()
+    local bx, bw = mx + mw + 26, colW - mw - 26
+    local pad = 14
+    local th = cimgui.CalcTextSize(says, nil, false, bw - pad * 2).y
+    local by = top + math.max(0, mh * 0.35 - th / 2 - pad)
+    local bh = th + pad * 2
+    dl:AddRectFilled(cimgui.ImVec2_Float(bx, by), cimgui.ImVec2_Float(bx + bw, by + bh), u32(P.panel), 12, 0)
+    dl:AddRect(cimgui.ImVec2_Float(bx, by), cimgui.ImVec2_Float(bx + bw, by + bh), u32(P.edge), 12, 0, 1)
+    local ty = by + math.min(bh - 12, 22)
+    dl:AddTriangleFilled(cimgui.ImVec2_Float(bx + 1, ty - 8), cimgui.ImVec2_Float(bx - 12, ty),
+        cimgui.ImVec2_Float(bx + 1, ty + 8), u32(P.panel))
+    dl:AddLine(cimgui.ImVec2_Float(bx, ty - 8), cimgui.ImVec2_Float(bx - 12, ty), u32(P.edge), 1)
+    dl:AddLine(cimgui.ImVec2_Float(bx - 12, ty), cimgui.ImVec2_Float(bx, ty + 8), u32(P.edge), 1)
+    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(bx + pad, by + pad))
+    cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - pad * 2)
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((app.pending or app.justUpdated) and P.ok or P.text))
+    cimgui.TextUnformatted(says)
+    cimgui.PopStyleColor(1)
+    cimgui.PopTextWrapPos()
+    -- its name and the version, under the bubble
+    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(bx + 4, by + bh + 10))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.sel))
+    cimgui.TextUnformatted('GoomSwap ' .. tostring(updater.appVersion or ''))
+    cimgui.PopStyleColor(1)
+    cimgui.SameLine(0, 10)
+    cimgui.TextDisabled('%s', 'with ' .. m.name)
+    -- below: the update (when there is one), the characters, the way back
+    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(x + cx, top + mh + 30))
+    cimgui.BeginGroup()
+    cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + colW)
+    if app.pending then
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
+        cimgui.TextUnformatted('Update: ' .. pending_words())
+        cimgui.PopStyleColor(1)
+        update_panel(P)
+        cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
+    elseif app.justUpdated and (updater.latest.goomswap ~= nil) and (updater.latest.goomswap.page ~= nil) then
+        if button('What\'s new in ' .. app.justUpdated.to .. '##home_new', P.okBg, P.ok, true) then
+            love.system.openURL(updater.latest.goomswap.page)
+        end
+        cimgui.Dummy(cimgui.ImVec2_Float(colW, 6))
+    end
+    if #L.order > 0 then
+        cimgui.TextDisabled('%s', 'Characters')
+        for i, key in ipairs(L.order) do
+            local c = L.chars[key]
+            local job = job_of(c)
+            if i > 1 then cimgui.SameLine(0, 6) end
+            local label = '    ' .. name_of(c) .. ((job ~= nil) and ('  ' .. job) or '') .. '##home_ch' .. i
+            if button(label, (app.active == c) and P.save or P.btn, nil, true) then
+                switch_to(c)
+                home_open(false)
+            end
+            local mn, mx2 = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
+            dl:AddCircleFilled(cimgui.ImVec2_Float(mn.x + 12, (mn.y + mx2.y) / 2), 3.5,
+                u32(quiet(c) and P.warn or (c.online and P.ok or P.dim)), 12)
+            tip(c.online and 'Connected: open its file.' or ('Offline (its data from ' .. when(c.savedAt) .. ').'))
+        end
+        cimgui.Dummy(cimgui.ImVec2_Float(colW, 8))
+    end
+    if button('Set editor##home_ed', P.save, nil, true) then home_open(false) end
+    if app.active ~= nil then
+        cimgui.SameLine()
+        if button('Hotbars##home_hb', P.btn, nil, true) then home_open(false); hotbars.Toggle() end
+    end
+    cimgui.SameLine()
+    if button('Characters##home_chars', P.btn, nil, true) then home_open(false); app.showChars = true end
+    cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
+    -- the mascot to show, and the update check
+    cimgui.AlignTextToFramePadding()
+    cimgui.TextDisabled('%s', 'Mascot')
+    cimgui.SameLine(0, 8)
+    cimgui.SetNextItemWidth(170)
+    local cur = home.pick or 'auto'
+    local curName = (cur == 'auto') and ('Theme\'s (' .. m.name .. ')') or ((MASCOT_BY[cur] or {}).name or cur)
+    if cimgui.BeginCombo('##home_mascot', curName, 0) then
+        local items = { { 'auto', 'Theme\'s' } }
+        for _, mm in ipairs(MASCOTS) do items[#items + 1] = { mm.key, mm.name } end
+        for _, it in ipairs(items) do
+            if cimgui.Selectable_Bool(it[2] .. '##hm_' .. it[1], cur == it[1], 0, cimgui.ImVec2_Float(0, 0)) then
+                home.pick = (it[1] ~= 'auto') and it[1] or nil
+                love.filesystem.write('mascot.txt', it[1] .. '\n')
+                home.hop = t
+            end
+        end
+        cimgui.EndCombo()
+    end
+    cimgui.SameLine(0, 18)
+    local box = ffi.new('bool[1]', updater.Auto())
+    if cimgui.Checkbox('Check for updates##home_upd', box) then updater.SetAuto(box[0]) end
+    tip('At start and every 6 hours: asks GitHub for GoomSwap\'s newest release (nothing about you is sent).')
+    cimgui.SameLine(0, 8)
+    if cimgui.SmallButton((updater.state == 'checking') and 'Checking...##home_chk' or 'Check now##home_chk') then
+        updater.Check()
+    end
+    if updater.err and (updater.state ~= 'failed') then cimgui.TextDisabled('%s', 'Last check: ' .. updater.err) end
+    cimgui.PopTextWrapPos()
+    cimgui.EndGroup()
+    cimgui.End()
+    cimgui.PopStyleVar(1)
 end
 
 -- the notes on screen, newest at the bottom right, each fading out at its end
@@ -1381,6 +1610,13 @@ function love.load(args)
     if not L.Start() then -- (just updated: the old app may still be closing; tried again for a few seconds)
         app.linkRetry = love.timer.getTime() + 8
     end
+    local picked = string.match(love.filesystem.read('mascot.txt') or '', '^(%w+)')
+    home.pick = (picked ~= nil) and (picked ~= 'auto') and MASCOT_BY[picked] and picked or nil
+    local now, last = app_version(), string.match(love.filesystem.read('last_version.txt') or '', '^([%w%.%-]+)')
+    if (now ~= nil) and (last ~= nil) and (last ~= now) then -- just updated: Home says so, once
+        app.justUpdated, app.showHome = { from = last, to = now }, true
+    end
+    if now ~= nil then love.filesystem.write('last_version.txt', now .. '\n') end
     updater.Init(fs, {
         installs = function() -- each game's Ashita folder the app knows (connected or saved characters)
             local out, seen = {}, {}
@@ -1391,12 +1627,21 @@ function love.load(args)
             return out
         end,
         note = function(t, bad) E.Note(t, bad) end,
-        reload = function(root)
+        chars = function(root) -- the games in that folder: what the waiting reloads need
+            local out = {}
             for _, key in ipairs(L.order) do
                 local c = L.chars[key]
-                local i = install_root((c.world.hello or {}).install)
-                if c.online and (i ~= nil) and (string.lower(i) == string.lower(root)) then reload_in_game(c) end
+                local h = c.world.hello or {}
+                local i = install_root(h.install)
+                if (i ~= nil) and (string.lower(i) == string.lower(root)) then
+                    out[#out + 1] = { key = key, online = c.online, loadedAt = h.loadedAt,
+                        send = function(text)
+                            if text == '/lac reload' then reload_in_game(c) return c.online end
+                            return c.Send({ t = 'cmd', text = text })
+                        end }
+                end
             end
+            return out
         end,
         busy = function()
             if (app.editor ~= nil) and app.editor.IsOpen() and app.editor.Dirty() then
@@ -1437,7 +1682,7 @@ function love.update(dt)
         end
     end
     updater.Poll()
-    if (updater.latest ~= nil) and (love.timer.getTime() - (app.pendingAt or -10) > 5) then
+    if (next(updater.latest) ~= nil) and (love.timer.getTime() - (app.pendingAt or -10) > 5) then
         app.pendingAt = love.timer.getTime() -- (reads each game's common\gcinclude.lua: every 5 s, not each frame)
         app.pending = updater.Pending()
     end
@@ -1537,7 +1782,8 @@ function love.draw()
     draw_banner()
     local bars = hotbars.IsOpen() and (app.active ~= nil)
     local ok, err = true, nil
-    if bars then ok, err = pcall(hotbars.Draw, P) else ok, err = pcall(E.Fire, 'd3d_present') end
+    if app.showHome then -- (Home covers the editor: drawn below, over the rest)
+    elseif bars then ok, err = pcall(hotbars.Draw, P) else ok, err = pcall(E.Fire, 'd3d_present') end
     if not ok and (err ~= app.lastErr) then
         app.lastErr = err
         E.Note('Render: ' .. tostring(err), true)
@@ -1545,7 +1791,7 @@ function love.draw()
     draw_welcome()
     draw_chars()
     draw_import_ask()
-    draw_update()
+    draw_home()
     draw_notes()
     keep_min_size()
     cimgui.Render()

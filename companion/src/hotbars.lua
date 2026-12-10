@@ -57,6 +57,7 @@ local st = {
 function HB.Init(cimgui, textures, helpers) C, T, K = cimgui, textures, helpers end
 function HB.IsOpen() return st.open end
 function HB.Toggle() st.open = not st.open end
+function HB.Close() st.open = false end
 
 -- == the file ==
 local function file_of(c)

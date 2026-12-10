@@ -21,9 +21,13 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
   `/lac reload`. **Reload in game** appears when the game connects.
 - **Drop a GearSwap file** on the window: it is imported as a draft ([/gcimport](../docs/gcimport.md)). The character
   needs one login with GoomSwap loaded and the app open first.
-- **Update x.y.z** shows when GoomSwap has a newer release: one click downloads it from GitHub, copies `common` and
-  `examples` into each game folder the app knows (the files replaced kept in `luashitacast\goomswap-backup\<old
-  version>`), reloads connected games and restarts the app. Job files and settings are not touched.
+- **Home** (the mascot's face, far left): Goomy, Shiny Goomy, Meeble or Daifuku (the theme's, or pick one), what's
+  new, the characters, updates.
+- **Update** shows when GoomSwap or [goomui](https://github.com/ary1l/goomui) has a newer release: one click downloads
+  it from GitHub and puts it in each game folder the app knows: GoomSwap's `common` and `examples` (replaced files
+  kept in `luashitacast\goomswap-backup\<old version>`), goomui where it is installed (`addons\goomui`; replaced
+  files in `config\addons\goomui\backup\<old version>`). Connected games reload both, and the app restarts if it
+  changed. Job files, settings, hotbars and icons are not touched.
 - **On top** keeps the window over a windowed/borderless game. Theme, font and **Scale** are in the Editor menu.
 - **Hotbars** (with [goomui](https://github.com/ary1l/goomui)): that character's goomui bars. Drag a spell, ability,
   weapon skill, item, macro or GoomSwap mode onto a slot (or click it, then a slot); drag a slot onto another to swap;
@@ -33,7 +37,7 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
 
 ## Good to know
 
-- Listens on `127.0.0.1:24250` only. The one call out: the update check asks GitHub for GoomSwap's newest release
+- Listens on `127.0.0.1:24250` only. The one call out: the update check asks GitHub for GoomSwap's and goomui's newest releases
   (at start and every 6 hours; off in the **Log**). Nothing about you or your files is sent.
 - Game and app prove they share the link key (`%APPDATA%\goomswap-companion\link.key`, never sent) before anything
   else. Update the app and `common\` together.
