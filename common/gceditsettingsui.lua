@@ -50,6 +50,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         BluMagPhysical = true, BluMagDebuff = true, BluMagStun = true, BluMagBuff = true, BluMagSkill = true,
         BluMagCure = true, BluMagEnmity = true, BluMagTH = true, AmmoModes = true, MeleeModes = true }
     LIST.BarHide = true
+    LIST.PackExclude = true
     -- An empty list: what it does, so a new user knows whether to fill it (none of these is needed to start)
     local PICKS = ' in a Weapon_ set is a pick already; add others from your bags or by name'
     local EMPTY = {
@@ -58,6 +59,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         SIRSkip = '(none yet: type a spell to add one)', THSkip = '(none yet: type a spell to add one)',
         AmmoModes = '(none: add ammo names to switch with /ammoset; one or none needs nothing here)',
         MeleeModes = '(none: /mset has Default, SubtleBlow and Acc; add a name for one more)',
+        PackExclude = '(none: Pack stores any gear this job does not use; type an item name to keep it off the slips)',
         NukeModes = '(none: /nukeset has its built-in modes; add a name for one more)',
     }
     local MAP = { HUDAbbr = true, WeaponClass = true, ElementalWS = true, ReceivedSets = true, WeaponRoles = true,

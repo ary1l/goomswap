@@ -261,7 +261,8 @@ end
 -- g: the game (M.Game below, or a fake): scan() -> { { bag, index, id, count, flags, extra, lname, gear } },
 --   available(bag), free(bag), move(pieces, to) (gcmove.Move), moving() (gcmove.Busy), porter() -> index, id or nil,
 --   status() (your entity status), zone(), send(id, bytes), now(), slips (gcslips), bits, augOf(copy),
---   ids(lname) -> item ids with that name that a slip holds, nameOf(id), say(text), err(text), listen(bool).
+--   ids(lname) -> item ids with that name that a slip holds, nameOf(id), say(text), err(text), listen(bool),
+--   packExclude() -> item names Pack never stores (settings.PackExclude; nil: none).
 -- orders(): M.Orders of the loaded job file (read when a run starts).
 function M.New(g, orders)
     local r = {}
@@ -434,8 +435,12 @@ function M.New(g, orders)
     end
 
     -- == Pack: gear this job does not use, onto your slips ==
-    local function pack_candidates(items)
-        local keep, mine, bySlip = names(run.orders), my_slips(items), {}
+    -- orders: this job's (run.orders); the character's PackExclude names are kept too (g.packExclude).
+    local function pack_candidates(items, orders)
+        local keep, mine, bySlip = names(orders), my_slips(items), {}
+        for _, n in ipairs((g.packExclude ~= nil) and g.packExclude() or {}) do
+            if type(n) == 'string' then keep[string.lower(n)] = true end
+        end
         for _, c in ipairs(items) do
             if M.Movable(c) and (c.count == 1) and (c.stack == 1) and (not keep[c.lname]) and g.available(c.bag) then
                 local sid, bitN = M.SlipOf(g.slips, c.id)
@@ -608,7 +613,7 @@ function M.New(g, orders)
         if st == 'start' then
             if (run.rounds or 0) >= M.ROUNDS then return next_step() end
             local best, bestN = nil, 0
-            for sid, t in pairs(pack_candidates(g.scan())) do
+            for sid, t in pairs(pack_candidates(g.scan(), run.orders)) do
                 if (#t.items > bestN) and not (run.noProgress or {})[sid] then best, bestN = t, #t.items end
             end
             if best == nil then return next_step() end
@@ -703,6 +708,19 @@ function M.New(g, orders)
         g.listen(false)
         return did
     end
+    -- What Pack would store now, moving and trading nothing: { { slip = name, items = { names } } }, by slip name.
+    -- Only slips you carry in a bag you can open here count, as for Pack itself.
+    function r.Preview()
+        local out = {}
+        for sid, t in pairs(pack_candidates(g.scan(), orders())) do
+            local list = {}
+            for _, c in ipairs(t.items) do list[#list + 1] = g.nameOf(c.id) end
+            table.sort(list)
+            out[#out + 1] = { slip = g.nameOf(sid), items = list }
+        end
+        table.sort(out, function(a, b) return a.slip < b.slip end)
+        return out
+    end
     -- steps: list of 'unpack', 'fill', 'pack'
     function r.Start(label, steps)
         if run ~= nil then g.err(run.label .. ' is still running.'); return false end
@@ -784,6 +802,7 @@ function M.Game(engine, gcmove, slips, augmentInfo, listen)
     local g = { slips = slips, bits = ashita.bits.unpack_be, listen = listen, now = os.clock,
         say = engine.Say, err = engine.Err, available = gcmove.Available, free = gcmove.Free,
         bagPrefs = function() local st = engine.settings or {}; return st.GearBags, st.PutAwayBags end,
+        packExclude = function() local st = engine.settings or {}; return st.PackExclude end,
         move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter }
     function g.scan()
         local inv, out = AshitaCore:GetMemoryManager():GetInventory(), {}

@@ -1628,6 +1628,28 @@ ctx.draw_packer_menu = function(B)
             if ctx.packer_count(job, r.name) ~= nil then pick('Take out of Packer', nil) end
         end
     end
+    -- Pack (/gcswap pack): this character's PackExclude, saved at once in char.lua (any job)
+    imgui.Separator()
+    local cur = settingsFiles.Get('PackExclude')
+    local list, at = {}, nil
+    for _, n in ipairs((type(cur) == 'table') and cur or {}) do
+        if type(n) == 'string' then
+            list[#list + 1] = n
+            if string.lower(n) == string.lower(r.name) then at = #list end
+        end
+    end
+    imgui.TextColored(palette.section, 'PACK (storage slips), ' .. (((gState ~= nil) and gState.PlayerName) or 'this character') .. ', every job')
+    if imgui.Selectable(((at == nil) and 'Never pack' or 'Allow Pack again') .. '##gcb_pack_excl') then
+        if at == nil then list[#list + 1] = r.name else table.remove(list, at) end
+        local ok, err = settingsFiles.Write('own', { PackExclude = list })
+        feedback(ok and (r.name .. ((at == nil) and ': never packed now (PackExclude, char.lua).'
+            or ': Pack may store it again.')) or ('PackExclude not saved: ' .. tostring(err)))
+        imgui.CloseCurrentPopup()
+    end
+    if imgui.IsItemHovered() then
+        set_tip('/gcswap pack never stores this on a slip. Saved in char.lua (PackExclude), so this character only. '
+            .. 'All of the list: Settings, Items & Packer.')
+    end
     imgui.EndPopup()
 end
 ctx.draw_all_bags = function()
@@ -1804,7 +1826,7 @@ ctx.draw_all_bags = function()
             imgui.OpenPopup('##gcb_packer')
         end
         if (editorState.ui.bagDrag == nil) and imgui.IsItemHovered() then
-            set_tip('Right-click: how many Packer keeps (Get gear).')
+            set_tip('Right-click: how many Packer keeps (Get gear), or Never pack (/gcswap pack).')
         end
     end
     ctx.draw_packer_menu(B)

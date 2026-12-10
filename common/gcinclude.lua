@@ -1528,13 +1528,14 @@ function gcinclude.SwapCommand(word)
     word = string.lower(tostring(word or ''))
     if word == 'gear' then return gcinclude.GetGear() end
     if word == 'pack' then return gcinclude.Pack() end
+    if word == 'preview' then return gcinclude.PackPreview() end
     if (word == 'stop') or (word == 'cancel') or (word == 'reset') then -- the escape: works with nothing running too
         local did = (moogleRunner ~= nil) and moogleRunner.Reset() or {}
         if (#did == 0) and (gcmove ~= nil) and gcmove.Busy() then gcmove.Cancel(); did[1] = 'bag moves dropped' end
         gcinclude.Say('/gcswap stop: ' .. ((#did > 0) and table.concat(did, ', ') or 'nothing was running') .. '.')
         return true
     end
-    if word ~= '' then gcinclude.Err('/gcswap [gear|pack|stop]'); return false end
+    if word ~= '' then gcinclude.Err('/gcswap [gear|pack|preview|stop]'); return false end
     if (gcmoogle == nil) or not gcmoogle.PorterNear() then
         gcinclude.Err('/gcswap: stand by a Porter Moogle. /gcswap gear: Get gear alone.')
         return false
@@ -1563,6 +1564,28 @@ function gcinclude.Pack(quiet)
     local runner = moogle_runner()
     if runner == nil then return false end
     return runner.Start('Pack', { 'pack' })
+end
+
+-- /gcswap preview: what Pack would store now, by slip, moving and trading nothing. Works away from a Porter Moogle;
+-- only slips you carry in a bag you can open there count, as for Pack.
+function gcinclude.PackPreview()
+    local ok, why = gcinclude.PackerReady()
+    if not ok then gcinclude.Err('Preview needs ' .. why); return false end
+    local runner = moogle_runner()
+    if runner == nil then return false end
+    local list = runner.Preview()
+    local excl = gcinclude.settings.PackExclude or {}
+    local tail = (#excl > 0) and (' Never packed (PackExclude): ' .. #excl .. '.') or ''
+    if #list == 0 then
+        gcinclude.Say('Pack preview: nothing to store. Pack needs a slip you carry and gear on its list that this job '
+            .. 'does not use.' .. tail)
+        return true
+    end
+    local n = 0
+    for _, s in ipairs(list) do n = n + #s.items end
+    gcinclude.Say('Pack preview: ' .. n .. ' piece(s) would go onto ' .. #list .. ' slip(s).' .. tail)
+    for _, s in ipairs(list) do gcinclude.Say(s.slip .. ': ' .. table.concat(s.items, ', ')) end
+    return true
 end
 
 function gcinclude.WearChildren(names, keys)
