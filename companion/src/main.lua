@@ -89,7 +89,7 @@ local function health(root)
         h = { at = t, gs = gs.installed(root), lac = updater.SOURCES[3].installed(root) }
         if gu.present(root) then
             h.gu = gu.installed(root) or '?'
-            h.icons = fs.exists(root .. 'config/addons/goomui/icons/')
+            h.icons = updater.SOURCES[4].installed(root) ~= nil -- (goomui's set put in by the update, or one's own)
         end
         healthOf[root] = h
     end
@@ -118,7 +118,10 @@ local function health_needs(c, out)
         out[#out + 1] = 'LuAshitacast ' .. h.lac .. ' > ' .. pin
         upd = true
     end
-    if h.gu and not h.icons then out[#out + 1] = 'goomui icons not installed' end
+    if h.gu and not h.icons then
+        out[#out + 1] = 'goomui icons not installed'
+        upd = true -- (the update puts goomui's set in)
+    end
     return upd
 end
 
@@ -1321,7 +1324,8 @@ end
 
 local function update_panel(P, w)
     for _, it in ipairs(app.pending) do
-        local folder = ({ goomswap = 'common', goomui = 'addons\\goomui', lac = 'addons\\luashitacast' })[it.src.key] or ''
+        local folder = ({ goomswap = 'common', goomui = 'addons\\goomui', lac = 'addons\\luashitacast',
+            icons = 'config\\addons\\goomui\\icons' })[it.src.key] or ''
         if it.app then cimgui.TextUnformatted('This app: ' .. tostring(updater.appVersion) .. '  >  ' .. it.version) end
         for _, r in ipairs(it.roots) do
             cimgui.TextUnformatted(string.format('%s%s: %s  >  %s', r.root, folder, r.version or '?', it.version))
@@ -1330,7 +1334,8 @@ local function update_panel(P, w)
     if #updater.installs() == 0 then cimgui.TextDisabled('No game folder known yet: a game connecting once adds it.') end
     cimgui.TextDisabled('Downloads from GitHub. Files replaced are kept first (luashitacast\\goomswap-backup,'
         .. ' luashitacast\\luashitacast-backup, config\\addons\\goomui\\backup); connected games reload what changed,'
-        .. ' and the app starts again if it changed. Job files, settings, hotbars and icons are not touched.')
+        .. ' and the app starts again if it changed. Job files, settings, hotbars and icons already there are not touched'
+        .. ' (goomui\'s icon set: only where goomui has none, or an older one of it).')
     cimgui.Spacing()
     if (updater.state == 'downloading') or (updater.state == 'installing') then
         app.animating = true
