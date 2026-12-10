@@ -54,7 +54,7 @@
 | `/gcswap` | Windower's `//po swap`, by a Porter Moogle: pack, unpack, gear ([Items](features.md#items)) |
 | `/gcswap gear` | Get gear: this job's gear into the Wardrobes, Packer supplies into Inventory (slips first by a moogle) |
 | `/gcswap pack` | Unused gear onto storage slips (by a Porter Moogle); `PackExclude` items stay |
-| `/gcswap preview` | What Pack would store, by slip; moves nothing |
+| `/gcswap preview` | What `/gcswap` would do: onto slips, off slips, into your bags; moves nothing |
 | `/gcswap stop` | Escape: stop the run, drop queued bag moves, leave the moogle's menu |
 | `/gcmove [release\|cancel]` | Bag moves started in the editor's **Bags** tab |
 
@@ -71,6 +71,7 @@
 | `/gcbar scale <0.5-3>` `/gcbar keys [on\|off]` | Bar size / keys on pills |
 | `/gcgear [on\|off]` | Worn-gear grid ([Gear grid](bar.md#gear-grid-gcgear)) |
 | `/gcgear scale` `alpha` `bg` `reset` | Its size, opacity, panel, spot |
+| `/gcgear lock [on\|off]` | Keep the grid from moving when clicked |
 | `/gcapp [on\|off\|drop]` | Companion app link ([Companion](../companion/README.md)) |
 | `/gcconfig [init]` | Settings file paths; `init` makes `char.lua` ([Settings](settings.md)) |
 | `/gcperf` | Timings in chat; `/gcperf off` stops |

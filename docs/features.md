@@ -35,8 +35,8 @@ Twilight Cloak), Honor March (Marsyas), Aria of Passion (Loughnashade). List: `g
   job: the job file's `profile.Packer`) come into Inventory as whole stacks until it holds the count. By a Porter Moogle, pieces you own nowhere come off your storage slips first.
 - **Pack** (`/gcswap pack`, by a Porter Moogle): gear this job doesn't use goes onto your storage slips.
   `PackExclude` (per character, in `char.lua`) lists items Pack never stores: `/gcedit` Settings, Items & Packer,
-  or right-click an item in the Bags tab, Never pack. `/gcswap preview` lists what Pack would store, by slip,
-  moving nothing.
+  or right-click an item in the Bags tab, Never pack. `/gcswap preview` lists what `/gcswap` would do, in its
+  order (onto slips, off slips, into your bags), moving nothing.
 - `/gcswap`: both, like Windower's `//po swap`. `/gcswap stop` is the escape: it ends the run, drops queued bag
   moves and backs out of the moogle's menu.
 - Built in: no Packer plugin or Porter addon. Never touched: worn, bazaar and linkshell items. Non-gear only moves

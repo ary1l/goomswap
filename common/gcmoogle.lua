@@ -262,7 +262,7 @@ end
 --   available(bag), free(bag), move(pieces, to) (gcmove.Move), moving() (gcmove.Busy), porter() -> index, id or nil,
 --   status() (your entity status), zone(), send(id, bytes), now(), slips (gcslips), bits, augOf(copy),
 --   ids(lname) -> item ids with that name that a slip holds, nameOf(id), say(text), err(text), listen(bool),
---   packExclude() -> item names Pack never stores (settings.PackExclude; nil: none).
+--   packExclude() -> item names Pack never stores (settings.PackExclude; nil: none), bagName(bag).
 -- orders(): M.Orders of the loaded job file (read when a run starts).
 function M.New(g, orders)
     local r = {}
@@ -413,6 +413,17 @@ function M.New(g, orders)
         end
         flush()
         return n
+    end
+
+    -- GearBags / PutAwayBags into r (run or a preview): bag ids; returns the names left out of each.
+    local function bag_prefs(r)
+        local gearList, putList = nil, nil
+        if g.bagPrefs ~= nil then gearList, putList = g.bagPrefs() end
+        local bad1, bad2
+        r.gearBags, bad1 = M.Bags(gearList, true, M.GEAR_BAGS)
+        r.putBags, bad2 = M.Bags(putList, false, M.STORE_BAGS)
+        for _, b in ipairs(r.gearBags) do if b == 0 then r.invIsGearBag = true end end
+        return bad1, bad2
     end
 
     -- == Unpack: this job's pieces you own nowhere, off your slips ==
@@ -708,29 +719,61 @@ function M.New(g, orders)
         g.listen(false)
         return did
     end
-    -- What Pack would store now, moving and trading nothing: { { slip = name, items = { names } } }, by slip name.
-    -- Only slips you carry in a bag you can open here count, as for Pack itself.
+    -- What /gcswap would do now, in a run's order, moving and trading nothing. Each part: { { name, items = { names } } },
+    -- sorted by name. pack: by slip; unpack: by slip; fill: by the bag each piece goes to. short: pieces fill finds no
+    -- room for. Only slips you carry in a bag you can open here count, as in a run. Fill is planned on your bags as
+    -- they are now: pieces unpack would take off a slip are not in it yet.
     function r.Preview()
-        local out = {}
-        for sid, t in pairs(pack_candidates(g.scan(), orders())) do
-            local list = {}
-            for _, c in ipairs(t.items) do list[#list + 1] = g.nameOf(c.id) end
-            table.sort(list)
-            out[#out + 1] = { slip = g.nameOf(sid), items = list }
+        if run ~= nil then return nil, run.label .. ' is running' end
+        local function group(map)
+            local out = {}
+            for k, list in pairs(map) do
+                table.sort(list)
+                out[#out + 1] = { name = k, items = list }
+            end
+            table.sort(out, function(a, b) return a.name < b.name end)
+            return out
         end
-        table.sort(out, function(a, b) return a.slip < b.slip end)
-        return out
+        local res = {}
+        run = { label = 'Preview', steps = {}, orders = orders() } -- fill_plan and wanted_ids read run
+        local ok, err = pcall(function()
+            bag_prefs(run)
+            local items = g.scan()
+            local packed = {}
+            for sid, t in pairs(pack_candidates(items, run.orders)) do
+                local list = {}
+                for _, c in ipairs(t.items) do list[#list + 1] = g.nameOf(c.id) end
+                packed[g.nameOf(sid)] = list
+            end
+            res.pack = group(packed)
+            local want, taken = wanted_ids(items), {}
+            for sid, slip in pairs(my_slips(items)) do
+                for _, iid in ipairs(M.OnSlip(g.slips, sid, slip.extra or '', 1)) do
+                    if want[iid] then
+                        local k = g.nameOf(sid)
+                        taken[k] = taken[k] or {}
+                        table.insert(taken[k], g.nameOf(iid))
+                    end
+                end
+            end
+            res.unpack = group(taken)
+            local filled = {}
+            for _, m in ipairs(fill_plan()) do
+                local k = (g.bagName ~= nil) and g.bagName(m[2]) or tostring(m[2])
+                filled[k] = filled[k] or {}
+                table.insert(filled[k], g.nameOf(m[1].id))
+            end
+            res.fill, res.short = group(filled), run.short or 0
+        end)
+        run = nil
+        if not ok then return nil, tostring(err) end
+        return res
     end
     -- steps: list of 'unpack', 'fill', 'pack'
     function r.Start(label, steps)
         if run ~= nil then g.err(run.label .. ' is still running.'); return false end
         run = { label = label, steps = steps, orders = orders() }
-        local gearList, putList = nil, nil
-        if g.bagPrefs ~= nil then gearList, putList = g.bagPrefs() end
-        local bad1, bad2
-        run.gearBags, bad1 = M.Bags(gearList, true, M.GEAR_BAGS)
-        run.putBags, bad2 = M.Bags(putList, false, M.STORE_BAGS)
-        for _, b in ipairs(run.gearBags) do if b == 0 then run.invIsGearBag = true end end
+        local bad1, bad2 = bag_prefs(run)
         if #bad1 > 0 then g.err(label .. ': GearBags takes Inventory and Wardrobe 1-8 only; left out: '
             .. table.concat(bad1, ', ') .. '.') end
         if #bad2 > 0 then g.err(label .. ': PutAwayBags takes Satchel, Sack, Case, Safe, Safe 2, Locker, Storage only; '
@@ -803,6 +846,7 @@ function M.Game(engine, gcmove, slips, augmentInfo, listen)
         say = engine.Say, err = engine.Err, available = gcmove.Available, free = gcmove.Free,
         bagPrefs = function() local st = engine.settings or {}; return st.GearBags, st.PutAwayBags end,
         packExclude = function() local st = engine.settings or {}; return st.PackExclude end,
+        bagName = function(b) return gcmove.BAG_NAMES[b] or tostring(b) end,
         move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter }
     function g.scan()
         local inv, out = AshitaCore:GetMemoryManager():GetInventory(), {}
