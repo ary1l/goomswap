@@ -51,7 +51,7 @@
 | `/warpring` `/mea` `/holla` `/dem` `/ontic` `/shard` | Warp/dim rings, exit items |
 | `/capacity` `/jubilee` `/dynamisrp` | Hold cape / ring / Dynamis neck |
 | `/abyproc` | Head, hands, legs, feet bare (Abyssea procs) |
-| `/gcswap` | Windower's `//po swap`, by a Porter Moogle: unpack, gear, pack ([Items](features.md#items)) |
+| `/gcswap` | Windower's `//po swap`, by a Porter Moogle: pack, unpack, gear ([Items](features.md#items)) |
 | `/gcswap gear` | Get gear: this job's gear into the Wardrobes, Packer supplies into Inventory (slips first by a moogle) |
 | `/gcswap pack` | Unused gear onto storage slips (by a Porter Moogle) |
 | `/gcswap stop` | Escape: stop the run, drop queued bag moves, leave the moogle's menu |

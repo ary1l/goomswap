@@ -1513,13 +1513,16 @@ function gcinclude.GetGear(thenPack)
     if runner == nil then return false end
     local near = gcmoogle.PorterNear()
     local steps = {}
+    -- Pack first: the old job's gear goes onto the slips, freeing room before the new job's comes off them.
+    -- Pack skips gear this job's sets use, so it never stores what unpack and fill are about to want.
+    if thenPack and near then steps[#steps + 1] = 'pack' end
     if near then steps[#steps + 1] = 'unpack' end
     steps[#steps + 1] = 'fill'
-    if thenPack and near then steps[#steps + 1] = 'pack' end
     return runner.Start(thenPack and near and 'Swap' or 'Get gear', steps)
 end
--- /gcswap (Windower PorterPacker's //po swap): by a Porter Moogle, this job's pieces off its slips, into your bags,
--- then what this job does not use onto the slips: Get gear then Pack, as the job change's swap does. /gcswap gear or
+-- /gcswap (Windower PorterPacker's //po swap): by a Porter Moogle, what this job does not use onto the slips first
+-- (room for what comes next), then this job's pieces off its slips, into your bags: Pack then Get gear, as the job
+-- change's swap does. /gcswap gear or
 -- pack: one of them; /gcswap stop: stop a run.
 function gcinclude.SwapCommand(word)
     word = string.lower(tostring(word or ''))
@@ -1539,7 +1542,7 @@ function gcinclude.SwapCommand(word)
     return gcinclude.GetGear(true)
 end
 -- After a job change: 'off', 'gear' (Get gear) or 'swap' (Get gear, then Pack by a Porter Moogle). AutoSwapOnJob,
--- else a file's old AutoGearOnJob / AutoPackOnJob (pack on: 'swap', gear first; gear alone: 'gear'). Writing
+-- else a file's old AutoGearOnJob / AutoPackOnJob (pack on: 'swap', pack first; gear alone: 'gear'). Writing
 -- AutoSwapOnJob from the editor takes the old two out of that file.
 function gcinclude.AutoSwapMode()
     local s = gcinclude.settings or {}
