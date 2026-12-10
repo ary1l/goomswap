@@ -1,0 +1,715 @@
+-- goomui's hotbars in the app: the open character's bars (goomui's file, config\addons\goomui\<Name>_<id>\hotbar.lua)
+-- and a library of what it knows (its game's data, as the set editor reads it). Drag an action onto a slot (or click
+-- one, then a slot); drag a slot onto another to swap them; right-click a slot to clear it. Every change reads the
+-- file again first, changes it and writes it whole, in goomui's own format (goomui's modules/hotbar.lua ser); goomui
+-- reads a changed file again within 2 s. Pet layers, keys, commands and macros' text stay goomui's (in game:
+-- /goomui > Hotbars).
+-- Kept as goomui has them (modules/hotbar.lua, modules/hbui.lua): the slots' layers (palette > job > all jobs), the
+-- job key (WAR, or WAR/SAM with per-subjob layouts), a slot's entry ({ kind, id, name, lines }), the default target
+-- (<t> when the action's Targets has a bit of 0xFC, else <me>; weapon skills <t>), the id ranges (weapon skills
+-- 1-0x1FF, job abilities 0x200-0x600) and icon names (spells\<Index>.png, weaponskills\<Id>.png,
+-- abilities\<Id - 0x200>.png or 1hr.png for recast timer 0 / 254) from config\addons\goomui\icons.
+local ffi = require('ffi')
+local bit = require('bit')
+
+local HB = {}
+local C, T, K -- cimgui, shim.textures, the app's helpers (main.lua)
+
+local HEAD = '-- goomui hotbars (written by goomui; edit in game: /goomui > Hotbars)\nreturn '
+local CARRIED = { 0, 3, 8, 10, 11, 12, 13, 14, 15, 16 } -- inventory, temporary, wardrobes 1-8 (goomui's library)
+local CMD = { ma = '/ma', ja = '/ja', ws = '/ws', item = '/item' }
+local VERB = { ['/ja'] = 'ja', ['/jobability'] = 'ja', ['/pet'] = 'ja', ['/ma'] = 'ma', ['/magic'] = 'ma',
+    ['/ninjutsu'] = 'ma', ['/song'] = 'ma', ['/ws'] = 'ws', ['/weaponskill'] = 'ws', ['/item'] = 'item' }
+local KEYSHOW = { ['^'] = 'C', ['!'] = 'A', ['+'] = 'S', ['@'] = 'W', ['#'] = 'M' }
+local PREFIX = { '', '^', '!', '+', '@' }
+local COLKEY = { '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=' }
+local SET_NAMES = { 'L2', 'R2', 'L2 > R2', 'R2 > L2', 'L2 x2', 'R2 x2' } -- goomui's modules/pad.lua
+local CROSS_COLS = { 'Up', 'Right', 'Down', 'Left', 'Top', 'Right', 'Bottom', 'Left' }
+-- GoomSwap's mode commands, as goomui's slots know them (goomui modules/hotbar.lua GS): word, mode, name, short
+local GS = {
+    { 'wm', 'Weapons', 'Weapon mode', 'Weapon' }, { 'mset', 'MeleeSet', 'Melee mode', 'Melee' },
+    { 'wsset', 'WsSet', 'WS mode', 'WS' }, { 'idleset', 'IdleSet', 'Idle mode', 'Idle' },
+    { 'def', 'DTset', 'Defense (DT > MDT > Aminon > off)', 'Def' },
+    { 'dt', 'DTset', 'DT', 'DT' }, { 'mdt', 'MDTset', 'MDT', 'MDT' }, { 'aminon', 'Aminon', 'Aminon', 'Aminon' },
+    { 'nukeset', 'NukeSet', 'Nuke mode', 'Nuke' }, { 'burst', 'Burst', 'Burst every nuke', 'Burst' },
+    { 'mw', 'Main', 'Main pick', 'Main' }, { 'subw', 'Sub', 'Sub pick', 'Sub' }, { 'rw', 'Range', 'Range pick', 'Range' },
+    { 'ammoset', 'Ammo', 'Ammo pick', 'Ammo' }, { 'sir', 'SIR', 'SIR', 'SIR' }, { 'th', 'TH', 'TH', 'TH' },
+    { 'kite', 'Kite', 'Kite', 'Kite' }, { 'proc', 'PROC', 'Proc', 'Proc' },
+    { 'tankset', 'TankSet', 'Tank set', 'Tank' }, { 'weapon', 'Weapon', 'Club / Staff', 'Weapon' },
+    { 'death', 'Death', 'Death set', 'Death' }, { 'hoxne', 'Hoxne', 'Hoxne', 'Hoxne' },
+    { 'pupmode', 'PupMode', 'PUP mode', 'PUP' }, { 'forcestring', 'String', 'Harp every song', 'Harp' },
+    { 'songlock', 'SongLock', 'Song lock', 'Lock' },
+}
+local KINDS = { { 'ma', 'Spells' }, { 'ja', 'Abilities' }, { 'ws', 'Weapon skills' }, { 'item', 'Items' },
+    { 'macro', 'Macros' }, { 'gs', 'GoomSwap' } }
+local LAYERS = { { 'pal', 'Palette' }, { 'job', 'Job' }, { 'all', 'All jobs' } }
+local FROM = { pal = 'this palette', job = 'the job (every palette)', all = 'all jobs' }
+
+local st = {
+    open = false,
+    path = nil, text = nil, S = nil, readAt = -10, err = nil,
+    barId = nil, ctx = nil, pal = 1, layer = 'pal',
+    kind = 'ma', known = ffi.new('bool[1]', true), find = ffi.new('char[64]'),
+    pick = nil, drag = nil, dragSlot = nil,
+    undo = {}, lists = {}, listKey = nil,
+}
+
+function HB.Init(cimgui, textures, helpers) C, T, K = cimgui, textures, helpers end
+function HB.IsOpen() return st.open end
+function HB.Toggle() st.open = not st.open end
+
+-- == the file ==
+local function file_of(c)
+    local h = (c ~= nil) and c.world.hello or {}
+    if (h.install == nil) or (h.char == nil) or (tonumber(h.id) or 0) == 0 then return nil end
+    return string.format('%sconfig/addons/goomui/%s_%d/', (string.gsub(h.install, '\\', '/')), h.char, tonumber(h.id))
+end
+local function read(path)
+    local f = io.open(path, 'r')
+    if f == nil then return nil end
+    local s = f:read('*a')
+    f:close()
+    return s
+end
+local function parse(text)
+    local fn = (text ~= nil) and loadstring(text, '=hotbar.lua') or nil
+    if fn == nil then return nil end
+    setfenv(fn, {})
+    local ok, t = pcall(fn)
+    return (ok and (type(t) == 'table') and (type(t.bars) == 'table')) and t or nil
+end
+-- goomui's ser (modules/hotbar.lua): the same text for the same table
+local function ser(v, ind, out)
+    local t = type(v)
+    if t == 'table' then
+        out[#out + 1] = '{\n'
+        local keys = {}
+        for k in pairs(v) do keys[#keys + 1] = k end
+        table.sort(keys, function(a, b)
+            local ta, tb = type(a), type(b)
+            if ta ~= tb then return ta < tb end
+            return a < b
+        end)
+        for _, k in ipairs(keys) do
+            out[#out + 1] = ind .. '    '
+            out[#out + 1] = (type(k) == 'number') and ('[' .. k .. '] = ') or ('[' .. string.format('%q', k) .. '] = ')
+            ser(v[k], ind .. '    ', out)
+            out[#out + 1] = ',\n'
+        end
+        out[#out + 1] = ind .. '}'
+    elseif t == 'string' then
+        out[#out + 1] = string.format('%q', v)
+    elseif (t == 'number') or (t == 'boolean') then
+        out[#out + 1] = tostring(v)
+    else
+        out[#out + 1] = 'nil'
+    end
+end
+-- written beside it, then put in its place (goomui never reads half a file: it waits for one that reads whole)
+local function write_text(path, text)
+    local tmp = path .. '.app'
+    local f = io.open(tmp, 'w')
+    if f == nil then return false end
+    f:write(text)
+    f:close()
+    os.remove(path)
+    if not os.rename(tmp, path) then return false end
+    return true
+end
+local function reread(force)
+    local now = love.timer.getTime()
+    if (not force) and (now - st.readAt < 1) then return end
+    st.readAt = now
+    local text = read(st.path .. 'hotbar.lua')
+    if (text == st.text) and (st.S ~= nil) then return end
+    local S = parse(text)
+    if S == nil then
+        st.err = (text == nil) and 'none' or 'bad'
+        if text == nil then st.S, st.text = nil, nil end
+        return
+    end
+    st.err, st.S, st.text = nil, S, text
+end
+-- a change: the file as it is now, changed by fn(S) (false: nothing to write), written whole; one undo step
+local function edit(fn)
+    local path = st.path .. 'hotbar.lua'
+    local text = read(path)
+    local S = parse(text)
+    if S == nil then
+        K.note('goomui\'s hotbar file did not read: nothing changed.', true)
+        return
+    end
+    if fn(S) == false then return end
+    local out = { HEAD }
+    ser(S, '', out)
+    out[#out + 1] = ';\n'
+    local now = table.concat(out)
+    if now == text then return end
+    if not write_text(path, now) then
+        K.note('goomui\'s hotbar file could not be written.', true)
+        return
+    end
+    st.undo[#st.undo + 1] = text
+    if #st.undo > 30 then table.remove(st.undo, 1) end
+    st.S, st.text = S, now
+end
+local function undo()
+    local text = table.remove(st.undo)
+    if (text == nil) or (parse(text) == nil) then return end
+    if write_text(st.path .. 'hotbar.lua', text) then st.S, st.text = parse(text), text end
+end
+
+-- == goomui's layers (modules/hotbar.lua job_store, all_store, slot_raw, resolve) ==
+local function deep_copy(t)
+    if type(t) ~= 'table' then return t end
+    local o = {}
+    for k, v in pairs(t) do o[k] = deep_copy(v) end
+    return o
+end
+local function job_store(S, b, ctx)
+    S.binds[ctx] = S.binds[ctx] or {}
+    local id = tostring(b.id)
+    local js = S.binds[ctx][id]
+    if js == nil then
+        local main = string.match(ctx, '^([^/]+)/')
+        local from = main and S.binds[main] and S.binds[main][id]
+        js = from and deep_copy(from) or { pal = 1, pals = { { name = 'Base', slots = {} } } }
+        S.binds[ctx][id] = js
+    end
+    if (type(js.pals) ~= 'table') or (#js.pals == 0) then js.pals = { { name = 'Base', slots = {} } } end
+    if (js.pal == nil) or (js.pals[js.pal] == nil) then js.pal = 1 end
+    if type(js.slots) ~= 'table' then js.slots = {} end
+    if type(js.pets) ~= 'table' then js.pets = {} end
+    return js
+end
+local function job_read(S, b, ctx) -- as it is, nothing made (nil: none yet)
+    local js = S.binds[ctx] and S.binds[ctx][tostring(b.id)]
+    if js == nil then
+        local main = string.match(ctx, '^([^/]+)/')
+        js = main and S.binds[main] and S.binds[main][tostring(b.id)]
+    end
+    return js
+end
+local function layer_of(S, b, ctx, where, pal)
+    if where == 'all' then
+        S.binds.ALL = S.binds.ALL or {}
+        local id = tostring(b.id)
+        S.binds.ALL[id] = S.binds.ALL[id] or { slots = {} }
+        return S.binds.ALL[id].slots
+    end
+    local js = job_store(S, b, ctx)
+    if where == 'job' then return js.slots end
+    js.pals[pal] = js.pals[pal] or { name = 'Palette ' .. pal, slots = {} }
+    js.pals[pal].slots = js.pals[pal].slots or {}
+    return js.pals[pal].slots
+end
+local function slot_raw(S, b, ctx, pal, n)
+    local key = tostring(n)
+    local js = job_read(S, b, ctx)
+    if js ~= nil then
+        local p = (type(js.pals) == 'table') and js.pals[pal]
+        local v = p and p.slots and p.slots[key]
+        if v ~= nil then return v, 'pal' end
+        v = js.slots and js.slots[key]
+        if v ~= nil then return v, 'job' end
+    end
+    local a = S.binds.ALL and S.binds.ALL[tostring(b.id)]
+    local v = a and a.slots and a.slots[key]
+    if v ~= nil then return v, 'all' end
+    return nil, nil
+end
+local function resolve(S, v)
+    if (v ~= nil) and (v.macro ~= nil) then return (S.macros or {})[tostring(v.macro)] end
+    return v
+end
+
+-- == what a slot shows ==
+local function db() return K.db() or { spells = {}, abilities = {}, items = {}, strings = {}, spellByName = {},
+    abilityByName = {}, itemByName = {} } end
+local function line_action(l)
+    local verb, rest = string.match(l, '^%s*(/%a+)%s+(.+)$')
+    local kind = verb and VERB[string.lower(verb)]
+    if kind == nil then return nil end
+    local name = string.match(rest, '^"([^"]+)"') or string.match(rest, '^(.-)%s+<[^>]+>%s*$')
+        or string.match(rest, '^(.-)%s*$')
+    if (name == nil) or (name == '') then return nil end
+    local D, low = db(), string.lower(name)
+    local res
+    if kind == 'ma' then res = D.spells[D.spellByName[low] or -1]
+    elseif kind == 'item' then res = D.items[D.itemByName[low] or -1]
+    else res = D.abilities[D.abilityByName[low] or -1] end
+    if res == nil then return nil end
+    if (kind == 'ja') and (res.Id < 0x200) then kind = 'ws' end
+    return kind, res
+end
+local function meta(bd) -- kind, resource (a command: its last action line, as goomui)
+    local D = db()
+    if bd.kind == 'ma' then return 'ma', D.spells[bd.id or -1] end
+    if (bd.kind == 'ja') or (bd.kind == 'ws') then return bd.kind, D.abilities[bd.id or -1] end
+    if bd.kind == 'item' then return 'item', D.items[bd.id or -1] end
+    local lines = bd.lines or {}
+    for i = #lines, 1, -1 do
+        local k, r = line_action(lines[i])
+        if k ~= nil then return k, r end
+    end
+    return 'cmd', nil
+end
+local function name_of(r) return r and r.Name and r.Name[1] or nil end
+-- a picture from goomui's icons: { id, w, h } and its art's part (96 px pack icons: above their label strip)
+local function png(rel)
+    local dir = st.path and string.gsub(st.path, '[^/]+/$', '') .. 'icons/' or nil
+    if dir == nil then return nil end
+    local t = T.Png(dir .. rel)
+    if t == nil then return nil end
+    local art = 1
+    if t.w == 96 then art = (string.sub(rel, 1, 13) == 'weaponskills/') and (71 / 96) or (67 / 96) end
+    return t, art
+end
+local function icon_of(kind, res, own)
+    if (type(own) == 'string') and (own ~= '') then
+        local id = string.match(own, '^item:(%d+)$')
+        if id ~= nil then return T.Icon(tonumber(id)), 1 end
+        local t, a = png(own)
+        if t ~= nil then return t, a end
+    end
+    if res == nil then return png('misc/command.png') end
+    if kind == 'ma' then return png(string.format('spells/%d.png', res.Index or -1)) end
+    if kind == 'ws' then return png(string.format('weaponskills/%d.png', res.Id)) end
+    if kind == 'ja' then
+        if (res.RecastTimerId == 0) or (res.RecastTimerId == 254) then return png('abilities/1hr.png') end
+        return png(string.format('abilities/%d.png', res.Id - 0x200))
+    end
+    if kind == 'item' then return T.Icon(res.Id), 1 end
+    return png('misc/command.png')
+end
+local P1, P2, U1, U2
+local function draw_icon(dl, t, art, x, y, sz, dim)
+    if (t == nil) or (T.Ref(t.id) == nil) then return false end
+    art = art or 1
+    P1.x, P1.y, P2.x, P2.y = x, y, x + sz, y + sz
+    U1.x, U1.y, U2.x, U2.y = (1 - art) / 2, 0, (1 + art) / 2, art
+    dl:AddImage(T.Ref(t.id), P1, P2, U1, U2, dim and 0x80FFFFFF or 0xFFFFFFFF)
+    return true
+end
+
+-- == the character ==
+local function player() return K.char().world.player or {} end
+local function abbr(id)
+    local n = db().strings['jobs.names_abbr']
+    return (n ~= nil) and (id ~= nil) and (id ~= 0) and n[id] or nil
+end
+local function ctx_now(S)
+    local p = player()
+    local main = abbr(p.main) or 'NONE'
+    if not S.subjob then return main end
+    local sub = abbr(p.sub)
+    return sub and (main .. '/' .. sub) or main
+end
+-- a spell its jobs cast now: main job (level, or job points: taken as had), else sub job (goomui's spell_jobs,
+-- without the buffs: SCH's addendum spells show)
+local function spell_on_job(r)
+    local lr, p = r.LevelRequired, player()
+    if type(lr) ~= 'table' then return true end
+    local jpm, main, sub = tonumber(r.JobPointMask) or 0, p.main or 0, p.sub or 0
+    local mr = lr[main + 1]
+    if (mr ~= nil) and (mr >= 0) then
+        if bit.band(bit.rshift(jpm, main), 1) == 1 then return true end
+        if (p.mainLevel or 0) >= mr then return true end
+    end
+    local sr = lr[sub + 1]
+    return (bit.band(bit.rshift(jpm, sub), 1) == 0) and (sr ~= nil) and (sr >= 0) and ((p.subLevel or 0) >= sr)
+end
+local function default_target(kind, r)
+    if kind == 'ws' then return '<t>' end
+    return (bit.band(tonumber(r.Targets) or 0, 0xFC) ~= 0) and '<t>' or '<me>'
+end
+local function has_targets() -- the game's data is new enough (DB_V 3: Targets)
+    for _, r in pairs(db().abilities) do return r.Targets ~= nil end
+    return false
+end
+
+-- the library: kind -> { { name, low, entry, kind, res, known } }, made again when the character or its data change
+local function build(kind)
+    local D, p, w = db(), player(), K.char().world
+    local out = {}
+    local function add(name, entry, k, res, known, icon)
+        out[#out + 1] = { name = name, low = string.lower(name), entry = entry, kind = k, res = res, known = known,
+            icon = icon }
+    end
+    local function action(k, r)
+        local nm = name_of(r)
+        if (nm == nil) or (nm == '') or (nm == '.') then return end
+        add(nm, { kind = k, id = r.Id, name = nm, lines = { string.format('%s "%s" %s', CMD[k], nm,
+            default_target(k, r)) } }, k, r, nil)
+    end
+    if kind == 'ma' then
+        local seen = {}
+        for _, r in pairs(D.spells) do
+            local nm = name_of(r)
+            if (nm ~= nil) and not seen[nm] then
+                seen[nm] = true
+                action('ma', r)
+                out[#out].known = ((p.spells or {})[r.Index] == true) and spell_on_job(r)
+            end
+        end
+    elseif (kind == 'ja') or (kind == 'ws') then
+        local seen = {}
+        for id, r in pairs(D.abilities) do
+            local nm = name_of(r)
+            local ws = id < 0x200
+            if (nm ~= nil) and not seen[nm] and (ws == (kind == 'ws')) and (id <= 0x600) then
+                seen[nm] = true
+                action(kind, r)
+                out[#out].known = (p.abilities or {})[id] == true
+            end
+        end
+    elseif kind == 'item' then
+        local seen = {}
+        for _, c in ipairs(CARRIED) do
+            for _, it in pairs(((w.bags or {})[c] or {}).items or {}) do
+                local r = D.items[it.Id]
+                if (r ~= nil) and not seen[it.Id] then
+                    seen[it.Id] = true
+                    action('item', r)
+                    out[#out].known = true
+                end
+            end
+        end
+    elseif kind == 'macro' then
+        for id, m in pairs((st.S or {}).macros or {}) do
+            add(tostring(m.name or ('Macro ' .. id)), { macro = tonumber(id) or id }, 'macro', nil, true, m.icon)
+            out[#out].lines = m.lines
+        end
+    elseif kind == 'gs' then
+        local modes = w.modes or {}
+        for i, g in ipairs(GS) do
+            local has = ((modes.toggles or {})[g[2]] ~= nil) or ((modes.cycles or {})[g[2]] ~= nil)
+            add(g[3] .. '  /' .. g[1], { kind = 'cmd', name = g[3], lines = { '/' .. g[1] }, label = g[4] }, 'gs', nil,
+                has)
+            out[#out].order = i
+        end
+        table.sort(out, function(a, b) return a.order < b.order end)
+        return out
+    end
+    table.sort(out, function(a, b) return a.low < b.low end)
+    return out
+end
+local function list(kind)
+    local c = K.char()
+    local key = table.concat({ tostring(c), tostring(K.db()), tostring(c.world.player), tostring(c.world.modes),
+        tostring(st.S) }, '|')
+    if st.listKey ~= key then st.lists, st.listKey = {}, key end
+    st.lists[kind] = st.lists[kind] or build(kind)
+    return st.lists[kind]
+end
+
+-- == drawing ==
+local function V(x, y) return C.ImVec2_Float(x, y) end
+local function label_of(bd, kind, res)
+    if (bd.label ~= nil) and (bd.label ~= '') then return bd.label end
+    return ((kind ~= 'cmd') and name_of(res)) or bd.name or '?'
+end
+local function tip_entry(name, lines, extra)
+    C.BeginTooltip()
+    C.TextUnformatted(name)
+    for _, l in ipairs(lines or {}) do C.TextDisabled('%s', l) end
+    if extra then C.TextDisabled('%s', extra) end
+    C.EndTooltip()
+end
+
+local function assign(b, n, entry)
+    edit(function(S)
+        for _, x in ipairs(S.bars) do
+            if x.id == b.id then
+                layer_of(S, x, st.ctx, st.layer, st.pal)[tostring(n)] = deep_copy(entry)
+                return true
+            end
+        end
+        return false
+    end)
+end
+local function clear(b, n, where)
+    edit(function(S)
+        for _, x in ipairs(S.bars) do
+            if x.id == b.id then
+                local t = layer_of(S, x, st.ctx, where, st.pal)
+                if t[tostring(n)] == nil then return false end
+                t[tostring(n)] = nil
+                return true
+            end
+        end
+        return false
+    end)
+end
+local function swap(b, from, to) -- two slots of the chosen layer (what each shows from it)
+    edit(function(S)
+        for _, x in ipairs(S.bars) do
+            if x.id == b.id then
+                local t = layer_of(S, x, st.ctx, st.layer, st.pal)
+                local a, z = t[tostring(from)], t[tostring(to)]
+                if (a == nil) and (z == nil) then return false end
+                t[tostring(from)], t[tostring(to)] = z, a
+                return true
+            end
+        end
+        return false
+    end)
+end
+
+local function key_label(b, n)
+    if b.cross then return '' end
+    local k = b.keys and b.keys[tostring(n)]
+    if k == nil then
+        if not b.keyrows then return '' end
+        local r, c = math.floor((n - 1) / b.cols) + 1, (n - 1) % b.cols + 1
+        if (PREFIX[r] == nil) or (COLKEY[c] == nil) then return '' end
+        k = PREFIX[r] .. COLKEY[c]
+    end
+    if k == '' then return '' end
+    local out = ''
+    while (#k > 1) and (KEYSHOW[string.sub(k, 1, 1)] ~= nil) do
+        out = out .. KEYSHOW[string.sub(k, 1, 1)]
+        k = string.sub(k, 2)
+    end
+    return out .. string.upper(k)
+end
+
+local SZ = 56
+local function draw_slot(P, dl, b, n)
+    local S = st.S
+    local v, where = slot_raw(S, b, st.ctx, st.pal, n)
+    local bd = resolve(S, v)
+    local x, y = C.GetCursorScreenPos().x, C.GetCursorScreenPos().y
+    C.InvisibleButton('##hbs' .. n, V(SZ, SZ + 16), 0)
+    local hov = C.IsItemHovered(0)
+    local mine = (where == st.layer)
+    dl:AddRectFilled(V(x, y), V(x + SZ, y + SZ), K.u32(P.cell or P.panel), 5, 0)
+    if bd ~= nil then
+        local kind, res = meta(bd)
+        local t, art = icon_of(kind, res, bd.icon)
+        if not draw_icon(dl, t, art, x + 4, y + 4, SZ - 8, not mine) then
+            t, art = png('misc/command.png')
+            if not draw_icon(dl, t, art, x + 4, y + 4, SZ - 8, not mine) then
+                dl:AddText_Vec2(V(x + 6, y + SZ / 2 - 8), K.u32(P.dim), '/', nil)
+            end
+        end
+        local lab = K.fit(label_of(bd, kind, res), SZ + 6)
+        dl:AddText_Vec2(V(x + (SZ - K.text_w(lab)) / 2, y + SZ + 1), K.u32(mine and P.text or P.dim), lab, nil)
+        if v.macro ~= nil then dl:AddCircleFilled(V(x + SZ - 7, y + 7), 3.5, K.u32(P.ok), 10) end
+    end
+    local key = key_label(b, n)
+    if key ~= '' then
+        dl:AddRectFilled(V(x + 2, y + 2), V(x + 6 + K.text_w(key), y + 18), K.u32(P.bg, 0.75), 3, 0)
+        dl:AddText_Vec2(V(x + 4, y + 2), K.u32(P.text), key, nil)
+    end
+    local edge = (hov and (st.pick ~= nil or st.drag ~= nil)) and P.sel or (mine and P.edge or P.btn)
+    dl:AddRect(V(x, y), V(x + SZ, y + SZ), K.u32(edge), 5, 0, hov and 2 or 1)
+    -- a click with an action picked: it goes here
+    if C.IsItemClicked(0) and (st.pick ~= nil) then
+        assign(b, n, st.pick.entry)
+        st.pick = nil
+    end
+    -- drag a slot (its own layer's) onto another: they swap
+    if mine and C.BeginDragDropSource(0) then
+        st.dragSlot = n
+        C.SetDragDropPayload('GOOMUI_SLOT', nil, 0, 0)
+        C.TextUnformatted('Move ' .. tostring((bd or {}).name or ('slot ' .. n)))
+        C.EndDragDropSource()
+    end
+    if C.BeginDragDropTarget() then
+        if (C.AcceptDragDropPayload('GOOMUI_ENTRY', 0) ~= nil) and (st.drag ~= nil) then assign(b, n, st.drag.entry) end
+        if (C.AcceptDragDropPayload('GOOMUI_SLOT', 0) ~= nil) and (st.dragSlot ~= nil) and (st.dragSlot ~= n) then
+            swap(b, st.dragSlot, n)
+        end
+        C.EndDragDropTarget()
+    end
+    if C.BeginPopupContextItem('##hbm' .. n, 1) then
+        if bd == nil then
+            C.TextDisabled('Empty.')
+        else
+            C.TextUnformatted(tostring(bd.name or '?'))
+            C.Separator()
+            if C.Selectable_Bool('Clear (from ' .. FROM[where] .. ')', false, 0, V(0, 0)) then clear(b, n, where) end
+        end
+        C.EndPopup()
+    end
+    if hov and (bd ~= nil) and not C.IsMouseDragging(0, -1) then
+        tip_entry(tostring(bd.name or '?'), bd.lines, 'From ' .. FROM[where] .. ((v.macro ~= nil) and
+            ' (a shared macro)' or '') .. (mine and '' or ': under it, the chosen layer is empty here'))
+    end
+end
+
+local function combo(id, preview, items, cur, width)
+    C.SetNextItemWidth(width)
+    local pick = nil
+    if C.BeginCombo(id, preview, 0) then
+        for i, it in ipairs(items) do
+            if C.Selectable_Bool(it[2] .. '##' .. id .. i, it[1] == cur, 0, V(0, 0)) then pick = it[1] end
+        end
+        C.EndCombo()
+    end
+    return pick
+end
+
+local function draw_bar(P, b)
+    local dl = C.GetWindowDrawList()
+    local cols, rows = b.cols or 10, b.rows or 1
+    if b.cross then
+        C.Dummy(V(70, 1))
+        for c = 1, 8 do
+            C.SameLine(70 + (c - 1) * (SZ + 8) + ((c > 4) and 14 or 0), 0)
+            C.TextDisabled('%s', CROSS_COLS[c])
+        end
+    end
+    for r = 1, rows do
+        if b.cross then
+            C.AlignTextToFramePadding()
+            C.TextDisabled('%s', SET_NAMES[r] or '?')
+            C.SameLine(70, 0)
+        end
+        for c = 1, cols do
+            if c > 1 then C.SameLine(0, ((b.cross and (c == 5)) and 22) or 8) end
+            draw_slot(P, dl, b, (r - 1) * cols + c)
+        end
+    end
+end
+
+local function draw_library(P)
+    local room, used = C.GetContentRegionAvail().x, 0
+    for i, k in ipairs(KINDS) do
+        local bw = K.text_w(k[2]) + 16
+        if (i > 1) and (used + 4 + bw <= room) then C.SameLine(0, 4); used = used + 4 else used = 0 end
+        used = used + bw
+        if K.button(k[2] .. '##hbk', (st.kind == k[1]) and P.save or P.btn) then st.kind = k[1] end
+    end
+    C.SetNextItemWidth(-120)
+    C.InputTextWithHint('##hbfind', 'Find', st.find, 64, 0, nil, nil)
+    C.SameLine(0, 8)
+    C.Checkbox('Known only', st.known)
+    K.tip('Spells learned that the jobs cast now, abilities the jobs have now, items carried, modes this job file has.')
+    local find = string.lower(ffi.string(st.find))
+    C.BeginChild_Str('##hblist', V(0, 0), 0, 0)
+    local dl = C.GetWindowDrawList()
+    local shown = 0
+    for i, e in ipairs(list(st.kind)) do
+        if ((not st.known[0]) or e.known) and ((find == '') or (string.find(e.low, find, 1, true) ~= nil)) then
+            shown = shown + 1
+            local pos = C.GetCursorScreenPos()
+            local px, py = pos.x, pos.y
+            local picked = (st.pick ~= nil) and (st.pick.low == e.low) and (st.pick.kind == e.kind)
+            if C.Selectable_Bool('##hbe' .. i, picked, 0, V(0, 24)) then
+                if picked then st.pick = nil else st.pick = e end
+            end
+            if C.BeginDragDropSource(0) then
+                st.drag = e
+                C.SetDragDropPayload('GOOMUI_ENTRY', nil, 0, 0)
+                C.TextUnformatted(e.name)
+                C.EndDragDropSource()
+            end
+            if C.IsItemHovered(0) and not C.IsMouseDragging(0, -1) then
+                tip_entry(e.name, e.entry.lines or e.lines, (not e.known) and 'Not known on these jobs now.' or nil)
+            end
+            local t, art = icon_of(e.kind, e.res, e.icon)
+            if (e.kind == 'macro') and (t == nil) then t, art = png('misc/command.png') end
+            draw_icon(dl, t, art, px + 2, py + 2, 20, not e.known)
+            dl:AddText_Vec2(V(px + 28, py + 3), K.u32(e.known and P.text or P.dim), e.name, nil)
+        end
+    end
+    if shown == 0 then C.TextDisabled('%s', 'Nothing here.') end
+    C.EndChild()
+end
+
+function HB.Draw(P)
+    if not st.open then return end
+    local c = K.char()
+    local x, y, w, h = K.fill()
+    C.SetNextWindowPos(V(x, y), 0, V(0, 0))
+    C.SetNextWindowSize(V(w, h), 0)
+    C.PushStyleColor_Vec4(C.ImGuiCol_WindowBg, K.v4(P.bg))
+    C.Begin('##goomui_hotbars', nil, bit.bor(C.ImGuiWindowFlags_NoTitleBar, C.ImGuiWindowFlags_NoResize,
+        C.ImGuiWindowFlags_NoMove, C.ImGuiWindowFlags_NoSavedSettings, C.ImGuiWindowFlags_NoCollapse))
+    P1, P2, U1, U2 = V(0, 0), V(0, 0), V(0, 0), V(0, 0)
+    local path = file_of(c)
+    if path ~= st.path then st.path, st.S, st.text, st.undo, st.readAt, st.pick = path, nil, nil, {}, -10, nil end
+    if path ~= nil then reread(false) end
+    local S = st.S
+    if path == nil then
+        C.TextDisabled('%s', 'No character: its game connects by itself.')
+    elseif S == nil then
+        C.TextUnformatted((st.err == 'bad') and 'goomui\'s hotbar file does not read (being written?): trying again.'
+            or 'No goomui hotbars for this character yet: log in with goomui loaded once.')
+        C.TextDisabled('%s', path .. 'hotbar.lua')
+    elseif not has_targets() then
+        C.TextUnformatted('The game\'s data is from an older GoomSwap: with this character\'s game running, it makes'
+            .. ' it again (a few seconds).')
+    else
+        -- the job (layout), the bar, the layer edited
+        local now = ctx_now(S)
+        st.ctx = st.ctx or now
+        local ctxs, seen = { { now, now .. ' (now)' } }, { [now] = true }
+        for k in pairs(S.binds or {}) do
+            if (k ~= 'ALL') and not seen[k] then ctxs[#ctxs + 1] = { k, k }; seen[k] = true end
+        end
+        if not seen[st.ctx] then ctxs[#ctxs + 1] = { st.ctx, st.ctx } end
+        C.AlignTextToFramePadding()
+        C.TextUnformatted('Job')
+        C.SameLine(0, 6)
+        local pick = combo('##hbctx', st.ctx, ctxs, st.ctx, 120)
+        if pick then st.ctx, st.pal = pick, 1 end
+        local bars, bar = {}, nil
+        for _, b in ipairs(S.bars) do
+            bars[#bars + 1] = { b.id, tostring(b.name or ('Bar ' .. b.id)) .. (b.on and '' or ' (off)') }
+            if b.id == st.barId then bar = b end
+        end
+        bar = bar or S.bars[1]
+        st.barId = bar and bar.id
+        C.SameLine(0, 16)
+        C.TextUnformatted('Bar')
+        C.SameLine(0, 6)
+        pick = combo('##hbbar', bar and tostring(bar.name) or '-', bars, st.barId, 160)
+        if pick then st.barId, st.pal = pick, 1 end
+        C.SameLine(0, 16)
+        C.TextUnformatted('Edits')
+        for _, l in ipairs(LAYERS) do
+            C.SameLine(0, 6)
+            if K.button(l[2] .. '##hbl', (st.layer == l[1]) and P.save or P.btn) then st.layer = l[1] end
+        end
+        K.tip('Where a change goes. A slot shows its palette\'s action, else the job\'s, else all jobs\' (goomui\'s'
+            .. ' layers); dimmed: it comes from under the chosen one.')
+        local js = bar and job_read(S, bar, st.ctx)
+        local pals = {}
+        for i, p in ipairs((js and js.pals) or { { name = 'Base' } }) do pals[i] = { i, tostring(p.name or i) } end
+        if st.pal > #pals then st.pal = 1 end
+        C.SameLine(0, 16)
+        C.TextUnformatted('Palette')
+        C.SameLine(0, 6)
+        pick = combo('##hbpal', pals[st.pal][2], pals, st.pal, 130)
+        if pick then st.pal = pick end
+        C.SameLine(0, 16)
+        if K.button(string.format('Undo (%d)##hbundo', #st.undo), P.btn) and (#st.undo > 0) then undo() end
+        K.tip('Puts back the file as it was before this app\'s last change (in game: /goomui hb undo).')
+        C.Separator()
+        if bar ~= nil then
+            local libW = math.min(380, math.max(280, w * 0.3))
+            C.BeginChild_Str('##hbbars', V(w - libW - 24, 0), 0, C.ImGuiWindowFlags_HorizontalScrollbar)
+            draw_bar(P, bar)
+            C.Spacing()
+            C.TextDisabled('%s', (st.pick ~= nil) and ('Picked: ' .. st.pick.name .. '. Click a slot to put it there.')
+                or 'Drag an action onto a slot (or click it, then a slot). Drag a slot onto another: they swap.'
+                .. ' Right-click: clear.')
+            C.TextDisabled('%s', 'goomui reads the change in a couple of seconds. Keys, commands and pets: in game'
+                .. ' (/goomui > Hotbars).')
+            C.EndChild()
+            C.SameLine(0, 12)
+            C.BeginChild_Str('##hblib', V(libW, 0), 0, 0)
+            draw_library(P)
+            C.EndChild()
+        end
+    end
+    -- (a drop arrives the frame after the button is let go: the dragged entry is kept until then)
+    if not C.IsMouseDown(0) and (C.GetDragDropPayload() == nil) then st.drag, st.dragSlot = nil, nil end
+    C.End()
+    C.PopStyleColor(1)
+end
+
+return HB

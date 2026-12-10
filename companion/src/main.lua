@@ -22,6 +22,7 @@ package.preload['imgui'] = function() return imgui end
 local E = require('shim.ashita')
 local L = require('link')
 local fs = require('shim.fs')
+local hotbars = require('hotbars') -- goomui's hotbars (the strip's Hotbars button)
 
 local STRIP = 34 -- the character strip's least height (more for a bigger font); the editor fills the rest
 local BANNER = 26 -- the offline bar under the strip, while the open character's game is away
@@ -234,7 +235,7 @@ local function stale(c)
 end
 
 -- the game's item data (its cache file), shared by every character; DB_V: the layout this app reads (gclink's)
-local DB_V = 2
+local DB_V = 3
 local function load_db(path)
     if (app.dbLoad ~= nil) or (type(path) ~= 'string') then return end
     app.dbState = 'Reading the game\'s item data...'
@@ -524,6 +525,8 @@ local function icon(dl, kind, P)
     elseif kind == 'pin' then
         dl:AddCircleFilled(V(7, 4.6), 3, col, 12)
         dl:AddLine(V(7, 7.6), V(7, 13.2), col, 1.6)
+    elseif kind == 'bars' then -- a row of slots
+        for i = 0, 2 do dl:AddRectFilled(V(1 + i * 4.6, 4), V(4.6 + i * 4.6, 10), col, 1, 0) end
     elseif kind == 'theme' then -- the theme's own accents
         dl:AddCircleFilled(V(2.6, 7), 2.6, u32(P.sel), 12)
         dl:AddCircleFilled(V(7.6, 7), 2.6, u32(P.ok), 12)
@@ -627,6 +630,7 @@ local function draw_strip()
     local themeLabel = '    ' .. ((type(themeName) == 'string') and (string.upper(string.sub(themeName, 1, 1))
         .. string.sub(themeName, 2)) or 'Theme') .. '##theme' -- the theme in use (Meeble), else Theme
     local labels = { '    Characters##chars', logLabel, '    On top##pin' }
+    if app.active ~= nil then table.insert(labels, 1, '    Hotbars##hotbars') end
     if themes then table.insert(labels, 1, themeLabel) end
     if unsaved then table.insert(labels, 1, unsaved) end
     local right = 0
@@ -656,6 +660,13 @@ local function draw_strip()
         icon(dl, 'theme', P)
         tip('Editor colours: a theme, its base, and whether backgrounds take its colour.')
         theme_popup(P)
+        cimgui.SameLine()
+    end
+    if app.active ~= nil then
+        if button('    Hotbars##hotbars', hotbars.IsOpen() and P.save or P.btn) then hotbars.Toggle() end
+        icon(dl, 'bars', P)
+        tip(hotbars.IsOpen() and 'Back to the set editor.' or 'goomui\'s hotbars for this character: drag actions onto'
+            .. ' slots (goomui reads the change in game).')
         cimgui.SameLine()
     end
     if button('    Characters##chars', app.showChars and P.save or P.btn) then app.showChars = not app.showChars end
@@ -765,7 +776,7 @@ end
 
 -- no file open (no game yet, or none seen before): Goomy, what the app waits for, and each step as it is done
 local function draw_welcome()
-    if editing() then return end
+    if editing() or (hotbars.IsOpen() and (app.active ~= nil)) then return end
     local x, y, w, h = imgui.FillRect()
     card('##welcome', x + w / 2, y + h / 2, 0.5, 0.5, math.min(560, w - 40), nil, function(P)
         local inner = cimgui.GetContentRegionAvail().x
@@ -1246,6 +1257,9 @@ function love.load(args)
     pcall(load_window)
     cimgui.love.Init()
     textures.Init(cimgui)
+    hotbars.Init(cimgui, textures, { db = function() return app.db end, char = function() return app.active end,
+        fill = function() return imgui.FillRect() end, note = function(t, bad) E.Note(t, bad) end, u32 = u32, v4 = v4,
+        text_w = text_w, fit = fit, button = button, tip = tip })
     GcIconSource = textures.Icon -- the editor's icon() and png() ask these (common\gcedit.lua)
     GcPngSource = textures.Png
     -- the app's own spacing (Comfortable, unless its Editor menu picks another; in game: your EditorSpacing) and its
@@ -1330,7 +1344,7 @@ function love.update(dt)
             follow(c)
             if c.online and (c.dbChecked == false) and (app.db ~= nil) and (app.dbLoad == nil) then
                 c.dbChecked = true
-                local old = (app.dbVersion or 1) < DB_V -- written by an older GoomSwap: no log names (imports)
+                local old = (app.dbVersion or 1) < DB_V -- an older layout: no log names, no hotbar fields
                 if not app.dbFresh and not app.dbAsked and (old or db_misses(c))
                     and c.Send({ t = 'resources', fresh = true }) then
                     app.dbFresh, app.dbAsked = true, true
@@ -1401,7 +1415,9 @@ function love.draw()
     draw_strip()
     draw_stitch()
     draw_banner()
-    local ok, err = pcall(E.Fire, 'd3d_present')
+    local bars = hotbars.IsOpen() and (app.active ~= nil)
+    local ok, err = true, nil
+    if bars then ok, err = pcall(hotbars.Draw, P) else ok, err = pcall(E.Fire, 'd3d_present') end
     if not ok and (err ~= app.lastErr) then
         app.lastErr = err
         E.Note('Render: ' .. tostring(err), true)
