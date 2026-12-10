@@ -1566,25 +1566,31 @@ function gcinclude.Pack(quiet)
     return runner.Start('Pack', { 'pack' })
 end
 
--- /gcswap preview: what Pack would store now, by slip, moving and trading nothing. Works away from a Porter Moogle;
--- only slips you carry in a bag you can open there count, as for Pack.
+-- /gcswap preview: what /gcswap would do now, in a run's order (Pack, off the slips, into your bags), moving and
+-- trading nothing. Works away from a Porter Moogle; only slips you carry in a bag you can open there count.
 function gcinclude.PackPreview()
     local ok, why = gcinclude.PackerReady()
     if not ok then gcinclude.Err('Preview needs ' .. why); return false end
     local runner = moogle_runner()
     if runner == nil then return false end
-    local list = runner.Preview()
-    local excl = gcinclude.settings.PackExclude or {}
-    local tail = (#excl > 0) and (' Never packed (PackExclude): ' .. #excl .. '.') or ''
-    if #list == 0 then
-        gcinclude.Say('Pack preview: nothing to store. Pack needs a slip you carry and gear on its list that this job '
-            .. 'does not use.' .. tail)
-        return true
+    local res, err = runner.Preview()
+    if res == nil then gcinclude.Err('Preview: ' .. tostring(err)); return false end
+    local function part(title, list, none)
+        local n = 0
+        for _, s in ipairs(list) do n = n + #s.items end
+        if n == 0 then gcinclude.Say(title .. ': ' .. none); return end
+        gcinclude.Say(title .. ': ' .. n)
+        for _, s in ipairs(list) do gcinclude.Say('  ' .. s.name .. ': ' .. table.concat(s.items, ', ')) end
     end
-    local n = 0
-    for _, s in ipairs(list) do n = n + #s.items end
-    gcinclude.Say('Pack preview: ' .. n .. ' piece(s) would go onto ' .. #list .. ' slip(s).' .. tail)
-    for _, s in ipairs(list) do gcinclude.Say(s.slip .. ': ' .. table.concat(s.items, ', ')) end
+    local excl = gcinclude.settings.PackExclude or {}
+    part('1. Pack onto slips' .. ((#excl > 0) and (' (' .. #excl .. ' never packed: PackExclude)') or ''), res.pack,
+        'nothing (needs a slip you carry and gear on its list this job does not use)')
+    part('2. Off your slips', res.unpack, 'nothing (this job\'s pieces you own nowhere, on a slip you carry)')
+    part('3. Into your bags', res.fill, 'nothing (this job\'s gear is in your gear bags already)')
+    if (res.short or 0) > 0 then
+        gcinclude.Err('Preview: ' .. res.short .. ' piece(s) would not fit: GearBags or Inventory full.')
+    end
+    gcinclude.Say('Preview moves nothing. 3 is planned on your bags now: pieces from 2 are not in it yet.')
     return true
 end
 

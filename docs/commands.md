@@ -54,7 +54,7 @@
 | `/gcswap` | Windower's `//po swap`, by a Porter Moogle: pack, unpack, gear ([Items](features.md#items)) |
 | `/gcswap gear` | Get gear: this job's gear into the Wardrobes, Packer supplies into Inventory (slips first by a moogle) |
 | `/gcswap pack` | Unused gear onto storage slips (by a Porter Moogle); `PackExclude` items stay |
-| `/gcswap preview` | What Pack would store, by slip; moves nothing |
+| `/gcswap preview` | What `/gcswap` would do: onto slips, off slips, into your bags; moves nothing |
 | `/gcswap stop` | Escape: stop the run, drop queued bag moves, leave the moogle's menu |
 | `/gcmove [release\|cancel]` | Bag moves started in the editor's **Bags** tab |
 
