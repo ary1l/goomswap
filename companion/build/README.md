@@ -11,3 +11,8 @@ those two, and commit what changed: the build is reproducible, so with them unch
 
 To run the app from source instead: put cimgui-love's `cimgui` folder and `cimgui.dll` in `companion/src/`, then
 `love companion/src` (it loads the link's two files from `common/`).
+
+**Releasing:** bump `gcinclude.Version` in `common/gcinclude.lua` and merge to main. `.github/workflows/release.yml`
+builds the app, zips the release (`goomswap-<version>.zip`), tags it and publishes it with GitHub's notes; players'
+apps offer it within 6 hours (or at their next start). Commit the rebuilt exe too, so the repository's matches (the
+workflow warns when it doesn't).
