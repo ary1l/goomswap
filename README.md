@@ -26,7 +26,8 @@ editor needed.
 ## You need
 
 - [ ] **Ashita v4**
-- [ ] **LuAshitacast** addon ([download](https://github.com/ThornyFFXI/LuAshitacast))
+- [ ] **LuAshitacast** addon ([download](https://github.com/ThornyFFXI/LuAshitacast); the app's **Set up** can put it
+      in for you)
 - [ ] **debuff** addon (comes with Ashita). **Required.** Without it, Sneak / Stoneskin / Spectral Jig can't be
       cancelled and recast.
 

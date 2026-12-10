@@ -1,0 +1,49 @@
+# GoomSwap's releases: when common/gcinclude.lua's gcinclude.Version changes on main, this builds the companion app
+# (companion/build/build.sh: the same exe from the same sources) and makes the release of that version: its tag, notes
+# and goomswap-<version>.zip (the repository without companion/src, companion/build and .github; files at its root,
+# as the app's updater reads them). Players' apps update from the newest release, so bump the version only when main
+# is ready for players.
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: [common/gcinclude.lua]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Version
+        id: v
+        run: |
+          v=$(sed -n "s/^gcinclude\.Version = '\([^']*\)'.*/\1/p" common/gcinclude.lua)
+          if [ -z "$v" ]; then echo "No gcinclude.Version in common/gcinclude.lua" >&2; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "$v" >/dev/null 2>&1; then echo "GoomSwap $v is released already"; echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Build the app
+        if: steps.v.outputs.skip != '1'
+        run: |
+          cp companion/app/GoomSwap.exe /tmp/committed.exe
+          bash companion/build/build.sh
+          if ! cmp -s /tmp/committed.exe companion/app/GoomSwap.exe; then
+            echo "::warning::The committed companion/app/GoomSwap.exe is not this version's build: the release has the new one (run companion/build/build.sh and commit it to match)."
+          fi
+      - name: Release
+        if: steps.v.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v='${{ steps.v.outputs.version }}'
+          zip="goomswap-$v.zip"
+          { git ls-files | grep -v '^companion/src/\|^companion/build/\|^\.github/\|^companion/app/'; ls companion/app/* ; } \
+            | sort -u | zip -X -q "$zip" -@
+          unzip -l "$zip" | tail -1
+          gh release create "$v" "$zip" --target "$GITHUB_SHA" --title "$v" --generate-notes

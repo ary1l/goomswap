@@ -199,8 +199,9 @@ end
 local function lac_dir() return AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\' end
 local function icon_dir() return lac_dir() .. 'goomswap-icons\\' end
 local function cache_path() return lac_dir() .. 'goomswap-cache\\resources.txt' end
--- the item data's layout: 2 added equipment's log names (the app's /gcimport matches names as the game does)
-local DB_V = 2
+-- the item data's layout: 2 added equipment's log names (the app's /gcimport matches names as the game does); 3 the
+-- targets, costs and recast ids of abilities, spells and items (the app's Hotbars: goomui's slots)
+local DB_V = 3
 local EQUIP_BAGS = { 0, 8, 10, 11, 12, 13, 14, 15, 16 } -- LAC's default gSettings.EquipBags
 
 -- a part sent when its text differs from what was sent last
@@ -424,7 +425,8 @@ local function db_step()
                     LogNameSingular = ((type(log) == 'string') and (log ~= '')) and { log } or nil,
                     Level = field(r, 'Level'), Jobs = field(r, 'Jobs'), Slots = field(r, 'Slots'),
                     Races = field(r, 'Races'), Skill = field(r, 'Skill'), Flags = field(r, 'Flags'),
-                    Type = field(r, 'Type'), StackSize = field(r, 'StackSize'), ItemLevel = field(r, 'ItemLevel') })
+                    Type = field(r, 'Type'), StackSize = field(r, 'StackSize'), ItemLevel = field(r, 'ItemLevel'),
+                    Targets = field(r, 'Targets') })
             end
             d.id = d.id + 1
             if d.id > 0xFFFE then d.phase, d.id = 'abilities', 1 end
@@ -432,7 +434,9 @@ local function db_step()
             local r = res:GetAbilityById(d.id)
             local name = (r ~= nil) and first(field(r, 'Name')) or nil
             if (type(name) == 'string') and (name ~= '') then
-                line('A', { Id = field(r, 'Id') or d.id, Name = { name }, Type = field(r, 'Type') })
+                line('A', { Id = field(r, 'Id') or d.id, Name = { name }, Type = field(r, 'Type'),
+                    RecastTimerId = field(r, 'RecastTimerId'), Targets = field(r, 'Targets'),
+                    TPCost = field(r, 'TPCost'), ManaCost = field(r, 'ManaCost') })
             end
             d.id = d.id + 1
             if d.id > 0x800 then d.phase, d.id = 'spells', 1 end
@@ -448,7 +452,10 @@ local function db_step()
                     end
                 end
                 line('S', { Id = field(r, 'Id') or d.id, Index = field(r, 'Index'), Name = { name },
-                    Skill = field(r, 'Skill'), Element = field(r, 'Element'), LevelRequired = lr })
+                    Skill = field(r, 'Skill'), Element = field(r, 'Element'), LevelRequired = lr, Type = field(r, 'Type'),
+                    Targets = field(r, 'Targets'), ManaCost = field(r, 'ManaCost'), CastTime = field(r, 'CastTime'),
+                    RecastDelay = field(r, 'RecastDelay'), JobPointMask = field(r, 'JobPointMask'),
+                    Requirements = field(r, 'Requirements') })
             end
             d.id = d.id + 1
             if d.id > 0x400 then d.phase = 'strings' end
@@ -577,8 +584,10 @@ end
 -- == What the app asks ==
 -- The chat commands the app sends (Save's /lac reload or load; an older app's Pack: /lac pack, run as Pack) and the GoomSwap
 -- commands its buttons forward (/gcbuild, /gcbar on, /gcimport): those exactly, never another /lac command (/lac exec
--- runs any Lua it is given), another addon's or the game's.
-local APP_CMDS = { ['/lac reload'] = true, ['/lac load'] = true, ['/lac pack'] = true }
+-- runs any Lua it is given), another addon's or the game's; /addon reload goomui and
+-- /addon reload luashitacast after the app's updater wrote their files.
+local APP_CMDS = { ['/lac reload'] = true, ['/lac load'] = true, ['/lac pack'] = true, ['/addon reload goomui'] = true,
+    ['/addon reload luashitacast'] = true }
 local APP_FWD = { gcbuild = true, gcbar = true, gcimport = true }
 function M.AppMayRun(text)
     if (type(text) ~= 'string') or string.find(text, '%c') then return false end

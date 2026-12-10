@@ -1,0 +1,561 @@
+-- The app's updater: the newest GitHub release of GoomSwap (ary1l/goomswap: its zip) and of goomui (ary1l/goomui: its
+-- tag's source zip), checked at start and every 6 hours (off: Home's or the Log's checkbox; update.txt in the app's
+-- save folder). Update downloads what is newer and puts it in each Ashita folder the app knows (the characters'
+-- games), the files it replaces kept first:
+--   GoomSwap: common\ and examples\ into config\addons\luashitacast\ (old ones: luashitacast\goomswap-backup\<old>\),
+--     then /lac reload; and the app's own files (companion\app\): a running exe can't be written but it can be
+--     renamed (<name>.old, removed at the next start), then the new one starts and this one closes.
+--   goomui (only where addons\goomui\goomui.lua is): the addon into addons\goomui\ (its scripts\ left out; old files:
+--     config\addons\goomui\backup\<old>\), then /addon reload goomui. With GoomSwap updated too, that waits for the
+--     game's new GoomSwap (the one that lets the app send it): once the game's link says it loaded after the update.
+--     Kept across the app's restart (update_later.txt).
+-- Downloads run in a thread (the window keeps drawing): urlmon's URLDownloadToFileA on Windows (no console window),
+-- else curl. Zips are read with LÖVE's own (love.filesystem.mount), nothing to install.
+local ffi = require('ffi')
+
+local U = {}
+local EVERY = 6 * 3600
+local LATER_FOR = 15 * 60 -- a reload waiting for its game's new GoomSwap: given up after 15 minutes
+local fs, H -- shim.fs, the app's helpers: installs() -> { root }, chars(root) -> { { key, online, loadedAt, send } },
+-- note(text, bad), busy() -> why or nil, closeLink()
+
+U.state = 'idle' -- idle, checking, downloading, installing, failed
+U.latest = {} -- source key -> { tag, version, url, page }
+U.err = nil
+U.appVersion = nil
+local checkAt, job, queue = 3, nil, {} -- the first check 3 s after start; the running download; the ones waiting
+local auto = true
+local later = {} -- { root, cmd, after, till, done = { char key } }
+-- what a folder is to get though it isn't there yet (setup's "also goomui"): 'key\troot' lines in want.txt
+local wanted = {}
+local function want_key(key, root) return key .. '\t' .. string.lower(root) end
+function U.Wanted(key, root) return wanted[want_key(key, root)] == true end
+function U.Want(key, root, on)
+    wanted[want_key(key, root)] = on and true or nil
+    local out = {}
+    for k in pairs(wanted) do out[#out + 1] = k end
+    love.filesystem.write('want.txt', table.concat(out, '\n') .. '\n')
+end
+
+local function read(path)
+    local f = io.open(path, 'rb')
+    if f == nil then return nil end
+    local s = f:read('*a')
+    f:close()
+    return s
+end
+local function write(path, data)
+    local f = io.open(path, 'wb')
+    if f == nil then return false end
+    local ok = f:write(data) ~= nil
+    return f:close() and ok
+end
+local function gc_version(text) return text and string.match(text, "gcinclude%.Version = '([^']+)'") or nil end
+local function addon_version(text) return text and string.match(text, "addon%.version%s*=%s*'([^']+)'") or nil end
+
+local SOURCES = {
+    { key = 'goomswap', name = 'GoomSwap', app = true, reload = '/lac reload',
+        api = 'https://api.github.com/repos/ary1l/goomswap/releases/latest',
+        asset = '^https://github%.com/ary1l/goomswap/releases/download/[%w%._%-]+/[%w%._%-]+%.zip$',
+        page = '^https://github%.com/ary1l/goomswap/releases/tag/',
+        present = function() return true end, -- (every game the app knows runs GoomSwap)
+        installed = function(root) return gc_version(read(root .. 'config/addons/luashitacast/common/gcinclude.lua')) end },
+    -- (quiet: a failed check says nothing, as GitHub answers 404 while a project has no release; GoomSwap's says)
+    { key = 'goomui', name = 'goomui', reload = '/addon reload goomui', quiet = true,
+        api = 'https://api.github.com/repos/ary1l/goomui/releases/latest',
+        archive = 'https://github.com/ary1l/goomui/archive/refs/tags/%s.zip',
+        page = '^https://github%.com/ary1l/goomui/releases/tag/',
+        present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
+        installed = function(root) return addon_version(read(root .. 'addons/goomui/goomui.lua')) end },
+    -- Thorny's LuAshitacast (MIT), unchanged: the version GoomSwap is tested with (pinned: moved on by hand, here),
+    -- from its tag's source zip. Never older over newer: a newer one there is left alone.
+    { key = 'lac', name = 'LuAshitacast', reload = '/addon reload luashitacast',
+        pinned = 'v2.14',
+        archive = 'https://github.com/ThornyFFXI/LuAshitacast/archive/refs/tags/%s.zip',
+        tree = 'https://github.com/ThornyFFXI/LuAshitacast/tree/%s',
+        present = function() return true end, -- (every GoomSwap game runs it)
+        installed = function(root) return addon_version(read(root .. 'addons/luashitacast/luashitacast.lua')) end },
+}
+U.SOURCES = SOURCES
+
+-- '0.9.10' > '0.9.4'; 'v0.9.4' = '0.9.4'
+local function parts(v)
+    if type(v) ~= 'string' then return nil end
+    local out = {}
+    for n in string.gmatch(v, '%d+') do out[#out + 1] = tonumber(n) end
+    return (#out > 0) and out or nil
+end
+function U.Newer(a, b) -- a newer than b
+    local x, y = parts(a), parts(b)
+    if (x == nil) or (y == nil) then return false end
+    for i = 1, math.max(#x, #y) do
+        local p, q = x[i] or 0, y[i] or 0
+        if p ~= q then return p > q end
+    end
+    return false
+end
+
+local function save_dir() return love.filesystem.getSaveDirectory() .. '/' end
+local function native(p) return (jit.os == 'Windows') and (string.gsub(p, '/', '\\')) or p end
+
+-- == downloads: one at a time, in a thread ==
+local THREAD = [[
+local url, out, ch = ...
+require('love.thread')
+local ffi = require('ffi')
+local ok, err = false, nil
+if jit.os == 'Windows' then
+    pcall(ffi.cdef, 'long URLDownloadToFileA(void* c, const char* url, const char* file, unsigned long r, void* cb);')
+    pcall(ffi.cdef, 'int DeleteUrlCacheEntryA(const char* url);')
+    pcall(function() ffi.load('wininet').DeleteUrlCacheEntryA(url) end) -- (never an old copy from the cache)
+    local okl, um = pcall(ffi.load, 'urlmon')
+    if okl then
+        local r = um.URLDownloadToFileA(nil, url, out, 0, nil)
+        ok = (r == 0)
+        if not ok then err = string.format('error 0x%08X', require('bit').band(r, 0xFFFFFFFF)) end
+    end
+end
+if not ok then
+    local r = os.execute(string.format('curl -fsSL --max-time 300 -o "%s" "%s"', out, url))
+    ok = (r == 0) or (r == true)
+    if not ok then err = err or 'curl failed' end
+end
+love.thread.getChannel(ch):push({ ok = ok, err = err })
+]]
+local function start(q)
+    love.filesystem.createDirectory('update')
+    love.filesystem.remove('update/' .. q.name)
+    local ch = 'gs_update_' .. q.name
+    love.thread.getChannel(ch):clear()
+    local t = love.thread.newThread(THREAD)
+    t:start(q.url, native(save_dir() .. 'update/' .. q.name), ch)
+    job = { thread = t, ch = ch, done = q.done }
+end
+local function fetch(url, name, done) queue[#queue + 1] = { url = url, name = name, done = done } end
+
+-- == the waiting reloads (kept across a restart) ==
+local function save_later()
+    local out = {}
+    for _, l in ipairs(later) do
+        local done = {}
+        for k in pairs(l.done) do done[#done + 1] = k end
+        out[#out + 1] = table.concat({ l.root, l.cmd, l.after, l.till, table.concat(done, ',') }, '\t')
+    end
+    love.filesystem.write('update_later.txt', table.concat(out, '\n'))
+end
+local function load_later()
+    for line in string.gmatch(love.filesystem.read('update_later.txt') or '', '[^\n]+') do
+        local root, cmd, after, till, done = string.match(line, '^([^\t]+)\t([^\t]+)\t(%d+)\t(%d+)\t?([^\t]*)$')
+        if root and (tonumber(till) > os.time()) then
+            local l = { root = root, cmd = cmd, after = tonumber(after), till = tonumber(till), done = {} }
+            for k in string.gmatch(done or '', '[^,]+') do l.done[k] = true end
+            later[#later + 1] = l
+        end
+    end
+end
+-- cmd to every game at root: now (after = 0), or once its link says it loaded at or after `after`
+local function reload_later(root, cmd, after)
+    later[#later + 1] = { root = root, cmd = cmd, after = after, till = os.time() + LATER_FOR, done = {} }
+    save_later()
+end
+local function run_later()
+    local changed = false
+    for i = #later, 1, -1 do
+        local l = later[i]
+        for _, c in ipairs(H.chars(l.root)) do
+            if c.online and not l.done[c.key] and ((tonumber(c.loadedAt) or 0) >= l.after) then
+                if c.send(l.cmd) then l.done[c.key], changed = true, true end
+            end
+        end
+        if os.time() > l.till then
+            if next(l.done) == nil then H.note(l.cmd .. ' was not sent (no game came back): type it in game.', true) end
+            table.remove(later, i)
+            changed = true
+        end
+    end
+    if changed then save_later() end
+end
+
+function U.Init(fsShim, helpers, version)
+    fs, H, U.appVersion = fsShim, helpers, version
+    auto = (love.filesystem.read('update.txt') or ''):match('^off') == nil
+    load_later()
+    for line in string.gmatch(love.filesystem.read('want.txt') or '', '[^\n]+') do wanted[line] = true end
+    -- what the last update renamed out of the way (the app's own files, in use then)
+    local dir = love.filesystem.isFused() and love.filesystem.getSourceBaseDirectory() or nil
+    if dir ~= nil then
+        for _, f in ipairs(fs.get_directory(dir, '%.old$')) do os.remove(dir .. '/' .. f) end
+    end
+end
+function U.Auto() return auto end
+function U.installs() return (H ~= nil) and H.installs() or {} end
+function U.SetAuto(on)
+    auto = on
+    love.filesystem.write('update.txt', on and 'on\n' or 'off\n')
+end
+
+-- == the check: each source's newest release ==
+function U.Check()
+    if (job ~= nil) or (#queue > 0) or (U.state == 'downloading') or (U.state == 'installing') then return end
+    U.state, U.err = 'checking', nil
+    local left = #SOURCES
+    for _, src in ipairs(SOURCES) do
+        if src.pinned then -- (nothing to ask: the version is set here)
+            U.latest[src.key] = { tag = src.pinned, version = (string.gsub(src.pinned, '^v', '')),
+                url = string.format(src.archive, src.pinned), page = string.format(src.tree, src.pinned) }
+            left = left - 1
+            if left == 0 then U.state = 'idle' end
+        else
+        fetch(src.api, src.key .. '.json', function(ok, err)
+            local text = ok and love.filesystem.read('update/' .. src.key .. '.json') or nil
+            local tag = text and string.match(text, '"tag_name"%s*:%s*"([^"]+)"')
+            local url
+            if src.asset then
+                for u in string.gmatch(text or '', '"browser_download_url"%s*:%s*"([^"]+)"') do
+                    if string.match(u, src.asset) then url = u break end
+                end
+            elseif tag and string.match(tag, '^[%w%._%-]+$') then
+                url = string.format(src.archive, tag)
+            end
+            if (tag == nil) or (url == nil) then
+                -- (a project with no release yet answers 404: nothing to update, not a problem)
+                if not src.quiet and not (text and string.find(text, '"Not Found"', 1, true)) then
+                    U.err = src.name .. ': ' .. (ok and 'the release page did not read'
+                        or ('no answer from GitHub (' .. tostring(err) .. ')'))
+                end
+            else
+                local page
+                for p in string.gmatch(text, '"html_url"%s*:%s*"([^"]+)"') do
+                    if string.match(p, src.page) then page = p break end
+                end
+                U.latest[src.key] = { tag = tag, version = (string.gsub(tag, '^v', '')), url = url, page = page }
+            end
+            left = left - 1
+            if left == 0 then U.state = 'idle' end
+        end)
+        end
+    end
+end
+
+-- == release notes (the release's text, from the answer already saved by the check) ==
+local function utf8(n)
+    if n < 0x80 then return string.char(n) end
+    if n < 0x800 then return string.char(0xC0 + math.floor(n / 64), 0x80 + n % 64) end
+    if n < 0x10000 then return string.char(0xE0 + math.floor(n / 4096), 0x80 + math.floor(n / 64) % 64, 0x80 + n % 64) end
+    return string.char(0xF0 + math.floor(n / 262144), 0x80 + math.floor(n / 4096) % 64, 0x80 + math.floor(n / 64) % 64,
+        0x80 + n % 64)
+end
+local ESC = { n = '\n', r = '', t = '  ', b = '', f = '', ['/'] = '/', ['"'] = '"', ['\\'] = '\\' }
+-- a JSON string field's text (the first one of that name), nil when it is missing or null
+local function json_str(text, key)
+    local _, e = string.find(text, '"' .. key .. '"%s*:%s*"')
+    if e == nil then return nil end
+    local out, i, n = {}, e + 1, #text
+    while i <= n do
+        local c = string.sub(text, i, i)
+        if c == '"' then return table.concat(out) end
+        if c == '\\' then
+            local d = string.sub(text, i + 1, i + 1)
+            if d == 'u' then
+                local u = tonumber(string.sub(text, i + 2, i + 5), 16) or 63
+                i = i + 6
+                if (u >= 0xD800) and (u < 0xDC00) and (string.sub(text, i, i + 1) == '\\u') then
+                    local lo = tonumber(string.sub(text, i + 2, i + 5), 16) or 0
+                    if (lo >= 0xDC00) and (lo < 0xE000) then u, i = 0x10000 + (u - 0xD800) * 1024 + (lo - 0xDC00), i + 6 end
+                end
+                out[#out + 1] = utf8(u)
+            else
+                out[#out + 1] = ESC[d] or d
+                i = i + 2
+            end
+        else
+            out[#out + 1] = c
+            i = i + 1
+        end
+    end
+    return nil
+end
+-- a source's release notes as lines, plain: { { text, heading = bool } }; nil when the saved answer is not that version
+function U.Notes(key, version)
+    local text = love.filesystem.read('update/' .. key .. '.json')
+    if text == nil then return nil end
+    local tag = string.match(text, '"tag_name"%s*:%s*"([^"]+)"')
+    if (tag == nil) or ((version ~= nil) and (string.gsub(tag, '^v', '') ~= version)) then return nil end
+    local lines = {}
+    for line in string.gmatch((json_str(text, 'body') or '') .. '\n', '([^\n]*)\n') do
+        line = string.gsub(line, '%s+$', '')
+        if not string.find(line, '^%*%*Full Changelog%*%*') and not string.find(line, '^<!%-%-') then
+            line = string.gsub(line, ' by @[%w%-]+ in https?://%S+', '')
+            line = string.gsub(line, '%[([^%]]*)%]%([^%)]*%)', '%1')
+            line = string.gsub(line, '%*%*', '')
+            line = string.gsub(line, '`', '')
+            local h = string.match(line, '^#+%s*(.*)$')
+            if h then
+                lines[#lines + 1] = { h, heading = true }
+            elseif line ~= '' then
+                local indent, rest = string.match(line, '^(%s*)[%*%-]%s+(.*)$')
+                lines[#lines + 1] = { indent and (indent .. '- ' .. rest) or line }
+            end
+        end
+    end
+    return lines
+end
+
+-- what an update would change: { { src, version, app, roots = { { root, version } } } }, nil when nothing
+function U.Pending()
+    local out = {}
+    for _, src in ipairs(SOURCES) do
+        local l = U.latest[src.key]
+        if l ~= nil then
+            local item = { src = src, version = l.version, page = l.page,
+                app = src.app and U.Newer(l.version, U.appVersion or '0'), roots = {} }
+            for _, root in ipairs(H.installs()) do
+                if src.present(root) then
+                    local v = src.installed(root)
+                    if (v == nil) or U.Newer(l.version, v) then item.roots[#item.roots + 1] = { root = root, version = v } end
+                end
+            end
+            if item.app or (#item.roots > 0) then out[#out + 1] = item end
+        end
+    end
+    return (#out > 0) and out or nil
+end
+
+-- == putting files in ==
+-- dir/rel made, a folder at a time (base and any folder above it made too)
+local function mkdir_p(p) -- (a folder and any above it that are missing)
+    if fs.exists(p) then return end
+    local up = string.match(p, '^(.*/)[^/]+/?$')
+    if (up ~= nil) and (up ~= p) then mkdir_p(up) end
+    fs.create_directory(p)
+end
+local function mkdirs(base, rel)
+    local p = base
+    mkdir_p(p)
+    for seg in string.gmatch(rel, '[^/]+') do
+        p = p .. seg .. '/'
+        if not fs.exists(p) then fs.create_directory(p) end
+    end
+    return p
+end
+-- every file under from (the mounted zip) into dir; the ones replaced copied to backup first. skip(rel path, name)
+local function copy_tree(from, dir, backup, skip, rel, n)
+    rel, n = rel or '', n or 0
+    mkdirs(dir, rel)
+    for _, name in ipairs(love.filesystem.getDirectoryItems(from .. rel)) do
+        local info = love.filesystem.getInfo(from .. rel .. name)
+        if (info ~= nil) and not ((skip ~= nil) and skip(rel, name)) then
+            if info.type == 'directory' then
+                n = copy_tree(from, dir, backup, skip, rel .. name .. '/', n)
+            elseif info.type == 'file' then
+                local data = love.filesystem.read(from .. rel .. name)
+                local old = read(dir .. rel .. name)
+                if old ~= data then
+                    if old ~= nil then write(mkdirs(backup, rel) .. name, old) end
+                    if not write(dir .. rel .. name, data) then error('could not write ' .. dir .. rel .. name) end
+                    n = n + 1
+                end
+            end
+        end
+    end
+    return n
+end
+
+-- the app's own files: changed ones renamed away (in use), the new ones written; true when the exe changed
+local function swap_app(from, dir)
+    local exe = false
+    for _, name in ipairs(love.filesystem.getDirectoryItems(from)) do
+        local data = love.filesystem.read(from .. '/' .. name)
+        local path = dir .. '/' .. name
+        local old = read(path)
+        if (data ~= nil) and (old ~= data) then
+            if old ~= nil then
+                os.remove(path .. '.old')
+                if not os.rename(path, path .. '.old') then error('could not move ' .. name .. ' (in use?)') end
+            end
+            if not write(path, data) then
+                if old ~= nil then os.rename(path .. '.old', path) end
+                error('could not write ' .. path)
+            end
+            if string.match(string.lower(name), '%.exe$') then exe = true end
+        end
+    end
+    return exe
+end
+
+local function restart(dir)
+    local exe = native(dir .. '/GoomSwap.exe')
+    if H.closeLink ~= nil then pcall(H.closeLink) end -- (the new app takes the port)
+    if jit.os == 'Windows' then
+        pcall(ffi.cdef, 'void* ShellExecuteA(void* w, const char* op, const char* file, const char* params,'
+            .. ' const char* dir, int show);')
+        local ok = pcall(function() ffi.load('shell32').ShellExecuteA(nil, 'open', exe, nil, native(dir), 1) end)
+        if not ok then return false end
+    end
+    love.event.quit()
+    return true
+end
+
+-- a source's zip mounted at mp, fn(top) run on it (top: the folder its files are in), unmounted again
+local function with_zip(name, mp, fn)
+    local fd = love.filesystem.newFileData('update/' .. name)
+    if not love.filesystem.mount(fd, 'gsupdate-' .. name, mp) then error(name .. ' is not a zip') end
+    local ok, err = pcall(fn)
+    love.filesystem.unmount(fd)
+    if not ok then error(err, 0) end
+end
+
+local INSTALL = {}
+function INSTALL.goomswap(item, sentLac)
+    local restartDir = nil
+    with_zip('goomswap.zip', 'gsu_goomswap', function()
+        local v = gc_version(love.filesystem.read('gsu_goomswap/common/gcinclude.lua'))
+        if v ~= item.version then error('the GoomSwap zip holds ' .. tostring(v) .. ', not ' .. item.version) end
+        for _, r in ipairs(item.roots) do
+            local lac = r.root .. 'config/addons/luashitacast/'
+            mkdirs(r.root, 'config/addons/luashitacast')
+            -- (new here: nothing to keep, so no backup folder)
+            local backup = (r.version == nil) and (lac .. 'goomswap-backup/new/')
+                or mkdirs(r.root, 'config/addons/luashitacast/goomswap-backup/' .. r.version)
+            local n = copy_tree('gsu_goomswap/common/', lac .. 'common/', backup .. 'common/')
+            n = n + copy_tree('gsu_goomswap/examples/', lac .. 'examples/', backup .. 'examples/')
+            H.note((r.version == nil) and string.format('%s: GoomSwap %s put in (%d files).', r.root, item.version, n)
+                or string.format('%s: GoomSwap %s (%d files; the old ones in goomswap-backup\\%s).', r.root,
+                item.version, n, r.version), false)
+            reload_later(r.root, '/lac reload', 0)
+            sentLac[r.root] = os.time()
+        end
+        local dir = love.filesystem.isFused() and love.filesystem.getSourceBaseDirectory() or nil
+        if item.app and (dir ~= nil) then
+            if swap_app('gsu_goomswap/companion/app', dir) then restartDir = dir end
+        elseif item.app then
+            H.note('Run from source: update the app\'s files with git.', false)
+        end
+    end)
+    return restartDir
+end
+local GOOMUI_SKIP = { ['scripts'] = true }
+function INSTALL.goomui(item, sentLac)
+    with_zip('goomui.zip', 'gsu_goomui', function()
+        local top
+        for _, d in ipairs(love.filesystem.getDirectoryItems('gsu_goomui')) do
+            if love.filesystem.getInfo('gsu_goomui/' .. d .. '/goomui.lua') then top = 'gsu_goomui/' .. d .. '/' end
+        end
+        if top == nil then error('the goomui zip has no goomui.lua') end
+        local v = addon_version(love.filesystem.read(top .. 'goomui.lua'))
+        if v ~= item.version then error('the goomui zip holds ' .. tostring(v) .. ', not ' .. item.version) end
+        local skip = function(rel, name)
+            return (string.sub(name, 1, 1) == '.') or (name == '__pycache__') or ((rel == '') and GOOMUI_SKIP[name])
+        end
+        for _, r in ipairs(item.roots) do
+            local backup = (r.version == nil) and (r.root .. 'config/addons/goomui/backup/new/')
+                or mkdirs(r.root, 'config/addons/goomui/backup/' .. r.version)
+            local n = copy_tree(top, r.root .. 'addons/goomui/', backup, skip)
+            if r.version == nil then -- (new here: nothing to reload; the game loads it next: /addon load goomui)
+                H.note(string.format('%s: goomui %s put in. In game: /addon load goomui (the setup can add it to the'
+                    .. ' startup script).', r.root, item.version), false)
+                U.Want('goomui', r.root, false)
+            else
+                H.note(string.format('%s: goomui %s (%d files; the old ones in config\\addons\\goomui\\backup\\%s).',
+                    r.root, item.version, n, r.version), false)
+                -- (after GoomSwap's reload, when that came too: the game's new GoomSwap lets the app send it)
+                reload_later(r.root, '/addon reload goomui', sentLac[r.root] or 0)
+            end
+        end
+    end)
+end
+
+function INSTALL.lac(item, sentLac)
+    with_zip('lac.zip', 'gsu_lac', function()
+        local top
+        for _, d in ipairs(love.filesystem.getDirectoryItems('gsu_lac')) do
+            if love.filesystem.getInfo('gsu_lac/' .. d .. '/luashitacast.lua') then top = 'gsu_lac/' .. d .. '/' end
+        end
+        if top == nil then error('the LuAshitacast zip has no luashitacast.lua') end
+        local v = addon_version(love.filesystem.read(top .. 'luashitacast.lua'))
+        if v ~= item.version then error('the LuAshitacast zip holds ' .. tostring(v) .. ', not ' .. item.version) end
+        local skip = function(_, name) return string.sub(name, 1, 1) == '.' end
+        for _, r in ipairs(item.roots) do
+            local backup = (r.version == nil) and (r.root .. 'config/addons/luashitacast/luashitacast-backup/new/')
+                or mkdirs(r.root, 'config/addons/luashitacast/luashitacast-backup/' .. r.version)
+            local n = copy_tree(top, r.root .. 'addons/luashitacast/', backup, skip)
+            if r.version == nil then
+                H.note(string.format('%s: LuAshitacast %s put in (Thorny\'s, MIT). In game: /addon load luashitacast'
+                    .. ' (the setup can add it to the startup script).', r.root, item.version), false)
+            else
+                H.note(string.format('%s: LuAshitacast %s (%d files; the old ones in config\\addons\\luashitacast\\'
+                    .. 'luashitacast-backup\\%s).', r.root, item.version, n, r.version), false)
+                -- (after GoomSwap's reload, when that came too: its new link lets the app send this)
+                reload_later(r.root, '/addon reload luashitacast', sentLac[r.root] or 0)
+            end
+        end
+    end)
+end
+
+local function install(items)
+    local sentLac, restartDir = {}, nil
+    for _, item in ipairs(items) do -- (GoomSwap first: SOURCES' order)
+        local d = INSTALL[item.src.key](item, sentLac)
+        restartDir = restartDir or d
+    end
+    run_later()
+    if restartDir ~= nil then
+        H.note('The app is updated: it starts again.', false)
+        if not restart(restartDir) then H.note('Start GoomSwap.exe again to use the new app.', true) end
+    end
+end
+
+function U.Update()
+    local items = U.Pending()
+    if (items == nil) or (job ~= nil) or (#queue > 0) then return end
+    local why = H.busy()
+    if why ~= nil then H.note(why, true) return end
+    U.state, U.err = 'downloading', nil
+    local left, failed = #items, nil
+    for _, item in ipairs(items) do
+        fetch(U.latest[item.src.key].url, item.src.key .. '.zip', function(ok, err)
+            if not ok then failed = failed or (item.src.name .. ' download: ' .. tostring(err)) end
+            left = left - 1
+            if left > 0 then return end
+            if failed then
+                U.state, U.err = 'failed', failed
+                return
+            end
+            U.state = 'installing'
+            local fine, e = pcall(install, items)
+            U.state = fine and 'idle' or 'failed'
+            U.err = (not fine) and tostring(e) or nil
+            if not fine then H.note('Update: ' .. U.err, true) end
+        end)
+    end
+end
+
+-- once a frame: a finished download's answer, the next one, the waiting reloads, the next check when it's due
+local laterAt = 0
+function U.Poll()
+    if job ~= nil then
+        local r = love.thread.getChannel(job.ch):pop()
+        local terr = job.thread:getError()
+        if (r ~= nil) or (terr ~= nil) then
+            local done = job.done
+            job = nil
+            done(r ~= nil and r.ok, (r ~= nil) and r.err or terr)
+        end
+        return
+    end
+    if #queue > 0 then
+        start(table.remove(queue, 1))
+        return
+    end
+    local t = love.timer.getTime()
+    if (#later > 0) and (t >= laterAt) then
+        laterAt = t + 1
+        run_later()
+    end
+    if auto and (t >= checkAt) then
+        checkAt = t + EVERY
+        U.Check()
+    end
+end
+
+return U

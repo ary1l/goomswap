@@ -46,6 +46,21 @@ if jit.os == 'Windows' then
         return out
     end
     function fs.create_directory(path) return k32.CreateDirectoryA(slashes(path), nil) ~= 0 end
+    -- the folders in a folder (names)
+    function fs.get_dirs(folder)
+        local out = {}
+        local data = ffi.new('GCC_WIN32_FIND_DATAA')
+        local base = slashes(folder)
+        if not string.match(base, '\\$') then base = base .. '\\' end
+        local h = k32.FindFirstFileA(base .. '*', data)
+        if h == INVALID_HANDLE then return out end
+        repeat
+            local name = ffi.string(data.cFileName)
+            if (name ~= '.') and (name ~= '..') and (bit.band(data.dwFileAttributes, DIR) ~= 0) then out[#out + 1] = name end
+        until k32.FindNextFileA(h, data) == 0
+        k32.FindClose(h)
+        return out
+    end
     -- when a file was last written (seconds, as os.time), or nil
     function fs.modified(path)
         local data = ffi.new('GCC_WIN32_FIND_DATAA')
@@ -73,6 +88,17 @@ else
         return out
     end
     function fs.create_directory(path) return os.execute('mkdir -p "' .. unix(path):gsub('"', '') .. '"') == 0 end
+    function fs.get_dirs(folder)
+        local out = {}
+        local h = io.popen('ls -1Ap "' .. unix(folder):gsub('"', '') .. '" 2>/dev/null')
+        if h == nil then return out end
+        for name in h:lines() do
+            local d = string.match(name, '^(.+)/$')
+            if d then out[#out + 1] = d end
+        end
+        h:close()
+        return out
+    end
     function fs.modified(path)
         local h = io.popen('stat -c %Y "' .. unix(path):gsub('"', '') .. '" 2>/dev/null')
         if h == nil then return nil end

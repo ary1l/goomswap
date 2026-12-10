@@ -36,6 +36,12 @@ local function read(path)
     return data
 end
 
+-- a texture's scaling: 'nearest' for pixel art drawn bigger (Goomy), unblurred
+function T.Filter(id, mode)
+    local img = images[id]
+    if img ~= nil then img:setFilter(mode, mode) end
+end
+
 -- a picture file as a LÖVE image (nil if it isn't there or doesn't read; then whether it was there). key: black is
 -- see-through, as Ashita's own addons load the game's item icons (colour key 0xFF000000: equipmon, tHotBar)
 local function image(path, key)
