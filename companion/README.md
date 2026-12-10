@@ -21,8 +21,13 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
   `/lac reload`. **Reload in game** appears when the game connects.
 - **Drop a GearSwap file** on the window: it is imported as a draft ([/gcimport](../docs/gcimport.md)). The character
   needs one login with GoomSwap loaded and the app open first.
-- **Home** (the mascot's face, far left): Goomy, Shiny Goomy, Meeble or Daifuku (the theme's, or pick one), what's
-  new, the characters, updates.
+- **Home** (the mascot's face, far left): Goomy, Shiny Goomy, Meeble or Daifuku (the theme's, or pick one), the
+  release notes, the characters, updates. **Copy diagnostics** (versions, game folders, the link, recent notes;
+  character names and your Windows user name left out) and **Report a problem** (a GitHub issue with them filled in).
+- **Set up** (Home, or drop your Ashita folder on the window): checks LuAshitacast and debuff, puts GoomSwap (and
+  goomui, if ticked) in, adds the missing `/addon load` lines to the startup script your boot config names (it asks
+  first and keeps a copy beside it), and adds a job file from `examples` for each character folder (never over one).
+- **Characters** also shows each game folder's health: GoomSwap or goomui older than the newest, goomui's icons missing.
 - **Update** shows when GoomSwap or [goomui](https://github.com/ary1l/goomui) has a newer release: one click downloads
   it from GitHub and puts it in each game folder the app knows: GoomSwap's `common` and `examples` (replaced files
   kept in `luashitacast\goomswap-backup\<old version>`), goomui where it is installed (`addons\goomui`; replaced
@@ -46,4 +51,4 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
 - Built with [LÖVE](https://love2d.org) 11.5 (zlib: `app\LOVE-license.txt`) and
   [cimgui-love](https://codeberg.org/apicici/cimgui-love) (MIT: `app\cimgui-love-LICENSE.md`).
 
-Source: `src\` (`link.lua`, `shim\`, `hotbars.lua`, `main.lua` loads `common\gcedit.lua`); build: [maintainers](build/README.md).
+Source: `src\` (`link.lua`, `shim\`, `hotbars.lua`, `update.lua`, `setup.lua`, `main.lua` loads `common\gcedit.lua`); build: [maintainers](build/README.md).

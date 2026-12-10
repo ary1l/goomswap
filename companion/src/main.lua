@@ -23,6 +23,7 @@ local E = require('shim.ashita')
 local L = require('link')
 local fs = require('shim.fs')
 local hotbars = require('hotbars') -- goomui's hotbars (the strip's Hotbars button)
+local setup = require('setup') -- a game folder from nothing to working (Home's Set up)
 local updater = require('update') -- GoomSwap's newest release: the strip's Update button
 
 local STRIP = 34 -- the character strip's least height (more for a bigger font); the editor fills the rest
@@ -667,7 +668,11 @@ local function pending_words()
 end
 local function home_open(on)
     app.showHome = on
-    if on then hotbars.Close() end
+    if on then hotbars.Close(); setup.Close() end
+end
+local function setup_open()
+    app.showHome, app.showChars = false, false
+    setup.Open()
 end
 
 -- the strip: a button per character (a dot: green connected, amber quiet, grey not; its job in the job's colour),
@@ -916,7 +921,7 @@ end
 
 -- no file open (no game yet, or none seen before): Goomy, what the app waits for, and each step as it is done
 local function draw_welcome()
-    if editing() or (hotbars.IsOpen() and (app.active ~= nil)) or app.showHome then return end
+    if editing() or (hotbars.IsOpen() and (app.active ~= nil)) or app.showHome or setup.IsOpen() then return end
     local x, y, w, h = imgui.FillRect()
     card('##welcome', x + w / 2, y + h / 2, 0.5, 0.5, math.min(560, w - 40), nil, function(P)
         local inner = cimgui.GetContentRegionAvail().x
@@ -985,6 +990,9 @@ local function draw_welcome()
         step(online, 'It connects by itself within a few seconds. In game, /gcapp says whether it is connected'
             .. ' (/gcapp on if you turned it off); /lac reload after updating GoomSwap\'s common folder.')
         step(app.db ~= nil, 'The game writes its item data once (a few seconds); then the job file opens here.')
+        cimgui.Spacing()
+        if button('Set up a game folder##wel_setup', P.btn, nil, true) then setup_open() end
+        tip('Not installed yet? Drop your Ashita folder: it puts GoomSwap in, adds the load lines, and job files.')
         cimgui.Spacing()
         cimgui.PushTextWrapPos(0)
         cimgui.TextDisabled('Characters seen before open here offline, from their last game data, with no game'
@@ -1448,6 +1456,9 @@ local function draw_home()
     end
     cimgui.SameLine()
     if button('Characters##home_chars', P.btn, nil, true) then home_open(false); app.showChars = true end
+    cimgui.SameLine()
+    if button('Set up##home_setup', P.btn, nil, true) then setup_open() end
+    tip('A game folder from nothing to working: GoomSwap (and goomui) put in, the load lines, job files.')
     cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
     -- the mascot to show, and the update check
     cimgui.AlignTextToFramePadding()
@@ -1760,6 +1771,9 @@ function love.load(args)
     updater.Init(fs, {
         installs = function() -- each game's Ashita folder the app knows (connected or saved characters)
             local out, seen = {}, {}
+            for _, r in ipairs(setup.Folders()) do -- (added in Set up)
+                if not seen[string.lower(r)] then seen[string.lower(r)] = true; out[#out + 1] = r end
+            end
             for _, key in ipairs(L.order) do
                 local i = install_root((L.chars[key].world.hello or {}).install)
                 if (i ~= nil) and not seen[string.lower(i)] then seen[string.lower(i)] = true; out[#out + 1] = i end
@@ -1800,6 +1814,9 @@ function love.load(args)
         saved[1].wantOpen = true
         load_db(saved[1].world.hello.cache)
     end
+    setup.Init(cimgui, fs, updater, { note = function(t, bad) E.Note(t, bad) end, button = button, tip = tip,
+        v4 = v4, u32 = u32, card = card, card_title = card_title, fill = function() return imgui.FillRect() end })
+    if (saved[1] == nil) and (#setup.Folders() == 0) and (last == nil) then setup_open() end -- (the very first start)
 end
 
 -- each character's world, saved when it changed (at most every 30 s), so the app opens it offline next time
@@ -1932,6 +1949,7 @@ function love.draw()
     draw_chars()
     draw_import_ask()
     draw_home()
+    setup.Draw()
     draw_notes()
     keep_min_size()
     cimgui.Render()
@@ -1952,11 +1970,16 @@ love.keypressed = function(key)
     end
     if (key == 'escape') and (app.importAsk ~= nil) then app.importAsk = nil; return end
     if (key == 'escape') and app.showChars then app.showChars = false; return end
+    if (key == 'escape') and setup.IsOpen() then setup.Close(); return end
     cimgui.love.KeyPressed(key)
 end
 love.keyreleased = function(key) input(); cimgui.love.KeyReleased(key) end
 love.textinput = function(t) input(); cimgui.love.TextInput(t) end
 love.resize = function() input() end
+love.directorydropped = function(path) -- an Ashita folder: Set up
+    input()
+    if setup.Add(path) then setup_open() end
+end
 love.filedropped = function(file)
     input()
     local ok, err = pcall(import_dropped, file:getFilename())

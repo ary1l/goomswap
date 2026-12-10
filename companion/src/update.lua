@@ -26,6 +26,16 @@ U.appVersion = nil
 local checkAt, job, queue = 3, nil, {} -- the first check 3 s after start; the running download; the ones waiting
 local auto = true
 local later = {} -- { root, cmd, after, till, done = { char key } }
+-- what a folder is to get though it isn't there yet (setup's "also goomui"): 'key\troot' lines in want.txt
+local wanted = {}
+local function want_key(key, root) return key .. '\t' .. string.lower(root) end
+function U.Wanted(key, root) return wanted[want_key(key, root)] == true end
+function U.Want(key, root, on)
+    wanted[want_key(key, root)] = on and true or nil
+    local out = {}
+    for k in pairs(wanted) do out[#out + 1] = k end
+    love.filesystem.write('want.txt', table.concat(out, '\n') .. '\n')
+end
 
 local function read(path)
     local f = io.open(path, 'rb')
@@ -55,7 +65,7 @@ local SOURCES = {
         api = 'https://api.github.com/repos/ary1l/goomui/releases/latest',
         archive = 'https://github.com/ary1l/goomui/archive/refs/tags/%s.zip',
         page = '^https://github%.com/ary1l/goomui/releases/tag/',
-        present = function(root) return fs.exists(root .. 'addons/goomui/goomui.lua') end,
+        present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
         installed = function(root) return addon_version(read(root .. 'addons/goomui/goomui.lua')) end },
 }
 U.SOURCES = SOURCES
@@ -162,6 +172,7 @@ function U.Init(fsShim, helpers, version)
     fs, H, U.appVersion = fsShim, helpers, version
     auto = (love.filesystem.read('update.txt') or ''):match('^off') == nil
     load_later()
+    for line in string.gmatch(love.filesystem.read('want.txt') or '', '[^\n]+') do wanted[line] = true end
     -- what the last update renamed out of the way (the app's own files, in use then)
     local dir = love.filesystem.isFused() and love.filesystem.getSourceBaseDirectory() or nil
     if dir ~= nil then
@@ -296,10 +307,16 @@ function U.Pending()
 end
 
 -- == putting files in ==
--- dir/rel made, a folder at a time (base exists)
+-- dir/rel made, a folder at a time (base and any folder above it made too)
+local function mkdir_p(p) -- (a folder and any above it that are missing)
+    if fs.exists(p) then return end
+    local up = string.match(p, '^(.*/)[^/]+/?$')
+    if (up ~= nil) and (up ~= p) then mkdir_p(up) end
+    fs.create_directory(p)
+end
 local function mkdirs(base, rel)
     local p = base
-    if not fs.exists(p) then fs.create_directory(p) end
+    mkdir_p(p)
     for seg in string.gmatch(rel, '[^/]+') do
         p = p .. seg .. '/'
         if not fs.exists(p) then fs.create_directory(p) end
@@ -381,11 +398,15 @@ function INSTALL.goomswap(item, sentLac)
         if v ~= item.version then error('the GoomSwap zip holds ' .. tostring(v) .. ', not ' .. item.version) end
         for _, r in ipairs(item.roots) do
             local lac = r.root .. 'config/addons/luashitacast/'
-            local backup = mkdirs(lac, 'goomswap-backup/' .. (r.version or 'unknown'))
+            mkdirs(r.root, 'config/addons/luashitacast')
+            -- (new here: nothing to keep, so no backup folder)
+            local backup = (r.version == nil) and (lac .. 'goomswap-backup/new/')
+                or mkdirs(r.root, 'config/addons/luashitacast/goomswap-backup/' .. r.version)
             local n = copy_tree('gsu_goomswap/common/', lac .. 'common/', backup .. 'common/')
             n = n + copy_tree('gsu_goomswap/examples/', lac .. 'examples/', backup .. 'examples/')
-            H.note(string.format('%s: GoomSwap %s (%d files; the old ones in goomswap-backup\\%s).', r.root,
-                item.version, n, r.version or 'unknown'), false)
+            H.note((r.version == nil) and string.format('%s: GoomSwap %s put in (%d files).', r.root, item.version, n)
+                or string.format('%s: GoomSwap %s (%d files; the old ones in goomswap-backup\\%s).', r.root,
+                item.version, n, r.version), false)
             reload_later(r.root, '/lac reload', 0)
             sentLac[r.root] = os.time()
         end
@@ -412,12 +433,19 @@ function INSTALL.goomui(item, sentLac)
             return (string.sub(name, 1, 1) == '.') or (name == '__pycache__') or ((rel == '') and GOOMUI_SKIP[name])
         end
         for _, r in ipairs(item.roots) do
-            local backup = mkdirs(r.root, 'config/addons/goomui/backup/' .. (r.version or 'unknown'))
+            local backup = (r.version == nil) and (r.root .. 'config/addons/goomui/backup/new/')
+                or mkdirs(r.root, 'config/addons/goomui/backup/' .. r.version)
             local n = copy_tree(top, r.root .. 'addons/goomui/', backup, skip)
-            H.note(string.format('%s: goomui %s (%d files; the old ones in config\\addons\\goomui\\backup\\%s).', r.root,
-                item.version, n, r.version or 'unknown'), false)
-            -- (after GoomSwap's reload, when that came too: the game's new GoomSwap lets the app send it)
-            reload_later(r.root, '/addon reload goomui', sentLac[r.root] or 0)
+            if r.version == nil then -- (new here: nothing to reload; the game loads it next: /addon load goomui)
+                H.note(string.format('%s: goomui %s put in. In game: /addon load goomui (the setup can add it to the'
+                    .. ' startup script).', r.root, item.version), false)
+                U.Want('goomui', r.root, false)
+            else
+                H.note(string.format('%s: goomui %s (%d files; the old ones in config\\addons\\goomui\\backup\\%s).',
+                    r.root, item.version, n, r.version), false)
+                -- (after GoomSwap's reload, when that came too: the game's new GoomSwap lets the app send it)
+                reload_later(r.root, '/addon reload goomui', sentLac[r.root] or 0)
+            end
         end
     end)
 end

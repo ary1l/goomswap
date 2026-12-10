@@ -29,7 +29,7 @@ fetch "$CIMGUI_URL" "$CIMGUI_SHA" "$D/cimgui-love-win64.zip"
 [ -d "$B/node_modules" ] || (cd "$B" && npm ci --silent)
 
 # the app (game.love): src/ and cimgui-love's Lua side; LÖVE's DLLs and licence and cimgui-love's beside the exe
-cp "$C"/src/main.lua "$C"/src/conf.lua "$C"/src/link.lua "$C"/src/hotbars.lua "$C"/src/update.lua "$C"/src/goomy.png "$C"/src/goomy_wave.png "$W/game/"
+cp "$C"/src/main.lua "$C"/src/conf.lua "$C"/src/link.lua "$C"/src/hotbars.lua "$C"/src/update.lua "$C"/src/setup.lua "$C"/src/goomy.png "$C"/src/goomy_wave.png "$W/game/"
 # the mascots (Home): from common\, as the game has them
 for f in goomy_shiny.png meeble.png meeble_sit.png daifuku.png daifuku_body.png; do cp "$(dirname "$C")/common/$f" "$W/game/"; done
 # the release this app is (the updater compares it with GitHub's newest): common\gcinclude.lua's gcinclude.Version
