@@ -2049,6 +2049,10 @@ function love.load(args)
         rects = { settings = { 0.08, 0.1, 0.84, 0.84 } }, -- GoomSwap settings opens big enough to read
         Comfortable = { spacing = { 6, 5 }, padding = { 8, 4 }, cardHeight = 116, card = 172, icon = 32,
             rowIcon = 20, names = true, windowRounding = 8, childRounding = 8, frameRounding = 6, scrollbarSize = 10,
+            scrollbarRounding = 6 },
+        -- Compact: icon cards as in game, with a little air between rows and in buttons (in game's: 4 x 2, 5 x 2)
+        Compact = { spacing = { 5, 4 }, padding = { 7, 3 }, cardHeight = 84, card = 90, icon = 40, rowIcon = 20,
+            names = false, windowRounding = 8, childRounding = 8, frameRounding = 6, scrollbarSize = 10,
             scrollbarRounding = 6 } }
     imgui.FillTitle = 'GoomSwap set editor' -- the editor's window fills the app's, under the strip
     imgui.FillRect = function()

@@ -10,9 +10,20 @@ local BUFF_HOLDERS = { buffs = true, buffs_tp = true, buffs_idle = true, buffs_w
     buffs_midcast = true } -- sets
 -- the engine reads per buff
 local CLEAR = { 0, 0, 0, 0 }
--- A small-caps heading, as in Settings and the set list: dim, upper case.
+-- A section heading, as the set list's groups: upper case in the section colour, on a band of its own.
 local function heading(text)
-    imgui.TextColored(palette.dim, string.upper(text))
+    if (imgui.GetWindowDrawList ~= nil) and (imgui.GetCursorScreenPos ~= nil) and (imgui.GetContentRegionAvail ~= nil)
+        and (imgui.GetColorU32 ~= nil) then
+        local x, y = xy(imgui.GetCursorScreenPos())
+        local w = xy(imgui.GetContentRegionAvail())
+        local h = (imgui.GetFontSize ~= nil) and imgui.GetFontSize() or 16
+        imgui.GetWindowDrawList():AddRectFilled({ x - 4, y - 2 }, { x + w, y + h + 2 },
+            imgui.GetColorU32(palette.title), 4)
+        if (imgui.SetCursorPosX ~= nil) and (imgui.GetCursorPosX ~= nil) then
+            imgui.SetCursorPosX(imgui.GetCursorPosX() + 4)
+        end
+    end
+    imgui.TextColored(palette.section, string.upper(text))
 end
 
 local function describe(name)
@@ -685,7 +696,7 @@ local function order_grid(o)
     end
     local dl = ((imgui.GetWindowDrawList ~= nil) and (imgui.GetCursorScreenPos ~= nil) and (imgui.GetColorU32 ~= nil))
         and imgui.GetWindowDrawList() or nil
-    local EDGE = { won = palette.ok, lost = palette.override, same = palette.dim }
+    local EDGE = { won = palette.ok, lost = palette.warn, same = palette.dim }
     imgui.BeginGroup()
     for i = 1, math.max(1, math.ceil(o.last / 4)) * 4 do
         if (i - 1) % 4 ~= 0 then imgui.SameLine(0, 2) end
@@ -866,13 +877,29 @@ local function draw_layer_view(set, V)
 
     imgui.Spacing()
     if editorPanels.Section(imgui, palette, 'Equip order: who put on what, first to last##gcedit_order') then
+        local dl = ((imgui.GetWindowDrawList ~= nil) and (imgui.GetCursorScreenPos ~= nil)
+            and (imgui.GetItemRectMax ~= nil) and (imgui.GetColorU32 ~= nil) and (imgui.GetContentRegionAvail ~= nil))
+            and imgui.GetWindowDrawList() or nil
+        local CHIP = { won = { palette.ok, palette.okBg }, same = { palette.dim, palette.chipBg },
+            lost = { palette.warn, palette.warnBg } }
         for _, o in ipairs(V.order) do
+            -- one card per set that went on: its pieces, then a chip per slot (green: still worn; dim: the same
+            -- piece again later; orange: a later one replaced it, by the number shown)
+            local x0, y0, w0
+            if dl ~= nil then
+                x0, y0 = xy(imgui.GetCursorScreenPos())
+                w0 = xy(imgui.GetContentRegionAvail())
+                imgui.SetCursorPosX(imgui.GetCursorPosX() + 8)
+                imgui.Dummy({ 1, 2 })
+                imgui.SetCursorPosX(imgui.GetCursorPosX() + 8)
+            end
+            imgui.BeginGroup()
             imgui.TextColored(palette.dim, string.match(o.title, '^%d+%.') or '')
             imgui.SameLine()
             order_grid(o)
             imgui.SameLine(0, 10)
             imgui.BeginGroup()
-            imgui.PushTextWrapPos(0)
+            imgui.PushTextWrapPos((w0 ~= nil) and (imgui.GetCursorPosX() + xy(imgui.GetContentRegionAvail()) - 10) or 0)
             imgui.TextColored(o.mine and palette.blue or palette.text, (string.gsub(o.title, '^%d+%.%s*', '')))
             if imgui.IsItemHovered() then set_tip(o.tip or o.rawSource or o.title) end
             if o.mine then
@@ -880,14 +907,55 @@ local function draw_layer_view(set, V)
                 imgui.TextColored(palette.blue, '(this set)')
             end
             imgui.TextColored(palette.dim, o.why)
-            if o.won ~= nil then imgui.TextColored(palette.ok, o.won) end
-            if o.same ~= nil then imgui.TextColored(palette.dim, o.same) end
-            if o.lost ~= nil then imgui.TextColored(palette.override, o.lost) end
             imgui.PopTextWrapPos()
+            if dl ~= nil then
+                local first = true
+                for _, state in ipairs({ 'won', 'same', 'lost' }) do -- worn first, then the rest
+                    for i = 1, #SCREEN do
+                        local c = o.cells and o.cells[i] or nil
+                        if (c ~= nil) and (c.state == state) then
+                            c.chip = c.chip or ((state == 'lost')
+                                and (SCREEN[i] .. ' > ' .. (string.match(tostring(c.by or ''), '^(%d+)%.') or 'lock'))
+                                or SCREEN[i])
+                            local cw = text_w(c.chip) + 10 -- the pill's fill runs 5px past each side
+                            if first then
+                                imgui.SetCursorPosX(imgui.GetCursorPosX() + 5)
+                            else
+                                imgui.SameLine(0, 14)
+                                if xy(imgui.GetContentRegionAvail()) < cw + 4 then
+                                    imgui.NewLine()
+                                    imgui.SetCursorPosX(imgui.GetCursorPosX() + 5)
+                                end
+                            end
+                            first = false
+                            local col = CHIP[state]
+                            pill(c.chip, col[1], col[2])
+                            if imgui.IsItemHovered() then
+                                set_tip(tostring(c.name) .. ((state == 'won') and '\nStill worn.'
+                                    or ((state == 'same') and '\nThe same piece goes on again later.'
+                                        or ('\nReplaced later by ' .. tostring(c.by or 'a later set') .. '.'))))
+                            end
+                        end
+                    end
+                end
+            else
+                imgui.PushTextWrapPos(0)
+                if o.won ~= nil then imgui.TextColored(palette.ok, o.won) end
+                if o.same ~= nil then imgui.TextColored(palette.dim, o.same) end
+                if o.lost ~= nil then imgui.TextColored(palette.override, o.lost) end
+                imgui.PopTextWrapPos()
+            end
             imgui.EndGroup()
+            imgui.EndGroup()
+            if dl ~= nil then
+                local _, y1 = xy(imgui.GetItemRectMax())
+                dl:AddRect({ x0, y0 }, { x0 + w0, y1 + 6 },
+                    imgui.GetColorU32(o.mine and palette.blue or (palette.edge or palette.dim)), 6)
+                imgui.Dummy({ 1, 6 })
+            end
             imgui.Spacing()
         end
-        imgui.TextColored(palette.dim, 'Green: still worn. Orange, faded: a later one replaced it. Hover a piece.')
+        imgui.TextColored(palette.dim, 'Green: still worn. Orange: a later set replaced it (> its number). Hover a piece.')
     end
 end
 
