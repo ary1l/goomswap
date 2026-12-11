@@ -682,7 +682,10 @@ function HB.Draw(P)
         C.ImGuiWindowFlags_NoMove, C.ImGuiWindowFlags_NoSavedSettings, C.ImGuiWindowFlags_NoCollapse))
     P1, P2, U1, U2 = V(0, 0), V(0, 0), V(0, 0), V(0, 0)
     local path = file_of(c)
-    if path ~= st.path then st.path, st.S, st.text, st.undo, st.readAt, st.pick = path, nil, nil, {}, -10, nil end
+    if path ~= st.path then -- another character: its own job, bar and palette, not the last one's
+        st.path, st.S, st.text, st.undo, st.readAt, st.pick = path, nil, nil, {}, -10, nil
+        st.ctx, st.ctxPicked, st.barId, st.pal, st.palFor = nil, false, nil, 1, nil
+    end
     if path ~= nil then reread(false) end
     local S = st.S
     if path == nil then
@@ -697,7 +700,7 @@ function HB.Draw(P)
     else
         -- the job (layout), the bar, the layer edited
         local now = ctx_now(S)
-        st.ctx = st.ctx or now
+        if not st.ctxPicked then st.ctx = now end -- follows the game's job until one is picked here
         local ctxs, seen = { { now, now .. ' (now)' } }, { [now] = true }
         for k in pairs(S.binds or {}) do
             if (k ~= 'ALL') and not seen[k] then ctxs[#ctxs + 1] = { k, k }; seen[k] = true end
@@ -707,7 +710,7 @@ function HB.Draw(P)
         C.TextUnformatted('Job')
         C.SameLine(0, 6)
         local pick = combo('##hbctx', st.ctx, ctxs, st.ctx, 120)
-        if pick then st.ctx, st.pal = pick, 1 end
+        if pick then st.ctx, st.ctxPicked, st.palFor = pick, pick ~= now, nil end
         local bars, bar = {}, nil
         for _, b in ipairs(S.bars) do
             bars[#bars + 1] = { b.id, tostring(b.name or ('Bar ' .. b.id)) .. (b.on and '' or ' (off)') }
@@ -719,7 +722,7 @@ function HB.Draw(P)
         C.TextUnformatted('Bar')
         C.SameLine(0, 6)
         pick = combo('##hbbar', bar and tostring(bar.name) or '-', bars, st.barId, 160)
-        if pick then st.barId, st.pal = pick, 1 end
+        if pick then st.barId, st.palFor = pick, nil end
         C.SameLine(0, 16)
         C.TextUnformatted('Edits')
         for _, l in ipairs(LAYERS) do
@@ -729,6 +732,9 @@ function HB.Draw(P)
         K.tip('Where a change goes. A slot shows its palette\'s action, else the job\'s, else all jobs\' (goomui\'s'
             .. ' layers); dimmed: it comes from under the chosen one.')
         local js = bar and job_read(S, bar, st.ctx)
+        -- a job / bar shown first: the palette the game has on it (goomui's js.pal), not always the first
+        local palFor = st.ctx .. '|' .. tostring(st.barId)
+        if st.palFor ~= palFor then st.palFor, st.pal = palFor, tonumber(js and js.pal) or 1 end
         local pals = {}
         for i, p in ipairs((js and js.pals) or { { name = 'Base' } }) do pals[i] = { i, tostring(p.name or i) } end
         if st.pal > #pals then st.pal = 1 end
