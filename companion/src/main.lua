@@ -1497,9 +1497,9 @@ local function draw_home()
     cimgui.SameLine(0, 8)
     cimgui.SetNextItemWidth(170)
     local cur = home.pick or 'auto'
-    local curName = (cur == 'auto') and ('Theme\'s (' .. m.name .. ')') or ((MASCOT_BY[cur] or {}).name or cur)
+    local curName = (cur == 'auto') and ('Match theme (' .. m.name .. ')') or ((MASCOT_BY[cur] or {}).name or cur)
     if cimgui.BeginCombo('##home_mascot', curName, 0) then
-        local items = { { 'auto', 'Theme\'s' } }
+        local items = { { 'auto', 'Match theme' } }
         for _, mm in ipairs(MASCOTS) do items[#items + 1] = { mm.key, mm.name } end
         for _, it in ipairs(items) do
             if cimgui.Selectable_Bool(it[2] .. '##hm_' .. it[1], cur == it[1], 0, cimgui.ImVec2_Float(0, 0)) then
