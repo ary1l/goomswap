@@ -731,6 +731,8 @@ local function draw_strip()
     cimgui.Begin('##strip', nil, bit.bor(cimgui.ImGuiWindowFlags_NoTitleBar, cimgui.ImGuiWindowFlags_NoResize,
         cimgui.ImGuiWindowFlags_NoMove, cimgui.ImGuiWindowFlags_NoScrollbar, cimgui.ImGuiWindowFlags_NoSavedSettings))
     local space = text_w(' ')
+    -- room before a label for its dot or icon (about 18 px: 4 spaces in Segoe UI, 2 in a monospace font)
+    local IP = string.rep(' ', math.max(1, math.ceil(18 / math.max(1, space))))
     local dl = cimgui.GetWindowDrawList()
     local m = mascot()
     cimgui.Dummy(cimgui.ImVec2_Float(0, 0)) -- (the line starts here; Home is at the right end)
@@ -741,7 +743,7 @@ local function draw_strip()
         local name, job = name_of(c), job_of(c)
         -- room for the dot before the name, and for the job after it (drawn over in its colour)
         local jobRoom = (job ~= nil) and string.rep(' ', math.ceil(text_w(' ' .. job) / space)) or ''
-        if button('    ' .. name .. jobRoom .. '##ch' .. i, c.online and (on and P.save or P.okBg) or P.btn)
+        if button(IP .. name .. jobRoom .. '##ch' .. i, c.online and (on and P.save or P.okBg) or P.btn)
             and not on then
             switch_to(c)
         end
@@ -749,7 +751,7 @@ local function draw_strip()
         dl:AddCircleFilled(cimgui.ImVec2_Float(mn.x + 11, (mn.y + mx.y) / 2), 3.5,
             u32(quiet(c) and P.warn or (c.online and P.ok or P.dim), c.online and 1 or 0.7), 12)
         if job ~= nil then -- on a dark chip: its colour reads on any button (BLU on the selected blue)
-            local jx, jw = mn.x + 8 + text_w('    ' .. name .. ' '), text_w(job)
+            local jx, jw = mn.x + 8 + text_w(IP .. name .. ' '), text_w(job)
             dl:AddRectFilled(cimgui.ImVec2_Float(jx - 3, mn.y + 1), cimgui.ImVec2_Float(jx + jw + 3, mx.y - 1),
                 u32(P.bg, 0.6), 4, 0)
             dl:AddText_Vec2(cimgui.ImVec2_Float(jx, mn.y), u32(JOB_COL[job] or P.dim), job, nil)
@@ -776,17 +778,17 @@ local function draw_strip()
     end
     -- the right end: unsaved edits (a click: Save's review), Characters, the Log (problems not seen yet: red), the pin
     local n = changes()
-    local unsaved = (n > 0) and string.format('    %d unsaved##unsaved', n) or nil
-    local logLabel = (notes.unseen > 0) and string.format('    Log (%d)##log', notes.unseen) or '    Log##log'
+    local unsaved = (n > 0) and string.format(IP .. '%d unsaved##unsaved', n) or nil
+    local logLabel = (notes.unseen > 0) and string.format(IP .. 'Log (%d)##log', notes.unseen) or IP .. 'Log##log'
     local themes = editing() and (app.editor.ThemeList ~= nil) -- (the theme list is the editor's)
     local themeName = themes and (app.editor.ThemeName ~= nil) and app.editor.ThemeName() or nil
-    local themeLabel = '    ' .. ((type(themeName) == 'string') and (string.upper(string.sub(themeName, 1, 1))
+    local themeLabel = IP .. ((type(themeName) == 'string') and (string.upper(string.sub(themeName, 1, 1))
         .. string.sub(themeName, 2)) or 'Theme') .. '##theme' -- the theme in use (Meeble), else Theme
-    local labels = { '    Characters##chars', logLabel, '    On top##pin' }
-    if app.active ~= nil then table.insert(labels, 1, '    Hotbars##hotbars') end
-    if app.active ~= nil then table.insert(labels, 1, '    Set editor##sets') end
-    local upd = app.pending and (((#app.pending == 1) and ('    Update ' .. ((app.pending[1].src.key == 'goomswap')
-        and app.pending[1].version or pending_words())) or ('    Updates (' .. #app.pending .. ')')) .. '##update') or nil
+    local labels = { IP .. 'Characters##chars', logLabel, IP .. 'On top##pin' }
+    if app.active ~= nil then table.insert(labels, 1, IP .. 'Hotbars##hotbars') end
+    if app.active ~= nil then table.insert(labels, 1, IP .. 'Set editor##sets') end
+    local upd = app.pending and (((#app.pending == 1) and (IP .. 'Update ' .. ((app.pending[1].src.key == 'goomswap')
+        and app.pending[1].version or pending_words())) or (IP .. 'Updates (' .. #app.pending .. ')')) .. '##update') or nil
     -- Home leads the right group: the mascot, updates (an update waiting: named on it, glowing), characters
     -- the mascot's face on it, nearly the strip's height (the label starts after it)
     local face = mascot_image(m.face, m.pixel)
@@ -842,7 +844,7 @@ local function draw_strip()
     end
     if app.active ~= nil then -- the set editor: what shows when nothing else covers it
         local on = not (app.showHome or app.showChars or hotbars.IsOpen() or setup.IsOpen())
-        if button('    Set editor##sets', on and P.save or P.btn) and not on then
+        if button(IP .. 'Set editor##sets', on and P.save or P.btn) and not on then
             home_open(false)
             hotbars.Close()
             setup.Close()
@@ -851,7 +853,7 @@ local function draw_strip()
         icon(dl, 'sets', P)
         tip('The set editor: this character\'s gear sets.')
         cimgui.SameLine()
-        if button('    Hotbars##hotbars', hotbars.IsOpen() and P.save or P.btn) then
+        if button(IP .. 'Hotbars##hotbars', hotbars.IsOpen() and P.save or P.btn) then
             app.showHome = false
             hotbars.Toggle()
         end
@@ -860,7 +862,7 @@ local function draw_strip()
             .. ' slots (goomui reads the change in game).')
         cimgui.SameLine()
     end
-    if button('    Characters##chars', app.showChars and P.save or P.btn) then app.showChars = not app.showChars end
+    if button(IP .. 'Characters##chars', app.showChars and P.save or P.btn) then app.showChars = not app.showChars end
     icon(dl, 'chars', P)
     tip('Every character: its game, its file, what needs doing.')
     cimgui.SameLine()
@@ -882,7 +884,7 @@ local function draw_strip()
         theme_popup(P, '##gcapp_theme')
         cimgui.SameLine()
     end
-    if button('    On top##pin', pinned and P.save or P.btn) then pin(not pinned) end
+    if button(IP .. 'On top##pin', pinned and P.save or P.btn) then pin(not pinned) end
     icon(dl, 'pin', P)
     tip(pinned and 'On top of other windows. Click to let it go.'
         or 'Keep this window on top of the game (a windowed or borderless game).')
@@ -1464,7 +1466,12 @@ local function draw_home()
         cimgui.ImGuiWindowFlags_NoCollapse, cimgui.ImGuiWindowFlags_NoMove,
         cimgui.ImGuiWindowFlags_NoBackground, cimgui.ImGuiWindowFlags_NoBringToFrontOnFocus))
     y = y - cimgui.GetScrollY() -- (everything below is placed from y: it moves with the scroll)
-    local colW = math.min(640, w - 48)
+    -- the rows' columns, from the font: a dim label, then two columns of a name and its field (a field as wide as its
+    -- longest choice, Bright on a panel, plus the arrow), and the column as wide as they need (at least 640)
+    local labW = text_w('Characters') + 18
+    local fp = cimgui.GetStyle().FramePadding.x
+    local nW, fW = text_w('Backdrop') + 8, math.max(170, text_w('Bright on a panel') + cimgui.GetFrameHeight() + fp * 2 + 6)
+    local colW = math.min(math.max(640, labW + 2 * (nW + fW) + 18 + 8), w - 48)
     local cx = (w - colW) / 2
     local dl = cimgui.GetWindowDrawList()
     -- the mascot, bobbing (a hop when clicked), and its speech bubble beside it
@@ -1561,7 +1568,6 @@ local function draw_home()
         cimgui.PopStyleColor(2)
         cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + colW)
     end
-    local labW = text_w('Characters') + 18
     local function row(label, gap)
         if gap then cimgui.Dummy(cimgui.ImVec2_Float(colW, gap)) end
         cimgui.AlignTextToFramePadding()
@@ -1605,7 +1611,6 @@ local function draw_home()
     -- the mascot and backdrop to show
     row('Look', 6)
     -- two columns, each a dim name then its field: Mascot | Backdrop, and under them Picture | Panels
-    local nW, fW = text_w('Backdrop') + 8, 170
     local c1, c2 = labW, labW + nW + fW + 18
     local function named(name, x)
         if x ~= c1 then cimgui.SameLine(x, 0) end

@@ -808,7 +808,7 @@ function U.Poll()
         return
     end
     local t = love.timer.getTime()
-    if t >= mergeAt then
+    if (t >= mergeAt) and (H ~= nil) then -- (H: from U.Init; a --world test run never calls it)
         mergeAt = t + 10
         for _, root in ipairs(H.installs()) do
             if not merged[root] then merged[root] = true; pcall(merge_old_backup, root) end
