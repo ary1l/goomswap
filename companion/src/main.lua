@@ -766,7 +766,7 @@ local function draw_strip()
         and app.pending[1].version or pending_words())) or ('    Updates (' .. #app.pending .. ')')) .. '##update') or nil
     -- Home leads the right group: the mascot, updates (an update waiting: named on it, glowing), characters
     local homeLabel = upd and ('     Home: ' .. string.gsub(string.gsub(upd, '##.*$', ''), '^%s+', '') .. '##home')
-        or '     Home##home'
+        or '     Home & updates##home'
     table.insert(labels, 1, homeLabel)
     if themes then table.insert(labels, 1, themeLabel) end
     if unsaved then table.insert(labels, 1, unsaved) end
@@ -800,15 +800,18 @@ local function draw_strip()
         cimgui.SameLine()
     end
     do -- Home (it glows while an update waits)
-        local bg, fg = app.showHome and P.save or P.btn, nil
+        -- always in the accent colour and outlined, so it reads as the main button; brighter while open
+        local bg, fg, edge = app.showHome and lighten(P.save, 0.18) or P.save, nil, lighten(P.save, 0.45)
         if upd and not app.showHome then
             local glow = 0.5 + 0.5 * math.sin(love.timer.getTime() * 3)
             app.animating = true
-            bg, fg = mixc(P.okBg, P.ok, 0.25 * glow), P.ok
+            bg, fg, edge = mixc(P.okBg, P.ok, 0.25 * glow), P.ok, P.ok
         end
         if button(homeLabel, bg, fg) then home_open(not app.showHome) end
         local face = mascot_image(m.face, m.pixel)
         local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
+        dl:AddRect(mn, mx, u32(edge), 4, 0, 1.5)
+        if upd then dl:AddCircleFilled(cimgui.ImVec2_Float(mx.x - 3, mn.y + 3), 4, u32(P.ok), 12) end -- update badge
         if face ~= nil then
             local fh = math.min(mx.y - mn.y - 4, 22)
             local fw = face.w * fh / face.h
@@ -817,7 +820,7 @@ local function draw_strip()
                 cimgui.ImVec2_Float(0, 0), cimgui.ImVec2_Float(1, 1), 0xFFFFFFFF)
         end
         tip(upd and (pending_words() .. ': Home shows what it updates, then one click.')
-            or ('Home: ' .. m.name .. ', updates, characters, settings.'))
+            or ('Home: start here. Updates, Set up, characters, settings.'))
         cimgui.SameLine()
     end
     if app.active ~= nil then
