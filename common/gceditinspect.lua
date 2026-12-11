@@ -803,7 +803,13 @@ local function draw_layer_view(set, V)
                 ws = math.max(ws, text_w(row.slot or ''))
                 wi = math.max(wi, text_w(row.worn or ''))
             end
-            V.colW = { ws + 10, wi + 16 }
+            local wt = 0 -- the widest tag ('2. Weapon mode'): its pill whole beside the item
+            for _, row in ipairs(V.rows) do wt = math.max(wt, text_w(tostring(row.src or ''))) end
+            V.colW = { ws + 10, wi + 16, wt + 16 }
+        end
+        local room = (imgui.GetContentRegionAvail ~= nil) and xy(imgui.GetContentRegionAvail()) or nil
+        if (fixed ~= nil) and (room ~= nil) and (V.colW[1] + V.colW[2] + V.colW[3] > room) then
+            fixed = nil -- a narrow pane: shares, as before (each column wraps its own)
         end
         if fixed ~= nil then
             imgui.TableSetupColumn('Slot', fixed, V.colW[1])

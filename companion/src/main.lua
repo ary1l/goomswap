@@ -1071,8 +1071,17 @@ local function draw_chars()
         elseif cimgui.BeginTable('##chars_t', 5, bit.bor(cimgui.ImGuiTableFlags_RowBg,
             cimgui.ImGuiTableFlags_BordersInnerH, cimgui.ImGuiTableFlags_SizingStretchProp),
             cimgui.ImVec2_Float(0, 0), 0) then
-            for _, t in ipairs({ { 'Character', 1.2 }, { 'Game', 1.6 }, { 'Job file', 1.6 }, { 'Needs', 2.0 },
-                { '', 1.5 } }) do
+            -- the character's and the game's columns as wide as their text (a bigger font: no words run together)
+            local cw, gw = text_w('Character'), text_w('connected')
+            for _, key in ipairs(L.order) do
+                local c = L.chars[key]
+                cw = math.max(cw, text_w(name_of(c) .. ' ' .. (job_of(c) or '')))
+                if not c.online then gw = math.max(gw, text_w('offline, data from Dec 31 00:00')) end
+            end
+            local FIXED = cimgui.ImGuiTableColumnFlags_WidthFixed
+            cimgui.TableSetupColumn('Character', FIXED, cw + 30, 0)
+            cimgui.TableSetupColumn('Game', FIXED, gw + 16, 0)
+            for _, t in ipairs({ { 'Job file', 1.6 }, { 'Needs', 2.0 }, { '', 1.5 } }) do
                 cimgui.TableSetupColumn(t[1], cimgui.ImGuiTableColumnFlags_WidthStretch, t[2], 0)
             end
             cimgui.TableHeadersRow()
@@ -1470,7 +1479,8 @@ local function draw_home()
     -- longest choice, Bright on a panel, plus the arrow), and the column as wide as they need (at least 640)
     local labW = text_w('Characters') + 18
     local fp = cimgui.GetStyle().FramePadding.x
-    local nW, fW = text_w('Backdrop') + 8, math.max(170, text_w('Bright on a panel') + cimgui.GetFrameHeight() + fp * 2 + 6)
+    local longest = math.max(text_w('Bright on a panel'), text_w('Match theme (Shiny Goomy)'), text_w('Grape daifuku'))
+    local nW, fW = text_w('Backdrop') + 8, math.max(170, longest + cimgui.GetFrameHeight() + fp * 2 + 6)
     local colW = math.min(math.max(640, labW + 2 * (nW + fW) + 18 + 8), w - 48)
     local cx = (w - colW) / 2
     local dl = cimgui.GetWindowDrawList()
@@ -1582,7 +1592,7 @@ local function draw_home()
         for i, key in ipairs(L.order) do
             local c = L.chars[key]
             local job = job_of(c)
-            local label = '    ' .. name_of(c) .. ((job ~= nil) and ('  ' .. job) or '') .. '##home_ch' .. i
+            local label = string.rep(' ', math.ceil(18 / math.max(1, text_w(' ')))) .. name_of(c) .. ((job ~= nil) and ('  ' .. job) or '') .. '##home_ch' .. i
             if i > 1 then
                 local bw = text_w((string.gsub(label, '##.*$', ''))) + 2 * padX
                 if cimgui.GetItemRectMax().x + 6 + bw <= rightX then cimgui.SameLine(0, 6) else row('', 4) end
@@ -1826,6 +1836,7 @@ local function load_test(dir)
         values = world.engine.values })
     L.chars.test, L.order = c, { 'test' }
     app.db = index_db(db)
+    app.dbVersion = db.version or 1
     E.DB = app.db
     app.test = true
     open_editor(c)
@@ -1908,6 +1919,13 @@ local function font_apply(path, size) -- between frames
     end
     fontNow.size = math.max(13, math.min(22, size))
     cimgui.GetStyle().FontSizeBase = fontNow.size
+    if GcEditLook ~= nil then -- the editor's cards and room grow with the font (common\gceditui.lua's Density)
+        local fs = fontNow.size / 17
+        if fs ~= GcEditLook.fontScale then
+            GcEditLook.fontScale = fs
+            if (app.editor ~= nil) and (app.editor.Relayout ~= nil) then app.editor.Relayout() end
+        end
+    end
     love.filesystem.write('font.txt', tostring(fontNow.face) .. '\n' .. fontNow.size)
 end
 GcAppLook = function() home_open(true) end -- the Editor menu's look line: Home, where Look is
@@ -2001,6 +2019,9 @@ function love.load(args)
     pcall(function() love.window.setIcon(love.image.newImageData('goomy.png')) end)
     pcall(load_window)
     cimgui.love.Init()
+    -- a Lua error inside a card, table or child (caught by its pcall) leaves ImGui's stacks open: ImGui closes them
+    -- itself and goes on, where its default stopped the whole app on an assert ('Missing EndTable()')
+    pcall(function() cimgui.GetIO().ConfigErrorRecoveryEnableAssert = false end)
     textures.Init(cimgui)
     hotbars.Init(cimgui, textures, { bg_alpha = bg_alpha, panel_alpha = panel_a, card_alpha = card_a, db = function() return app.db end, char = function() return app.active end,
         fill = function() return imgui.FillRect() end, note = function(t, bad) E.Note(t, bad) end, u32 = u32, v4 = v4,
@@ -2042,14 +2063,13 @@ function love.load(args)
         if (face == nil) and font_there(f[2]) then face = f[2] end
     end
     font_apply(face, tonumber(size) or 17)
+    local testDir = nil -- (--world <folder>: a test run on that folder's world.lua and db.lua, no game link)
     for i, a in ipairs(args or {}) do
-        if a == '--world' and args[i + 1] then
-            load_test(args[i + 1])
-            return
-        end
+        if a == '--world' and args[i + 1] then testDir = args[i + 1] end
     end
     if love.filesystem.read('pin.txt') == 'on' then pin(true) end
-    if not L.Start() then -- (just updated: the old app may still be closing; tried again for a few seconds)
+    if testDir ~= nil then -- (no link)
+    elseif not L.Start() then -- (just updated: the old app may still be closing; tried again for a few seconds)
         app.linkRetry = love.timer.getTime() + 8
     end
     local picked = string.match(love.filesystem.read('mascot.txt') or '', '^(%w+)')
@@ -2101,6 +2121,12 @@ function love.load(args)
         end,
         closeLink = function() if L.server ~= nil then L.server:close(); L.server = nil end end,
     }, app_version())
+    setup.Init(cimgui, fs, updater, { note = function(t, bad) E.Note(t, bad) end, button = button, tip = tip,
+        v4 = v4, u32 = u32, card = card, card_title = card_title, fill = function() return imgui.FillRect() end })
+    if testDir ~= nil then
+        load_test(testDir)
+        return
+    end
     -- the characters seen before: their files open now, offline, until their games connect
     local saved = L.LoadSaved()
     for _, c in ipairs(saved) do
@@ -2111,8 +2137,6 @@ function love.load(args)
         saved[1].wantOpen = true
         load_db(saved[1].world.hello.cache)
     end
-    setup.Init(cimgui, fs, updater, { note = function(t, bad) E.Note(t, bad) end, button = button, tip = tip,
-        v4 = v4, u32 = u32, card = card, card_title = card_title, fill = function() return imgui.FillRect() end })
     if (saved[1] == nil) and (#setup.Folders() == 0) and (last == nil) then setup_open() end -- (the very first start)
 end
 

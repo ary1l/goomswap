@@ -703,7 +703,7 @@ local function draw_slot(P, dl, b, n, hint)
     local v, where = slot_raw(S, b, st.ctx, st.pal, n)
     local bd = resolve(S, v)
     local x, y = C.GetCursorScreenPos().x, C.GetCursorScreenPos().y
-    C.InvisibleButton('##hbs' .. n, V(SZ, SZ + 16), 0)
+    C.InvisibleButton('##hbs' .. n, V(SZ, SZ + C.GetFontSize() + 3), 0) -- (its name under it, any font size)
     local hov = C.IsItemHovered(0)
     local mine = (where == st.layer)
     dl:AddRectFilled(V(x, y), V(x + SZ, y + SZ), K.u32(P.cell or P.panel, 1), 5, 0)
@@ -713,14 +713,14 @@ local function draw_slot(P, dl, b, n, hint)
         if not draw_icon(dl, t, art, x + 4, y + 4, SZ - 8, not mine) then
             t, art = png('misc/command.png')
             if not draw_icon(dl, t, art, x + 4, y + 4, SZ - 8, not mine) then
-                dl:AddText_Vec2(V(x + 6, y + SZ / 2 - 8), K.u32(P.dim), '/', nil)
+                dl:AddText_Vec2(V(x + 6, y + (SZ - C.GetFontSize()) / 2), K.u32(P.dim), '/', nil)
             end
         end
         local lab = K.fit(label_of(bd, kind, res), SZ + 6)
         dl:AddText_Vec2(V(x + (SZ - K.text_w(lab)) / 2, y + SZ + 1), K.u32(mine and P.text or P.dim), lab, nil)
         if v.macro ~= nil then dl:AddCircleFilled(V(x + SZ - 7, y + 7), 3.5, K.u32(P.ok), 10) end
     elseif hint ~= nil then
-        dl:AddText_Vec2(V(x + (SZ - K.text_w(hint)) / 2, y + SZ / 2 - 8), K.u32(P.dim), hint, nil)
+        dl:AddText_Vec2(V(x + (SZ - K.text_w(hint)) / 2, y + (SZ - C.GetFontSize()) / 2), K.u32(P.dim), hint, nil)
     end
     local key = key_label(b, n)
     if key ~= '' then
@@ -816,8 +816,8 @@ local function draw_cross(P, dl, b)
     local face = FACE[b.device or 'xbox'] or FACE.xbox
     -- as big as the panel's width allows (the two sets side by side are 12 slots + 120 wide)
     SZ = math.max(56, math.min(84, math.floor((C.GetContentRegionAvail().x - 120) / 12)))
-    local ox, oy = SZ + 6, math.floor(SZ * 0.72)   -- diamond centre -> slot, across and down (slots are SZ + 16 tall)
-    local dw, dh = 2 * ox + SZ, 2 * oy + SZ + 16    -- one diamond
+    local ox, oy = SZ + 6, math.floor(SZ * 0.72)   -- diamond centre -> slot, across and down (slots: SZ + a line)
+    local dw, dh = 2 * ox + SZ, 2 * oy + SZ + C.GetFontSize() + 3 -- one diamond
     local sw = 2 * dw + 18                          -- one set: dpad + face
     local x0, y0 = C.GetCursorScreenPos().x, C.GetCursorScreenPos().y
     local fh = C.GetFontSize()
@@ -970,7 +970,7 @@ local function draw_library(P)
         used = used + bw
         if K.button(k[2] .. '##hbk', (st.kind == k[1]) and P.save or P.btn) then st.kind = k[1] end
     end
-    C.SetNextItemWidth(-120)
+    C.SetNextItemWidth(-(C.GetFrameHeight() + K.text_w('Known only') + 20)) -- (the checkbox whole beside it)
     C.InputTextWithHint('##hbfind', 'Find', st.find, 64, 0, nil, nil)
     C.SameLine(0, 8)
     C.Checkbox('Known only', st.known)
@@ -985,7 +985,8 @@ local function draw_library(P)
             local pos = C.GetCursorScreenPos()
             local px, py = pos.x, pos.y
             local picked = (st.pick ~= nil) and (st.pick.low == e.low) and (st.pick.kind == e.kind)
-            if C.Selectable_Bool('##hbe' .. i, picked, 0, V(0, 28)) then
+            local rowH = math.max(28, C.GetFontSize() + 8)
+            if C.Selectable_Bool('##hbe' .. i, picked, 0, V(0, rowH)) then
                 if picked then st.pick = nil else st.pick = e end
             end
             if C.BeginDragDropSource(0) then
@@ -999,8 +1000,8 @@ local function draw_library(P)
             end
             local t, art = icon_of(e.kind, e.res, e.icon)
             if (e.kind == 'macro') and (t == nil) then t, art = png('misc/command.png') end
-            draw_icon(dl, t, art, px + 2, py + 2, 24, not e.known)
-            dl:AddText_Vec2(V(px + 34, py + (28 - C.GetFontSize()) / 2), K.u32(e.known and P.text or P.dim), e.name, nil)
+            draw_icon(dl, t, art, px + 2, py + (rowH - 24) / 2, 24, not e.known)
+            dl:AddText_Vec2(V(px + 34, py + (rowH - C.GetFontSize()) / 2), K.u32(e.known and P.text or P.dim), e.name, nil)
         end
     end
     if shown == 0 then C.TextDisabled('%s', 'Nothing here.') end

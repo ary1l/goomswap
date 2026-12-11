@@ -254,6 +254,10 @@ function panels.Density(name) -- GcEditLook: the companion app's own look for a 
     local look = (GcEditLook ~= nil) and GcEditLook[name] or nil
     local d = look or densities[name] or densities.Compact
     local s = (GcEditLook ~= nil) and tonumber(GcEditLook.scale) or nil
+    -- and the app's font: cards and room grow with a bigger font (its size over 17, the default), so a status pill
+    -- ('Missing') still fits a Compact card at 22
+    local fs = (GcEditLook ~= nil) and tonumber(GcEditLook.fontScale) or nil
+    if (fs ~= nil) and (fs > 1) then s = (s or 1) * fs end
     if (s == nil) or (s == 1) then return d end
     local key = tostring(name) .. '@' .. s
     local hit = scaledCache[key]
@@ -378,7 +382,7 @@ function panels.Tabs(imgui, colors, selected, entries, padding)
     local fit = math.floor((width - sum - (#entries - 1)) / (2 * #entries))
     local squeezed = (fit < px) and (ImGuiStyleVar_FramePadding ~= nil)
     if squeezed then
-        px = math.max(3, fit)
+        px = math.max(5, fit) -- (no tighter: past that they go on two lines, each label still apart)
         imgui.PushStyleVar(ImGuiStyleVar_FramePadding, { px, py })
     end
     local used = 0

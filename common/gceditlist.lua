@@ -1189,8 +1189,12 @@ local function draw_sets()
                             local dl, frac = imgui.GetWindowDrawList(), math.min(1, set.count / full)
                             local e, c = palette.edge, (frac >= 1) and palette.ok or palette.sel
                             local a1, b1 = x1 + 4, x2 - 4
-                            dl:AddRectFilled({ a1, y2 - 2 }, { b1, y2 }, imgui.GetColorU32({ e[1], e[2], e[3], 0.35 }))
-                            dl:AddRectFilled({ a1, y2 - 2 }, { a1 + (b1 - a1) * frac, y2 },
+                            -- in the gap under the row (half the spacing), clear of the name's underscores
+                            local st = (imgui.GetStyle ~= nil) and imgui.GetStyle() or nil
+                            local gy = (st and st.ItemSpacing) and (st.ItemSpacing.y or st.ItemSpacing[2]) or 0
+                            y2 = y2 + math.floor((tonumber(gy) or 0) / 2)
+                            dl:AddRectFilled({ a1, y2 - 1 }, { b1, y2 + 1 }, imgui.GetColorU32({ e[1], e[2], e[3], 0.35 }))
+                            dl:AddRectFilled({ a1, y2 - 1 }, { a1 + (b1 - a1) * frac, y2 + 1 },
                                 imgui.GetColorU32({ c[1], c[2], c[3], 0.75 }))
                         end
                     end

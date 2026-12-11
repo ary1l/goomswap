@@ -1146,9 +1146,13 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             if imgui.IsItemHovered() then set_tip(t[3]) end
         end
         imgui.Spacing()
-        row('EditorSpacing', 'own')
-        row('EditorKeepSize', 'own')
-        imgui.TextColored(palette.dim, "The editor's theme and Diagnostics: its Editor menu (top bar).")
+        if GcAppLook ~= nil then -- the companion app: the editor fills its window, its look is on the app's Home
+            imgui.TextColored(palette.dim, "The editor's look (font, spacing, theme): the app's Home > Look.")
+        else
+            row('EditorSpacing', 'own')
+            row('EditorKeepSize', 'own')
+            imgui.TextColored(palette.dim, "The editor's theme and Diagnostics: its Editor menu (top bar).")
+        end
         imgui.Separator()
         imgui.TextColored(palette.blue, 'Where things are')
         local list = {}
@@ -1156,13 +1160,17 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         list[#list + 1] = { 'Modes', CAT_ABOUT.Modes }
         list[#list + 1] = { jobCat, 'what only ' .. job_name() .. ' has (its macro book, picks, Packer, lists...)' }
         list[#list + 1] = { 'All (advanced)', 'every setting, data most never change included' }
+        local at = LABEL_W - 60 -- the descriptions' column: past the longest name, whatever the font
+        for _, c in ipairs(list) do at = math.max(at, W.Width(c[1]) + 16) end
         for _, c in ipairs(list) do
             if imgui.Selectable(c[1] .. '##home_go_' .. c[1], false) then
                 ui.settingsCat = (c[1] == jobCat) and 'job options' or c[1]
             end
             if c[2] ~= nil then
-                imgui.SameLine(LABEL_W - 60)
+                imgui.SameLine(at)
+                if imgui.PushTextWrapPos ~= nil then imgui.PushTextWrapPos(0) end
                 imgui.TextColored(palette.dim, c[2])
+                if imgui.PopTextWrapPos ~= nil then imgui.PopTextWrapPos() end
             end
         end
         if version ~= nil then
@@ -1649,6 +1657,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             + (ImGuiChildFlags_AlwaysUseWindowPadding or 2)
         imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 8, 8 })
         imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, { 4, 6 })
+        CAT_W[1] = math.max(180, W.Width('Items & Packer') + 32, W.Width(jobCat) + 32) -- (each name whole, any font)
         imgui.BeginChild('##set_cats', CAT_W, CHILD_PANEL)
         local cats = { 'Home' }
         for _, c in ipairs(CATEGORIES) do cats[#cats + 1] = c[1] end
