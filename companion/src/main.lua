@@ -516,6 +516,7 @@ local function pin(on)
     end
 end
 
+local function tip(t) if cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', t) end end
 local function log_popup()
     if not cimgui.BeginPopup('##gcapp_log', 0) then return end
     local P = pal()
@@ -629,7 +630,6 @@ local function theme_popup(P)
     if (not open) and app.themeOpen and (app.editor.ThemeRestore ~= nil) then pcall(app.editor.ThemeRestore) end
     app.themeOpen = open
 end
-local function tip(t) if cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', t) end end
 
 -- == Home: the mascot (the theme's, or the one picked), what it has to say, the update, the characters ==
 -- The mascots: Goomy (pixel art: drawn at whole sizes, unblurred), Shiny Goomy (its art's middle), Meeble and Daifuku
