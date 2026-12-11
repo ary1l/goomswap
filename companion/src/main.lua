@@ -1459,8 +1459,11 @@ local function draw_home()
     cimgui.SetNextWindowPos(cimgui.ImVec2_Float(x, y), cimgui.ImGuiCond_Always, cimgui.ImVec2_Float(0, 0))
     cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, h), cimgui.ImGuiCond_Always)
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(0, 0))
-    cimgui.Begin('##home', nil, flags(cimgui.ImGuiWindowFlags_NoDecoration, cimgui.ImGuiWindowFlags_NoMove,
+    -- scrolls when the window is shorter than Home (the wheel, or its scrollbar at the right)
+    cimgui.Begin('##home', nil, flags(cimgui.ImGuiWindowFlags_NoTitleBar, cimgui.ImGuiWindowFlags_NoResize,
+        cimgui.ImGuiWindowFlags_NoCollapse, cimgui.ImGuiWindowFlags_NoMove,
         cimgui.ImGuiWindowFlags_NoBackground, cimgui.ImGuiWindowFlags_NoBringToFrontOnFocus))
+    y = y - cimgui.GetScrollY() -- (everything below is placed from y: it moves with the scroll)
     local colW = math.min(640, w - 48)
     local cx = (w - colW) / 2
     local dl = cimgui.GetWindowDrawList()
@@ -1745,6 +1748,7 @@ local function draw_home()
     end
     cimgui.PopTextWrapPos()
     cimgui.EndGroup()
+    cimgui.Dummy(cimgui.ImVec2_Float(1, 24)) -- (room under the last row when it scrolls)
     cimgui.End()
     cimgui.PopStyleVar(1)
 end
