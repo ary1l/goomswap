@@ -216,6 +216,7 @@ local function open_editor(c, setName, slot, draft)
             return
         end
         app.editor = mod
+        if updater.appVersion ~= nil then mod.VERSION = updater.appVersion end -- (no gcinclude here: its menus show the app's)
         local own = (mod.Palette ~= nil) and mod.Palette() or nil
     end
     if app.editor.IsOpen() then app.editor.Close() end

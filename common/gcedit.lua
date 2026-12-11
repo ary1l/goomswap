@@ -4,7 +4,7 @@
 -- Icons use game item bitmaps; texture loading follows Thorny's tHotBar (MIT).
 
 local gcedit = {}
-gcedit.VERSION = 'v1.0' -- (only if the engine's version can't be read)
+gcedit.VERSION = '?' -- (without gcinclude: the app sets its own version here)
 -- the version shown in the Editor menu and Settings' Home page: the engine's (gcinclude.Version), as the app and /gchelp
 local function shown_version()
     local g = (type(gcinclude) == 'table') and gcinclude or nil
