@@ -594,7 +594,7 @@ local function draw_slot(P, dl, b, n, hint)
     C.InvisibleButton('##hbs' .. n, V(SZ, SZ + 16), 0)
     local hov = C.IsItemHovered(0)
     local mine = (where == st.layer)
-    dl:AddRectFilled(V(x, y), V(x + SZ, y + SZ), K.u32(P.cell or P.panel, K.card_alpha and K.card_alpha() or 1), 5, 0)
+    dl:AddRectFilled(V(x, y), V(x + SZ, y + SZ), K.u32(P.cell or P.panel, 1), 5, 0)
     if bd ~= nil then
         local kind, res = meta(bd)
         local t, art = icon_of(kind, res, bd.icon)
@@ -897,12 +897,14 @@ local function draw_library(P)
 end
 
 -- the bars and the library each on a panel (the theme's panel colour, rounded, an edge), as the app's cards
-local function panel_begin(P, id, size, flags)
-    C.PushStyleColor_Vec4(C.ImGuiCol_ChildBg, K.v4({ P.panel[1], P.panel[2], P.panel[3], K.panel_alpha and K.panel_alpha() or 1 }))
+-- (never under 85% solid here: the slots and names must read over a backdrop, whatever Home's Panels slider says)
+local function panel_a() return math.max(0.85, K.panel_alpha and K.panel_alpha() or 1) end
+local function panel_begin(P, id, size, flags, cflags)
+    C.PushStyleColor_Vec4(C.ImGuiCol_ChildBg, K.v4({ P.panel[1], P.panel[2], P.panel[3], panel_a() }))
     C.PushStyleColor_Vec4(C.ImGuiCol_Border, K.v4(P.edge or P.btn))
     C.PushStyleVar_Float(C.ImGuiStyleVar_ChildRounding, 8)
     C.PushStyleVar_Vec2(C.ImGuiStyleVar_WindowPadding, V(10, 8))
-    C.BeginChild_Str(id, size, C.ImGuiChildFlags_Borders or C.ImGuiChildFlags_Border or 1, flags)
+    C.BeginChild_Str(id, size, bit.bor(C.ImGuiChildFlags_Borders or C.ImGuiChildFlags_Border or 1, cflags or 0), flags)
     C.PopStyleVar(2)
     C.PopStyleColor(2)
 end
@@ -943,6 +945,7 @@ function HB.Draw(P)
             if (k ~= 'ALL') and not seen[k] then ctxs[#ctxs + 1] = { k, k }; seen[k] = true end
         end
         if not seen[st.ctx] then ctxs[#ctxs + 1] = { st.ctx, st.ctx } end
+        panel_begin(P, '##hbtools', V(0, 0), 0, C.ImGuiChildFlags_AutoResizeY or 32)
         C.AlignTextToFramePadding()
         C.TextUnformatted('Job')
         C.SameLine(0, 6)
@@ -964,7 +967,7 @@ function HB.Draw(P)
         C.TextUnformatted('Edits')
         for _, l in ipairs(LAYERS) do
             C.SameLine(0, 6)
-            if K.button(l[2] .. '##hbl', (st.layer == l[1]) and P.save or P.btn) then st.layer = l[1] end
+            if K.button(l[2] .. '##hbl', (st.layer == l[1]) and P.save or P.btn, nil, true) then st.layer = l[1] end
         end
         K.tip('Where a change goes. A slot shows its palette\'s action, else the job\'s, else all jobs\' (goomui\'s'
             .. ' layers); dimmed: it comes from under the chosen one.')
@@ -981,20 +984,26 @@ function HB.Draw(P)
         pick = combo('##hbpal', pals[st.pal][2], pals, st.pal, 130)
         if pick then st.pal = pick end
         C.SameLine(0, 16)
-        if K.button(string.format('Undo (%d)##hbundo', #st.undo), P.btn) and (#st.undo > 0) then undo() end
+        if K.button(string.format('Undo (%d)##hbundo', #st.undo), P.btn, nil, true) and (#st.undo > 0) then undo() end
         K.tip('Puts back the file as it was before this app\'s last change (in game: /goomui hb undo).')
         local hasCross = false
         for _, b in ipairs(S.bars) do if b.cross then hasCross = true end end
         if not hasCross then
             C.SameLine(0, 16)
-            if K.button('Add crossbar##hbaddx', P.btn) then add_cross() end
+            if K.button('Add crossbar##hbaddx', P.btn, nil, true) then add_cross() end
             K.tip('A controller crossbar (6 trigger sets x 8 buttons), as goomui\'s Hotbars page adds it. Its'
                 .. ' controller and buttons are set in game: /goomui > Hotbars > Crossbar.')
         end
-        C.Separator()
+        C.EndChild()
+        C.Dummy(V(0, 2))
         if bar ~= nil then
             local libW = math.min(380, math.max(280, w * 0.3))
             panel_begin(P, '##hbbars', V(w - libW - 24, 0), C.ImGuiWindowFlags_HorizontalScrollbar)
+            C.TextUnformatted(tostring(bar.name or ('Bar ' .. bar.id)))
+            C.SameLine(0, 10)
+            C.TextDisabled('%s', bar.cross and 'crossbar' or string.format('%d x %d, palette %s, %s', bar.rows or 1,
+                bar.cols or 10, pals[st.pal][2], st.ctx))
+            C.Dummy(V(0, 2))
             draw_bar(P, bar)
             C.Spacing()
             C.TextDisabled('%s', (st.pick ~= nil) and ('Picked: ' .. st.pick.name .. '. Click a slot to put it there.')
