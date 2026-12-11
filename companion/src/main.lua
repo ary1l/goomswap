@@ -642,11 +642,11 @@ local MASCOTS = {
     { key = 'meeble', name = 'Meeble', file = 'meeble_sit.png', face = 'meeble.png', h = 163 },
     { key = 'daifuku', name = 'Daifuku', file = 'daifuku_body.png', face = 'daifuku.png', h = 150 },
 }
--- Home's Backdrop pick: behind every page, faint (bg_*.png beside main.lua; build.sh puts them in the app)
+-- Home's Backdrop pick: behind every page, faint (bg_*.jpg beside main.lua; build.sh puts them in the app)
 local BACKDROPS = {
     { key = 'plain', name = 'Plain' },
-    { key = 'meadow', name = 'Goomy meadow', file = 'bg_meadow.png' },
-    { key = 'apple', name = 'Goomy apple', file = 'bg_apple.png' },
+    { key = 'meadow', name = 'Goomy meadow', file = 'bg_meadow.jpg' },
+    { key = 'apple', name = 'Goomy apple', file = 'bg_apple.jpg' },
 }
 local BACKDROP_BY = {}
 for _, b in ipairs(BACKDROPS) do BACKDROP_BY[b.key] = b end
