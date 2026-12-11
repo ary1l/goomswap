@@ -4,7 +4,7 @@
 -- commands still swap); a pink corner: it still needs RP; '!' (top left): a swap that didn't go on. No borders: some
 -- item icons have their own coloured frame.
 -- Hover a slot: the item, the set that put it on, who holds it. Colours: the bar's colour preset (gcdisplay.Theme).
--- Every box also shares its slots (luashitacast\hud\<Name>.gear): in the /gchud drop, hover a box's name for its
+-- Every box also shares its slots (luashitacast\goomswap\hud\<Name>.gear): in the /gchud drop, hover a box's name for its
 -- grid (gcgear.AltTip).
 local gcgear = {}
 
@@ -15,7 +15,7 @@ if not okD3d then d3d8 = nil end
 
 local inc, disp = nil, nil -- gcinclude, gcdisplay (Bind)
 
--- Saved per character in config\addons\luashitacast\gcbar\<Name>_gear.txt as "x,y,on,scale,alpha,bg,lock" (x,y
+-- Saved per character in config\addons\luashitacast\goomswap\bar\<Name>_gear.txt as "x,y,on,scale,alpha,bg,lock" (x,y
 -- 'auto' until dragged; lock: 'lock' or 'move', /gcgear lock). The window starts off and bare (bg off: icons only, as equipmon without its backgrounds); alpha:
 -- the icons' opacity (the marks stay solid).
 local cfg = { on = false, x = nil, y = nil, scale = 1, alpha = 1, bg = false, locked = false }
@@ -429,12 +429,12 @@ local function tooltip(fn, ...)
     if not ok then error(why, 0) end
 end
 
--- Sharing: every box writes its 16 slots to luashitacast\hud\<Name>.gear (gchud's folder; gchud reads only .txt)
+-- Sharing: every box writes its 16 slots to luashitacast\goomswap\hud\<Name>.gear (gchud's folder; gchud reads only .txt)
 -- when they change, and every 3s, from the engine's tick: "stamp" then per slot "id, count, flags (e encumbered, h
 -- TP hold, r needs RP, m missed swap), lock owners, missed item". The box with the drop reads one on hover.
 local SHARE_EVERY, SHARE_BEAT = 0.5, 3
 local nextShare, lastBody, lastWrite = 0, nil, 0
-local function hud_dir() return string.format('%sconfig\\addons\\luashitacast\\hud\\', AshitaCore:GetInstallPath()) end
+local function hud_dir() return string.format('%sconfig\\addons\\luashitacast\\goomswap\\hud\\', AshitaCore:GetInstallPath()) end
 local function share()
     local now = os.clock()
     if (now < nextShare) then return end
@@ -544,7 +544,7 @@ end
 local function path()
     local p = gData.GetPlayer()
     if (p == nil) or (p.Name == nil) or (p.Name == '') then return nil, nil end
-    return string.format('%sconfig\\addons\\luashitacast\\gcbar\\', AshitaCore:GetInstallPath()), p.Name .. '_gear.txt'
+    return string.format('%sconfig\\addons\\luashitacast\\goomswap\\bar\\', AshitaCore:GetInstallPath()), p.Name .. '_gear.txt'
 end
 local function save_cfg()
     local dir, file = path()

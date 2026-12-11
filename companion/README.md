@@ -32,7 +32,7 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
   (LuAshitacast: the one GoomSwap is tested with, Thorny's own, unchanged; a newer one you have is left alone; replaced
   files in `luashitacast\luashitacast-backup\<old version>`). One click downloads
   it from GitHub and puts it in each game folder the app knows: GoomSwap's `common` and `examples` (replaced files
-  kept in `luashitacast\goomswap-backup\<old version>`), goomui where it is installed (`addons\goomui`; replaced
+  kept in `luashitacast\goomswap\backup\<old version>`), goomui where it is installed (`addons\goomui`; replaced
   files in `config\addons\goomui\backup\<old version>`). Connected games reload both, and the app restarts if it
   changed. Job files, settings, hotbars and icons already there are not touched. Where goomui has no icons, it puts
   in goomui's icon set (`goomui_icons.zip` on goomui's `icons-2` pre-release) in `config\addons\goomui\icons`; a

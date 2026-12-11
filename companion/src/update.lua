@@ -2,7 +2,7 @@
 -- tag's source zip), checked at start and every 6 hours (off: Home's or the Log's checkbox; update.txt in the app's
 -- save folder). Update downloads what is newer and puts it in each Ashita folder the app knows (the characters'
 -- games), the files it replaces kept first:
---   GoomSwap: common\ and examples\ into config\addons\luashitacast\ (old ones: luashitacast\goomswap-backup\<old>\),
+--   GoomSwap: common\ and examples\ into config\addons\luashitacast\ (old ones: luashitacast\goomswap\backup\<old>\),
 --     then /lac reload; and the app's own files (companion\app\): a running exe can't be written but it can be
 --     renamed (<name>.old, removed at the next start), then the new one starts and this one closes.
 --   goomui (only where addons\goomui\goomui.lua is): the addon into addons\goomui\ (its scripts\ left out; old files:
@@ -447,6 +447,29 @@ local function with_zip(name, mp, fn)
 end
 
 local INSTALL = {}
+-- The repository's own files that a copy of it unzipped into luashitacast left there (GoomSwap uses only common\ and
+-- examples\): docs\, defaults\ and README.md as the zip has them, .github\'s workflows. Only files of those names go;
+-- a folder goes once it is empty, so anything of one's own stays. companion\ stays (the app may run from it).
+local GITHUB = { 'workflows/check.yml', 'workflows/release.yml' }
+local function prune(zipRel, disk)
+    for _, name in ipairs(love.filesystem.getDirectoryItems('gsu_goomswap/' .. zipRel)) do
+        local info = love.filesystem.getInfo('gsu_goomswap/' .. zipRel .. name)
+        if info and (info.type == 'directory') then prune(zipRel .. name .. '/', disk .. name .. '/')
+        elseif info then os.remove(disk .. name) end
+    end
+    fs.remove_dir(disk)
+end
+local function tidy_lac(lac)
+    for _, d in ipairs({ 'docs', 'defaults' }) do
+        if fs.exists(lac .. d) then prune(d .. '/', lac .. d .. '/') end
+    end
+    if love.filesystem.getInfo('gsu_goomswap/README.md') then os.remove(lac .. 'README.md') end
+    if fs.exists(lac .. '.github') then
+        for _, f in ipairs(GITHUB) do os.remove(lac .. '.github/' .. f) end
+        fs.remove_dir(lac .. '.github/workflows')
+        fs.remove_dir(lac .. '.github')
+    end
+end
 function INSTALL.goomswap(item, sentLac)
     local restartDir = nil
     with_zip('goomswap.zip', 'gsu_goomswap', function()
@@ -456,12 +479,13 @@ function INSTALL.goomswap(item, sentLac)
             local lac = r.root .. 'config/addons/luashitacast/'
             mkdirs(r.root, 'config/addons/luashitacast')
             -- (new here: nothing to keep, so no backup folder)
-            local backup = (r.version == nil) and (lac .. 'goomswap-backup/new/')
-                or mkdirs(r.root, 'config/addons/luashitacast/goomswap-backup/' .. r.version)
+            local backup = (r.version == nil) and (lac .. 'goomswap/backup/new/')
+                or mkdirs(r.root, 'config/addons/luashitacast/goomswap/backup/' .. r.version)
             local n = copy_tree('gsu_goomswap/common/', lac .. 'common/', backup .. 'common/')
             n = n + copy_tree('gsu_goomswap/examples/', lac .. 'examples/', backup .. 'examples/')
+            tidy_lac(lac)
             H.note((r.version == nil) and string.format('%s: GoomSwap %s put in (%d files).', r.root, item.version, n)
-                or string.format('%s: GoomSwap %s (%d files; the old ones in goomswap-backup\\%s).', r.root,
+                or string.format('%s: GoomSwap %s (%d files; the old ones in goomswap\\backup\\%s).', r.root,
                 item.version, n, r.version), false)
             reload_later(r.root, '/lac reload', 0)
             sentLac[r.root] = os.time()

@@ -1,4 +1,4 @@
--- ashita.fs for the app: exists, get_directory (a folder's file names), create_directory. Windows calls through
+-- ashita.fs for the app: exists, get_directory (a folder's file names), create_directory, remove_dir. Windows calls through
 -- LuaJIT FFI (no console window, unlike io.popen); elsewhere (tests) plain fallbacks.
 local ffi = require('ffi')
 local bit = require('bit')
@@ -20,6 +20,7 @@ if jit.os == 'Windows' then
         int FindClose(void* h);
         uint32_t GetFileAttributesA(const char* name);
         int CreateDirectoryA(const char* name, void* security);
+        int RemoveDirectoryA(const char* name);
     ]])
     local k32 = ffi.C
     local INVALID_ATTR, DIR = 0xFFFFFFFF, 0x10
@@ -46,6 +47,8 @@ if jit.os == 'Windows' then
         return out
     end
     function fs.create_directory(path) return k32.CreateDirectoryA(slashes(path), nil) ~= 0 end
+    -- an empty folder away (false while anything is in it)
+    function fs.remove_dir(path) return k32.RemoveDirectoryA((slashes(path):gsub('\\+$', ''))) ~= 0 end
     -- the folders in a folder (names)
     function fs.get_dirs(folder)
         local out = {}
@@ -88,6 +91,7 @@ else
         return out
     end
     function fs.create_directory(path) return os.execute('mkdir -p "' .. unix(path):gsub('"', '') .. '"') == 0 end
+    function fs.remove_dir(path) return os.remove((unix(path):gsub('/+$', ''))) ~= nil end
     function fs.get_dirs(folder)
         local out = {}
         local h = io.popen('ls -1Ap "' .. unix(folder):gsub('"', '') .. '" 2>/dev/null')

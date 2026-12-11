@@ -1340,7 +1340,7 @@ local function update_panel(P, w)
         end
     end
     if #updater.installs() == 0 then cimgui.TextDisabled('No game folder known yet: a game connecting once adds it.') end
-    cimgui.TextDisabled('Downloads from GitHub. Files replaced are kept first (luashitacast\\goomswap-backup,'
+    cimgui.TextDisabled('Downloads from GitHub. Files replaced are kept first (luashitacast\\goomswap\\backup,'
         .. ' luashitacast\\luashitacast-backup, config\\addons\\goomui\\backup); connected games reload what changed,'
         .. ' and the app starts again if it changed. Job files, settings, hotbars and icons already there are not touched'
         .. ' (goomui\'s icon set: only where goomui has none, or an older one of it).')

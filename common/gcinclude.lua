@@ -13,6 +13,18 @@ function gcinclude.Queue(cmd) AshitaCore:GetChatManager():QueueCommand(-1, cmd) 
 -- stays after GoomSwap unloads (LAC keeps a profile's events until the addon unloads) and, while no GoomSwap file
 -- is loaded, takes those commands to common\gcfallback.lua. Globals only: this load's gcinclude may be gone by then.
 GoomSwapActive, GoomSwapReady = true, false
+-- GoomSwap's own data in one folder, luashitacast\goomswap\ (bar, hud, icons, cache; the app's update backups:
+-- backup). Folders from before (luashitacast\gcbar, hud, goomswap-icons, -cache, -backup) are moved in once, here,
+-- before anything reads them; one that is in use or already has a new home stays where it is.
+do
+    local lac = AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\'
+    pcall(ashita.fs.create_directory, lac .. 'goomswap')
+    for _, m in ipairs({ { 'gcbar', 'bar' }, { 'hud', 'hud' }, { 'goomswap-icons', 'icons' },
+        { 'goomswap-cache', 'cache' }, { 'goomswap-backup', 'backup' } }) do
+        local from, to = lac .. m[1], lac .. 'goomswap\\' .. m[2]
+        if ashita.fs.exists(from) and not ashita.fs.exists(to) then os.rename(from, to) end
+    end
+end
 ashita.events.register('command', 'goomswap_fallback', function (e)
     if GoomSwapActive then return end
     local word = string.lower(string.match(e.command or '', '^(/%S+)') or '')
