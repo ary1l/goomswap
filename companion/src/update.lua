@@ -71,6 +71,15 @@ local function icons_version(root)
     return v
 end
 
+-- goomui's pictures there: assets\version.txt; set 1 without it (goomui shipped it in its own zip up to 0.98.0.7)
+local function assets_version(root)
+    local d = root .. 'addons/goomui/assets/'
+    local v = string.match(read(d .. 'version.txt') or '', '^%s*([%w%.]+)')
+    if v ~= nil then return v end
+    if fs.exists(d .. 'minimap/100_0.jpgs') then return '1' end
+    return nil
+end
+
 local SOURCES = {
     { key = 'goomswap', name = 'GoomSwap', app = true, reload = '/lac reload',
         api = 'https://api.github.com/repos/ary1l/goomswap/releases/latest',
@@ -87,6 +96,15 @@ local SOURCES = {
         page = '^https://github%.com/ary1l/goomui/releases/tag/',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
         installed = function(root) return addon_version(read(root .. 'addons/goomui/goomui.lua')) end },
+    -- goomui's pictures (minimap art, Sheol floors, icons: about 70 MB), kept apart from its code on goomui's 'assets'
+    -- branch so an update of the code is a small download; pinned (a new set: that branch changed and this raised, its
+    -- assets/version.txt the same). Put in addons\goomui\assets\ where goomui is.
+    { key = 'assets', name = 'goomui pictures', reload = '/addon reload goomui',
+        pinned = 'assets', version = '1',
+        archive = 'https://github.com/ary1l/goomui/archive/refs/heads/%s.zip',
+        tree = 'https://github.com/ary1l/goomui/tree/%s',
+        present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
+        installed = function(root) return assets_version(root) end },
     -- Thorny's LuAshitacast (MIT), unchanged: the version GoomSwap is tested with (pinned: moved on by hand, here),
     -- from its tag's source zip. Never older over newer: a newer one there is left alone.
     { key = 'lac', name = 'LuAshitacast', reload = '/addon reload luashitacast',
@@ -604,6 +622,26 @@ function INSTALL.icons(item, sentLac)
             iconsSeen[r.root] = nil
             H.note(string.format('%s: goomui icons %s put in (%d files).', r.root, item.version, n), false)
             -- (goomui keeps a missing picture missing until it loads again)
+            if not sentLac['goomui:' .. r.root] and fs.exists(r.root .. 'addons/goomui/goomui.lua') then
+                reload_later(r.root, '/addon reload goomui', sentLac[r.root] or 0)
+            end
+        end
+    end)
+end
+
+function INSTALL.assets(item, sentLac)
+    with_zip('assets.zip', 'gsu_assets', function()
+        local top
+        for _, d in ipairs(love.filesystem.getDirectoryItems('gsu_assets')) do
+            if love.filesystem.getInfo('gsu_assets/' .. d .. '/assets/version.txt') then top = 'gsu_assets/' .. d .. '/assets/' end
+        end
+        if top == nil then error('the goomui pictures zip has no assets/version.txt') end
+        local v = string.match(love.filesystem.read(top .. 'version.txt') or '', '^%s*([%w%.]+)')
+        if v ~= item.version then error('the goomui pictures zip holds ' .. tostring(v) .. ', not ' .. item.version) end
+        for _, r in ipairs(item.roots) do
+            -- (pictures only, the same names a new set has: replaced without a backup of 70 MB)
+            local n = copy_icons(top, mkdirs(r.root, 'addons/goomui/assets'), true)
+            H.note(string.format('%s: goomui pictures %s put in (%d files).', r.root, item.version, n), false)
             if not sentLac['goomui:' .. r.root] and fs.exists(r.root .. 'addons/goomui/goomui.lua') then
                 reload_later(r.root, '/addon reload goomui', sentLac[r.root] or 0)
             end
