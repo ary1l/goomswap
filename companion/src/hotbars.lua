@@ -575,6 +575,36 @@ local function draw_slot(P, dl, b, n, hint)
     end
 end
 
+-- Spells this app put in before 0.98.0.8 carry the spell's old recast id (ISpell.Id), not its index: goomui then shows
+-- another spell's picture. Once per character, each such entry gets the index of the spell its name names.
+local function fix_spell_ids()
+    local D = K.db()
+    if (D == nil) or (D.spellByName == nil) or (next(D.spells or {}) == nil) then return end
+    st.fixed = st.fixed or {}
+    if st.fixed[st.path] then return end
+    st.fixed[st.path] = true
+    local n = 0
+    edit(function(S)
+        local seen = {}
+        local function walk(t)
+            if seen[t] then return end
+            seen[t] = true
+            if (t.kind == 'ma') and (type(t.name) == 'string') and (type(t.id) == 'number') then
+                local r = D.spells[t.id]
+                if (r == nil) or (name_of(r) ~= t.name) then
+                    local id = D.spellByName[string.lower(t.name)]
+                    if (id ~= nil) and (id ~= t.id) then t.id, n = id, n + 1 end
+                end
+            end
+            for _, v in pairs(t) do if type(v) == 'table' then walk(v) end end
+        end
+        walk(S)
+        return n > 0
+    end)
+    if n > 0 then K.note(string.format('Hotbars: %d spell(s) put in by an older app now show their own picture (Undo puts'
+        .. ' them back).', n), false) end
+end
+
 local function combo(id, preview, items, cur, width)
     C.SetNextItemWidth(width)
     local pick = nil
@@ -688,6 +718,7 @@ function HB.Draw(P)
         st.ctx, st.ctxPicked, st.barId, st.pal, st.palFor = nil, false, nil, 1, nil
     end
     if path ~= nil then reread(false) end
+    if (path ~= nil) and (st.S ~= nil) then fix_spell_ids() end
     local S = st.S
     if path == nil then
         C.TextDisabled('%s', 'No character: its game connects by itself.')
