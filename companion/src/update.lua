@@ -290,9 +290,12 @@ function U.Check()
             end
             if (tag == nil) or (url == nil) then
                 -- (a project with no release yet answers 404: nothing to update, not a problem)
+                -- (0x800C0006: not found. A dev build is replaced on each change: for a minute it is not there)
+                local gone = (not ok) and string.find(string.upper(tostring(err)), '800C0006', 1, true)
                 if not src.quiet and not (text and string.find(text, '"Not Found"', 1, true)) then
                     U.err = src.name .. ': ' .. (ok and 'the release page did not read'
-                        or ('no answer from GitHub (' .. tostring(err) .. ')'))
+                        or ((isDev and gone) and 'a new dev build is being made: Check now again in a minute'
+                        or ('no answer from GitHub (' .. tostring(err) .. ')')))
                 end
             else
                 local page

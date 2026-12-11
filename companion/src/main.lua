@@ -769,8 +769,13 @@ local function draw_strip()
     local upd = app.pending and (((#app.pending == 1) and ('    Update ' .. ((app.pending[1].src.key == 'goomswap')
         and app.pending[1].version or pending_words())) or ('    Updates (' .. #app.pending .. ')')) .. '##update') or nil
     -- Home leads the right group: the mascot, updates (an update waiting: named on it, glowing), characters
-    local homeLabel = upd and ('     Home: ' .. string.gsub(string.gsub(upd, '##.*$', ''), '^%s+', '') .. '##home')
-        or '     Home & updates##home'
+    -- the mascot's face on it, nearly the strip's height (the label starts after it)
+    local face = mascot_image(m.face, m.pixel)
+    local fh = strip_h() - 6
+    local fw = (face ~= nil) and (face.w * fh / face.h) or 0
+    local pre = string.rep(' ', math.ceil((fw + 6) / math.max(1, text_w(' '))))
+    local homeLabel = upd and (pre .. 'Home: ' .. string.gsub(string.gsub(upd, '##.*$', ''), '^%s+', '') .. '##home')
+        or (pre .. 'Home & updates##home')
     table.insert(labels, 1, homeLabel)
     if themes then table.insert(labels, 1, themeLabel) end
     if unsaved then table.insert(labels, 1, unsaved) end
@@ -785,22 +790,12 @@ local function draw_strip()
         cimgui.TextUnformatted(fit(text, rightX - cimgui.GetCursorPosX() - 12))
         cimgui.PopStyleColor(1)
     end
-    cimgui.SameLine(rightX, 0) -- (the right group: Home first)
+    cimgui.SameLine(rightX, 0) -- (the right group: Home, Hotbars, Characters, Log, the theme, On top)
     if unsaved then
         if button(unsaved, P.warnBg, P.warn) then ask_save() end
         local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
         dl:AddCircleFilled(cimgui.ImVec2_Float(mn.x + 11, (mn.y + mx.y) / 2), 3.5, u32(P.warn), 12)
         tip('Unsaved edits. Click or Ctrl+S: review and save.')
-        cimgui.SameLine()
-    end
-    if themes then
-        if button(themeLabel, app.themeOpen and P.save or P.btn) then
-            app.themeOpening = true
-            cimgui.OpenPopup_Str('##gcapp_theme', 0)
-        end
-        icon(dl, 'theme', P)
-        tip('Editor colours: a theme, its base, and whether backgrounds take its colour.')
-        theme_popup(P)
         cimgui.SameLine()
     end
     do -- Home (it glows while an update waits)
@@ -812,16 +807,15 @@ local function draw_strip()
             bg, fg, edge = mixc(P.okBg, P.ok, 0.25 * glow), P.ok, P.ok
         end
         if button(homeLabel, bg, fg) then home_open(not app.showHome) end
-        local face = mascot_image(m.face, m.pixel)
         local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
         dl:AddRect(mn, mx, u32(edge), 4, 0, 1.5)
         if upd then dl:AddCircleFilled(cimgui.ImVec2_Float(mx.x - 3, mn.y + 3), 4, u32(P.ok), 12) end -- update badge
-        if face ~= nil then
-            local fh = math.min(mx.y - mn.y - 4, 22)
-            local fw = face.w * fh / face.h
-            local fx, fy = mn.x + 6, (mn.y + mx.y - fh) / 2 -- left of the word Home
+        if face ~= nil then -- over the button's edges, in the strip's whole height
+            local fx, fy = mn.x + 3, (mn.y + mx.y - fh) / 2
+            dl:PushClipRect(cimgui.ImVec2_Float(0, 0), cimgui.ImVec2_Float(w, strip_h()), false)
             dl:AddImage(textures.Ref(face.id), cimgui.ImVec2_Float(fx, fy), cimgui.ImVec2_Float(fx + fw, fy + fh),
                 cimgui.ImVec2_Float(0, 0), cimgui.ImVec2_Float(1, 1), 0xFFFFFFFF)
+            dl:PopClipRect()
         end
         tip(upd and (pending_words() .. ': Home shows what it updates, then one click.')
             or ('Home: start here. Updates, Set up, characters, settings.'))
@@ -849,6 +843,16 @@ local function draw_strip()
     tip('What the app said lately.')
     log_popup()
     cimgui.SameLine()
+    if themes then
+        if button(themeLabel, app.themeOpen and P.save or P.btn) then
+            app.themeOpening = true
+            cimgui.OpenPopup_Str('##gcapp_theme', 0)
+        end
+        icon(dl, 'theme', P)
+        tip('Editor colours: a theme, its base, and whether backgrounds take its colour.')
+        theme_popup(P)
+        cimgui.SameLine()
+    end
     if button('    On top##pin', pinned and P.save or P.btn) then pin(not pinned) end
     icon(dl, 'pin', P)
     tip(pinned and 'On top of other windows. Click to let it go.'
