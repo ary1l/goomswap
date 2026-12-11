@@ -109,7 +109,7 @@ local function health_needs(c, out)
             upd = true
         end
     end
-    if h.gu and newest and (h.gu ~= '?') and updater.Newer(newest.version, h.gu) then
+    if h.gu and newest and (h.gu ~= '?') and updater.Newer(newest.version, h.gu, 'goomui') then
         out[#out + 1] = 'goomui ' .. h.gu .. ' > ' .. newest.version
         upd = true
     end

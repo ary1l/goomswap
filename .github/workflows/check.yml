@@ -20,3 +20,14 @@ jobs:
             luajit -b "$f" /dev/null || { echo "::error file=$f::does not compile"; fail=1; }
           done < <(git ls-files -z '*.lua')
           exit $fail
+  version:
+    # GoomSwap and goomui share one version (gcinclude.Version = goomui.lua's addon.version): warns when this one is
+    # not goomui's on its main (bump both together).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Same version as goomui
+        run: |
+          v=$(sed -n "s/^gcinclude\.Version = '\([^']*\)'.*/\1/p" common/gcinclude.lua)
+          o=$(curl -fsSL https://raw.githubusercontent.com/ary1l/goomui/main/goomui.lua | sed -n "s/^addon\.version *= *'\([^']*\)'.*/\1/p")
+          if [ "$v" != "$o" ]; then echo "::warning file=common/gcinclude.lua::GoomSwap $v, goomui ${o:-?} on its main: bump both to one version"; else echo "GoomSwap = goomui = $v"; fi
