@@ -111,7 +111,7 @@ local function parts(v)
     return (#out > 0) and out or nil
 end
 -- goomui's releases before it took GoomSwap's version (0.98.0.2 on): older than any of these
-local LEGACY = { goomui = { ['2.1'] = true, ['2.2'] = true } }
+local LEGACY = { goomui = { ['2.0'] = true, ['2.1'] = true, ['2.2'] = true } }
 function U.Newer(a, b, key) -- a newer than b (key: the source, for its legacy versions)
     local old = LEGACY[key or '']
     if old ~= nil then
