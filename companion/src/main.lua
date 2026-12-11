@@ -1682,7 +1682,7 @@ local function draw_home()
     tip('Off (the default): a check only tells you; you press Update now.\nOn: what the timed check finds installs by'
         .. ' itself (a backup is kept, the app starts again). Skipped while the set editor has unsaved edits.')
     cimgui.SameLine(0, 10)
-    if cimgui.SmallButton((updater.state == 'checking') and 'Checking...##home_chk' or 'Check now##home_chk') then
+    if button((updater.state == 'checking') and 'Checking...##home_chk' or 'Check now##home_chk', P.save, nil, true) then
         updater.Check()
     end
     -- dev builds: hidden unless on, or Ctrl + Shift held over Home
@@ -1700,13 +1700,13 @@ local function draw_home()
     end
     -- help: what's needed to look into a problem
     row('Help', 6)
-    if cimgui.SmallButton('Copy diagnostics##home_diag') then
+    if button('Copy diagnostics##home_diag', P.btn, nil, true) then
         love.system.setClipboardText(diagnostics())
         E.Note('Diagnostics copied: paste them where you ask for help.')
     end
     tip('Versions, game folders, the link, and recent notes, ready to paste.\nCharacter names and your Windows user name are left out.')
     cimgui.SameLine(0, 8)
-    if cimgui.SmallButton('Report a problem##home_report') then report_problem() end
+    if button('Report a problem##home_report', P.btn, nil, true) then report_problem() end
     tip('Opens a new GitHub issue with the diagnostics filled in (you need a GitHub login). Nothing is sent until you press Submit there.')
     if onPanel then
         cimgui.PopTextWrapPos()
