@@ -1956,9 +1956,9 @@ function love.update(dt)
 end
 
 -- Behind everything: a soft gradient from the theme (its accent a little at the top, deeper at the bottom) and a
--- faint Goomy at the bottom right, or Home's Backdrop pick (a card's art, filling the window, faint). Seen around the
+-- faint mascot (the one in use) at the bottom right, or Home's Backdrop pick (a card's art, filling the window, faint). Seen around the
 -- cards, and a little through the editor (its background 88%).
-local backdrop = { key = nil, mesh = nil, goomy = nil, art = {} }
+local backdrop = { key = nil, mesh = nil, art = {} }
 local function draw_backdrop(P)
     local w, h = love.graphics.getDimensions()
     local top = { P.bg[1] + (P.sel[1] - P.bg[1]) * 0.10, P.bg[2] + (P.sel[2] - P.bg[2]) * 0.10,
@@ -1988,15 +1988,29 @@ local function draw_backdrop(P)
             return
         end
     end
-    if backdrop.goomy == nil then
-        local ok, img = pcall(love.graphics.newImage, 'goomy.png')
-        backdrop.goomy = (ok and (img ~= nil)) and img or false
-        if backdrop.goomy then backdrop.goomy:setFilter('nearest', 'nearest') end
+    -- Plain: the mascot in use, faint at the bottom right (Goomy's pixel sprite at 3x; Meeble / Daifuku their art)
+    local m = mascot()
+    local pixel = (m.key == 'goomy') or (m.key == 'shiny')
+    local file = pixel and 'goomy.png' or m.file
+    if backdrop.art['corner:' .. file] == nil then
+        local ok, img = pcall(love.graphics.newImage, file)
+        if not ok or (img == nil) then
+            ok, img = pcall(function() -- run from source: the themes' art is in common\
+                local f = io.open(source .. '/../../common/' .. file, 'rb')
+                if f == nil then return nil end
+                local d = f:read('*a'); f:close()
+                return love.graphics.newImage(love.image.newImageData(love.filesystem.newFileData(d, file)))
+            end)
+        end
+        img = (ok and (img ~= nil)) and img or false
+        if img and pixel then img:setFilter('nearest', 'nearest') end
+        backdrop.art['corner:' .. file] = img
     end
-    if backdrop.goomy then
-        local g = backdrop.goomy
+    local g = backdrop.art['corner:' .. file]
+    if g then
+        local sc = pixel and 3 or (150 / g:getHeight())
         love.graphics.setColor(1, 1, 1, 0.08)
-        love.graphics.draw(g, w - 3 * g:getWidth() - 26, h - 3 * g:getHeight() - 24, 0, 3, 3)
+        love.graphics.draw(g, w - sc * g:getWidth() - 26, h - sc * g:getHeight() - 24, 0, sc, sc)
         love.graphics.setColor(1, 1, 1, 1)
     end
 end
