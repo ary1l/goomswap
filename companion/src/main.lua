@@ -670,8 +670,8 @@ local home = { hop = -10, tip = 0, pick = nil }
 -- with a backdrop: how strong the picture is behind the editor / Hotbars (Home's own: 22%), and the panels' and
 -- cards' opacity (Home > Look, saved in backdrop.txt after the picture's key)
 home.picA, home.panA = 0.45, 0.7
-home.text = 'normal' -- the dim text: normal, bright (as the rest), panel (bright, and Home's rows on a panel)
-local TEXT_MODES = { { 'normal', 'Normal' }, { 'bright', 'Bright' }, { 'panel', 'Bright on a panel' } }
+home.text = 'panel' -- the grey text: dim, bright (as the rest), panel (bright, and Home's rows on a panel)
+local TEXT_MODES = { { 'dim', 'Dim' }, { 'bright', 'Bright' }, { 'panel', 'Bright on a panel' } }
 local function bg_alpha() return home.bg and 0.2 or 0.88 end
 local function panel_a() return home.bg and home.panA or 1 end
 local function card_a() return home.bg and math.min(1, home.panA + 0.15) or 1 end
@@ -1632,7 +1632,7 @@ local function draw_home()
         cimgui.TextDisabled('%s', '(open a character first)')
     end
     named('Text', c2)
-    local tcur = 'Normal'
+    local tcur = 'Bright on a panel'
     for _, tm in ipairs(TEXT_MODES) do if tm[1] == home.text then tcur = tm[2] end end
     if cimgui.BeginCombo('##home_text', tcur, 0) then
         for _, tm in ipairs(TEXT_MODES) do
@@ -1643,8 +1643,8 @@ local function draw_home()
         end
         cimgui.EndCombo()
     end
-    tip('How easy the grey text is to read over a backdrop.\nBright: as bright as the rest.\nBright on a panel: and'
-        .. ' these rows on a panel, as the update card.')
+    tip('How easy the grey text is to read over a backdrop.\nDim: grey.\nBright: as bright as the rest.\nBright on a'
+        .. ' panel (the default): and these rows on a panel, as the update card.')
     if home.bg then -- how it shows behind the editor and Hotbars
         row('', 4)
         local function slider(id, key, fmtS, lo, hi, tipS, x)
@@ -2045,7 +2045,7 @@ function love.load(args)
     home.pick = (picked ~= nil) and (picked ~= 'auto') and MASCOT_BY[picked] and picked or nil
     local bgPick, picA, panA, textM = string.match(love.filesystem.read('backdrop.txt') or '',
         '^(%w+)%s*([%d%.]*)%s*([%d%.]*)%s*(%a*)')
-    for _, tm in ipairs(TEXT_MODES) do if tm[1] == textM then home.text = textM end end
+    for _, tm in ipairs(TEXT_MODES) do if tm[1] == textM then home.text = textM end end -- ('normal': the old default)
     home.picA = math.max(0, math.min(1, tonumber(picA) or home.picA))
     home.panA = math.max(0.3, math.min(1, tonumber(panA) or home.panA))
     home.bg = (bgPick ~= nil) and (bgPick ~= 'plain') and BACKDROP_BY[bgPick] and bgPick or nil
@@ -2251,7 +2251,7 @@ function love.draw()
     love.graphics.clear(P.bg[1], P.bg[2], P.bg[3], 1)
     pcall(draw_backdrop, P)
     -- Home > Look > Text: the dim text as bright as the rest (where a window doesn't set its own)
-    local bright = (home.text ~= 'normal')
+    local bright = (home.text ~= 'dim')
     if bright then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_TextDisabled, v4(P.text, 0.85)) end
     draw_strip()
     draw_stitch()
