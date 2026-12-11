@@ -351,7 +351,7 @@ local function build(kind)
     local function action(k, r)
         local nm = name_of(r)
         if (nm == nil) or (nm == '') or (nm == '.') then return end
-        add(nm, { kind = k, id = r.Id, name = nm, lines = { string.format('%s "%s" %s', CMD[k], nm,
+        add(nm, { kind = k, id = (k == 'ma') and (r.Index or r.Id) or r.Id, name = nm, lines = { string.format('%s "%s" %s', CMD[k], nm,
             default_target(k, r)) } }, k, r, nil)
     end
     if kind == 'ma' then

@@ -315,7 +315,7 @@ function L.ReadResources(path, done)
             if type(v) == 'table' then
                 if kind == 'I' then db.items[v.Id] = v
                 elseif kind == 'A' then db.abilities[v.Id] = v
-                elseif kind == 'S' then db.spells[v.Id] = v
+                elseif kind == 'S' then db.spells[v.Index or v.Id] = v -- by spell index (ISpell.Id: the old recast id)
                 elseif kind == 'T' then db.strings[v.name] = v.list
                 elseif kind == 'H' then db.version = tonumber(v.v) end -- its layout (gclink's DB_V)
             end
