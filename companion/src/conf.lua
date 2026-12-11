@@ -3,7 +3,7 @@ function love.conf(t)
     t.identity = 'goomswap-companion' -- its save folder (imgui.ini: where things were left)
     t.version = '11.5'
     t.console = false
-    t.window.title = 'GoomSwap'
+    t.window.title = 'GoomSuite'
     t.window.width = 1280
     t.window.height = 760
     t.window.minwidth = 900
