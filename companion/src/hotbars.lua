@@ -2,8 +2,8 @@
 -- and a library of what it knows (its game's data, as the set editor reads it). Drag an action onto a slot (or click
 -- one, then a slot); drag a slot onto another to swap them; right-click a slot to clear it. Every change reads the
 -- file again first, changes it and writes it whole, in goomui's own format (goomui's modules/hotbar.lua ser); goomui
--- reads a changed file again within 2 s. Pet layers, keys, commands and macros' text stay goomui's (in game:
--- /goomui > Hotbars).
+-- reads a changed file again within 2 s (and binds its keys again). Click a slot: its lines, target, label and key are
+-- edited below the grid, as goomui's slot panel. Pet layers and shared macros stay goomui's (/goomui > Hotbars).
 -- Kept as goomui has them (modules/hotbar.lua, modules/hbui.lua): the slots' layers (palette > job > all jobs), the
 -- job key (WAR, or WAR/SAM with per-subjob layouts), a slot's entry ({ kind, id, name, lines }), the default target
 -- (<t> when the action's Targets has a bit of 0xFC, else <me>; weapon skills too), the id ranges (weapon skills
@@ -490,15 +490,21 @@ local function add_cross()
     end)
 end
 
-local function key_label(b, n)
+-- slot n's key: its own (keys['n'], '' = none), else the bar's default rows when keyrows is on (goomui slot_key)
+local function default_key(b, n)
+    if b.cross or not b.keyrows then return '' end
+    local r, c = math.floor((n - 1) / b.cols) + 1, (n - 1) % b.cols + 1
+    if (PREFIX[r] == nil) or (COLKEY[c] == nil) then return '' end
+    return PREFIX[r] .. COLKEY[c]
+end
+local function slot_key(b, n)
     if b.cross then return '' end
     local k = b.keys and b.keys[tostring(n)]
-    if k == nil then
-        if not b.keyrows then return '' end
-        local r, c = math.floor((n - 1) / b.cols) + 1, (n - 1) % b.cols + 1
-        if (PREFIX[r] == nil) or (COLKEY[c] == nil) then return '' end
-        k = PREFIX[r] .. COLKEY[c]
-    end
+    if k ~= nil then return k end
+    return default_key(b, n)
+end
+local function key_label(b, n, k)
+    k = k or slot_key(b, n)
     if k == '' then return '' end
     local out = ''
     while (#k > 1) and (KEYSHOW[string.sub(k, 1, 1)] ~= nil) do
@@ -506,6 +512,77 @@ local function key_label(b, n)
         k = string.sub(k, 2)
     end
     return out .. string.upper(k)
+end
+
+-- == the picked slot: lines, target, label and key, as goomui's own slot panel (modules/hbui.lua draw_slot_panel) ==
+local TARGETS = { '<t>', '<st>', '<me>', '<stpc>', '<stnpc>', '<bt>', '<stal>' } -- goomui hbui TARGETS
+local MODS = { { '^', 'Ctrl' }, { '!', 'Alt' }, { '+', 'Shift' }, { '@', 'Win' } } -- goomui's capture order
+local KEYS = {} -- only key names goomui (1-0 - =) and GoomSwap (F1-F12) already bind with
+for _, k in ipairs(COLKEY) do KEYS[#KEYS + 1] = k end
+for i = 1, 12 do KEYS[#KEYS + 1] = 'F' .. i end
+local GS_KEYS = { F7 = 'wm', ['+F7'] = 'wm default', F9 = 'mset', ['^F9'] = 'tankset', ['!F9'] = 'wsset',
+    F10 = 'def', ['!F10'] = 'kite', ['@F10'] = 'hoxne', ['+F11'] = 'nukeset', ['!F11'] = 'burst',
+    ['+F12'] = 'idleset', ['!F12'] = 'def off' } -- GoomSwap's default Keybinds (common/gcruntime.lua)
+local ed = nil -- the picked slot: { at, barId, n, where, lines, label, orig, kind, id, name, icon, macro }
+
+local function ed_load(b, n)
+    local v, where = slot_raw(st.S, b, st.ctx, st.pal, n)
+    local bd = resolve(st.S, v)
+    ed = { at = st.ctx .. '|' .. st.pal .. '|' .. b.id .. '|' .. n, barId = b.id, n = n, where = where,
+        lines = ffi.new('char[4096]'), label = ffi.new('char[33]'), macro = v and v.macro }
+    if bd ~= nil then
+        ed.kind, ed.id, ed.name, ed.icon = bd.kind, bd.id, bd.name, bd.icon
+        ed.orig = table.concat(bd.lines or {}, '\n')
+        ffi.copy(ed.lines, string.sub(ed.orig, 1, 4095))
+        ffi.copy(ed.label, string.sub(tostring(bd.label or ''), 1, 32))
+    else
+        ed.orig = ''
+    end
+end
+
+-- what Save puts in (goomui hbui ed_entry): changed lines make it a command, named after its last action line
+local function ed_entry()
+    local text, lines = ffi.string(ed.lines), {}
+    for l in string.gmatch(text, '[^\r\n]+') do if string.match(l, '%S') then lines[#lines + 1] = l end end
+    if #lines == 0 then return nil end
+    local lab = ffi.string(ed.label)
+    local e = { kind = ed.kind, id = ed.id, name = ed.name, lines = lines, label = (lab ~= '') and lab or nil,
+        icon = ed.icon }
+    if (text ~= ed.orig) or (e.kind == nil) or (CMD[e.kind] == nil) then
+        e.kind, e.id = 'cmd', nil
+        local _, res = meta(e)
+        e.name = name_of(res) or e.label or 'Command'
+    end
+    return e
+end
+
+local function set_key(b, n, k)
+    edit(function(S)
+        for _, x in ipairs(S.bars) do
+            if x.id == b.id then
+                x.keys = x.keys or {}
+                local was = x.keys[tostring(n)]
+                x.keys[tostring(n)] = (k ~= default_key(x, n)) and k or nil
+                return was ~= x.keys[tostring(n)]
+            end
+        end
+        return false
+    end)
+end
+
+-- another slot goomui binds the same key on (it binds the first it meets: bars in order, slots in order)
+local function key_clash(b, n, k)
+    if k == '' then return nil end
+    for _, x in ipairs(st.S.bars) do
+        if x.on and not x.cross then
+            for m = 1, (x.rows or 1) * (x.cols or 10) do
+                if ((x.id ~= b.id) or (m ~= n)) and (slot_key(x, m) == k) then
+                    return tostring(x.name or ('Bar ' .. x.id)) .. ' slot ' .. m
+                end
+            end
+        end
+    end
+    return nil
 end
 
 local SZ = 56 -- a slot's size: set by draw_bar to fill the panel (56 to 84)
@@ -538,12 +615,16 @@ local function draw_slot(P, dl, b, n, hint)
         dl:AddRectFilled(V(x + 2, y + 2), V(x + 6 + K.text_w(key), y + 18), K.u32(P.bg, 0.75), 3, 0)
         dl:AddText_Vec2(V(x + 4, y + 2), K.u32(P.text), key, nil)
     end
-    local edge = (hov and (st.pick ~= nil or st.drag ~= nil)) and P.sel or (mine and P.edge or P.btn)
-    dl:AddRect(V(x, y), V(x + SZ, y + SZ), K.u32(edge), 5, 0, hov and 2 or 1)
-    -- a click with an action picked: it goes here
-    if C.IsItemClicked(0) and (st.pick ~= nil) then
-        assign(b, n, st.pick.entry)
-        st.pick = nil
+    local picked = (ed ~= nil) and (ed.barId == b.id) and (ed.n == n)
+    local edge = ((hov and (st.pick ~= nil or st.drag ~= nil)) or picked) and P.sel or (mine and P.edge or P.btn)
+    dl:AddRect(V(x, y), V(x + SZ, y + SZ), K.u32(edge), 5, 0, (hov or picked) and 2 or 1)
+    -- a click with an action picked: it goes here; without one, the slot is picked for the editor below
+    if C.IsItemClicked(0) then
+        if st.pick ~= nil then
+            assign(b, n, st.pick.entry)
+            st.pick = nil
+        end
+        ed_load(b, n)
     end
     -- drag a slot (its own layer's) onto another: they swap
     if mine and C.BeginDragDropSource(0) then
@@ -645,6 +726,112 @@ local function draw_cross(P, dl, b)
     end
     C.SetCursorScreenPos(V(x0, y0))
     C.Dummy(V(2 * sw + 36, 3 * (dh + fh + 18)))
+end
+
+local function draw_editor(P, b)
+    local at = st.ctx .. '|' .. st.pal .. '|' .. b.id .. '|'
+    if (ed == nil) or (string.sub(ed.at, 1, #at) ~= at) then
+        ed = nil
+        C.TextDisabled('%s', 'Click a slot to edit its lines, target, label and key.')
+        return
+    end
+    local n = ed.n
+    C.TextUnformatted('Slot ' .. n .. ((slot_key(b, n) ~= '') and (' (' .. key_label(b, n) .. ')') or ''))
+    C.SameLine(0, 8)
+    C.TextDisabled('%s', ed.where and ('from ' .. FROM[ed.where]) or 'empty: Save puts it in ' .. FROM[st.layer])
+    local lw = K.text_w('Target') + 12
+    local function row(name) C.AlignTextToFramePadding(); C.TextUnformatted(name); C.SameLine(lw, 0) end
+    if ed.macro ~= nil then
+        local m = (st.S.macros or {})[tostring(ed.macro)]
+        C.TextUnformatted(m and ('Shared macro: ' .. tostring(m.name)) or 'This macro was deleted.')
+        for _, l in ipairs((m and m.lines) or {}) do C.TextDisabled('  %s', l) end
+        C.TextDisabled('%s', 'Shared macros are edited in game: /goomui > Hotbars.')
+    else
+        row('Lines')
+        C.InputTextMultiline('##hbe_lines', ed.lines, 4096, V(-1, C.GetTextLineHeight() * 4 + 8), 0, nil, nil)
+        K.tip('One command each. /wait 2 on its own line, or <wait 2> at the end of one, pauses.')
+        row('Target')
+        for i, t in ipairs(TARGETS) do
+            if i > 1 then C.SameLine(0, 4) end
+            if K.button(t .. '##hbe_t', P.btn) then
+                -- the last line's trailing <target> (kept an action when nothing else changed): goomui's own
+                local txt = ffi.string(ed.lines)
+                local head, last = string.match(txt, '^(.*\n)([^\n]*)$')
+                if last == nil then head, last = '', txt end
+                local nl, cnt = string.gsub(last, '<%a+>(%s*)$', t .. '%1', 1)
+                if (cnt == 0) and string.match(last, '%S') then nl = last .. ' ' .. t end
+                local new = head .. nl
+                if (ed.kind ~= 'cmd') and (CMD[ed.kind] ~= nil) and (txt == ed.orig) then ed.orig = new end
+                ffi.copy(ed.lines, string.sub(new, 1, 4095))
+            end
+        end
+        row('Label')
+        C.SetNextItemWidth(200)
+        C.InputTextWithHint('##hbe_label', 'its name', ed.label, 33, 0, nil, nil)
+    end
+    if not b.cross then
+        local k = slot_key(b, n)
+        local mods, base = {}, k
+        while (#base > 1) and (KEYSHOW[string.sub(base, 1, 1)] ~= nil) do
+            mods[string.sub(base, 1, 1)] = true
+            base = string.sub(base, 2)
+        end
+        row('Key')
+        local function put(pre, key)
+            if key == '' then return set_key(b, n, '') end
+            local p = ''
+            for _, m in ipairs(MODS) do if pre[m[1]] then p = p .. m[1] end end
+            set_key(b, n, p .. key)
+        end
+        for i, m in ipairs(MODS) do
+            if i > 1 then C.SameLine(0, 4) end
+            if K.button(m[2] .. '##hbe_m', mods[m[1]] and P.save or P.btn) and (base ~= '') then
+                mods[m[1]] = not mods[m[1]] or nil
+                put(mods, base)
+            end
+        end
+        C.SameLine(0, 8)
+        local items = { { '', 'none' } }
+        for _, x in ipairs(KEYS) do items[#items + 1] = { x, x } end
+        local pick = combo('##hbe_key', (base ~= '') and base or 'none', items, base, 80)
+        if pick ~= nil then put(mods, pick) end
+        local dk = default_key(b, n)
+        if (dk ~= '') and (k ~= dk) then
+            C.SameLine(0, 8)
+            if K.button('Default (' .. key_label(b, n, dk) .. ')##hbe_kd', P.btn) then set_key(b, n, dk) end
+        end
+        local clash = key_clash(b, n, k)
+        if clash or GS_KEYS[k] then
+            C.SameLine(0, 8)
+            C.TextColored(K.v4(P.warn), '%s', clash and ('also on ' .. clash) or ('GoomSwap binds it: /' .. GS_KEYS[k]))
+        end
+    end
+    if ed.macro == nil then
+        if K.button('Save##hbe_save', P.save) then
+            local e = ed_entry()
+            if e == nil then
+                if ed.where ~= nil then clear(b, n, ed.where) end
+            else
+                edit(function(S)
+                    for _, x in ipairs(S.bars) do
+                        if x.id == b.id then
+                            layer_of(S, x, st.ctx, ed.where or st.layer, st.pal)[tostring(n)] = e
+                            return true
+                        end
+                    end
+                    return false
+                end)
+            end
+            ed_load(b, n)
+        end
+        K.tip('Into the layer it comes from (goomui reads it in a couple of seconds). No lines: the slot is cleared.')
+        C.SameLine(0, 6)
+        if K.button('Revert##hbe_rev', P.btn) then ed_load(b, n) end
+    end
+    if ed.where ~= nil then
+        C.SameLine(0, 6)
+        if K.button('Clear##hbe_clr', P.btn) then clear(b, n, ed.where); ed_load(b, n) end
+    end
 end
 
 local function draw_bar(P, b)
@@ -813,8 +1000,10 @@ function HB.Draw(P)
             C.TextDisabled('%s', (st.pick ~= nil) and ('Picked: ' .. st.pick.name .. '. Click a slot to put it there.')
                 or 'Drag an action onto a slot (or click it, then a slot). Drag a slot onto another: they swap.'
                 .. ' Right-click: clear.')
-            C.TextDisabled('%s', 'goomui reads the change in a couple of seconds. Keys, commands and pets: in game'
-                .. ' (/goomui > Hotbars).')
+            C.TextDisabled('%s', 'goomui reads the change in a couple of seconds. Pet layers and shared macros: in'
+                .. ' game (/goomui > Hotbars).')
+            C.Separator()
+            draw_editor(P, bar)
             C.EndChild()
             C.SameLine(0, 12)
             panel_begin(P, '##hblib', V(libW, 0), 0)

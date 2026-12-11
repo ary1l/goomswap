@@ -44,7 +44,8 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
   out (a move, as goomui does). **Add crossbar** (no crossbar yet) adds goomui's controller crossbar; its controller
   and buttons are set in game (`/goomui` > Hotbars > Crossbar). goomui picks the change up in game within 2 s
   (`/goomui hb undo` undoes it); a change made in game meanwhile is merged with it. **Undo** here works only while
-  the file is as the app left it. Keys, commands and pet slots stay in game (`/goomui` > Hotbars). Needs this
+  the file is as the app left it. Click a slot to edit its lines (commands), target, label and key below the grid. Pet slots and shared
+  macros stay in game (`/goomui` > Hotbars). Needs this
   release's `common\` in game once (its item data gains the hotbar fields).
 
 ## Good to know
