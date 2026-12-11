@@ -1335,44 +1335,85 @@ local function release_notes(P, key, version, page, title, id, w)
     end
 end
 
+-- the update waiting, as a card: what it is and Update now, what changes (now > new), any error, then the notes
 local function update_panel(P, w)
-    for _, it in ipairs(app.pending) do
-        local folder = ({ goomswap = 'common', goomui = 'addons\\goomui', lac = 'addons\\luashitacast',
-            icons = 'config\\addons\\goomui\\icons' })[it.src.key] or ''
-        if it.app then cimgui.TextUnformatted('This app: ' .. tostring(updater.appVersion) .. '  >  ' .. it.version) end
-        for _, r in ipairs(it.roots) do
-            cimgui.TextUnformatted(string.format('%s%s: %s  >  %s', r.root, folder, r.version or '?', it.version))
-        end
-    end
-    if #updater.installs() == 0 then cimgui.TextDisabled('No game folder known yet: a game connecting once adds it.') end
-    cimgui.TextDisabled('Downloads from GitHub. Files replaced are kept first (luashitacast\\goomswap\\backup,'
-        .. ' luashitacast\\luashitacast-backup, config\\addons\\goomui\\backup); connected games reload what changed,'
-        .. ' and the app starts again if it changed. Job files, settings, hotbars and icons already there are not touched'
-        .. ' (goomui\'s icon set: only where goomui has none, or an older one of it).')
-    cimgui.Spacing()
-    if (updater.state == 'downloading') or (updater.state == 'installing') then
+    local pad = 14
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.ok))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(pad, 12))
+    cimgui.BeginChild_Str('##updcard', cimgui.ImVec2_Float(w, 0),
+        bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
+    cimgui.PopStyleVar(2)
+    cimgui.PopStyleColor(2)
+    local inner = w - pad * 2
+    -- title, and the button beside it
+    cimgui.AlignTextToFramePadding()
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
+    cimgui.TextUnformatted('Update ready: ' .. pending_words())
+    cimgui.PopStyleColor(1)
+    cimgui.SameLine(0, 16)
+    local busy = (updater.state == 'downloading') or (updater.state == 'installing')
+    if busy then
         app.animating = true
         cimgui.TextUnformatted(((updater.state == 'downloading') and 'Downloading' or 'Installing')
             .. string.rep('.', math.floor(love.timer.getTime() * 3) % 4))
-        return
+    else
+        if button('Update now##upd_go', P.save, nil, true) then updater.Update() end
+        tip('Downloads from GitHub. Files replaced are kept first (luashitacast\\goomswap\\backup,'
+            .. ' luashitacast\\luashitacast-backup, config\\addons\\goomui\\backup); connected games reload what'
+            .. ' changed, and the app starts again if it changed.\nJob files, settings, hotbars and icons already there'
+            .. ' are not touched (goomui\'s icon set: only where goomui has none, or an older one of it).')
     end
+    -- what changes: where, now, new (versions in their own columns)
+    cimgui.Dummy(cimgui.ImVec2_Float(inner, 2))
+    local x0 = cimgui.GetCursorPosX()
+    local cNow = x0 + math.max(160, inner - 200)
+    local cNew = cNow + 100
+    local function vrow(where, now, new)
+        cimgui.TextDisabled('%s', fit(where, cNow - x0 - 12))
+        cimgui.SameLine(cNow, 0)
+        cimgui.TextUnformatted(tostring(now or '?'))
+        cimgui.SameLine(cNew, 0)
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
+        cimgui.TextUnformatted(tostring(new))
+        cimgui.PopStyleColor(1)
+    end
+    cimgui.TextDisabled('%s', '')
+    cimgui.SameLine(cNow, 0)
+    cimgui.TextDisabled('%s', 'Now')
+    cimgui.SameLine(cNew, 0)
+    cimgui.TextDisabled('%s', 'New')
+    for _, it in ipairs(app.pending) do
+        local folder = ({ goomswap = 'common', goomui = 'addons\\goomui', lac = 'addons\\luashitacast',
+            icons = 'config\\addons\\goomui\\icons' })[it.src.key] or ''
+        if it.app then vrow('This app', updater.appVersion, it.version) end
+        for _, r in ipairs(it.roots) do
+            vrow(it.src.name .. ' in ' .. r.root .. folder, r.version, it.version)
+        end
+    end
+    if #updater.installs() == 0 then cimgui.TextDisabled('No game folder known yet: a game connecting once adds it.') end
     if updater.err and (updater.state == 'failed') then
+        cimgui.Spacing()
+        cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + inner)
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.bad))
         cimgui.TextWrapped('%s', updater.err)
         cimgui.PopStyleColor(1)
+        cimgui.PopTextWrapPos()
     end
-    if button('Update now##upd_go', P.save, nil, true) then updater.Update() end
+    -- the notes
     for i, it in ipairs(app.pending) do
+        cimgui.Spacing()
         if it.src.pinned then -- (LuAshitacast: no notes here; its page)
-            cimgui.Spacing()
             if it.page and button(it.src.name .. ' ' .. it.version .. ' on GitHub##notes_page' .. i, P.btn, nil, true) then
                 love.system.openURL(it.page)
             end
         else
-        cimgui.Spacing()
-        release_notes(P, it.src.key, it.version, it.page, ((#app.pending > 1) and (it.src.name .. ' ') or '') .. it.version, i, w)
+            release_notes(P, it.src.key, it.version, it.page,
+                ((#app.pending > 1) and (it.src.name .. ' ') or '') .. it.version, i, inner)
         end
     end
+    cimgui.EndChild()
 end
 
 local function draw_home()
@@ -1451,9 +1492,6 @@ local function draw_home()
     cimgui.BeginGroup()
     cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + colW)
     if app.pending then
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
-        cimgui.TextUnformatted('Update: ' .. pending_words())
-        cimgui.PopStyleColor(1)
         update_panel(P, colW)
         cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
     elseif app.justUpdated then
@@ -1462,8 +1500,16 @@ local function draw_home()
             (l ~= nil) and (l.version == app.justUpdated.to) and l.page or nil, app.justUpdated.to, 'ju', colW)
         cimgui.Dummy(cimgui.ImVec2_Float(colW, 6))
     end
+    -- rows: a dim label in its own column, then that row's buttons (Characters, Open, Look, Updates, Help)
+    local labW = text_w('Characters') + 18
+    local function row(label, gap)
+        if gap then cimgui.Dummy(cimgui.ImVec2_Float(colW, gap)) end
+        cimgui.AlignTextToFramePadding()
+        cimgui.TextDisabled('%s', label)
+        cimgui.SameLine(labW, 0)
+    end
     if #L.order > 0 then
-        cimgui.TextDisabled('%s', 'Characters')
+        row('Characters')
         for i, key in ipairs(L.order) do
             local c = L.chars[key]
             local job = job_of(c)
@@ -1478,8 +1524,8 @@ local function draw_home()
                 u32(quiet(c) and P.warn or (c.online and P.ok or P.dim)), 12)
             tip(c.online and 'Connected: open its file.' or ('Offline (its data from ' .. when(c.savedAt) .. ').'))
         end
-        cimgui.Dummy(cimgui.ImVec2_Float(colW, 8))
     end
+    row('Open', (#L.order > 0) and 6 or nil)
     if button('Set editor##home_ed', P.save, nil, true) then home_open(false) end
     if app.active ~= nil then
         cimgui.SameLine()
@@ -1490,12 +1536,9 @@ local function draw_home()
     cimgui.SameLine()
     if button('Set up##home_setup', P.btn, nil, true) then setup_open() end
     tip('A game folder from nothing to working: GoomSwap (and goomui) put in, the load lines, job files.')
-    cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
-    -- the mascot to show, and the update check
-    cimgui.AlignTextToFramePadding()
-    cimgui.TextDisabled('%s', 'Mascot')
-    cimgui.SameLine(0, 8)
-    cimgui.SetNextItemWidth(170)
+    -- the mascot and backdrop to show
+    row('Look', 6)
+    cimgui.SetNextItemWidth(190)
     local cur = home.pick or 'auto'
     local curName = (cur == 'auto') and ('Match theme (' .. m.name .. ')') or ((MASCOT_BY[cur] or {}).name or cur)
     if cimgui.BeginCombo('##home_mascot', curName, 0) then
@@ -1510,10 +1553,9 @@ local function draw_home()
         end
         cimgui.EndCombo()
     end
-    cimgui.SameLine(0, 18)
-    cimgui.TextDisabled('%s', 'Backdrop')
+    tip('Mascot: Match theme shows the theme\'s own (Meeble, Daifuku), else Goomy.')
     cimgui.SameLine(0, 8)
-    cimgui.SetNextItemWidth(150)
+    cimgui.SetNextItemWidth(170)
     local bcur = BACKDROP_BY[home.bg or 'plain'] or BACKDROPS[1]
     if cimgui.BeginCombo('##home_backdrop', bcur.name, 0) then
         for _, b in ipairs(BACKDROPS) do
@@ -1524,7 +1566,8 @@ local function draw_home()
         end
         cimgui.EndCombo()
     end
-    cimgui.SameLine(0, 18)
+    tip('Backdrop: a picture behind every page, faint. Plain: the mascot in the corner.')
+    row('Updates', 6)
     local box = ffi.new('bool[1]', updater.Auto())
     if cimgui.Checkbox('Check for updates##home_upd', box) then updater.SetAuto(box[0]) end
     tip('At start and every 6 hours: asks GitHub for GoomSwap\'s newest release (nothing about you is sent).')
@@ -1541,9 +1584,12 @@ local function draw_home()
         tip('Test builds: GoomSwap and goomui from their dev branch, made on each change (may break). Off again: the'
             .. ' next release replaces them.')
     end
-    if updater.err and (updater.state ~= 'failed') then cimgui.TextDisabled('%s', 'Last check: ' .. updater.err) end
+    if updater.err and (updater.state ~= 'failed') then
+        cimgui.SetCursorPosX(cimgui.GetCursorPosX() + labW)
+        cimgui.TextDisabled('%s', 'Last check: ' .. updater.err)
+    end
     -- help: what's needed to look into a problem
-    cimgui.Dummy(cimgui.ImVec2_Float(colW, 4))
+    row('Help', 6)
     if cimgui.SmallButton('Copy diagnostics##home_diag') then
         love.system.setClipboardText(diagnostics())
         E.Note('Diagnostics copied: paste them where you ask for help.')
