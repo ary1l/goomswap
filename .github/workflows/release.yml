@@ -43,7 +43,7 @@ jobs:
         run: |
           v='${{ steps.v.outputs.version }}'
           zip="goomswap-$v.zip"
-          { git ls-files | grep -v '^companion/src/\|^companion/build/\|^\.github/\|^companion/app/'; ls companion/app/* ; } \
+          { git ls-files | grep -v '^CLAUDE\.md$\|^companion/src/\|^companion/build/\|^\.github/\|^companion/app/'; ls companion/app/* ; } \
             | sort -u | zip -X -q "$zip" -@
           unzip -l "$zip" | tail -1
           gh release create "$v" "$zip" --target "$GITHUB_SHA" --title "$v" --generate-notes

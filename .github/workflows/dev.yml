@@ -39,7 +39,7 @@ jobs:
         run: |
           v='${{ steps.v.outputs.version }}'
           zip=goomswap-dev.zip
-          { git ls-files | grep -v '^companion/src/\|^companion/build/\|^\.github/\|^companion/app/'; ls companion/app/* ; } \
+          { git ls-files | grep -v '^CLAUDE\.md$\|^companion/src/\|^companion/build/\|^\.github/\|^companion/app/'; ls companion/app/* ; } \
             | sort -u | zip -X -q "$zip" -@
           gh release delete dev-build --cleanup-tag --yes || true
           gh release create dev-build "$zip" --target "$GITHUB_SHA" --prerelease --title "$v" \
