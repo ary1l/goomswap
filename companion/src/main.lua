@@ -1660,6 +1660,7 @@ local function draw_home()
         slider('##home_pana', 'panA', 'Panels %.0f%%', 30, 100,
             'How solid the panels and cards are, here and in the set editor and Hotbars (less: more picture through them).', c2)
     end
+    if app.look_editor ~= nil then app.look_editor(row, named, c1, c2, P) end
     row('Updates', 6)
     local box = ffi.new('bool[1]', updater.Auto())
     if cimgui.Checkbox('Check every##home_upd', box) then updater.SetAuto(box[0]) end
@@ -1826,23 +1827,38 @@ end
 local FONTS = { { 'Segoe UI', 'C:/Windows/Fonts/segoeui.ttf' }, { 'Bahnschrift', 'C:/Windows/Fonts/bahnschrift.ttf' },
     { 'Calibri', 'C:/Windows/Fonts/calibri.ttf' }, { 'Verdana', 'C:/Windows/Fonts/verdana.ttf' },
     { 'Tahoma', 'C:/Windows/Fonts/tahoma.ttf' }, { 'Consolas', 'C:/Windows/Fonts/consola.ttf' },
+    { 'Segoe UI Semibold', 'C:/Windows/Fonts/seguisb.ttf' }, { 'Segoe UI Light', 'C:/Windows/Fonts/segoeuil.ttf' },
+    { 'Arial', 'C:/Windows/Fonts/arial.ttf' }, { 'Trebuchet MS', 'C:/Windows/Fonts/trebuc.ttf' },
+    { 'Georgia', 'C:/Windows/Fonts/georgia.ttf' }, { 'Candara', 'C:/Windows/Fonts/candara.ttf' },
+    { 'Corbel', 'C:/Windows/Fonts/corbel.ttf' }, { 'Constantia', 'C:/Windows/Fonts/constan.ttf' },
+    { 'Franklin Gothic', 'C:/Windows/Fonts/framd.ttf' }, { 'Gadugi', 'C:/Windows/Fonts/gadugi.ttf' },
+    { 'Leelawadee UI', 'C:/Windows/Fonts/LeelawUI.ttf' }, { 'Lucida Console', 'C:/Windows/Fonts/lucon.ttf' },
+    { 'Cascadia Code', 'C:/Windows/Fonts/CascadiaCode.ttf' }, { 'Cascadia Mono', 'C:/Windows/Fonts/CascadiaMono.ttf' },
+    { 'Comic Sans MS', 'C:/Windows/Fonts/comic.ttf' },
     { 'DejaVu Sans', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf' } } -- (the last: Linux tests)
 local fontBytes, fontLoaded = {}, {}
 fontNow = { face = nil, size = 17, want = nil, wantSize = nil } -- (declared at the top)
-local function font_there(path)
-    if fontBytes[path] ~= nil then return true end
-    local f = io.open(path, 'rb')
-    if f == nil then return false end
-    fontBytes[path] = f:read('*a')
-    f:close()
-    return true
+local fontThere = {}
+local function font_there(path) -- (only looked for once; read when picked)
+    if fontThere[path] == nil then
+        local f = io.open(path, 'rb')
+        fontThere[path] = (f ~= nil)
+        if f ~= nil then f:close() end
+    end
+    return fontThere[path]
 end
 local function font_apply(path, size) -- between frames
     if (path ~= nil) and font_there(path) then
         if fontLoaded[path] == nil then
             local config = cimgui.ImFontConfig()
             config.FontDataOwnedByAtlas = false
+            if fontBytes[path] == nil then
+                local f = io.open(path, 'rb')
+                fontBytes[path] = f and f:read('*a') or nil
+                if f then f:close() end
+            end
             local data = fontBytes[path]
+            if data == nil then return end
             fontLoaded[path] = cimgui.GetIO().Fonts:AddFontFromMemoryTTF(ffi.cast('void*', data), #data, size, config)
         end
         if fontLoaded[path] ~= nil then
@@ -1857,14 +1873,16 @@ end
 GcAppMenu = function(palette) -- the Editor menu's app lines: font and size
     imgui.Separator()
     imgui.TextColored(palette.dim, 'Font')
-    for _, f in ipairs(FONTS) do
-        if font_there(f[2]) then
-            imgui.SameLine()
-            local on = (fontNow.face == f[2])
-            if on then imgui.PushStyleColor(ImGuiCol_Button, palette.selBg) end
-            if imgui.SmallButton(f[1] .. '##appfont_' .. f[1]) then fontNow.want = f[2] end
-            if on then imgui.PopStyleColor() end
+    imgui.SameLine()
+    local cur = 'Default'
+    for _, f in ipairs(FONTS) do if f[2] == fontNow.face then cur = f[1] end end
+    cimgui.SetNextItemWidth(180)
+    if cimgui.BeginCombo('##appfont', cur, 0) then
+        for _, f in ipairs(FONTS) do
+            if font_there(f[2]) and cimgui.Selectable_Bool(f[1] .. '##appfont_' .. f[1], fontNow.face == f[2], 0,
+                cimgui.ImVec2_Float(0, 0)) then fontNow.want = f[2] end
         end
+        cimgui.EndCombo()
     end
     imgui.TextColored(palette.dim, 'Size')
     imgui.SameLine()
@@ -1889,6 +1907,55 @@ GcAppMenu = function(palette) -- the Editor menu's app lines: font and size
     imgui.SameLine()
     if imgui.SmallButton('+##appsc') then set_scale(sc + 0.1) end
     imgui.TextColored(palette.dim, 'Keys: Ctrl+S save (its review first), Ctrl+F find a set, Ctrl+Tab the next character')
+end
+-- Home > Look's editor lines: font, spacing, size, scale (the Editor menu's, where they are easy to find)
+app.look_editor = function(row, named, c1, c2, P)
+    row('Editor', 6)
+    named('Font', c1)
+    local cur = 'Default'
+    for _, f in ipairs(FONTS) do if f[2] == fontNow.face then cur = f[1] end end
+    if cimgui.BeginCombo('##home_font', cur, 0) then
+        for _, f in ipairs(FONTS) do
+            if font_there(f[2]) and cimgui.Selectable_Bool(f[1] .. '##hf_' .. f[1], fontNow.face == f[2], 0,
+                cimgui.ImVec2_Float(0, 0)) then fontNow.want = f[2] end
+        end
+        cimgui.EndCombo()
+    end
+    tip('The app\'s font (the ones Windows has). Saved.')
+    named('Spacing', c2)
+    local dens = (GcEditSpacing == 'Compact') and 'Compact' or 'Comfortable'
+    if cimgui.BeginCombo('##home_spacing', dens, 0) then
+        for _, d in ipairs({ 'Compact', 'Comfortable' }) do
+            if cimgui.Selectable_Bool(d .. '##hsp_' .. d, dens == d, 0, cimgui.ImVec2_Float(0, 0))
+                and (GcSpacingPick ~= nil) then GcSpacingPick(d) end
+        end
+        cimgui.EndCombo()
+    end
+    tip('Set editor cards. Compact: each slot as its icon (name and stats on hover), more fits.\nComfortable: each'
+        .. ' slot names its piece and what is under it.')
+    row('', 4)
+    local function stepper(id, text, minus, plus)
+        if button('-##' .. id .. 'm', P.btn) then minus() end
+        cimgui.SameLine(0, 6)
+        cimgui.TextUnformatted(text)
+        cimgui.SameLine(0, 6)
+        if button('+##' .. id .. 'p', P.btn) then plus() end
+    end
+    named('Size', c1)
+    stepper('hfs', tostring(fontNow.size), function() fontNow.wantSize = fontNow.size - 1 end,
+        function() fontNow.wantSize = fontNow.size + 1 end)
+    tip('Text size, 13 to 22.')
+    named('Scale', c2)
+    local sc = tonumber((GcEditLook or {}).scale) or 1
+    local function set_scale(v)
+        v = math.max(0.8, math.min(1.5, math.floor(v * 20 + 0.5) / 20))
+        if GcEditLook ~= nil then GcEditLook.scale = v end
+        love.filesystem.write('scale.txt', tostring(v))
+        if (app.editor ~= nil) and (app.editor.Relayout ~= nil) then app.editor.Relayout() end
+    end
+    stepper('hsc', math.floor(sc * 100 + 0.5) .. '%', function() set_scale(sc - 0.1) end,
+        function() set_scale(sc + 0.1) end)
+    tip('The set editor\'s room: card sizes and corners, 80% to 150%.')
 end
 local focused = true
 local inputAt = 0 -- when the mouse or keyboard last did something here (love.timer.getTime)
