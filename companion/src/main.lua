@@ -664,7 +664,15 @@ local TIPS = {
 local home = { hop = -10, tip = 0, pick = nil }
 -- the editor's and Hotbars' window background: thinner with a backdrop picked, so the picture shows between the
 -- panels (the panels stay solid)
-local function bg_alpha() return home.bg and 0.35 or 0.88 end
+-- with a backdrop: how strong the picture is behind the editor / Hotbars (Home's own: 22%), and the panels' and
+-- cards' opacity (Home > Look, saved in backdrop.txt after the picture's key)
+home.picA, home.panA = 0.45, 0.7
+local function bg_alpha() return home.bg and 0.2 or 0.88 end
+local function panel_a() return home.bg and home.panA or 1 end
+local function card_a() return home.bg and math.min(1, home.panA + 0.15) or 1 end
+local function save_backdrop()
+    love.filesystem.write('backdrop.txt', string.format('%s %.2f %.2f\n', home.bg or 'plain', home.picA, home.panA))
+end
 local function mascot_image(name, pixel)
     local t = textures.Own(name)
     if (t == nil) and folder then t = textures.Png(source .. '/../../common/' .. name) end
@@ -1568,12 +1576,26 @@ local function draw_home()
         for _, b in ipairs(BACKDROPS) do
             if cimgui.Selectable_Bool(b.name .. '##hb_' .. b.key, bcur.key == b.key, 0, cimgui.ImVec2_Float(0, 0)) then
                 home.bg = (b.key ~= 'plain') and b.key or nil
-                love.filesystem.write('backdrop.txt', b.key .. '\n')
+                save_backdrop()
             end
         end
         cimgui.EndCombo()
     end
     tip('Backdrop: a picture behind every page, faint. Plain: the mascot in the corner.')
+    if home.bg then -- how it shows behind the editor and Hotbars
+        row('', 4)
+        local function slider(id, key, fmtS, lo, hi, tipS)
+            local f = ffi.new('float[1]', home[key] * 100)
+            cimgui.SetNextItemWidth(170)
+            if cimgui.SliderFloat(id, f, lo, hi, fmtS, 0) then home[key] = f[0] / 100 end
+            if cimgui.IsItemDeactivatedAfterEdit() then save_backdrop() end
+            tip(tipS)
+        end
+        slider('##home_pica', 'picA', 'Picture %.0f%%', 0, 100, 'How strong the picture is behind the set editor and Hotbars.')
+        cimgui.SameLine(0, 8)
+        slider('##home_pana', 'panA', 'Panels %.0f%%', 30, 100,
+            'How solid the editor\'s and Hotbars\' panels are (less: more picture through them; cards a little more solid).')
+    end
     row('Updates', 6)
     local box = ffi.new('bool[1]', updater.Auto())
     if cimgui.Checkbox('Check for updates##home_upd', box) then updater.SetAuto(box[0]) end
@@ -1826,7 +1848,7 @@ function love.load(args)
     pcall(load_window)
     cimgui.love.Init()
     textures.Init(cimgui)
-    hotbars.Init(cimgui, textures, { bg_alpha = bg_alpha, db = function() return app.db end, char = function() return app.active end,
+    hotbars.Init(cimgui, textures, { bg_alpha = bg_alpha, panel_alpha = panel_a, card_alpha = card_a, db = function() return app.db end, char = function() return app.active end,
         fill = function() return imgui.FillRect() end, note = function(t, bad) E.Note(t, bad) end, u32 = u32, v4 = v4,
         text_w = text_w, fit = fit, button = button, tip = tip })
     GcIconSource = textures.Icon -- the editor's icon() and png() ask these (common\gcedit.lua)
@@ -1870,7 +1892,9 @@ function love.load(args)
     end
     local picked = string.match(love.filesystem.read('mascot.txt') or '', '^(%w+)')
     home.pick = (picked ~= nil) and (picked ~= 'auto') and MASCOT_BY[picked] and picked or nil
-    local bgPick = string.match(love.filesystem.read('backdrop.txt') or '', '^(%w+)')
+    local bgPick, picA, panA = string.match(love.filesystem.read('backdrop.txt') or '', '^(%w+)%s*([%d%.]*)%s*([%d%.]*)')
+    home.picA = math.max(0, math.min(1, tonumber(picA) or home.picA))
+    home.panA = math.max(0.3, math.min(1, tonumber(panA) or home.panA))
     home.bg = (bgPick ~= nil) and (bgPick ~= 'plain') and BACKDROP_BY[bgPick] and bgPick or nil
     local now, last = app_version(), string.match(love.filesystem.read('last_version.txt') or '', '^([%w%.%-]+)')
     if (now ~= nil) and (last ~= nil) and (last ~= now) then -- just updated: Home says so, once
@@ -2035,7 +2059,7 @@ local function draw_backdrop(P)
         local img = backdrop.art[pick.key]
         if img then -- cover: fills the window, centred, cut at the long side
             local s = math.max(w / img:getWidth(), h / img:getHeight())
-            love.graphics.setColor(1, 1, 1, 0.22)
+            love.graphics.setColor(1, 1, 1, app.showHome and 0.22 or home.picA) -- (behind the editor: Home > Look's Picture)
             love.graphics.draw(img, (w - img:getWidth() * s) / 2, (h - img:getHeight() * s) / 2, 0, s, s)
             love.graphics.setColor(1, 1, 1, 1)
             return
@@ -2083,6 +2107,7 @@ function love.draw()
     else
         local own = (app.editor ~= nil) and (app.editor.Palette ~= nil) and app.editor.Palette() or nil
         if (own ~= nil) and (own.bg ~= nil) then own.bg[4] = bg_alpha() end -- (the backdrop through it)
+        if GcEditLook ~= nil then GcEditLook.panelAlpha, GcEditLook.cardAlpha = home.bg and panel_a(), home.bg and card_a() end
         ok, err = pcall(E.Fire, 'd3d_present')
     end
     if not ok and (err ~= app.lastErr) then

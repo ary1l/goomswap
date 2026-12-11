@@ -3305,7 +3305,9 @@ local function render()
         pcall(imgui.SetNextWindowSizeConstraints, editorPanels.MIN_SIZE, { 100000, 100000 }) -- refuses: no floor
     end
     imgui.PushStyleColor(ImGuiCol_WindowBg, palette.bg)
-    imgui.PushStyleColor(ImGuiCol_ChildBg, palette.panel)
+    -- (the companion app with a backdrop: panels partly see-through, GcEditLook.panelAlpha)
+    local pa = (GcEditLook ~= nil) and tonumber(GcEditLook.panelAlpha) or nil
+    imgui.PushStyleColor(ImGuiCol_ChildBg, pa and { palette.panel[1], palette.panel[2], palette.panel[3], pa } or palette.panel)
     imgui.PushStyleColor(ImGuiCol_Border, palette.edge)
     imgui.PushStyleColor(ImGuiCol_Header, palette.selBg)
     imgui.PushStyleColor(ImGuiCol_HeaderHovered, palette.btnHi) -- hover grey: blue means selected

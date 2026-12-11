@@ -517,7 +517,7 @@ local function draw_slot(P, dl, b, n, hint)
     C.InvisibleButton('##hbs' .. n, V(SZ, SZ + 16), 0)
     local hov = C.IsItemHovered(0)
     local mine = (where == st.layer)
-    dl:AddRectFilled(V(x, y), V(x + SZ, y + SZ), K.u32(P.cell or P.panel), 5, 0)
+    dl:AddRectFilled(V(x, y), V(x + SZ, y + SZ), K.u32(P.cell or P.panel, K.card_alpha and K.card_alpha() or 1), 5, 0)
     if bd ~= nil then
         local kind, res = meta(bd)
         local t, art = icon_of(kind, res, bd.icon)
@@ -704,7 +704,7 @@ end
 
 -- the bars and the library each on a panel (the theme's panel colour, rounded, an edge), as the app's cards
 local function panel_begin(P, id, size, flags)
-    C.PushStyleColor_Vec4(C.ImGuiCol_ChildBg, K.v4(P.panel))
+    C.PushStyleColor_Vec4(C.ImGuiCol_ChildBg, K.v4({ P.panel[1], P.panel[2], P.panel[3], K.panel_alpha and K.panel_alpha() or 1 }))
     C.PushStyleColor_Vec4(C.ImGuiCol_Border, K.v4(P.edge or P.btn))
     C.PushStyleVar_Float(C.ImGuiStyleVar_ChildRounding, 8)
     C.PushStyleVar_Vec2(C.ImGuiStyleVar_WindowPadding, V(10, 8))

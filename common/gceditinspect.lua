@@ -339,11 +339,13 @@ local function draw_cell(set, slot, compact)
     local owned = owned_for(set, slot)
     local rp = owned and owned.progress
     local hot = (editorState.ui.hoverShown == slot) -- under the mouse last frame: lifted; the selected card: blue tint
-    imgui.PushStyleColor( -- a slot this set leaves alone: no fill, only its outline
-        ImGuiCol_ChildBg, changed and palette.warnBg or ((rp and rp.unfinished) and palette.rpBg
-            or ((v == nil) and (hot and palette.cell or CLEAR)
-                or (selected and palette.invBg or (hot and palette.btn or palette.cell))))
-    )
+    local fill = changed and palette.warnBg or ((rp and rp.unfinished) and palette.rpBg
+        or ((v == nil) and (hot and palette.cell or CLEAR)
+            or (selected and palette.invBg or (hot and palette.btn or palette.cell))))
+    -- (the companion app with a backdrop: cards a little see-through, GcEditLook.cardAlpha)
+    local ca = (GcEditLook ~= nil) and tonumber(GcEditLook.cardAlpha) or nil
+    if ca and (fill ~= CLEAR) then fill = { fill[1], fill[2], fill[3], math.min(fill[4] or 1, ca) } end
+    imgui.PushStyleColor(ImGuiCol_ChildBg, fill) -- a slot this set leaves alone: no fill, only its outline
     local cover = (
         editorState.cache.view ~= nil
         and editorState.cache.view.set == set.name
