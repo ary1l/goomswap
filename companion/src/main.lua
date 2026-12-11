@@ -636,12 +636,20 @@ local function tip(t) if cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', t)
 -- (the meeble and daifuku themes'). The app has them inside it (build.sh copies them from common\); run from source,
 -- from common\ itself.
 local MASCOTS = {
-    { key = 'goomy', name = 'Goomy', file = 'goomy_wave.png', face = 'goomy.png', scale = 2, pixel = true },
+    { key = 'goomy', name = 'Goomy', file = 'goomy_art.png', face = 'goomy.png', h = 176 },
     { key = 'shiny', name = 'Shiny Goomy', file = 'goomy_shiny.png', face = 'goomy.png', h = 176,
         uv = { 60 / 512, 116 / 512, 453 / 512, 504 / 512 } },
     { key = 'meeble', name = 'Meeble', file = 'meeble_sit.png', face = 'meeble.png', h = 163 },
     { key = 'daifuku', name = 'Daifuku', file = 'daifuku_body.png', face = 'daifuku.png', h = 150 },
 }
+-- Home's Backdrop pick: behind every page, faint (bg_*.png beside main.lua; build.sh puts them in the app)
+local BACKDROPS = {
+    { key = 'plain', name = 'Plain' },
+    { key = 'meadow', name = 'Goomy meadow', file = 'bg_meadow.png' },
+    { key = 'apple', name = 'Goomy apple', file = 'bg_apple.png' },
+}
+local BACKDROP_BY = {}
+for _, b in ipairs(BACKDROPS) do BACKDROP_BY[b.key] = b end
 local MASCOT_BY = {}
 for _, m in ipairs(MASCOTS) do MASCOT_BY[m.key] = m end
 local TIPS = {
@@ -1498,6 +1506,20 @@ local function draw_home()
         cimgui.EndCombo()
     end
     cimgui.SameLine(0, 18)
+    cimgui.TextDisabled('%s', 'Backdrop')
+    cimgui.SameLine(0, 8)
+    cimgui.SetNextItemWidth(150)
+    local bcur = BACKDROP_BY[home.bg or 'plain'] or BACKDROPS[1]
+    if cimgui.BeginCombo('##home_backdrop', bcur.name, 0) then
+        for _, b in ipairs(BACKDROPS) do
+            if cimgui.Selectable_Bool(b.name .. '##hb_' .. b.key, bcur.key == b.key, 0, cimgui.ImVec2_Float(0, 0)) then
+                home.bg = (b.key ~= 'plain') and b.key or nil
+                love.filesystem.write('backdrop.txt', b.key .. '\n')
+            end
+        end
+        cimgui.EndCombo()
+    end
+    cimgui.SameLine(0, 18)
     local box = ffi.new('bool[1]', updater.Auto())
     if cimgui.Checkbox('Check for updates##home_upd', box) then updater.SetAuto(box[0]) end
     tip('At start and every 6 hours: asks GitHub for GoomSwap\'s newest release (nothing about you is sent).')
@@ -1781,6 +1803,8 @@ function love.load(args)
     end
     local picked = string.match(love.filesystem.read('mascot.txt') or '', '^(%w+)')
     home.pick = (picked ~= nil) and (picked ~= 'auto') and MASCOT_BY[picked] and picked or nil
+    local bgPick = string.match(love.filesystem.read('backdrop.txt') or '', '^(%w+)')
+    home.bg = (bgPick ~= nil) and (bgPick ~= 'plain') and BACKDROP_BY[bgPick] and bgPick or nil
     local now, last = app_version(), string.match(love.filesystem.read('last_version.txt') or '', '^([%w%.%-]+)')
     if (now ~= nil) and (last ~= nil) and (last ~= now) then -- just updated: Home says so, once
         app.justUpdated, app.showHome = { from = last, to = now }, true
@@ -1918,8 +1942,9 @@ function love.update(dt)
 end
 
 -- Behind everything: a soft gradient from the theme (its accent a little at the top, deeper at the bottom) and a
--- faint Goomy at the bottom right. Seen around the cards, and a little through the editor (its background 88%).
-local backdrop = { key = nil, mesh = nil, goomy = nil }
+-- faint Goomy at the bottom right, or Home's Backdrop pick (a card's art, filling the window, faint). Seen around the
+-- cards, and a little through the editor (its background 88%).
+local backdrop = { key = nil, mesh = nil, goomy = nil, art = {} }
 local function draw_backdrop(P)
     local w, h = love.graphics.getDimensions()
     local top = { P.bg[1] + (P.sel[1] - P.bg[1]) * 0.10, P.bg[2] + (P.sel[2] - P.bg[2]) * 0.10,
@@ -1934,6 +1959,21 @@ local function draw_backdrop(P)
     end
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.draw(backdrop.mesh)
+    local pick = home.bg and BACKDROP_BY[home.bg]
+    if pick and pick.file then
+        if backdrop.art[pick.key] == nil then
+            local ok, img = pcall(love.graphics.newImage, pick.file)
+            backdrop.art[pick.key] = (ok and (img ~= nil)) and img or false
+        end
+        local img = backdrop.art[pick.key]
+        if img then -- cover: fills the window, centred, cut at the long side
+            local s = math.max(w / img:getWidth(), h / img:getHeight())
+            love.graphics.setColor(1, 1, 1, 0.22)
+            love.graphics.draw(img, (w - img:getWidth() * s) / 2, (h - img:getHeight() * s) / 2, 0, s, s)
+            love.graphics.setColor(1, 1, 1, 1)
+            return
+        end
+    end
     if backdrop.goomy == nil then
         local ok, img = pcall(love.graphics.newImage, 'goomy.png')
         backdrop.goomy = (ok and (img ~= nil)) and img or false
