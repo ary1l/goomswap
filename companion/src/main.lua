@@ -2117,15 +2117,21 @@ local inputAt = 0 -- when the mouse or keyboard last did something here (love.ti
 local IDLE_AFTER = 1.5 -- s without input: drawn about 20 times a second, as behind the game
 local function input() inputAt = love.timer.getTime() end
 
--- where and how big the window was left (the app's save folder), restored at start
+-- where and how big the window was left (the app's save folder), restored at start. Maximized: the size from before
+-- that is kept, with a flag (restored maximized). The window comes back whole on its screen (title bar reachable).
 local function save_window()
+    local max = love.window.isMaximized()
     local x, y, d = love.window.getPosition()
     local w, h = love.graphics.getDimensions()
-    love.filesystem.write('window.txt', string.format('%d %d %d %d %d', x, y, w, h, d or 1))
+    if max then -- keep the normal size and place
+        local o = { string.match(love.filesystem.read('window.txt') or '', '^(%-?%d+) (%-?%d+) (%d+) (%d+) (%d+)') }
+        if o[1] ~= nil then x, y, w, h, d = tonumber(o[1]), tonumber(o[2]), tonumber(o[3]), tonumber(o[4]), tonumber(o[5]) end
+    end
+    love.filesystem.write('window.txt', string.format('%d %d %d %d %d %d', x, y, w, h, d or 1, max and 1 or 0))
 end
 local function load_window()
     local t = love.filesystem.read('window.txt')
-    local x, y, w, h, d = string.match(t or '', '^(%-?%d+) (%-?%d+) (%d+) (%d+) (%d+)')
+    local x, y, w, h, d, m = string.match(t or '', '^(%-?%d+) (%-?%d+) (%d+) (%d+) (%d+) ?(%d?)')
     if x == nil then -- first start: room for the Bags tab beside the set (1760 x 960), as much as the screen has
         local dw, dh = love.window.getDesktopDimensions()
         local w, h = math.max(900, math.min(1760, dw - 80)), math.max(500, math.min(960, dh - 120))
@@ -2133,8 +2139,14 @@ local function load_window()
         love.window.setPosition(math.max(0, math.floor((dw - w) / 2)), math.max(0, math.floor((dh - h) / 2)))
         return
     end
-    love.window.updateMode(tonumber(w), tonumber(h), { display = tonumber(d) })
-    love.window.setPosition(tonumber(x), tonumber(y), tonumber(d))
+    d = math.min(math.max(1, tonumber(d)), love.window.getDisplayCount()) -- (a screen since unplugged: the first)
+    local dw, dh = love.window.getDesktopDimensions(d)
+    w, h = math.min(tonumber(w), dw - 40), math.min(tonumber(h), dh - 80) -- never bigger than the screen
+    x = math.min(math.max(0, tonumber(x)), math.max(0, dw - w))
+    y = math.min(math.max(32, tonumber(y)), math.max(32, dh - h)) -- its title bar on the screen
+    love.window.updateMode(math.max(900, w), math.max(500, h), { display = d })
+    love.window.setPosition(x, y, d)
+    if m == '1' then love.window.maximize() end
 end
 
 -- this app's release: version.txt in the built app (build.sh, from common\gcinclude.lua); run from source, that file
