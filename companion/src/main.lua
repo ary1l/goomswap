@@ -2120,6 +2120,7 @@ local function input() inputAt = love.timer.getTime() end
 -- where and how big the window was left (the app's save folder), restored at start. Maximized: the size from before
 -- that is kept, with a flag (restored maximized). The window comes back whole on its screen (title bar reachable).
 local function save_window()
+    if not love.window.isOpen() then return end -- (GoomSwap.exe handing over has none: it saved 0 x 0 = whole screen)
     local max = love.window.isMaximized()
     local x, y, d = love.window.getPosition()
     local w, h = love.graphics.getDimensions()
@@ -2132,6 +2133,7 @@ end
 local function load_window()
     local t = love.filesystem.read('window.txt')
     local x, y, w, h, d, m = string.match(t or '', '^(%-?%d+) (%-?%d+) (%d+) (%d+) (%d+) ?(%d?)')
+    if (x ~= nil) and ((tonumber(w) < 900) or (tonumber(h) < 500)) then x = nil end -- (a bad save: as a first start)
     if x == nil then -- first start: room for the Bags tab beside the set (1760 x 960), as much as the screen has
         local dw, dh = love.window.getDesktopDimensions()
         local w, h = math.max(900, math.min(1760, dw - 80)), math.max(500, math.min(960, dh - 120))
