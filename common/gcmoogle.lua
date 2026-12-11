@@ -652,7 +652,7 @@ function M.New(g, orders)
         elseif st == 'moving' then
             if not wait_moves(now) then run.st = 'trade' end
         elseif st == 'trade' then
-            local t = pack_candidates(g.scan())[run.sid]
+            local t = pack_candidates(g.scan(), run.orders)[run.sid]
             if (t == nil) or (t.slip.bag ~= 0) then -- nothing left for it, or the slip didn't reach Inventory
                 run.noProgress = run.noProgress or {}
                 run.noProgress[run.sid] = true
@@ -687,7 +687,7 @@ function M.New(g, orders)
             run.st, run.at, run.tries = 'storing', now, run.tries + 1
         elseif st == 'storing' then
             if not in_menu() then
-                local t = pack_candidates(g.scan())[run.sid]
+                local t = pack_candidates(g.scan(), run.orders)[run.sid]
                 local left = (t ~= nil) and #t.items or 0
                 run.stored = (run.stored or 0) + math.max(0, run.before - left)
                 if left >= run.before then -- the moogle took nothing: don't trade this slip again
