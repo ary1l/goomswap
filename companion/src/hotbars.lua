@@ -702,6 +702,17 @@ local function draw_library(P)
     C.EndChild()
 end
 
+-- the bars and the library each on a panel (the theme's panel colour, rounded, an edge), as the app's cards
+local function panel_begin(P, id, size, flags)
+    C.PushStyleColor_Vec4(C.ImGuiCol_ChildBg, K.v4(P.panel))
+    C.PushStyleColor_Vec4(C.ImGuiCol_Border, K.v4(P.edge or P.btn))
+    C.PushStyleVar_Float(C.ImGuiStyleVar_ChildRounding, 8)
+    C.PushStyleVar_Vec2(C.ImGuiStyleVar_WindowPadding, V(10, 8))
+    C.BeginChild_Str(id, size, C.ImGuiChildFlags_Borders or C.ImGuiChildFlags_Border or 1, flags)
+    C.PopStyleVar(2)
+    C.PopStyleColor(2)
+end
+
 function HB.Draw(P)
     if not st.open then return end
     local c = K.char()
@@ -789,7 +800,7 @@ function HB.Draw(P)
         C.Separator()
         if bar ~= nil then
             local libW = math.min(380, math.max(280, w * 0.3))
-            C.BeginChild_Str('##hbbars', V(w - libW - 24, 0), 0, C.ImGuiWindowFlags_HorizontalScrollbar)
+            panel_begin(P, '##hbbars', V(w - libW - 24, 0), C.ImGuiWindowFlags_HorizontalScrollbar)
             draw_bar(P, bar)
             C.Spacing()
             C.TextDisabled('%s', (st.pick ~= nil) and ('Picked: ' .. st.pick.name .. '. Click a slot to put it there.')
@@ -799,7 +810,7 @@ function HB.Draw(P)
                 .. ' (/goomui > Hotbars).')
             C.EndChild()
             C.SameLine(0, 12)
-            C.BeginChild_Str('##hblib', V(libW, 0), 0, 0)
+            panel_begin(P, '##hblib', V(libW, 0), 0)
             draw_library(P)
             C.EndChild()
         end

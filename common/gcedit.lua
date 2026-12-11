@@ -2971,7 +2971,8 @@ local function body()
         imgui.EndChild()
         imgui.SameLine(0, lay.gap)
     end
-    imgui.BeginChild('##gcedit_mid', { rulesPage and 0 or lay.middle, 0 }, 0)
+    -- on a panel like the two beside it (the Rules page draws its own)
+    imgui.BeginChild('##gcedit_mid', { rulesPage and 0 or lay.middle, 0 }, rulesPage and 0 or CHILD_BORDERS)
     local gridWidth = xy(imgui.GetContentRegionAvail())
     GRID_COLUMNS, CELL_W = editorPanels.Grid(gridWidth, spacing, ctx.CARD_W)
     ctx.GRID_COLUMNS, ctx.CELL_W = GRID_COLUMNS, CELL_W
