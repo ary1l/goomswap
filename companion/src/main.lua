@@ -533,10 +533,10 @@ local function log_popup()
     end
     cimgui.Separator()
     local box = ffi.new('bool[1]', updater.Auto())
-    if cimgui.Checkbox('Check for updates (GoomSwap, goomui)##gcapp_upd', box) then updater.SetAuto(box[0]) end
+    if cimgui.Checkbox('Check for updates automatically##gcapp_upd', box) then updater.SetAuto(box[0]) end
     tip('At start and every ' .. updater.EveryWords(updater.Every()) .. ' (Home > Updates): asks GitHub for the newest GoomSwap and goomui (nothing about you is sent).')
     cimgui.SameLine()
-    if cimgui.SmallButton('Check now##gcapp_updnow') then updater.Check() end
+    if cimgui.SmallButton('Check for updates now##gcapp_updnow') then updater.Check() end
     local st = (updater.state == 'checking') and 'Checking...' or (updater.err and ('Last check: ' .. updater.err))
         or (updater.latest.goomswap and ('Newest: ' .. updater.latest.goomswap.version .. ', this app: '
             .. tostring(updater.appVersion)))
@@ -1662,9 +1662,16 @@ local function draw_home()
     end
     if app.look_editor ~= nil then app.look_editor(row, named, c1, c2, P) end
     row('Updates', 6)
+    -- the button first (what most come here for), then how it checks by itself, then dev builds
+    if button((updater.state == 'checking') and 'Checking for updates...##home_chk' or 'Check for updates now##home_chk',
+        P.save, nil, true) then
+        updater.Check()
+    end
+    tip('Asks GitHub now for the newest GoomSwap and goomui (nothing about you is sent).')
+    row('', 4)
     local box = ffi.new('bool[1]', updater.Auto())
-    if cimgui.Checkbox('Check every##home_upd', box) then updater.SetAuto(box[0]) end
-    tip('At start and then every so often: asks GitHub for the newest GoomSwap and goomui (nothing about you is sent).')
+    if cimgui.Checkbox('Check for updates every##home_upd', box) then updater.SetAuto(box[0]) end
+    tip('At start and then every so often, while the app is open. Off: only when you press Check for updates now.')
     cimgui.SameLine(0, 6)
     cimgui.SetNextItemWidth(text_w('15 minutes') + 30)
     if cimgui.BeginCombo('##home_updh', updater.EveryWords(updater.Every()), 0) then
@@ -1675,22 +1682,18 @@ local function draw_home()
         end
         cimgui.EndCombo()
     end
-    tip('How often to check while the app is open (not under 15 minutes: GitHub allows about 60 checks an hour).')
-    cimgui.SameLine(0, 10)
+    tip('How often to check (not under 15 minutes: GitHub allows about 60 checks an hour).')
+    row('', 4)
     local ibox = ffi.new('bool[1]', updater.AutoInstall())
-    if cimgui.Checkbox('Install on its own##home_updi', ibox) then updater.SetAutoInstall(ibox[0]) end
+    if cimgui.Checkbox('Install updates automatically##home_updi', ibox) then updater.SetAutoInstall(ibox[0]) end
     tip('Off (the default): a check only tells you; you press Update now.\nOn: what the timed check finds installs by'
         .. ' itself (a backup is kept, the app starts again). Skipped while the set editor has unsaved edits.')
-    cimgui.SameLine(0, 10)
-    if button((updater.state == 'checking') and 'Checking...##home_chk' or 'Check now##home_chk', P.save, nil, true) then
-        updater.Check()
-    end
     -- dev builds: hidden unless on, or Ctrl + Shift held over Home
     local io = cimgui.GetIO()
     if updater.Dev() or (io.KeyCtrl and io.KeyShift) then
-        cimgui.SameLine(0, 18)
+        row('', 4)
         local dbox = ffi.new('bool[1]', updater.Dev())
-        if cimgui.Checkbox('Dev builds##home_dev', dbox) then updater.SetDev(dbox[0]) end
+        if cimgui.Checkbox('Dev builds (test versions, may break)##home_dev', dbox) then updater.SetDev(dbox[0]) end
         tip('Test builds: GoomSwap and goomui from their dev branch, made on each change (may break). Off again: the'
             .. ' next release replaces them.')
     end

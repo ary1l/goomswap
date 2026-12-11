@@ -279,7 +279,7 @@ local function checked() -- every source answered: install on its own if asked t
     local run = autoRun
     autoRun = false
     if run and autoInstall and (U.Pending() ~= nil) and (H.busy() == nil) then
-        H.note('Updating on its own (Home > Updates: Install on its own).', false)
+        H.note('Installing the update automatically (Home > Updates: Install updates automatically).', false)
         U.Update()
     end
 end
@@ -317,7 +317,7 @@ function U.Check()
                 local gone = (not ok) and string.find(string.upper(tostring(err)), '800C0006', 1, true)
                 if not src.quiet and not (text and string.find(text, '"Not Found"', 1, true)) then
                     U.err = src.name .. ': ' .. (ok and 'the release page did not read'
-                        or ((isDev and gone) and 'a new dev build is being made: Check now again in a minute'
+                        or ((isDev and gone) and 'a new dev build is being made: Check for updates now again in a minute'
                         or ('no answer from GitHub (' .. tostring(err) .. ')')))
                 end
             else
