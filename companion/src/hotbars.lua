@@ -24,7 +24,12 @@ local KEYSHOW = { ['^'] = 'C', ['!'] = 'A', ['+'] = 'S', ['@'] = 'W', ['#'] = 'M
 local PREFIX = { '', '^', '!', '+', '@' }
 local COLKEY = { '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=' }
 local SET_NAMES = { 'L2', 'R2', 'L2 > R2', 'R2 > L2', 'L2 x2', 'R2 x2' } -- goomui's modules/pad.lua
-local CROSS_COLS = { 'Up', 'Right', 'Down', 'Left', 'Top', 'Right', 'Bottom', 'Left' }
+-- crossbar buttons, slot order (goomui modules/hotbar.lua: dpad up, right, down, left, face top, right, bottom, left);
+-- face names per controller as goomui's pad.lua maps them by default
+local DPAD = { 'Up', 'Right', 'Down', 'Left' }
+local FACE = { xbox = { 'Y', 'B', 'A', 'X' }, dualsense = { 'Tri', 'Cir', 'Crs', 'Sq' },
+    switchpro = { 'X', 'A', 'B', 'Y' }, stadia = { 'Y', 'B', 'A', 'X' } }
+local XY = { { 1, 0 }, { 2, 1 }, { 1, 2 }, { 0, 1 } } -- up, right, down, left in the diamond (goomui's own)
 -- GoomSwap's mode commands, as goomui's slots know them (goomui modules/hotbar.lua GS): word, mode, name, short
 local GS = {
     { 'wm', 'Weapons', 'Weapon mode', 'Weapon' }, { 'mset', 'MeleeSet', 'Melee mode', 'Melee' },
@@ -503,7 +508,7 @@ local function key_label(b, n)
 end
 
 local SZ = 56
-local function draw_slot(P, dl, b, n)
+local function draw_slot(P, dl, b, n, hint)
     local S = st.S
     local v, where = slot_raw(S, b, st.ctx, st.pal, n)
     local bd = resolve(S, v)
@@ -524,6 +529,8 @@ local function draw_slot(P, dl, b, n)
         local lab = K.fit(label_of(bd, kind, res), SZ + 6)
         dl:AddText_Vec2(V(x + (SZ - K.text_w(lab)) / 2, y + SZ + 1), K.u32(mine and P.text or P.dim), lab, nil)
         if v.macro ~= nil then dl:AddCircleFilled(V(x + SZ - 7, y + 7), 3.5, K.u32(P.ok), 10) end
+    elseif hint ~= nil then
+        dl:AddText_Vec2(V(x + (SZ - K.text_w(hint)) / 2, y + SZ / 2 - 8), K.u32(P.dim), hint, nil)
     end
     local key = key_label(b, n)
     if key ~= '' then
@@ -579,24 +586,41 @@ local function combo(id, preview, items, cur, width)
     return pick
 end
 
-local function draw_bar(P, b)
-    local dl = C.GetWindowDrawList()
-    local cols, rows = b.cols or 10, b.rows or 1
-    if b.cross then
-        C.Dummy(V(70, 1))
-        for c = 1, 8 do
-            C.SameLine(70 + (c - 1) * (SZ + 8) + ((c > 4) and 14 or 0), 0)
-            C.TextDisabled('%s', CROSS_COLS[c])
+-- a crossbar as goomui draws it: each trigger set a dpad diamond and a face diamond; L2 sets left, R2 sets right
+local function draw_cross(P, dl, b)
+    local face = FACE[b.device or 'xbox'] or FACE.xbox
+    local ox, oy = SZ + 6, 40                      -- diamond centre -> slot, across and down (slots are SZ + 16 tall)
+    local dw, dh = 2 * ox + SZ, 2 * oy + SZ + 16    -- one diamond
+    local sw = 2 * dw + 18                          -- one set: dpad + face
+    local x0, y0 = C.GetCursorScreenPos().x, C.GetCursorScreenPos().y
+    local fh = C.GetFontSize()
+    for r = 0, 2 do
+        for side = 0, 1 do
+            local set = r * 2 + side + 1
+            local hx, hy = x0 + side * (sw + 36), y0 + r * (dh + fh + 18)
+            local t = SET_NAMES[set] or '?'
+            dl:AddText_Vec2(V(hx + (sw - K.text_w(t)) / 2, hy), K.u32(P.text), t, nil)
+            for cl = 0, 1 do
+                local dx = hx + cl * (dw + 18)
+                for k = 1, 4 do
+                    local i = cl * 4 + k
+                    C.SetCursorScreenPos(V(dx + XY[k][1] * ox, hy + fh + 6 + XY[k][2] * oy))
+                    draw_slot(P, dl, b, (set - 1) * 8 + i, (cl == 0) and DPAD[k] or face[k])
+                end
+            end
         end
     end
+    C.SetCursorScreenPos(V(x0, y0))
+    C.Dummy(V(2 * sw + 36, 3 * (dh + fh + 18)))
+end
+
+local function draw_bar(P, b)
+    local dl = C.GetWindowDrawList()
+    if b.cross then return draw_cross(P, dl, b) end
+    local cols, rows = b.cols or 10, b.rows or 1
     for r = 1, rows do
-        if b.cross then
-            C.AlignTextToFramePadding()
-            C.TextDisabled('%s', SET_NAMES[r] or '?')
-            C.SameLine(70, 0)
-        end
         for c = 1, cols do
-            if c > 1 then C.SameLine(0, ((b.cross and (c == 5)) and 22) or 8) end
+            if c > 1 then C.SameLine(0, 8) end
             draw_slot(P, dl, b, (r - 1) * cols + c)
         end
     end
