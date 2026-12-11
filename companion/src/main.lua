@@ -198,7 +198,6 @@ local function open_editor(c, setName, slot, draft)
         end
         app.editor = mod
         local own = (mod.Palette ~= nil) and mod.Palette() or nil
-        if (own ~= nil) and (own.bg ~= nil) then own.bg[4] = 0.88 end -- (the backdrop a little through it)
     end
     if app.editor.IsOpen() then app.editor.Close() end
     local ok, err = pcall(app.editor.Open, c.eng, setName, slot, draft)
@@ -663,6 +662,9 @@ local TIPS = {
     'Every save keeps the old file as a backup.',
 }
 local home = { hop = -10, tip = 0, pick = nil }
+-- the editor's and Hotbars' window background: thinner with a backdrop picked, so the picture shows between the
+-- panels (the panels stay solid)
+local function bg_alpha() return home.bg and 0.35 or 0.88 end
 local function mascot_image(name, pixel)
     local t = textures.Own(name)
     if (t == nil) and folder then t = textures.Png(source .. '/../../common/' .. name) end
@@ -1819,7 +1821,7 @@ function love.load(args)
     pcall(load_window)
     cimgui.love.Init()
     textures.Init(cimgui)
-    hotbars.Init(cimgui, textures, { db = function() return app.db end, char = function() return app.active end,
+    hotbars.Init(cimgui, textures, { bg_alpha = bg_alpha, db = function() return app.db end, char = function() return app.active end,
         fill = function() return imgui.FillRect() end, note = function(t, bad) E.Note(t, bad) end, u32 = u32, v4 = v4,
         text_w = text_w, fit = fit, button = button, tip = tip })
     GcIconSource = textures.Icon -- the editor's icon() and png() ask these (common\gcedit.lua)
@@ -2072,7 +2074,12 @@ function love.draw()
     local bars = hotbars.IsOpen() and (app.active ~= nil)
     local ok, err = true, nil
     if app.showHome then -- (Home covers the editor: drawn below, over the rest)
-    elseif bars then ok, err = pcall(hotbars.Draw, P) else ok, err = pcall(E.Fire, 'd3d_present') end
+    elseif bars then ok, err = pcall(hotbars.Draw, P)
+    else
+        local own = (app.editor ~= nil) and (app.editor.Palette ~= nil) and app.editor.Palette() or nil
+        if (own ~= nil) and (own.bg ~= nil) then own.bg[4] = bg_alpha() end -- (the backdrop through it)
+        ok, err = pcall(E.Fire, 'd3d_present')
+    end
     if not ok and (err ~= app.lastErr) then
         app.lastErr = err
         E.Note('Render: ' .. tostring(err), true)

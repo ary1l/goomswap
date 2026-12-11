@@ -719,7 +719,7 @@ function HB.Draw(P)
     local x, y, w, h = K.fill()
     C.SetNextWindowPos(V(x, y), 0, V(0, 0))
     C.SetNextWindowSize(V(w, h), 0)
-    C.PushStyleColor_Vec4(C.ImGuiCol_WindowBg, K.v4(P.bg))
+    C.PushStyleColor_Vec4(C.ImGuiCol_WindowBg, K.v4({ P.bg[1], P.bg[2], P.bg[3], K.bg_alpha and K.bg_alpha() or 1 }))
     C.Begin('##goomui_hotbars', nil, bit.bor(C.ImGuiWindowFlags_NoTitleBar, C.ImGuiWindowFlags_NoResize,
         C.ImGuiWindowFlags_NoMove, C.ImGuiWindowFlags_NoSavedSettings, C.ImGuiWindowFlags_NoCollapse))
     P1, P2, U1, U2 = V(0, 0), V(0, 0), V(0, 0), V(0, 0)
