@@ -792,9 +792,28 @@ local function draw_layer_view(set, V)
         imgui.EndGroup()
     end
     if imgui.BeginTable('##gcedit_final', 3, TABLE_FLAGS) then
-        imgui.TableSetupColumn('Slot', 0, 0.6)
-        imgui.TableSetupColumn('What was worn', 0, 1.6)
-        imgui.TableSetupColumn('Source', 0, 1.6) -- no header row: slot, item, and the set as a tag
+        -- slot and item as wide as their longest text, the tag and what it replaced in the rest (stretched on a wide
+        -- pane, three equal shares left the tags far from their items); no WidthFixed in the binding: shares, as before
+        local fixed = ImGuiTableColumnFlags_WidthFixed
+        local fsz = (imgui.GetFontSize ~= nil) and imgui.GetFontSize() or 0
+        if (fixed ~= nil) and ((V.colW == nil) or (V.colFs ~= fsz)) then
+            V.colFs = fsz
+            local ws, wi = text_w('Ring1'), text_w('no change')
+            for _, row in ipairs(V.rows) do
+                ws = math.max(ws, text_w(row.slot or ''))
+                wi = math.max(wi, text_w(row.worn or ''))
+            end
+            V.colW = { ws + 10, wi + 16 }
+        end
+        if fixed ~= nil then
+            imgui.TableSetupColumn('Slot', fixed, V.colW[1])
+            imgui.TableSetupColumn('What was worn', fixed, V.colW[2])
+            imgui.TableSetupColumn('Source', ImGuiTableColumnFlags_WidthStretch or 0, 1)
+        else
+            imgui.TableSetupColumn('Slot', 0, 0.6)
+            imgui.TableSetupColumn('What was worn', 0, 1.6)
+            imgui.TableSetupColumn('Source', 0, 1.6) -- no header row: slot, item, and the set as a tag
+        end
         local rowBg = (imgui.TableSetBgColor ~= nil) and (imgui.GetColorU32 ~= nil) and imgui.GetColorU32(palette.selBg) or nil
         for _, row in ipairs(V.rows) do
             imgui.TableNextRow()
