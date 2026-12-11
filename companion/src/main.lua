@@ -648,6 +648,9 @@ local BACKDROPS = {
     { key = 'apple', name = 'Goomy apple', file = 'bg_apple.jpg' },
     { key = 'meeble', name = 'Meeble cave', file = 'bg_meeble.jpg' },
     { key = 'grape', name = 'Grape daifuku', file = 'bg_grape.jpg' },
+    { key = 'forest', name = 'Goomy forest', file = 'bg_forest.jpg' },
+    { key = 'paris', name = 'Goomy night city', file = 'bg_paris.jpg' },
+    { key = 'rain', name = 'Goomy rain', file = 'bg_rain.jpg' },
 }
 local BACKDROP_BY = {}
 for _, b in ipairs(BACKDROPS) do BACKDROP_BY[b.key] = b end
