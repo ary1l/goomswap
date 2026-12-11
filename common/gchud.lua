@@ -23,7 +23,7 @@ gchud.ToggleOrder = { 'DTset', 'MDTset', 'Aminon', 'SIR', 'TH', 'Kite' }
 local rowsKey = nil
 
 local function dir()
-    return string.format('%sconfig\\addons\\luashitacast\\hud\\', AshitaCore:GetInstallPath())
+    return string.format('%sconfig\\addons\\luashitacast\\goomswap\\hud\\', AshitaCore:GetInstallPath())
 end
 
 local listCache, listCacheUntil = nil, 0 -- read_all's last folder listing, kept 5s

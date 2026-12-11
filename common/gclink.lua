@@ -10,7 +10,7 @@
 -- Nothing but the handshake (gclinkauth) crosses until the app has shown it holds the link key; then this side
 -- tells it what the editor reads from the game, each part when it changes, as one line of data (gcserial): who
 -- (hello), player, each bag, equipment, modes, the action records, the engine (gcinclude's data), moves; the
--- game's resources go to a cache file once (resources), icons to goomswap-icons\ on request. The app asks back:
+-- game's resources go to a cache file once (resources), icons to goomswap\icons\ on request. The app asks back:
 -- its few chat commands (APP_CMDS: Save's /lac reload...), bag moves, Get gear; a drop waits for Drop in game.
 local M = {}
 
@@ -197,8 +197,8 @@ end
 
 -- == What the editor reads from the game ==
 local function lac_dir() return AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\' end
-local function icon_dir() return lac_dir() .. 'goomswap-icons\\' end
-local function cache_path() return lac_dir() .. 'goomswap-cache\\resources.txt' end
+local function icon_dir() return lac_dir() .. 'goomswap\\icons\\' end
+local function cache_path() return lac_dir() .. 'goomswap\\cache\\resources.txt' end
 -- the item data's layout: 2 added equipment's log names (the app's /gcimport matches names as the game does); 3 the
 -- targets, costs and recast ids of abilities, spells and items (the app's Hotbars: goomui's slots)
 local DB_V = 3
@@ -488,7 +488,7 @@ local function db_start(fresh)
         send({ t = 'resources', path = cache_path() })
         return
     end
-    local dir = lac_dir() .. 'goomswap-cache\\'
+    local dir = lac_dir() .. 'goomswap\\cache\\'
     if not ashita.fs.exists(dir) then ashita.fs.create_directory(dir) end
     local f = io.open(cache_path(), 'w')
     if f == nil then return end
@@ -496,7 +496,7 @@ local function db_start(fresh)
     state.db = { file = f, phase = 'items', id = 1 }
 end
 
--- Icons: the game's own picture of each item, written once each to goomswap-icons\ as a .bmp. Ashita's item.Bitmap
+-- Icons: the game's own picture of each item, written once each to goomswap\icons\ as a .bmp. Ashita's item.Bitmap
 -- is what its equipmon hands D3DXCreateTextureFromFileInMemoryEx (with item.ImageSize): either a whole .bmp ('BM'
 -- first) or a bare bitmap (its info header first, 40 bytes or more), which gets the 14-byte file header here.
 local function u32(p, o) return p[o] + p[o + 1] * 256 + p[o + 2] * 65536 + p[o + 3] * 16777216 end

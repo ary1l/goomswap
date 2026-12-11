@@ -21,7 +21,7 @@ local settings = {
         .. 'earring there that works in that ear only. A WS set with Moonshade in an ear keeps it in that ear.',
         'Ear1' },
     MoonshadeSkip = { 'Weapon skills that never get Moonshade. The default: ones whose TP changes little or no damage (Wildfire, Coronach, Decimation, Shijin Spiral; Victory Smite and Jishnu\'s Radiance, crit rate). Replaces the whole list.', "{ 'Wildfire', 'Myrkr' }" },
-    DisplayBar = { "The status bar on load. Once /gcbar or a drag saved this character's bar (gcbar\\<name>.txt), its on/off wins." },
+    DisplayBar = { "The status bar on load. Once /gcbar or a drag saved this character's bar (goomswap\\bar\\<name>.txt), its on/off wins." },
     BarKeys = { "Each mode's key (from Keys) in its pill on the bar, in a small keycap: F7 in the weapon, A+F9 (Alt+F9)... Pills keep their size: a value is cut short for its key. Its hover lists every key in full; right-click a pill to change or clear its key. Once /gcbar keys saved this character's choice (gcbar\\<name>.txt), it wins." },
     DisplayBarX = { "The bar's x position on screen. Not set: centred at the top, or flush right with the HUD on. A drag or /gcbar pos saves a spot that wins; /gcbar reset.", '400' },
     DisplayBarY = { "The bar's y position on screen. A drag or /gcbar pos saves a spot that wins; /gcbar reset.", '0' },

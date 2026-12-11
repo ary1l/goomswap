@@ -498,12 +498,12 @@ local function value_text(k, v) -- a weapon's text, as typed (Anarchy+)
     return v
 end
 
--- Per-character bar state (x, y, on) in config\addons\luashitacast\gcbar\<name>.txt,
+-- Per-character bar state (x, y, on) in config\addons\luashitacast\goomswap\bar\<name>.txt,
 -- kept out of the hud folder so gchud never reads it.
 local function bar_path()
     local p = gData.GetPlayer()
     if (p == nil) or (p.Name == nil) or (p.Name == '') then return nil, nil end
-    return string.format('%sconfig\\addons\\luashitacast\\gcbar\\', AshitaCore:GetInstallPath()), p.Name .. '.txt'
+    return string.format('%sconfig\\addons\\luashitacast\\goomswap\\bar\\', AshitaCore:GetInstallPath()), p.Name .. '.txt'
 end
 
 local keysSaved = nil -- 'on' / 'off' once /gcbar keys saved this character's choice (it wins over settings.BarKeys)
