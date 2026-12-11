@@ -85,11 +85,11 @@ local function health(root)
     if root == nil then return nil end
     local h, t = healthOf[root], love.timer.getTime()
     if (h == nil) or (t - h.at > 10) then
-        local gs, gu = updater.SOURCES[1], updater.SOURCES[2]
-        h = { at = t, gs = gs.installed(root), lac = updater.SOURCES[3].installed(root) }
+        local gs, gu = updater.SRC.goomswap, updater.SRC.goomui
+        h = { at = t, gs = gs.installed(root), lac = updater.SRC.lac.installed(root) }
         if gu.present(root) then
             h.gu = gu.installed(root) or '?'
-            h.icons = updater.SOURCES[4].installed(root) ~= nil -- (goomui's set put in by the update, or one's own)
+            h.icons = updater.SRC.icons.installed(root) ~= nil -- (goomui's set put in by the update, or one's own)
         end
         healthOf[root] = h
     end
@@ -132,7 +132,7 @@ local function health_needs(c, out)
         out[#out + 1] = 'goomui ' .. h.gu .. ' > ' .. newest.version
         upd = true
     end
-    local pin = updater.SOURCES[3].pinned and string.gsub(updater.SOURCES[3].pinned, '^v', '')
+    local pin = updater.SRC.lac.pinned and string.gsub(updater.SRC.lac.pinned, '^v', '')
     if h.lac and pin and updater.Newer(pin, h.lac) then
         out[#out + 1] = 'LuAshitacast ' .. h.lac .. ' > ' .. pin
         upd = true
@@ -1328,9 +1328,9 @@ local function diagnostics()
     add('Link: %s', (L.server ~= nil) and ('listening on ' .. L.PORT) or ('not listening: ' .. tostring(L.err)))
     add('Item data: %s', (app.db ~= nil) and ('layout ' .. tostring(app.db.version)) or 'none')
     for _, root in ipairs(updater.installs()) do
-        local gs, gu = updater.SOURCES[1], updater.SOURCES[2]
+        local gs, gu = updater.SRC.goomswap, updater.SRC.goomui
         add('Ashita %s: GoomSwap %s, LuAshitacast %s, goomui %s', private_path(root), tostring(gs.installed(root) or '?'),
-            tostring(updater.SOURCES[3].installed(root) or 'not installed'),
+            tostring(updater.SRC.lac.installed(root) or 'not installed'),
             gu.present(root) and tostring(gu.installed(root) or '?') or 'not installed')
     end
     local names = {}
@@ -1724,10 +1724,36 @@ local function draw_home()
         head(cGs, gsW, 'GoomSwap', 'home_rgsa', GS, 'GoomSwap', 'Sends /lac reload to every connected game: its job file and GoomSwap, again.')
         head(cGu, guW, 'goomui', 'home_rall', GU, 'goomui',
             'Sends /addon reload goomui to every connected game (a second or two of reloading: not mid-fight).')
-        local lacW = text_w('LuAshitacast') + 8 + all
+        local lacW = math.max(text_w('LuAshitacast') + 8 + all, text_w('2.77.77') + 8 + rel)
         head(cLac, lacW, 'LuAshitacast', 'home_rlaca', LAC, 'LuAshitacast',
             'Sends /addon reload luashitacast to every connected game: LuAshitacast and every file it loads, from'
             .. ' nothing (what a GoomSwap update to its link needs).')
+        -- the newest of each (from the last check; this app's own GoomSwap until one): a box on it is green
+        local lgs, lgu = updater.latest.goomswap, updater.latest.goomui
+        local nGs = (lgs ~= nil) and lgs.version or updater.appVersion
+        local nGu = (lgu ~= nil) and lgu.version or nil
+        local nLac = updater.SRC.lac.pinned and string.gsub(updater.SRC.lac.pinned, '^v', '') or nil
+        row('', 0)
+        for _, h in ipairs({ { cGs, nGs }, { cGu, nGu }, { cLac, nLac } }) do
+            if h[2] ~= nil then
+                cimgui.SameLine(h[1], 0)
+                cimgui.TextDisabled('%s', 'newest ' .. h[2])
+            end
+        end
+        -- a box's version: green on the newest, amber when its folder holds another (Reload) or a newer one is out
+        local function ver(v, folder, newest, extra, what)
+            local due = (v ~= nil) and (folder ~= nil) and (folder ~= '?') and (v ~= folder)
+            local behind = (v ~= nil) and (newest ~= nil) and (v ~= newest) and not due
+            local col = (v == nil) and P.dim or ((due or behind) and P.warn or ((v == newest) and P.ok or P.dim))
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(col))
+            cimgui.TextUnformatted(tostring(v or '?') .. (extra or ''))
+            cimgui.PopStyleColor(1)
+            tip((v == nil) and what.unknown
+                or (due and ('Loaded: ' .. v .. '. Its folder holds ' .. folder .. ': Reload loads it.')
+                or (behind and ('Loaded: ' .. v .. '. Newest: ' .. newest .. ' (Update now, on the update card).')
+                or (what.ok .. ((v == newest) and ' The newest.' or '')))))
+            return due
+        end
         for i, c in ipairs(on) do
             row('', 2)
             local hl = c.world.hello or {}
@@ -1735,33 +1761,25 @@ local function draw_home()
             cimgui.TextUnformatted(name_of(c))
             -- GoomSwap
             cimgui.SameLine(cGs, 0)
-            local gs = hl.gs
-            local gsOld = (gs ~= nil) and (h.gs ~= nil) and (gs ~= h.gs)
-            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(gsOld and P.warn or P.dim))
-            cimgui.TextUnformatted(tostring(gs or '?'))
-            cimgui.PopStyleColor(1)
-            tip((gs == nil) and 'Not known yet: this game\'s GoomSwap says its version from this build on (LuAshitacast: reload).'
-                or (gsOld and ('Its folder holds ' .. h.gs .. ': Reload loads it.') or 'GoomSwap as loaded in this game.'))
+            local gsOld = ver(hl.gs, h.gs, nGs, nil, { ok = 'GoomSwap as loaded in this game.',
+                unknown = 'Not known yet: this game\'s GoomSwap says its version from this build on (LuAshitacast: reload).' })
             cimgui.SameLine(cGs + gsW - rel, 0)
             if button('Reload##home_rgs' .. i, gsOld and P.warnBg or P.btn, gsOld and P.warn or nil) then reload_in_game(c) end
             tip('/lac reload on ' .. name_of(c) .. '.')
             -- goomui
             cimgui.SameLine(cGu, 0)
             local r = goomui_running(c)
-            local gu = r and r.v
-            local guOld = (gu ~= nil) and (h.gu ~= nil) and (h.gu ~= '?') and (gu ~= h.gu)
-            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(guOld and P.warn or P.dim))
-            cimgui.TextUnformatted(tostring(gu or '?') .. ((r and r.loaded) and (' (' .. os.date('%H:%M', r.loaded) .. ')') or ''))
-            cimgui.PopStyleColor(1)
-            tip((gu == nil) and 'Not known: goomui not loaded there, or older than this build (it says its version from then on).'
-                or (guOld and ('Its folder holds ' .. h.gu .. ': Reload loads it.')
-                or 'goomui as loaded in this game (in brackets: when it loaded).'))
+            local guOld = ver(r and r.v, h.gu, nGu, (r and r.loaded) and (' (' .. os.date('%H:%M', r.loaded) .. ')') or nil,
+                { ok = 'goomui as loaded in this game (in brackets: when it loaded).',
+                unknown = 'Not known: goomui not loaded there, or older than this build (it says its version from then on).' })
             cimgui.SameLine(cGu + guW - rel, 0)
             if button('Reload##home_rg' .. i, guOld and P.warnBg or P.btn, guOld and P.warn or nil) then
                 if c.Send({ t = 'cmd', text = GU }) then E.Note(name_of(c) .. ': goomui reload sent.', false) end
             end
             tip('/addon reload goomui on ' .. name_of(c) .. '.')
-            -- LuAshitacast
+            -- LuAshitacast: its folder's version (the game does not say which it loaded)
+            cimgui.SameLine(cLac, 0)
+            ver(h.lac, nil, nLac, nil, { ok = 'LuAshitacast in this game\'s folder.', unknown = 'Not found in its folder.' })
             cimgui.SameLine(cLac + lacW - rel, 0)
             if button('Reload##home_rlac' .. i, P.btn) then
                 if c.Send({ t = 'cmd', text = LAC }) then E.Note(name_of(c) .. ': LuAshitacast reload sent.', false) end

@@ -203,21 +203,21 @@ local function indent_buttons() C.SetCursorPosX(C.GetCursorPosX() + 28) end
 
 local function draw_root(P, root)
     local lac = fs.exists(root .. 'addons/luashitacast/luashitacast.lua')
-    local lacV = lac and U.SOURCES[3].installed(root) or nil
+    local lacV = lac and U.SRC.lac.installed(root) or nil
     step(P, lac, 'LuAshitacast addon' .. (lacV and (' (' .. lacV .. ')') or ''))
     if not lac then
-        detail('Not in addons\\luashitacast: Install now (below) puts Thorny\'s LuAshitacast ' .. U.SOURCES[3].pinned
+        detail('Not in addons\\luashitacast: Install now (below) puts Thorny\'s LuAshitacast ' .. U.SRC.lac.pinned
             .. ' in, unchanged (MIT; its LICENSE comes with it).')
     end
     local debuff = fs.exists(root .. 'addons/debuff/debuff.lua')
     step(P, debuff, 'debuff addon (comes with Ashita)')
     if not debuff then detail('Not in addons\\debuff: GoomSwap needs it to cancel Sneak, Stoneskin and the like.') end
     -- GoomSwap's files and goomui, by the updater
-    local gs = U.SOURCES[1].installed(root)
+    local gs = U.SRC.goomswap.installed(root)
     local newest = U.latest.goomswap and U.latest.goomswap.version
     local gsOk = (gs ~= nil) and ((newest == nil) or not U.Newer(newest, gs))
     step(P, gsOk, 'GoomSwap files' .. (gs and (' (' .. gs .. ')') or ''))
-    local gu = fs.exists(root .. 'addons/goomui/goomui.lua') and (U.SOURCES[2].installed(root) or '?') or nil
+    local gu = fs.exists(root .. 'addons/goomui/goomui.lua') and (U.SRC.goomui.installed(root) or '?') or nil
     local box = ffi.new('bool[1]', (gu ~= nil) or U.Wanted('goomui', root))
     C.SetCursorPosX(C.GetCursorPosX() + 28)
     if gu ~= nil then
@@ -226,7 +226,7 @@ local function draw_root(P, root)
         U.Want('goomui', root, box[0])
     end
     -- goomui's icons: goomui's set put in by the update where it has none; a set of one's own is left alone
-    local icons = ((gu ~= nil) or box[0]) and U.SOURCES[4].installed(root) or nil
+    local icons = ((gu ~= nil) or box[0]) and U.SRC.icons.installed(root) or nil
     if (gu ~= nil) or box[0] then
         step(P, icons ~= nil, 'goomui icons' .. (((icons ~= nil) and (icons ~= 'own')) and (' (set ' .. icons .. ')')
             or ((icons == 'own') and ' (your own)' or '')))

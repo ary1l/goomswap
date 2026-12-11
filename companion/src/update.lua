@@ -132,6 +132,8 @@ local SOURCES = {
         installed = icons_version },
 }
 U.SOURCES = SOURCES
+U.SRC = {} -- by key: U.SRC.lac (the list's order is the check's, so never read it by number)
+for _, s in ipairs(SOURCES) do U.SRC[s.key] = s end
 
 -- '0.9.10' > '0.9.4'; 'v0.9.4' = '0.9.4'
 local function parts(v)
