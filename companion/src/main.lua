@@ -1242,8 +1242,9 @@ end
 -- what the mascot says: the news first, else how things stand, else (clicked) a tip
 local function home_says()
     if home.tip > 0 then return TIPS[(home.tip - 1) % #TIPS + 1] end
-    if app.justUpdated then return 'All new: ' .. app.justUpdated.to .. '! (from ' .. app.justUpdated.from .. ')' end
+    -- a newer update waiting says so first (not the last one's 'All new')
     if app.pending then return pending_words() .. ((#app.pending == 1) and ' is' or ' are') .. ' out. One click below.' end
+    if app.justUpdated then return 'All new: ' .. app.justUpdated.to .. '! (from ' .. app.justUpdated.from .. ')' end
     if L.server == nil then return 'Port ' .. L.PORT .. ' is taken: is GoomSwap.exe already open?' end
     local on = 0
     for _, key in ipairs(L.order) do if L.chars[key].online then on = on + 1 end end
