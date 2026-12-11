@@ -110,7 +110,14 @@ local function parts(v)
     for n in string.gmatch(v, '%d+') do out[#out + 1] = tonumber(n) end
     return (#out > 0) and out or nil
 end
-function U.Newer(a, b) -- a newer than b
+-- goomui's releases before it took GoomSwap's version (0.98.0.2 on): older than any of these
+local LEGACY = { goomui = { ['2.1'] = true, ['2.2'] = true } }
+function U.Newer(a, b, key) -- a newer than b (key: the source, for its legacy versions)
+    local old = LEGACY[key or '']
+    if old ~= nil then
+        if old[b] and not old[a] then return true end
+        if old[a] and not old[b] then return false end
+    end
     local x, y = parts(a), parts(b)
     if (x == nil) or (y == nil) then return false end
     for i = 1, math.max(#x, #y) do
@@ -337,7 +344,7 @@ function U.Pending()
             for _, root in ipairs(H.installs()) do
                 if src.present(root) then
                     local v = src.installed(root)
-                    if (v == nil) or U.Newer(l.version, v) then item.roots[#item.roots + 1] = { root = root, version = v } end
+                    if (v == nil) or U.Newer(l.version, v, src.key) then item.roots[#item.roots + 1] = { root = root, version = v } end
                 end
             end
             if item.app or (#item.roots > 0) then out[#out + 1] = item end
