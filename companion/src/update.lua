@@ -300,6 +300,7 @@ function U.SetAutoInstall(on) autoInstall = on; save_auto() end
 -- == the check: each source's newest release ==
 local function checked() -- every source answered: install on its own if asked to (the timed check only)
     U.state = 'idle'
+    U.checkedAt = os.time()
     local run = autoRun
     autoRun = false
     if run and autoInstall and (U.Pending() ~= nil) and (H.busy() == nil) then

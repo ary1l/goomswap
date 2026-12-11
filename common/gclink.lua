@@ -220,6 +220,7 @@ local function hello()
         install = AshitaCore:GetInstallPath(), profile = gProfile and gProfile.FilePath,
         equipBags = ((gSettings ~= nil) and (type(gSettings.EquipBags) == 'table')) and gSettings.EquipBags or EQUIP_BAGS,
         icons = icon_dir(), cache = cache_path(), loadedAt = LOADED_AT,
+        gs = inc and inc.Version, -- the GoomSwap this game runs (Home > Running)
     }
     send({ t = 'hello', value = h })
 end

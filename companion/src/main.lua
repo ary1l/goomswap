@@ -95,6 +95,25 @@ local function health(root)
     end
     return h
 end
+-- the goomui a game runs: goomui writes config/addons/goomui/running/<Name>.txt as a character logs in
+-- ({ v, loaded }); read again every 5 s
+local runningOf = {}
+local function goomui_running(c)
+    local h = c.world.hello or {}
+    local root, name = install_root(h.install), h.char
+    if (root == nil) or (type(name) ~= 'string') or not string.match(name, '^%w+$') then return nil end
+    local k, t = root .. name, love.timer.getTime()
+    local r = runningOf[k]
+    if (r == nil) or (t - r.at > 5) then
+        local f = io.open(root .. 'config/addons/goomui/running/' .. name .. '.txt', 'rb')
+        local text = f and f:read('*a')
+        if f then f:close() end
+        r = { at = t, v = text and string.match(text, 'version ([%w%.%-]+)'),
+            loaded = text and tonumber(string.match(text, 'loaded (%d+)')) }
+        runningOf[k] = r
+    end
+    return r
+end
 -- what a character's game folder needs: words, and whether Home's update would fix it
 local function health_needs(c, out)
     local h = health(install_root((c.world.hello or {}).install))
@@ -1597,6 +1616,8 @@ local function draw_home()
         cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
         cimgui.TextDisabled('%s', 'Last check: ' .. updater.err)
         cimgui.PopTextWrapPos()
+    elseif updater.checkedAt then
+        cimgui.TextDisabled('%s', 'Last checked ' .. os.date('%H:%M', updater.checkedAt))
     end
     cimgui.EndGroup()
     local updBottom = cimgui.GetItemRectMax().y
@@ -1662,6 +1683,56 @@ local function draw_home()
             dl:AddCircleFilled(cimgui.ImVec2_Float(mn.x + 12, (mn.y + mx2.y) / 2), 3.5,
                 u32(quiet(c) and P.warn or (c.online and P.ok or P.dim)), 12)
             tip(c.online and 'Connected: open its file.' or ('Offline (its data from ' .. when(c.savedAt) .. ').'))
+        end
+    end
+    -- what each connected game runs now: GoomSwap and goomui, warn coloured when its folder holds another version
+    -- (its reload is due); goomui reloaded here, one game or all
+    local on = {}
+    for _, key in ipairs(L.order) do if L.chars[key].online then on[#on + 1] = L.chars[key] end end
+    if #on > 0 then
+        row('Running', 6)
+        if button('Reload goomui on all##home_rall', P.btn, nil, true) then
+            local n = 0
+            for _, c in ipairs(on) do if c.Send({ t = 'cmd', text = '/addon reload goomui' }) then n = n + 1 end end
+            E.Note('/addon reload goomui sent to ' .. n .. ((n == 1) and ' game.' or ' games.'), false)
+        end
+        tip('Sends /addon reload goomui to every connected game (a second or two of reloading: not mid-fight).')
+        local nameW, vW = 0, text_w('GoomSwap 0.98.0.77.777')
+        for _, c in ipairs(on) do nameW = math.max(nameW, text_w(name_of(c))) end
+        local c2 = labW + nameW + 16
+        local c3 = c2 + vW + 16
+        local c4 = c3 + text_w('goomui 0.98.0.77.777  since 00:00') + 16
+        for i, c in ipairs(on) do
+            row('', 2)
+            local hl = c.world.hello or {}
+            local h = health(install_root(hl.install)) or {}
+            cimgui.TextUnformatted(name_of(c))
+            cimgui.SameLine(c2, 0)
+            local gs = hl.gs
+            local gsOld = (gs ~= nil) and (h.gs ~= nil) and (gs ~= h.gs)
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(gsOld and P.warn or P.dim))
+            cimgui.TextUnformatted('GoomSwap ' .. tostring(gs or '?'))
+            cimgui.PopStyleColor(1)
+            tip((gs == nil) and 'This game\'s GoomSwap is older: it does not say its version.'
+                or (gsOld and ('Its folder holds ' .. h.gs .. ': /lac reload (Characters) loads it.')
+                or 'GoomSwap as loaded in this game.'))
+            cimgui.SameLine(c3, 0)
+            local r = goomui_running(c)
+            local gu = r and r.v
+            local guOld = (gu ~= nil) and (h.gu ~= nil) and (h.gu ~= '?') and (gu ~= h.gu)
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(guOld and P.warn or P.dim))
+            cimgui.TextUnformatted('goomui ' .. tostring(gu or '?')
+                .. ((r and r.loaded) and ('  since ' .. os.date('%H:%M', r.loaded)) or ''))
+            cimgui.PopStyleColor(1)
+            tip((gu == nil) and 'Not known: goomui not loaded there, or older than 0.98.0.8 (it says its version from then on).'
+                or (guOld and ('Its folder holds ' .. h.gu .. ': Reload goomui loads it.')
+                or 'goomui as loaded in this game (since: when it loaded).'))
+            cimgui.SameLine(c4, 0)
+            if button('Reload goomui##home_rg' .. i, guOld and P.warnBg or P.btn, guOld and P.warn or nil) then
+                if c.Send({ t = 'cmd', text = '/addon reload goomui' }) then
+                    E.Note(name_of(c) .. ': /addon reload goomui sent.', false)
+                end
+            end
         end
     end
     row('Open', (#L.order > 0) and 6 or nil)
