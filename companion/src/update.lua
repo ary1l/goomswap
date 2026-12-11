@@ -598,6 +598,24 @@ function INSTALL.lac(item, sentLac)
     end)
 end
 
+-- An older app's update keeps the replaced files in luashitacast\goomswap-backup\<version>\ (the update to this app
+-- runs that app's code): moved into goomswap\backup\, where GoomSwap keeps its data, once per game folder.
+local merged, mergeAt = {}, 0
+local function merge_old_backup(root)
+    local old = root .. 'config/addons/luashitacast/goomswap-backup/'
+    if fs.exists(old) then
+        local new = mkdirs(root, 'config/addons/luashitacast/goomswap/backup')
+        for _, d in ipairs(fs.get_dirs(old)) do
+            if not fs.exists(new .. d) then os.rename(old .. d, new .. d) end
+        end
+        fs.remove_dir(old)
+    end
+    -- and the repository leftovers (tidy_lac): an older app's update didn't clear them; the last GoomSwap zip is kept
+    if love.filesystem.getInfo('update/goomswap.zip') then
+        with_zip('goomswap.zip', 'gsu_goomswap', function() tidy_lac(root .. 'config/addons/luashitacast/') end)
+    end
+end
+
 local function install(items)
     local sentLac, restartDir = {}, nil
     for _, item in ipairs(items) do -- (GoomSwap first: SOURCES' order)
@@ -654,6 +672,12 @@ function U.Poll()
         return
     end
     local t = love.timer.getTime()
+    if t >= mergeAt then
+        mergeAt = t + 10
+        for _, root in ipairs(H.installs()) do
+            if not merged[root] then merged[root] = true; pcall(merge_old_backup, root) end
+        end
+    end
     if (#later > 0) and (t >= laterAt) then
         laterAt = t + 1
         run_later()
