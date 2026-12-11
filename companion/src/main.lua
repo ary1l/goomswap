@@ -605,7 +605,7 @@ end
 
 -- The theme button's list: the editor menu's own (gcedit.ThemeList), in this popup, in the theme's colours; when it
 -- closes, a hovered preview goes back to the chosen theme.
-local function theme_popup(P)
+local function theme_popup(P, id) -- (id: the popup's, one per window that opens it)
     local cols = { { cimgui.ImGuiCol_PopupBg, P.panel }, { cimgui.ImGuiCol_Border, P.edge },
         { cimgui.ImGuiCol_Button, P.btn }, { cimgui.ImGuiCol_ButtonHovered, P.btnHi },
         { cimgui.ImGuiCol_ButtonActive, P.selBg }, { cimgui.ImGuiCol_FrameBg, P.cell },
@@ -614,7 +614,7 @@ local function theme_popup(P)
     for _, kc in ipairs(cols) do cimgui.PushStyleColor_Vec4(kc[1], v4(kc[2], 1)) end
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
     cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_PopupRounding, 8)
-    local open = cimgui.BeginPopup('##gcapp_theme', 0)
+    local open = cimgui.BeginPopup(id, 0)
     if open then
         local ok, err = pcall(app.editor.ThemeList, app.themeOpening == true)
         app.themeOpening = false
@@ -626,8 +626,9 @@ local function theme_popup(P)
     end
     cimgui.PopStyleVar(2)
     cimgui.PopStyleColor(#cols)
-    if (not open) and app.themeOpen and (app.editor.ThemeRestore ~= nil) then pcall(app.editor.ThemeRestore) end
-    app.themeOpen = open
+    local was = (app.themeOpen == id)
+    if (not open) and was and (app.editor.ThemeRestore ~= nil) then pcall(app.editor.ThemeRestore) end
+    if open then app.themeOpen = id elseif was then app.themeOpen = nil end
 end
 
 -- == Home: the mascot (the theme's, or the one picked), what it has to say, the update, the characters ==
@@ -669,11 +670,14 @@ local home = { hop = -10, tip = 0, pick = nil }
 -- with a backdrop: how strong the picture is behind the editor / Hotbars (Home's own: 22%), and the panels' and
 -- cards' opacity (Home > Look, saved in backdrop.txt after the picture's key)
 home.picA, home.panA = 0.45, 0.7
+home.text = 'normal' -- the dim text: normal, bright (as the rest), panel (bright, and Home's rows on a panel)
+local TEXT_MODES = { { 'normal', 'Normal' }, { 'bright', 'Bright' }, { 'panel', 'Bright on a panel' } }
 local function bg_alpha() return home.bg and 0.2 or 0.88 end
 local function panel_a() return home.bg and home.panA or 1 end
 local function card_a() return home.bg and math.min(1, home.panA + 0.15) or 1 end
 local function save_backdrop()
-    love.filesystem.write('backdrop.txt', string.format('%s %.2f %.2f\n', home.bg or 'plain', home.picA, home.panA))
+    love.filesystem.write('backdrop.txt', string.format('%s %.2f %.2f %s\n', home.bg or 'plain', home.picA, home.panA,
+        home.text))
 end
 local function mascot_image(name, pixel)
     local t = textures.Own(name)
@@ -854,13 +858,13 @@ local function draw_strip()
     log_popup()
     cimgui.SameLine()
     if themes then
-        if button(themeLabel, app.themeOpen and P.save or P.btn) then
+        if button(themeLabel, (app.themeOpen == '##gcapp_theme') and P.save or P.btn) then
             app.themeOpening = true
             cimgui.OpenPopup_Str('##gcapp_theme', 0)
         end
         icon(dl, 'theme', P)
         tip('Editor colours: a theme, its base, and whether backgrounds take its colour.')
-        theme_popup(P)
+        theme_popup(P, '##gcapp_theme')
         cimgui.SameLine()
     end
     if button('    On top##pin', pinned and P.save or P.btn) then pin(not pinned) end
@@ -1527,6 +1531,18 @@ local function draw_home()
         cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
     end
     -- rows: a dim label in its own column, then that row's buttons (Characters, Open, Look, Updates, Help)
+    local onPanel = (home.text == 'panel')
+    if onPanel then -- (Home > Look > Text: on a panel, as the update card)
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, math.max(0.8, panel_a())))
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
+        cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
+        cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
+        cimgui.BeginChild_Str('##homerows', cimgui.ImVec2_Float(colW + 28, 0),
+            bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
+        cimgui.PopStyleVar(2)
+        cimgui.PopStyleColor(2)
+        cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + colW)
+    end
     local labW = text_w('Characters') + 18
     local function row(label, gap)
         if gap then cimgui.Dummy(cimgui.ImVec2_Float(colW, gap)) end
@@ -1601,6 +1617,34 @@ local function draw_home()
         cimgui.EndCombo()
     end
     tip('Backdrop: a picture behind every page, faint. Plain: the mascot in the corner.')
+    row('', 4)
+    named('Theme', c1)
+    if editing() and (app.editor.ThemeList ~= nil) then
+        local tn = (app.editor.ThemeName ~= nil) and app.editor.ThemeName() or nil
+        tn = (type(tn) == 'string') and (string.upper(string.sub(tn, 1, 1)) .. string.sub(tn, 2)) or 'Theme'
+        if button(tn .. '##home_theme', (app.themeOpen == '##home_themes') and P.save or P.btn, nil, true) then
+            app.themeOpening = true
+            cimgui.OpenPopup_Str('##home_themes', 0)
+        end
+        tip('Colours of the app and the set editor: a theme, its base, and whether backgrounds take its colour.')
+        theme_popup(P, '##home_themes')
+    else
+        cimgui.TextDisabled('%s', '(open a character first)')
+    end
+    named('Text', c2)
+    local tcur = 'Normal'
+    for _, tm in ipairs(TEXT_MODES) do if tm[1] == home.text then tcur = tm[2] end end
+    if cimgui.BeginCombo('##home_text', tcur, 0) then
+        for _, tm in ipairs(TEXT_MODES) do
+            if cimgui.Selectable_Bool(tm[2] .. '##ht_' .. tm[1], home.text == tm[1], 0, cimgui.ImVec2_Float(0, 0)) then
+                home.text = tm[1]
+                save_backdrop()
+            end
+        end
+        cimgui.EndCombo()
+    end
+    tip('How easy the grey text is to read over a backdrop.\nBright: as bright as the rest.\nBright on a panel: and'
+        .. ' these rows on a panel, as the update card.')
     if home.bg then -- how it shows behind the editor and Hotbars
         row('', 4)
         local function slider(id, key, fmtS, lo, hi, tipS, x)
@@ -1663,6 +1707,10 @@ local function draw_home()
     cimgui.SameLine(0, 8)
     if cimgui.SmallButton('Report a problem##home_report') then report_problem() end
     tip('Opens a new GitHub issue with the diagnostics filled in (you need a GitHub login). Nothing is sent until you press Submit there.')
+    if onPanel then
+        cimgui.PopTextWrapPos()
+        cimgui.EndChild()
+    end
     cimgui.PopTextWrapPos()
     cimgui.EndGroup()
     cimgui.End()
@@ -1928,7 +1976,9 @@ function love.load(args)
     end
     local picked = string.match(love.filesystem.read('mascot.txt') or '', '^(%w+)')
     home.pick = (picked ~= nil) and (picked ~= 'auto') and MASCOT_BY[picked] and picked or nil
-    local bgPick, picA, panA = string.match(love.filesystem.read('backdrop.txt') or '', '^(%w+)%s*([%d%.]*)%s*([%d%.]*)')
+    local bgPick, picA, panA, textM = string.match(love.filesystem.read('backdrop.txt') or '',
+        '^(%w+)%s*([%d%.]*)%s*([%d%.]*)%s*(%a*)')
+    for _, tm in ipairs(TEXT_MODES) do if tm[1] == textM then home.text = textM end end
     home.picA = math.max(0, math.min(1, tonumber(picA) or home.picA))
     home.panA = math.max(0.3, math.min(1, tonumber(panA) or home.panA))
     home.bg = (bgPick ~= nil) and (bgPick ~= 'plain') and BACKDROP_BY[bgPick] and bgPick or nil
@@ -2133,6 +2183,9 @@ function love.draw()
     local P = pal()
     love.graphics.clear(P.bg[1], P.bg[2], P.bg[3], 1)
     pcall(draw_backdrop, P)
+    -- Home > Look > Text: the dim text as bright as the rest (where a window doesn't set its own)
+    local bright = (home.text ~= 'normal')
+    if bright then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_TextDisabled, v4(P.text, 0.85)) end
     draw_strip()
     draw_stitch()
     draw_banner()
@@ -2157,6 +2210,7 @@ function love.draw()
     setup.Draw()
     draw_notes()
     keep_min_size()
+    if bright then cimgui.PopStyleColor(1) end
     cimgui.Render()
     cimgui.love.RenderDrawLists()
     textures.Flush()
