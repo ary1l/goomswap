@@ -265,7 +265,8 @@ function U.Check()
             local asset = isDev and src.devAsset or src.asset
             if asset then
                 for u in string.gmatch(text or '', '"browser_download_url"%s*:%s*"([^"]+)"') do
-                    if string.match(u, asset) then url = u break end
+                    -- (lower case: GitHub names goomui's repository GoomUI in its links)
+                    if string.match(string.lower(u), asset) then url = u break end
                 end
             elseif tag and string.match(tag, '^[%w%._%-]+$') then
                 url = string.format(src.archive, tag)
@@ -279,7 +280,7 @@ function U.Check()
             else
                 local page
                 for p in string.gmatch(text, '"html_url"%s*:%s*"([^"]+)"') do
-                    if string.match(p, src.page) then page = p break end
+                    if string.match(string.lower(p), src.page) then page = p break end
                 end
                 U.latest[src.key] = { tag = tag, version = version or (string.gsub(tag, '^v', '')), url = url, page = page,
                     dev = isDev }
