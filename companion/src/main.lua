@@ -1674,6 +1674,12 @@ local function draw_home()
         updater.Check()
     end
     tip('Asks GitHub now for the newest GoomSwap and goomui (nothing about you is sent).')
+    if updater.Held() > 0 then -- an automatic install: its game reloads wait for you
+        cimgui.SameLine(0, 10)
+        if button('Reload in game now##home_held', P.ok, P.bg, true) then updater.ReleaseHeld() end
+        tip('An automatic update was installed; the games still run the old one. This sends /lac reload and'
+            .. ' /addon reload goomui to them (a second or two of reloading: not in the middle of a fight).')
+    end
     row('', 4)
     local box = ffi.new('bool[1]', updater.Auto())
     if cimgui.Checkbox('Check for updates every##home_upd', box) then updater.SetAuto(box[0]) end
@@ -1693,7 +1699,8 @@ local function draw_home()
     local ibox = ffi.new('bool[1]', updater.AutoInstall())
     if cimgui.Checkbox('Install updates automatically##home_updi', ibox) then updater.SetAutoInstall(ibox[0]) end
     tip('Off (the default): a check only tells you; you press Update now.\nOn: what the timed check finds installs by'
-        .. ' itself (a backup is kept, the app starts again). Skipped while the set editor has unsaved edits.')
+        .. ' itself (a backup is kept, the app starts again). Skipped while the set editor has unsaved edits.\nThe games'
+        .. ' are not reloaded mid-play: Reload in game now (beside Check for updates now) does that when it suits you.')
     -- dev builds: hidden unless on, or Ctrl + Shift held over Home
     local io = cimgui.GetIO()
     if updater.Dev() or (io.KeyCtrl and io.KeyShift) then

@@ -30,7 +30,9 @@ local checkAt, job, queue = 3, nil, {} -- the first check 3 s after start; the r
 local auto, every, autoInstall = true, 60, false -- check on its own; every <minutes>; install what it finds
 local autoRun = false -- this check was the timed one (installs on its own if autoInstall)
 local dev = false -- dev builds (U.SetDev)
-local later = {} -- { root, cmd, after, till, done = { char key } }
+local later = {} -- { root, cmd, after, till, done = { char key }, held } (held: an automatic install's, sent on
+-- U.ReleaseHeld: a reload in the middle of a fight is not wanted)
+local holding = false -- installing automatically: the reloads are held
 -- what a folder is to get though it isn't there yet (setup's "also goomui"): 'key\troot' lines in want.txt
 local wanted = {}
 local function want_key(key, root) return key .. '\t' .. string.lower(root) end
@@ -197,15 +199,18 @@ local function save_later()
     for _, l in ipairs(later) do
         local done = {}
         for k in pairs(l.done) do done[#done + 1] = k end
-        out[#out + 1] = table.concat({ l.root, l.cmd, l.after, l.till, table.concat(done, ',') }, '\t')
+        out[#out + 1] = table.concat({ l.root, l.cmd, l.after, l.till, table.concat(done, ','), l.held and 'held' or '' },
+            '\t')
     end
     love.filesystem.write('update_later.txt', table.concat(out, '\n'))
 end
 local function load_later()
     for line in string.gmatch(love.filesystem.read('update_later.txt') or '', '[^\n]+') do
-        local root, cmd, after, till, done = string.match(line, '^([^\t]+)\t([^\t]+)\t(%d+)\t(%d+)\t?([^\t]*)$')
-        if root and (tonumber(till) > os.time()) then
-            local l = { root = root, cmd = cmd, after = tonumber(after), till = tonumber(till), done = {} }
+        local root, cmd, after, till, done, held = string.match(line,
+            '^([^\t]+)\t([^\t]+)\t(%d+)\t(%d+)\t?([^\t]*)\t?([^\t]*)$')
+        if root and ((held == 'held') or (tonumber(till) > os.time())) then
+            local l = { root = root, cmd = cmd, after = tonumber(after), till = tonumber(till), done = {},
+                held = (held == 'held') or nil }
             for k in string.gmatch(done or '', '[^,]+') do l.done[k] = true end
             later[#later + 1] = l
         end
@@ -213,13 +218,15 @@ local function load_later()
 end
 -- cmd to every game at root: now (after = 0), or once its link says it loaded at or after `after`
 local function reload_later(root, cmd, after)
-    later[#later + 1] = { root = root, cmd = cmd, after = after, till = os.time() + LATER_FOR, done = {} }
+    later[#later + 1] = { root = root, cmd = cmd, after = after, till = os.time() + LATER_FOR, done = {},
+        held = holding or nil }
     save_later()
 end
 local function run_later()
     local changed = false
     for i = #later, 1, -1 do
         local l = later[i]
+        if l.held then goto next_one end
         for _, c in ipairs(H.chars(l.root)) do
             if c.online and not l.done[c.key] and ((tonumber(c.loadedAt) or 0) >= l.after) then
                 if c.send(l.cmd) then l.done[c.key], changed = true, true end
@@ -230,6 +237,7 @@ local function run_later()
             table.remove(later, i)
             changed = true
         end
+        ::next_one::
     end
     if changed then save_later() end
 end
@@ -261,6 +269,19 @@ function U.SetDev(on)
     U.latest = {}
     U.Check()
 end
+-- an automatic install's reloads, waiting for the player (Home: Reload in game now)
+function U.Held()
+    local n = 0
+    for _, l in ipairs(later) do if l.held then n = n + 1 end end
+    return n
+end
+function U.ReleaseHeld()
+    for _, l in ipairs(later) do
+        if l.held then l.held, l.till = nil, os.time() + LATER_FOR end
+    end
+    save_later()
+    run_later()
+end
 function U.installs() return (H ~= nil) and H.installs() or {} end
 local function save_auto()
     love.filesystem.write('update.txt', (auto and 'on' or 'off') .. ' ' .. every .. 'm' .. (autoInstall and ' install' or '') .. '\n')
@@ -280,7 +301,7 @@ local function checked() -- every source answered: install on its own if asked t
     autoRun = false
     if run and autoInstall and (U.Pending() ~= nil) and (H.busy() == nil) then
         H.note('Installing the update automatically (Home > Updates: Install updates automatically).', false)
-        U.Update()
+        U.Update(true)
     end
 end
 function U.Check()
@@ -720,11 +741,17 @@ local function merge_old_backup(root)
     end
 end
 
-local function install(items)
+local function install(items, auto)
+    holding = auto == true
     local sentLac, restartDir = {}, nil
     for _, item in ipairs(items) do -- (GoomSwap first: SOURCES' order)
         local d = INSTALL[item.src.key](item, sentLac)
         restartDir = restartDir or d
+    end
+    holding = false
+    if auto and (U.Held() > 0) then
+        H.note('Updated automatically. In game, when it suits you: Home > Updates > Reload in game now (or /lac reload'
+            .. ' and /addon reload goomui).', false)
     end
     run_later()
     if restartDir ~= nil then
@@ -733,7 +760,7 @@ local function install(items)
     end
 end
 
-function U.Update()
+function U.Update(auto)
     local items = U.Pending()
     if (items == nil) or (job ~= nil) or (#queue > 0) then return end
     local why = H.busy()
@@ -750,7 +777,8 @@ function U.Update()
                 return
             end
             U.state = 'installing'
-            local fine, e = pcall(install, items)
+            local fine, e = pcall(install, items, auto)
+            holding = false
             U.state = fine and 'idle' or 'failed'
             U.err = (not fine) and tostring(e) or nil
             -- (a dev build just made: GitHub serves the old zip for a minute or so)
