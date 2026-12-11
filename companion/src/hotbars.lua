@@ -508,7 +508,7 @@ local function key_label(b, n)
     return out .. string.upper(k)
 end
 
-local SZ = 56
+local SZ = 56 -- a slot's size: set by draw_bar to fill the panel (56 to 84)
 local function draw_slot(P, dl, b, n, hint)
     local S = st.S
     local v, where = slot_raw(S, b, st.ctx, st.pal, n)
@@ -620,7 +620,9 @@ end
 -- a crossbar as goomui draws it: each trigger set a dpad diamond and a face diamond; L2 sets left, R2 sets right
 local function draw_cross(P, dl, b)
     local face = FACE[b.device or 'xbox'] or FACE.xbox
-    local ox, oy = SZ + 6, 40                      -- diamond centre -> slot, across and down (slots are SZ + 16 tall)
+    -- as big as the panel's width allows (the two sets side by side are 12 slots + 120 wide)
+    SZ = math.max(56, math.min(84, math.floor((C.GetContentRegionAvail().x - 120) / 12)))
+    local ox, oy = SZ + 6, math.floor(SZ * 0.72)   -- diamond centre -> slot, across and down (slots are SZ + 16 tall)
     local dw, dh = 2 * ox + SZ, 2 * oy + SZ + 16    -- one diamond
     local sw = 2 * dw + 18                          -- one set: dpad + face
     local x0, y0 = C.GetCursorScreenPos().x, C.GetCursorScreenPos().y
@@ -649,6 +651,11 @@ local function draw_bar(P, b)
     local dl = C.GetWindowDrawList()
     if b.cross then return draw_cross(P, dl, b) end
     local cols, rows = b.cols or 10, b.rows or 1
+    -- the slots fill the panel: as wide as it allows, and all rows (and the two help lines) in sight
+    local av = C.GetContentRegionAvail()
+    local byW = math.floor((av.x - (cols - 1) * 8) / cols)
+    local byH = math.floor((av.y - 3 * C.GetFrameHeightWithSpacing()) / rows) - 16 - C.GetStyle().ItemSpacing.y
+    SZ = math.max(56, math.min(84, byW, byH))
     for r = 1, rows do
         for c = 1, cols do
             if c > 1 then C.SameLine(0, 8) end
@@ -680,7 +687,7 @@ local function draw_library(P)
             local pos = C.GetCursorScreenPos()
             local px, py = pos.x, pos.y
             local picked = (st.pick ~= nil) and (st.pick.low == e.low) and (st.pick.kind == e.kind)
-            if C.Selectable_Bool('##hbe' .. i, picked, 0, V(0, 24)) then
+            if C.Selectable_Bool('##hbe' .. i, picked, 0, V(0, 28)) then
                 if picked then st.pick = nil else st.pick = e end
             end
             if C.BeginDragDropSource(0) then
@@ -694,8 +701,8 @@ local function draw_library(P)
             end
             local t, art = icon_of(e.kind, e.res, e.icon)
             if (e.kind == 'macro') and (t == nil) then t, art = png('misc/command.png') end
-            draw_icon(dl, t, art, px + 2, py + 2, 20, not e.known)
-            dl:AddText_Vec2(V(px + 28, py + 3), K.u32(e.known and P.text or P.dim), e.name, nil)
+            draw_icon(dl, t, art, px + 2, py + 2, 24, not e.known)
+            dl:AddText_Vec2(V(px + 34, py + (28 - C.GetFontSize()) / 2), K.u32(e.known and P.text or P.dim), e.name, nil)
         end
     end
     if shown == 0 then C.TextDisabled('%s', 'Nothing here.') end
