@@ -1685,54 +1685,87 @@ local function draw_home()
             tip(c.online and 'Connected: open its file.' or ('Offline (its data from ' .. when(c.savedAt) .. ').'))
         end
     end
-    -- what each connected game runs now: GoomSwap and goomui, warn coloured when its folder holds another version
-    -- (its reload is due); goomui reloaded here, one game or all
+    -- what each connected game runs now, a column per addon (GoomSwap, goomui, LuAshitacast): its version, warn
+    -- coloured when its folder holds another one (a reload is due), and its reload, on one box or (the column's
+    -- head) all of them
     local on = {}
     for _, key in ipairs(L.order) do if L.chars[key].online then on[#on + 1] = L.chars[key] end end
     if #on > 0 then
-        row('Running', 6)
-        if button('Reload goomui on all##home_rall', P.btn, nil, true) then
+        local GS, GU, LAC = '/lac reload', '/addon reload goomui', '/addon reload luashitacast'
+        local function send_all(cmd, what)
             local n = 0
-            for _, c in ipairs(on) do if c.Send({ t = 'cmd', text = '/addon reload goomui' }) then n = n + 1 end end
-            E.Note('/addon reload goomui sent to ' .. n .. ((n == 1) and ' game.' or ' games.'), false)
+            for _, c in ipairs(on) do
+                if cmd == GS then reload_in_game(c); n = n + 1
+                elseif c.Send({ t = 'cmd', text = cmd }) then n = n + 1 end
+            end
+            E.Note(what .. ' reload sent to ' .. n .. ((n == 1) and ' game.' or ' games.'), false)
         end
-        tip('Sends /addon reload goomui to every connected game (a second or two of reloading: not mid-fight).')
-        local nameW, vW = 0, text_w('GoomSwap 0.98.0.77.777')
+        local padX = cimgui.GetStyle().FramePadding.x
+        local function bw(label) return text_w(label) + 2 * padX end
+        local rel = bw('Reload')
+        local nameW = 0
         for _, c in ipairs(on) do nameW = math.max(nameW, text_w(name_of(c))) end
-        local c2 = labW + nameW + 16
-        local c3 = c2 + vW + 16
-        local c4 = c3 + text_w('goomui 0.98.0.77.777  since 00:00') + 16
+        local all = bw('Reload all')
+        local gsW = math.max(text_w('GoomSwap') + 8 + all, text_w('0.98.0.77.777') + 8 + rel)
+        local guW = math.max(text_w('goomui') + 8 + all, text_w('0.98.0.77.777 (00:00)') + 8 + rel)
+        local cGs = labW + nameW + 14
+        local cGu = cGs + gsW + 14
+        local cLac = cGu + guW + 14
+        -- the heads: the addon's name, its Reload all at the column's right (over each game's Reload)
+        local function head(x, w, name, id, cmd, what, text)
+            cimgui.SameLine(x, 0)
+            cimgui.TextDisabled('%s', name)
+            cimgui.SameLine(x + w - all, 0)
+            if button('Reload all##' .. id, P.btn) then send_all(cmd, what) end
+            tip(text)
+        end
+        row('Running', 6)
+        head(cGs, gsW, 'GoomSwap', 'home_rgsa', GS, 'GoomSwap', 'Sends /lac reload to every connected game: its job file and GoomSwap, again.')
+        head(cGu, guW, 'goomui', 'home_rall', GU, 'goomui',
+            'Sends /addon reload goomui to every connected game (a second or two of reloading: not mid-fight).')
+        local lacW = text_w('LuAshitacast') + 8 + all
+        head(cLac, lacW, 'LuAshitacast', 'home_rlaca', LAC, 'LuAshitacast',
+            'Sends /addon reload luashitacast to every connected game: LuAshitacast and every file it loads, from'
+            .. ' nothing (what a GoomSwap update to its link needs).')
         for i, c in ipairs(on) do
             row('', 2)
             local hl = c.world.hello or {}
             local h = health(install_root(hl.install)) or {}
             cimgui.TextUnformatted(name_of(c))
-            cimgui.SameLine(c2, 0)
+            -- GoomSwap
+            cimgui.SameLine(cGs, 0)
             local gs = hl.gs
             local gsOld = (gs ~= nil) and (h.gs ~= nil) and (gs ~= h.gs)
             cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(gsOld and P.warn or P.dim))
-            cimgui.TextUnformatted('GoomSwap ' .. tostring(gs or '?'))
+            cimgui.TextUnformatted(tostring(gs or '?'))
             cimgui.PopStyleColor(1)
-            tip((gs == nil) and 'This game\'s GoomSwap is older: it does not say its version.'
-                or (gsOld and ('Its folder holds ' .. h.gs .. ': /lac reload (Characters) loads it.')
-                or 'GoomSwap as loaded in this game.'))
-            cimgui.SameLine(c3, 0)
+            tip((gs == nil) and 'Not known yet: this game\'s GoomSwap says its version from this build on (LuAshitacast: reload).'
+                or (gsOld and ('Its folder holds ' .. h.gs .. ': Reload loads it.') or 'GoomSwap as loaded in this game.'))
+            cimgui.SameLine(cGs + gsW - rel, 0)
+            if button('Reload##home_rgs' .. i, gsOld and P.warnBg or P.btn, gsOld and P.warn or nil) then reload_in_game(c) end
+            tip('/lac reload on ' .. name_of(c) .. '.')
+            -- goomui
+            cimgui.SameLine(cGu, 0)
             local r = goomui_running(c)
             local gu = r and r.v
             local guOld = (gu ~= nil) and (h.gu ~= nil) and (h.gu ~= '?') and (gu ~= h.gu)
             cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(guOld and P.warn or P.dim))
-            cimgui.TextUnformatted('goomui ' .. tostring(gu or '?')
-                .. ((r and r.loaded) and ('  since ' .. os.date('%H:%M', r.loaded)) or ''))
+            cimgui.TextUnformatted(tostring(gu or '?') .. ((r and r.loaded) and (' (' .. os.date('%H:%M', r.loaded) .. ')') or ''))
             cimgui.PopStyleColor(1)
-            tip((gu == nil) and 'Not known: goomui not loaded there, or older than 0.98.0.8 (it says its version from then on).'
-                or (guOld and ('Its folder holds ' .. h.gu .. ': Reload goomui loads it.')
-                or 'goomui as loaded in this game (since: when it loaded).'))
-            cimgui.SameLine(c4, 0)
-            if button('Reload goomui##home_rg' .. i, guOld and P.warnBg or P.btn, guOld and P.warn or nil) then
-                if c.Send({ t = 'cmd', text = '/addon reload goomui' }) then
-                    E.Note(name_of(c) .. ': /addon reload goomui sent.', false)
-                end
+            tip((gu == nil) and 'Not known: goomui not loaded there, or older than this build (it says its version from then on).'
+                or (guOld and ('Its folder holds ' .. h.gu .. ': Reload loads it.')
+                or 'goomui as loaded in this game (in brackets: when it loaded).'))
+            cimgui.SameLine(cGu + guW - rel, 0)
+            if button('Reload##home_rg' .. i, guOld and P.warnBg or P.btn, guOld and P.warn or nil) then
+                if c.Send({ t = 'cmd', text = GU }) then E.Note(name_of(c) .. ': goomui reload sent.', false) end
             end
+            tip('/addon reload goomui on ' .. name_of(c) .. '.')
+            -- LuAshitacast
+            cimgui.SameLine(cLac + lacW - rel, 0)
+            if button('Reload##home_rlac' .. i, P.btn) then
+                if c.Send({ t = 'cmd', text = LAC }) then E.Note(name_of(c) .. ': LuAshitacast reload sent.', false) end
+            end
+            tip('/addon reload luashitacast on ' .. name_of(c) .. '.')
         end
     end
     row('Open', (#L.order > 0) and 6 or nil)
