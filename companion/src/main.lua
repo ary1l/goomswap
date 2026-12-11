@@ -208,7 +208,7 @@ local function open_editor(c, setName, slot, draft)
     if not app.editor.IsOpen() then return end -- (it said why)
     app.openFor, c.openPath = c.key, (draft ~= nil) and draft.target or gProfile.FilePath
     local file = (string.match(tostring(c.openPath), '[^\\/]+$') or '?') .. ((draft ~= nil) and ' (draft)' or '')
-    app.title = 'GoomSuite: ' .. name_of(c) .. ' ' .. file -- (love.update adds '* ' while edits are unsaved)
+    app.title = 'GoomSwap: ' .. name_of(c) .. ' ' .. file -- (love.update adds '* ' while edits are unsaved)
     app.status = name_of(c) .. ': ' .. file -- (offline: the bar under the strip says so)
 end
 
@@ -477,7 +477,7 @@ local function forget(c) -- a character not connected: its saved data goes (its 
     if c.online then return end
     if app.openFor == c.key then
         if app.editor ~= nil then app.editor.Close() end
-        app.openFor, app.active, app.title, app.status = nil, nil, 'GoomSuite', ''
+        app.openFor, app.active, app.title, app.status = nil, nil, 'GoomSwap', ''
     end
     L.Forget(c)
     E.Note(name_of(c) .. ' forgotten (its game connecting brings it back).', false)
@@ -1500,7 +1500,7 @@ local function draw_home()
     -- its name and the version, under the bubble
     cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(bx + 4, by + bh + 10))
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.sel))
-    cimgui.TextUnformatted('GoomSuite ' .. tostring(updater.appVersion or ''))
+    cimgui.TextUnformatted('GoomSwap ' .. tostring(updater.appVersion or ''))
     cimgui.PopStyleColor(1)
     cimgui.SameLine(0, 10)
     cimgui.TextDisabled('%s', 'with ' .. m.name)
@@ -2051,11 +2051,11 @@ function love.update(dt)
         if (path ~= nil) and ((path ~= app.titlePath) or (draft ~= app.titleDraft)) then
             app.titlePath, app.titleDraft = path, draft
             local file = (string.match(tostring(path), '[^\\/]+$') or '?') .. (draft and ' (draft)' or '')
-            app.title = 'GoomSuite: ' .. name_of(app.active) .. ' ' .. file
+            app.title = 'GoomSwap: ' .. name_of(app.active) .. ' ' .. file
             app.status = name_of(app.active) .. ': ' .. file
         end
     end
-    local title = ((changes() > 0) and '* ' or '') .. (app.title or 'GoomSuite')
+    local title = ((changes() > 0) and '* ' or '') .. (app.title or 'GoomSwap')
     if title ~= app.shownTitle then
         app.shownTitle = title
         love.window.setTitle(title)
