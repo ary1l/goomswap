@@ -710,24 +710,11 @@ local function draw_strip()
         cimgui.ImGuiWindowFlags_NoMove, cimgui.ImGuiWindowFlags_NoScrollbar, cimgui.ImGuiWindowFlags_NoSavedSettings))
     local space = text_w(' ')
     local dl = cimgui.GetWindowDrawList()
-    -- Home: the mascot's face (the theme's, or the one picked) and the word Home
     local m = mascot()
-    if button('     Home##home', app.showHome and P.save or P.btn) then home_open(not app.showHome) end
-    do
-        local face = mascot_image(m.face, m.pixel)
-        local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
-        if face ~= nil then
-            local fh = math.min(mx.y - mn.y - 4, 22)
-            local fw = face.w * fh / face.h
-            local fx, fy = mn.x + 6, (mn.y + mx.y - fh) / 2 -- left of the word Home
-            dl:AddImage(textures.Ref(face.id), cimgui.ImVec2_Float(fx, fy), cimgui.ImVec2_Float(fx + fw, fy + fh),
-                cimgui.ImVec2_Float(0, 0), cimgui.ImVec2_Float(1, 1), 0xFFFFFFFF)
-        end
-    end
-    tip('Home: ' .. m.name .. ', updates, characters.')
+    cimgui.Dummy(cimgui.ImVec2_Float(0, 0)) -- (the line starts here; Home is at the right end)
     for i, key in ipairs(L.order) do
         local c = L.chars[key]
-        cimgui.SameLine()
+        cimgui.SameLine(0, (i == 1) and 0 or -1)
         local on = (app.active == c)
         local name, job = name_of(c), job_of(c)
         -- room for the dot before the name, and for the job after it (drawn over in its colour)
@@ -777,7 +764,10 @@ local function draw_strip()
     if app.active ~= nil then table.insert(labels, 1, '    Hotbars##hotbars') end
     local upd = app.pending and (((#app.pending == 1) and ('    Update ' .. ((app.pending[1].src.key == 'goomswap')
         and app.pending[1].version or pending_words())) or ('    Updates (' .. #app.pending .. ')')) .. '##update') or nil
-    if upd then table.insert(labels, 1, upd) end
+    -- Home leads the right group: the mascot, updates (an update waiting: named on it, glowing), characters
+    local homeLabel = upd and ('     Home: ' .. string.gsub(string.gsub(upd, '##.*$', ''), '^%s+', '') .. '##home')
+        or '     Home##home'
+    table.insert(labels, 1, homeLabel)
     if themes then table.insert(labels, 1, themeLabel) end
     if unsaved then table.insert(labels, 1, unsaved) end
     local right = 0
@@ -791,7 +781,7 @@ local function draw_strip()
         cimgui.TextUnformatted(fit(text, rightX - cimgui.GetCursorPosX() - 12))
         cimgui.PopStyleColor(1)
     end
-    cimgui.SameLine(rightX, 0) -- (Home's button is always on the line)
+    cimgui.SameLine(rightX, 0) -- (the right group: Home first)
     if unsaved then
         if button(unsaved, P.warnBg, P.warn) then ask_save() end
         local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
@@ -809,15 +799,25 @@ local function draw_strip()
         theme_popup(P)
         cimgui.SameLine()
     end
-    if upd then
-        -- (it glows while an update waits)
-        local glow = 0.5 + 0.5 * math.sin(love.timer.getTime() * 3)
-        if not app.showHome then app.animating = true end
-        if button(upd, app.showHome and P.save or mixc(P.okBg, P.ok, 0.25 * glow), (not app.showHome) and P.ok or nil) then
-            home_open(not app.showHome)
+    do -- Home (it glows while an update waits)
+        local bg, fg = app.showHome and P.save or P.btn, nil
+        if upd and not app.showHome then
+            local glow = 0.5 + 0.5 * math.sin(love.timer.getTime() * 3)
+            app.animating = true
+            bg, fg = mixc(P.okBg, P.ok, 0.25 * glow), P.ok
         end
-        icon(dl, 'update', P)
-        tip(pending_words() .. ': what it updates, then one click.')
+        if button(homeLabel, bg, fg) then home_open(not app.showHome) end
+        local face = mascot_image(m.face, m.pixel)
+        local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
+        if face ~= nil then
+            local fh = math.min(mx.y - mn.y - 4, 22)
+            local fw = face.w * fh / face.h
+            local fx, fy = mn.x + 6, (mn.y + mx.y - fh) / 2 -- left of the word Home
+            dl:AddImage(textures.Ref(face.id), cimgui.ImVec2_Float(fx, fy), cimgui.ImVec2_Float(fx + fw, fy + fh),
+                cimgui.ImVec2_Float(0, 0), cimgui.ImVec2_Float(1, 1), 0xFFFFFFFF)
+        end
+        tip(upd and (pending_words() .. ': Home shows what it updates, then one click.')
+            or ('Home: ' .. m.name .. ', updates, characters, settings.'))
         cimgui.SameLine()
     end
     if app.active ~= nil then
