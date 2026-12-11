@@ -636,7 +636,7 @@ local function tip(t) if cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', t)
 -- (the meeble and daifuku themes'). The app has them inside it (build.sh copies them from common\); run from source,
 -- from common\ itself.
 local MASCOTS = {
-    { key = 'goomy', name = 'Goomy', file = 'goomy_wave.png', face = 'goomy.png', scale = 2, pixel = true },
+    { key = 'goomy', name = 'Goomy', file = 'goomy_art.png', face = 'goomy.png', h = 176 },
     { key = 'shiny', name = 'Shiny Goomy', file = 'goomy_shiny.png', face = 'goomy.png', h = 176,
         uv = { 60 / 512, 116 / 512, 453 / 512, 504 / 512 } },
     { key = 'meeble', name = 'Meeble', file = 'meeble_sit.png', face = 'meeble.png', h = 163 },
