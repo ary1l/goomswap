@@ -125,23 +125,22 @@ local rec, label, why = nil, nil, nil
 -- every other handler is recorded each time. Decided at the handler's first write: LAC sets CurrentCall after
 -- ClearBuffer (state.lua HandleEquipEvent).
 local DEFAULT_GAP = 1.0 -- seconds (not a game value)
-local lastDefaultAt, lastDefaultKey = -math.huge, nil
-local function default_key()
-    local ver = ((gcdisplay ~= nil) and (gcdisplay.Version ~= nil)) and gcdisplay.Version() or 0
-    local ok, status = pcall(function()
-        local mm = AshitaCore:GetMemoryManager()
-        return mm:GetEntity():GetStatus(mm:GetParty():GetMemberTargetIndex(0))
-    end)
-    return ver .. '/' .. tostring(ok and status or '?')
+local lastDefaultAt, lastVer, lastStatus = -math.huge, nil, nil
+local function my_status() -- (top level: no new closure per call)
+    local mm = AshitaCore:GetMemoryManager()
+    return mm:GetEntity():GetStatus(mm:GetParty():GetMemberTargetIndex(0))
 end
 local function live()
     if (rec == nil) then return false end
     if (rec.skip == nil) then
         rec.skip = false
         if (gState.CurrentCall == 'HandleDefault') then
-            local now, key = os.clock(), default_key()
-            if ((now - lastDefaultAt) < DEFAULT_GAP) and (key == lastDefaultKey) then rec.skip = true
-            else lastDefaultAt, lastDefaultKey = now, key end
+            local now = os.clock()
+            local ver = ((gcdisplay ~= nil) and (gcdisplay.Version ~= nil)) and gcdisplay.Version() or 0
+            local ok, status = pcall(my_status)
+            if (not ok) then status = '?' end
+            if ((now - lastDefaultAt) < DEFAULT_GAP) and (ver == lastVer) and (status == lastStatus) then rec.skip = true
+            else lastDefaultAt, lastVer, lastStatus = now, ver, status end
         end
     end
     return not rec.skip
