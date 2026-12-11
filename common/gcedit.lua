@@ -4,7 +4,12 @@
 -- Icons use game item bitmaps; texture loading follows Thorny's tHotBar (MIT).
 
 local gcedit = {}
-gcedit.VERSION = 'v1.0' -- the Editor menu's and Settings' Home page's
+gcedit.VERSION = 'v1.0' -- (only if the engine's version can't be read)
+-- the version shown in the Editor menu and Settings' Home page: the engine's (gcinclude.Version), as the app and /gchelp
+local function shown_version()
+    local g = (type(gcinclude) == 'table') and gcinclude or nil
+    return (g ~= nil and type(g.Version) == 'string') and g.Version or gcedit.VERSION
+end
 local editorUI = gFunc.LoadFile('common\\gceditui.lua')
 local editorPreferences = editorUI.State
 local editorPanels = editorUI.Panels
@@ -2817,7 +2822,7 @@ local function body()
                 imgui.TextUnformatted(profiler.Report(name))
             end
         end
-        imgui.TextColored(palette.dim, 'GoomSwap ' .. gcedit.VERSION)
+        imgui.TextColored(palette.dim, 'GoomSwap ' .. shown_version())
         imgui.EndPopup()
     end
     -- the settings window's Home page asks for these too (its buttons): done here, where they live
@@ -3359,7 +3364,7 @@ local function render()
     -- the Settings window: its own, in the editor's colours (still pushed)
     if ok and editorState.open and (editorState.ui.settingsOpen ~= nil) and editorState.ui.settingsOpen[1] then
         settingsPanel = settingsPanel or gFunc.LoadFile('common\\gceditsettingsui.lua')(imgui, palette, set_tip,
-            settingsFiles, editorGroups, setFile, editorState, feedback, gcedit.VERSION)
+            settingsFiles, editorGroups, setFile, editorState, feedback, shown_version())
         if imgui.SetNextWindowSize ~= nil then
             local d = imgui.GetIO().DisplaySize
             local cond = (settingsFiles.Get('EditorKeepSize') == true) and (ImGuiCond_FirstUseEver or 4)
