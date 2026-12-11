@@ -1527,6 +1527,11 @@ local function draw_home()
     if cimgui.SmallButton((updater.state == 'checking') and 'Checking...##home_chk' or 'Check now##home_chk') then
         updater.Check()
     end
+    cimgui.SameLine(0, 18)
+    local dbox = ffi.new('bool[1]', updater.Dev())
+    if cimgui.Checkbox('Dev builds##home_dev', dbox) then updater.SetDev(dbox[0]) end
+    tip('Test builds: GoomSwap and goomui from their dev branch, made on each change (may break). Off again: the'
+        .. ' next release replaces them.')
     if updater.err and (updater.state ~= 'failed') then cimgui.TextDisabled('%s', 'Last check: ' .. updater.err) end
     -- help: what's needed to look into a problem
     cimgui.Dummy(cimgui.ImVec2_Float(colW, 4))

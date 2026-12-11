@@ -1,0 +1,42 @@
+# GoomSwap's dev builds: each push to the dev branch builds the app and replaces the pre-release 'dev-build' (its zip,
+# goomswap-dev.zip, laid out as a release's). Version: the last release's (common/gcinclude.lua) with the build number
+# added, <version>.<run>: newer than that release, older than the next. The app takes it with Home's "Dev builds".
+name: Dev build
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: dev
+  cancel-in-progress: true
+jobs:
+  dev:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Version
+        id: v
+        run: |
+          base=$(sed -n "s/^gcinclude\.Version = '\([^']*\)'.*/\1/p" common/gcinclude.lua)
+          if [ -z "$base" ]; then echo "No gcinclude.Version in common/gcinclude.lua" >&2; exit 1; fi
+          v="$base.$GITHUB_RUN_NUMBER"
+          sed -i "s/^gcinclude\.Version = '[^']*'/gcinclude.Version = '$v'/" common/gcinclude.lua
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Build the app
+        run: bash companion/build/build.sh
+      - name: Release dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v='${{ steps.v.outputs.version }}'
+          zip=goomswap-dev.zip
+          { git ls-files | grep -v '^companion/src/\|^companion/build/\|^\.github/\|^companion/app/'; ls companion/app/* ; } \
+            | sort -u | zip -X -q "$zip" -@
+          gh release delete dev-build --cleanup-tag --yes || true
+          gh release create dev-build "$zip" --target "$GITHUB_SHA" --prerelease --title "$v" \
+            --notes "Dev build $v: $(git log -1 --format=%s)"

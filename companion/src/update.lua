@@ -26,6 +26,7 @@ U.err = nil
 U.appVersion = nil
 local checkAt, job, queue = 3, nil, {} -- the first check 3 s after start; the running download; the ones waiting
 local auto = true
+local dev = false -- dev builds (U.SetDev)
 local later = {} -- { root, cmd, after, till, done = { char key } }
 -- what a folder is to get though it isn't there yet (setup's "also goomui"): 'key\troot' lines in want.txt
 local wanted = {}
@@ -73,6 +74,7 @@ end
 local SOURCES = {
     { key = 'goomswap', name = 'GoomSwap', app = true, reload = '/lac reload',
         api = 'https://api.github.com/repos/ary1l/goomswap/releases/latest',
+        devApi = 'https://api.github.com/repos/ary1l/goomswap/releases/tags/dev-build',
         asset = '^https://github%.com/ary1l/goomswap/releases/download/[%w%._%-]+/[%w%._%-]+%.zip$',
         page = '^https://github%.com/ary1l/goomswap/releases/tag/',
         present = function() return true end, -- (every game the app knows runs GoomSwap)
@@ -80,6 +82,8 @@ local SOURCES = {
     -- (quiet: a failed check says nothing, as GitHub answers 404 while a project has no release; GoomSwap's says)
     { key = 'goomui', name = 'goomui', reload = '/addon reload goomui', quiet = true,
         api = 'https://api.github.com/repos/ary1l/goomui/releases/latest',
+        devApi = 'https://api.github.com/repos/ary1l/goomui/releases/tags/dev-build',
+        devAsset = '^https://github%.com/ary1l/goomui/releases/download/dev%-build/goomui%-dev%.zip$',
         archive = 'https://github.com/ary1l/goomui/archive/refs/tags/%s.zip',
         page = '^https://github%.com/ary1l/goomui/releases/tag/',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
@@ -213,6 +217,7 @@ end
 function U.Init(fsShim, helpers, version)
     fs, H, U.appVersion = fsShim, helpers, version
     auto = (love.filesystem.read('update.txt') or ''):match('^off') == nil
+    dev = (love.filesystem.read('dev.txt') or ''):match('^on') ~= nil
     load_later()
     for line in string.gmatch(love.filesystem.read('want.txt') or '', '[^\n]+') do wanted[line] = true end
     -- what the last update renamed out of the way (the app's own files, in use then)
@@ -222,6 +227,15 @@ function U.Init(fsShim, helpers, version)
     end
 end
 function U.Auto() return auto end
+-- dev builds: the pre-release 'dev-build' of GoomSwap and goomui (their dev branch, built on each push; .github/workflows/
+-- dev.yml), versioned <last release>.<build>: newer than that release, older than the next one
+function U.Dev() return dev end
+function U.SetDev(on)
+    dev = on
+    love.filesystem.write('dev.txt', on and 'on\n' or 'off\n')
+    U.latest = {}
+    U.Check()
+end
 function U.installs() return (H ~= nil) and H.installs() or {} end
 function U.SetAuto(on)
     auto = on
@@ -240,13 +254,18 @@ function U.Check()
             left = left - 1
             if left == 0 then U.state = 'idle' end
         else
-        fetch(src.api, src.key .. '.json', function(ok, err)
+        local isDev = dev and (src.devApi ~= nil)
+        fetch(isDev and src.devApi or src.api, src.key .. '.json', function(ok, err)
             local text = ok and love.filesystem.read('update/' .. src.key .. '.json') or nil
             local tag = text and string.match(text, '"tag_name"%s*:%s*"([^"]+)"')
+            -- a dev build's version is its release's title (the tag is always 'dev-build')
+            local version = isDev and text and string.match(text, '"name"%s*:%s*"(%d[%d%.]*)"') or nil
+            if isDev and (version == nil) then tag = nil end
             local url
-            if src.asset then
+            local asset = isDev and src.devAsset or src.asset
+            if asset then
                 for u in string.gmatch(text or '', '"browser_download_url"%s*:%s*"([^"]+)"') do
-                    if string.match(u, src.asset) then url = u break end
+                    if string.match(u, asset) then url = u break end
                 end
             elseif tag and string.match(tag, '^[%w%._%-]+$') then
                 url = string.format(src.archive, tag)
@@ -262,7 +281,8 @@ function U.Check()
                 for p in string.gmatch(text, '"html_url"%s*:%s*"([^"]+)"') do
                     if string.match(p, src.page) then page = p break end
                 end
-                U.latest[src.key] = { tag = tag, version = (string.gsub(tag, '^v', '')), url = url, page = page }
+                U.latest[src.key] = { tag = tag, version = version or (string.gsub(tag, '^v', '')), url = url, page = page,
+                    dev = isDev }
             end
             left = left - 1
             if left == 0 then U.state = 'idle' end
