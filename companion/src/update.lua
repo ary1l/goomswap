@@ -88,7 +88,8 @@ end
 local SOURCES = {
     { key = 'goomswap', name = 'GoomSwap', app = true, reload = '/lac reload',
         api = 'https://api.github.com/repos/ary1l/goomswap/releases/latest',
-        devApi = 'https://api.github.com/repos/ary1l/goomswap/releases/tags/dev-build',
+        devApi = 'https://raw.githubusercontent.com/ary1l/goomswap/builds/release.json',
+        devAsset = '^https://raw%.githubusercontent%.com/ary1l/goomswap/builds/goomswap%-dev%-[%w%.]+%.zip$',
         asset = '^https://github%.com/ary1l/goomswap/releases/download/[%w%._%-]+/[%w%._%-]+%.zip$',
         page = '^https://github%.com/ary1l/goomswap/releases/tag/',
         present = function() return true end, -- (every game the app knows runs GoomSwap)
@@ -96,7 +97,8 @@ local SOURCES = {
     -- (quiet: a failed check says nothing, as GitHub answers 404 while a project has no release; GoomSwap's says)
     { key = 'goomui', name = 'goomui', reload = '/addon reload goomui', quiet = true,
         api = 'https://api.github.com/repos/ary1l/goomui/releases/latest',
-        devApi = 'https://api.github.com/repos/ary1l/goomui/releases/tags/dev-build',
+        devApi = 'https://raw.githubusercontent.com/ary1l/goomui/builds/release.json',
+        devAsset = '^https://raw%.githubusercontent%.com/ary1l/goomui/builds/goomui%-dev%-[%w%.]+%.zip$',
         archive = 'https://github.com/ary1l/goomui/archive/refs/tags/%s.zip',
         page = '^https://github%.com/ary1l/goomui/releases/tag/',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
@@ -260,8 +262,9 @@ function U.Init(fsShim, helpers, version)
     end
 end
 function U.Auto() return auto end
--- dev builds: the pre-release 'dev-build' of GoomSwap and goomui (their dev branch, built on each push; .github/workflows/
--- dev.yml), versioned <last release>.<build>: newer than that release, older than the next one
+-- dev builds: GoomSwap's and goomui's hidden branch 'builds' (their dev branch, built on each push; .github/workflows/
+-- dev.yml): release.json, read as a release, and the zip it links; versioned <last release>.<build>: newer than that
+-- release, older than the next one
 function U.Dev() return dev end
 function U.SetDev(on)
     dev = on

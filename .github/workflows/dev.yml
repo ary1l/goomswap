@@ -1,5 +1,5 @@
-# GoomSwap's dev builds: each push to the dev branch builds the app and replaces the pre-release 'dev-build' (its zip,
-# goomswap-dev.zip, laid out as a release's). Version: the last release's (common/gcinclude.lua) with the build number
+# GoomSwap's dev builds: each push to the dev branch builds the app and replaces the hidden branch 'builds' (its zip,
+# goomswap-dev-<version>.zip, laid out as a release's, and release.json). Version: the last release's (common/gcinclude.lua) with the build number
 # added, <version>.<run>: newer than that release, older than the next. The app takes it with Home's "Dev builds".
 name: Dev build
 on:
@@ -33,14 +33,28 @@ jobs:
           { echo "Changes since $base:"; git log --no-merges --format='- %s' "$base..HEAD" 2>/dev/null | head -40; } > /tmp/notes.md
       - name: Build the app
         run: bash companion/build/build.sh
-      - name: Release dev
+      - name: Publish dev
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           v='${{ steps.v.outputs.version }}'
-          zip=goomswap-dev.zip
+          zip=goomswap-dev-$v.zip
           { git ls-files | grep -v '^CLAUDE\.md$\|^companion/src/\|^companion/build/\|^\.github/\|^companion/app/'; ls companion/app/* ; } \
-            | sort -u | zip -X -q "$zip" -@
+            | sort -u | zip -X -q "/tmp/$zip" -@
+          # the hidden branch 'builds' (one commit, replaced each time): the zip and release.json, which the app
+          # reads as it reads a release (tag_name, name = version, body = notes, the zip's link). Not on Releases.
+          url="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/builds/$zip"
+          mkdir /tmp/db && cp "/tmp/$zip" /tmp/db/
+          jq -n --arg v "$v" --rawfile body /tmp/notes.md --arg url "$url" \
+            '{tag_name: "dev-build", name: $v, body: $body, assets: [{browser_download_url: $url}]}' > /tmp/db/release.json
+          cd /tmp/db
+          git init -q -b builds
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Dev build $v"
+          git push -q -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" builds
+          # (for now also the old pre-release, for apps from before the branch: drop once every tester has a newer app)
+          cd "$GITHUB_WORKSPACE"
+          cp "/tmp/$zip" goomswap-dev.zip
           gh release delete dev-build --cleanup-tag --yes || true
-          gh release create dev-build "$zip" --target "$GITHUB_SHA" --prerelease --title "$v" \
+          gh release create dev-build goomswap-dev.zip --target "$GITHUB_SHA" --prerelease --title "$v" \
             --notes-file /tmp/notes.md

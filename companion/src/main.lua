@@ -1549,8 +1549,59 @@ local function draw_home()
     cimgui.PopStyleColor(1)
     cimgui.SameLine(0, 10)
     cimgui.TextDisabled('%s', 'with ' .. m.name)
+    -- updates, beside the mascot under its name: a big Check button first (what most come here for), then how it
+    -- checks by itself, then dev builds
+    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(bx + 4, cimgui.GetCursorScreenPos().y + 6))
+    cimgui.BeginGroup()
+    local fpad = cimgui.GetStyle().FramePadding
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_FramePadding, cimgui.ImVec2_Float(fpad.x * 2 + 6, fpad.y * 2 + 3))
+    local chk = button((updater.state == 'checking') and 'Checking for updates...##home_chk'
+        or 'Check for updates now##home_chk', P.save, nil, true)
+    cimgui.PopStyleVar(1)
+    if chk then updater.Check() end
+    tip('Asks GitHub now for the newest GoomSwap and goomui (nothing about you is sent).')
+    if updater.Held() > 0 then -- an automatic install: its game reloads wait for you
+        cimgui.SameLine(0, 10)
+        if button('Reload in game now##home_held', P.ok, P.bg, true) then updater.ReleaseHeld() end
+        tip('An automatic update was installed; the games still run the old one. This sends /lac reload and'
+            .. ' /addon reload goomui to them (a second or two of reloading: not in the middle of a fight).')
+    end
+    local box = ffi.new('bool[1]', updater.Auto())
+    if cimgui.Checkbox('Check every##home_upd', box) then updater.SetAuto(box[0]) end
+    tip('At start and then every so often, while the app is open. Off: only when you press Check for updates now.')
+    cimgui.SameLine(0, 6)
+    cimgui.SetNextItemWidth(text_w('15 minutes') + cimgui.GetFrameHeight() + 12)
+    if cimgui.BeginCombo('##home_updh', updater.EveryWords(updater.Every()), 0) then
+        for _, h in ipairs(updater.EVERY) do
+            if cimgui.Selectable_Bool(updater.EveryWords(h), h == updater.Every(), 0, cimgui.ImVec2_Float(0, 0)) then
+                updater.SetEvery(h)
+            end
+        end
+        cimgui.EndCombo()
+    end
+    tip('How often to check (not under 15 minutes: GitHub allows about 60 checks an hour).')
+    local ibox = ffi.new('bool[1]', updater.AutoInstall())
+    if cimgui.Checkbox('Install updates automatically##home_updi', ibox) then updater.SetAutoInstall(ibox[0]) end
+    tip('Off (the default): a check only tells you; you press Update now.\nOn: what the timed check finds installs by'
+        .. ' itself (a backup is kept, the app starts again). Skipped while the set editor has unsaved edits.\nThe games'
+        .. ' are not reloaded mid-play: Reload in game now (beside Check for updates now) does that when it suits you.')
+    -- dev builds: hidden unless on, or Ctrl + Shift held over Home
+    local io = cimgui.GetIO()
+    if updater.Dev() or (io.KeyCtrl and io.KeyShift) then
+        local dbox = ffi.new('bool[1]', updater.Dev())
+        if cimgui.Checkbox('Dev builds (test versions, may break)##home_dev', dbox) then updater.SetDev(dbox[0]) end
+        tip('Test builds: GoomSwap and goomui from their dev branch, made on each change (may break). Off again: the'
+            .. ' next release replaces them.')
+    end
+    if updater.err and (updater.state ~= 'failed') then
+        cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
+        cimgui.TextDisabled('%s', 'Last check: ' .. updater.err)
+        cimgui.PopTextWrapPos()
+    end
+    cimgui.EndGroup()
+    local updBottom = cimgui.GetItemRectMax().y
     -- below: the update (when there is one), the characters, the way back
-    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(x + cx, top + mh + 30))
+    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(x + cx, math.max(top + mh + 30, updBottom + 16)))
     cimgui.BeginGroup()
     cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + colW)
     if app.pending then
@@ -1706,53 +1757,6 @@ local function draw_home()
             'How solid the panels and cards are, here and in the set editor and Hotbars (less: more picture through them).', c2)
     end
     if app.look_editor ~= nil then app.look_editor(row, named, c1, c2, P) end
-    row('Updates', 6)
-    -- the button first (what most come here for), then how it checks by itself, then dev builds
-    if button((updater.state == 'checking') and 'Checking for updates...##home_chk' or 'Check for updates now##home_chk',
-        P.save, nil, true) then
-        updater.Check()
-    end
-    tip('Asks GitHub now for the newest GoomSwap and goomui (nothing about you is sent).')
-    if updater.Held() > 0 then -- an automatic install: its game reloads wait for you
-        cimgui.SameLine(0, 10)
-        if button('Reload in game now##home_held', P.ok, P.bg, true) then updater.ReleaseHeld() end
-        tip('An automatic update was installed; the games still run the old one. This sends /lac reload and'
-            .. ' /addon reload goomui to them (a second or two of reloading: not in the middle of a fight).')
-    end
-    row('', 4)
-    local box = ffi.new('bool[1]', updater.Auto())
-    if cimgui.Checkbox('Check for updates every##home_upd', box) then updater.SetAuto(box[0]) end
-    tip('At start and then every so often, while the app is open. Off: only when you press Check for updates now.')
-    cimgui.SameLine(0, 6)
-    cimgui.SetNextItemWidth(text_w('15 minutes') + 30)
-    if cimgui.BeginCombo('##home_updh', updater.EveryWords(updater.Every()), 0) then
-        for _, h in ipairs(updater.EVERY) do
-            if cimgui.Selectable_Bool(updater.EveryWords(h), h == updater.Every(), 0, cimgui.ImVec2_Float(0, 0)) then
-                updater.SetEvery(h)
-            end
-        end
-        cimgui.EndCombo()
-    end
-    tip('How often to check (not under 15 minutes: GitHub allows about 60 checks an hour).')
-    row('', 4)
-    local ibox = ffi.new('bool[1]', updater.AutoInstall())
-    if cimgui.Checkbox('Install updates automatically##home_updi', ibox) then updater.SetAutoInstall(ibox[0]) end
-    tip('Off (the default): a check only tells you; you press Update now.\nOn: what the timed check finds installs by'
-        .. ' itself (a backup is kept, the app starts again). Skipped while the set editor has unsaved edits.\nThe games'
-        .. ' are not reloaded mid-play: Reload in game now (beside Check for updates now) does that when it suits you.')
-    -- dev builds: hidden unless on, or Ctrl + Shift held over Home
-    local io = cimgui.GetIO()
-    if updater.Dev() or (io.KeyCtrl and io.KeyShift) then
-        row('', 4)
-        local dbox = ffi.new('bool[1]', updater.Dev())
-        if cimgui.Checkbox('Dev builds (test versions, may break)##home_dev', dbox) then updater.SetDev(dbox[0]) end
-        tip('Test builds: GoomSwap and goomui from their dev branch, made on each change (may break). Off again: the'
-            .. ' next release replaces them.')
-    end
-    if updater.err and (updater.state ~= 'failed') then
-        cimgui.SetCursorPosX(cimgui.GetCursorPosX() + labW)
-        cimgui.TextDisabled('%s', 'Last check: ' .. updater.err)
-    end
     -- help: what's needed to look into a problem
     row('Help', 6)
     if button('Copy diagnostics##home_diag', P.btn, nil, true) then
