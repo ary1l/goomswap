@@ -1562,7 +1562,16 @@ local function draw_home()
     tip('A game folder from nothing to working: GoomSwap (and goomui) put in, the load lines, job files.')
     -- the mascot and backdrop to show
     row('Look', 6)
-    cimgui.SetNextItemWidth(190)
+    -- two columns, each a dim name then its field: Mascot | Backdrop, and under them Picture | Panels
+    local nW, fW = text_w('Backdrop') + 8, 170
+    local c1, c2 = labW, labW + nW + fW + 18
+    local function named(name, x)
+        if x ~= c1 then cimgui.SameLine(x, 0) end
+        cimgui.TextDisabled('%s', name)
+        cimgui.SameLine(x + nW, 0)
+        cimgui.SetNextItemWidth(fW)
+    end
+    named('Mascot', c1)
     local cur = home.pick or 'auto'
     local curName = (cur == 'auto') and ('Match theme (' .. m.name .. ')') or ((MASCOT_BY[cur] or {}).name or cur)
     if cimgui.BeginCombo('##home_mascot', curName, 0) then
@@ -1578,8 +1587,7 @@ local function draw_home()
         cimgui.EndCombo()
     end
     tip('Mascot: Match theme shows the theme\'s own (Meeble, Daifuku), else Goomy.')
-    cimgui.SameLine(0, 8)
-    cimgui.SetNextItemWidth(170)
+    named('Backdrop', c2)
     local bcur = BACKDROP_BY[home.bg or 'plain'] or BACKDROPS[1]
     if cimgui.BeginCombo('##home_backdrop', bcur.name, 0) then
         for _, b in ipairs(BACKDROPS) do
@@ -1593,21 +1601,18 @@ local function draw_home()
     tip('Backdrop: a picture behind every page, faint. Plain: the mascot in the corner.')
     if home.bg then -- how it shows behind the editor and Hotbars
         row('', 4)
-        local function slider(id, key, fmtS, lo, hi, tipS)
+        local function slider(id, key, fmtS, lo, hi, tipS, x)
             local f = ffi.new('float[1]', home[key] * 100)
-            local name = string.match(fmtS, '^(%a+)') -- its name beside it, not under the grab
-            cimgui.TextDisabled('%s', name)
-            cimgui.SameLine(0, 6)
+            named(string.match(fmtS, '^(%a+)'), x) -- its name beside it, not under the grab
             fmtS = string.gsub(fmtS, '^%a+%s*', '')
-            cimgui.SetNextItemWidth(170 - text_w(name) - 6)
             if cimgui.SliderFloat(id, f, lo, hi, fmtS, 0) then home[key] = f[0] / 100 end
             if cimgui.IsItemDeactivatedAfterEdit() then save_backdrop() end
             tip(tipS)
         end
-        slider('##home_pica', 'picA', 'Picture %.0f%%', 0, 100, 'How strong the picture is (here a little softer than behind the set editor and Hotbars).')
-        cimgui.SameLine(0, 8)
+        slider('##home_pica', 'picA', 'Picture %.0f%%', 0, 100,
+            'How strong the picture is (here a little softer than behind the set editor and Hotbars).', c1)
         slider('##home_pana', 'panA', 'Panels %.0f%%', 30, 100,
-            'How solid the panels and cards are, here and in the set editor and Hotbars (less: more picture through them).')
+            'How solid the panels and cards are, here and in the set editor and Hotbars (less: more picture through them).', c2)
     end
     row('Updates', 6)
     local box = ffi.new('bool[1]', updater.Auto())
