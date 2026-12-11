@@ -31,7 +31,7 @@ function L.Start()
     end
     local s, err = socket.bind('127.0.0.1', L.PORT)
     if s == nil then
-        L.err = 'port ' .. L.PORT .. ' is taken (' .. tostring(err) .. '): is GoomSwap.exe already open?'
+        L.err = 'port ' .. L.PORT .. ' is taken (' .. tostring(err) .. '): is GoomSuite already open?'
         return false
     end
     s:settimeout(0)

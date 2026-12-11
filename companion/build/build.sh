@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the companion app into companion/app/: "GoomSwap.exe" (LÖVE 11.5, 64-bit, fused with the app in
+# Builds the companion app into companion/app/: "GoomSuite.exe" (LÖVE 11.5, 64-bit, fused with the app in
 # companion/src/, Goomy as its icon) and the DLLs and licences it runs with, beside it. The build is reproducible:
 # with src/ unchanged the exe comes out the same, so commit whatever git shows changed. (app/README.md is not
 # built: it says what each file there is.)
@@ -9,7 +9,8 @@ B="$(cd "$(dirname "$0")" && pwd)"
 C="$(dirname "$B")"
 D="$B/downloads"
 W="$B/work"
-APP="GoomSwap"
+APP="GoomSuite"
+OLD="GoomSwap" # the name before: the same build again, for apps that update from before the rename (src/exe.lua)
 LOVE_URL=https://github.com/love2d/love/releases/download/11.5/love-11.5-win64.zip
 LOVE_SHA=ba6e56be2685e53c817749c4a5007f51137136fe5a3ab64920508babc2e74369
 CIMGUI_URL=https://codeberg.org/apicici/cimgui-love/releases/download/1.92-0-1/cimgui-love-windows-x64-1.92.0-1.zip
@@ -29,7 +30,7 @@ fetch "$CIMGUI_URL" "$CIMGUI_SHA" "$D/cimgui-love-win64.zip"
 [ -d "$B/node_modules" ] || (cd "$B" && npm ci --silent)
 
 # the app (game.love): src/ and cimgui-love's Lua side; LÖVE's DLLs and licence and cimgui-love's beside the exe
-cp "$C"/src/main.lua "$C"/src/conf.lua "$C"/src/link.lua "$C"/src/hotbars.lua "$C"/src/update.lua "$C"/src/setup.lua "$C"/src/goomy.png "$C"/src/goomy_wave.png "$C"/src/bg_meadow.jpg "$C"/src/bg_apple.jpg "$C"/src/bg_meeble.jpg "$C"/src/bg_grape.jpg "$C"/src/bg_forest.jpg "$C"/src/bg_rain.jpg "$W/game/"
+cp "$C"/src/main.lua "$C"/src/conf.lua "$C"/src/exe.lua "$C"/src/link.lua "$C"/src/hotbars.lua "$C"/src/update.lua "$C"/src/setup.lua "$C"/src/goomy.png "$C"/src/goomy_wave.png "$C"/src/bg_meadow.jpg "$C"/src/bg_apple.jpg "$C"/src/bg_meeble.jpg "$C"/src/bg_grape.jpg "$C"/src/bg_forest.jpg "$C"/src/bg_rain.jpg "$W/game/"
 # the mascots (Home): from common\, as the game has them
 for f in goomy_art.png goomy_shiny.png meeble.png meeble_sit.png daifuku.png daifuku_body.png; do cp "$(dirname "$C")/common/$f" "$W/game/"; done
 # the release this app is (the updater compares it with GitHub's newest): common\gcinclude.lua's gcinclude.Version
@@ -77,7 +78,8 @@ EOF
 # the exe: Goomy as its icon, then the app inside it (a fused LÖVE game); all of it into companion/app/
 node "$B/seticon.mjs" "$W/love.exe" "$B/goomy.ico" "$W/love-goomy.exe" >/dev/null
 cat "$W/love-goomy.exe" "$W/game.love" > "$W/app/$APP.exe"
+cp "$W/app/$APP.exe" "$W/app/$OLD.exe"
 mkdir -p "$C/app"
 cp "$W/app/"* "$C/app/"
 rm -rf "$W"
-echo "Built $C/app/$APP.exe (with its DLLs beside it)"
+echo "Built $C/app/$APP.exe and its copy $OLD.exe (with its DLLs beside them)"

@@ -520,7 +520,11 @@ local function swap_app(from, dir)
 end
 
 local function restart(dir)
-    local exe = native(dir .. '/GoomSwap.exe')
+    -- GoomSuite.exe (the app's name since the rename); GoomSwap.exe where only that is there
+    local f = io.open(dir .. '/GoomSuite.exe', 'rb')
+    if f ~= nil then f:close() end
+    local name = (f ~= nil) and 'GoomSuite.exe' or 'GoomSwap.exe'
+    local exe = native(dir .. '/' .. name)
     if H.closeLink ~= nil then pcall(H.closeLink) end -- (the new app takes the port)
     if jit.os == 'Windows' then
         pcall(ffi.cdef, 'void* ShellExecuteA(void* w, const char* op, const char* file, const char* params,'
@@ -533,7 +537,7 @@ local function restart(dir)
                 L[#L + 1] = 'if exist "' .. m .. '.new" move /y "' .. m .. '.new" "' .. m .. '" >nul 2>&1'
             end
             for _, m in ipairs(moves) do L[#L + 1] = 'if exist "' .. m .. '.new" if %n% lss 30 goto wait' end
-            L[#L + 1] = 'start "" "GoomSwap.exe"'
+            L[#L + 1] = 'start "" "' .. name .. '"'
             L[#L + 1] = '(goto) 2>nul & del "%~f0"'
             local bat = dir .. '/goomswap_update.cmd'
             if not write(bat, table.concat(L, '\r\n') .. '\r\n') then return false end
@@ -762,7 +766,7 @@ local function install(items, auto)
     run_later()
     if restartDir ~= nil then
         H.note('The app is updated: it starts again.', false)
-        if not restart(restartDir) then H.note('Start GoomSwap.exe again to use the new app.', true) end
+        if not restart(restartDir) then H.note('Start GoomSuite.exe again to use the new app.', true) end
     end
 end
 

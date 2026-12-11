@@ -8,7 +8,7 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
 
 ## Set up
 
-1. Run `companion\app\GoomSwap.exe` (or copy the `app` folder anywhere).
+1. Run `companion\app\GoomSuite.exe` (or copy the `app` folder anywhere).
 2. Have the same release's `common\` in your game ([Install](../README.md#install)), then `/lac reload`.
 3. Game and app find each other within a few seconds, in either order. `/gcapp` says if connected; `/gcapp off` /
    `on` stops / starts the link.

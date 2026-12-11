@@ -31,10 +31,10 @@ jobs:
       - name: Build the app
         if: steps.v.outputs.skip != '1'
         run: |
-          cp companion/app/GoomSwap.exe /tmp/committed.exe
+          cp companion/app/GoomSuite.exe /tmp/committed.exe
           bash companion/build/build.sh
-          if ! cmp -s /tmp/committed.exe companion/app/GoomSwap.exe; then
-            echo "::warning::The committed companion/app/GoomSwap.exe is not this version's build: the release has the new one (run companion/build/build.sh and commit it to match)."
+          if ! cmp -s /tmp/committed.exe companion/app/GoomSuite.exe; then
+            echo "::warning::The committed companion/app/GoomSuite.exe is not this version's build: the release has the new one (run companion/build/build.sh and commit it to match)."
           fi
       - name: Release
         if: steps.v.outputs.skip != '1'

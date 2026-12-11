@@ -128,7 +128,7 @@ local function add_lines(root, name, lines)
     local backup = path .. '.goomswap-' .. os.date('%Y%m%d-%H%M%S')
     if not write(backup, text) then return say('Could not copy scripts\\' .. name .. ' first: nothing changed.', true) end
     local nl = string.find(text, '\r\n', 1, true) and '\r\n' or '\n'
-    local add = ((text ~= '') and not string.find(text, '\n$') and nl or '') .. nl .. '# GoomSwap (added by GoomSwap.exe)' .. nl
+    local add = ((text ~= '') and not string.find(text, '\n$') and nl or '') .. nl .. '# GoomSwap (added by GoomSuite.exe)' .. nl
         .. table.concat(lines, nl) .. nl
     if not write(path, text .. add) then return say('Could not write scripts\\' .. name, true) end
     say(string.format('scripts\\%s: %d line%s added (the old one: %s).', name, #lines, (#lines == 1) and '' or 's',
@@ -385,7 +385,7 @@ function S.Draw()
         draw_root(P, st.root)
         C.Spacing()
         C.PushTextWrapPos(0)
-        C.TextDisabled('%s', 'Then in game: /lac load (or change job). GoomSwap.exe finds the game by itself.')
+        C.TextDisabled('%s', 'Then in game: /lac load (or change job). GoomSuite finds the game by itself.')
         C.PopTextWrapPos()
     end)
 end

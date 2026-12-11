@@ -1,4 +1,4 @@
--- GoomSwap's companion app (GoomSwap.exe): the set editor (/gcedit) in its own window, outside the game.
+-- GoomSwap's companion app (GoomSuite.exe, before: GoomSwap.exe): the set editor (/gcedit) in its own window, outside the game.
 -- It runs GoomSwap's own editor files (luashitacast\common\gcedit*.lua, from the game's folder) through stand-ins
 -- for the game (shim\): an Ashita-style imgui on cimgui-love, and Ashita / LuaAshitacast / GoomSwap read from what
 -- each character's game sends over the link (link.lua; the game connects by itself). Bag moves, Save's reload and other
@@ -25,6 +25,7 @@ local fs = require('shim.fs')
 local hotbars = require('hotbars') -- goomui's hotbars (the strip's Hotbars button)
 local setup = require('setup') -- a game folder from nothing to working (Home's Set up)
 local updater = require('update') -- GoomSwap's newest release: the strip's Update button
+local exe = require('exe') -- the app's exe name; the hand-over from GoomSwap.exe
 
 local STRIP = 34 -- the character strip's least height (more for a bigger font); the editor fills the rest
 local BANNER = 26 -- the offline bar under the strip, while the open character's game is away
@@ -1023,7 +1024,7 @@ local function draw_welcome()
         for _, key in ipairs(L.order) do if L.chars[key].online then online = true end end
         local dots = string.rep('.', math.floor(love.timer.getTime() * 2) % 4)
         if L.server == nil then
-            centred('Port ' .. L.PORT .. ' is taken: is GoomSwap.exe already open?', P.bad)
+            centred('Port ' .. L.PORT .. ' is taken: is GoomSuite already open?', P.bad)
         elseif app.dbState ~= nil then
             centred(app.dbState, P.dim)
         elseif online then
@@ -1305,7 +1306,7 @@ local function home_says()
     -- a newer update waiting says so first (not the last one's 'All new')
     if app.pending then return pending_words() .. ((#app.pending == 1) and ' is' or ' are') .. ' out. One click below.' end
     if app.justUpdated then return 'All new: ' .. app.justUpdated.to .. '! (from ' .. app.justUpdated.from .. ')' end
-    if L.server == nil then return 'Port ' .. L.PORT .. ' is taken: is GoomSwap.exe already open?' end
+    if L.server == nil then return 'Port ' .. L.PORT .. ' is taken: is GoomSuite already open?' end
     local on = 0
     for _, key in ipairs(L.order) do if L.chars[key].online then on = on + 1 end end
     if on > 0 then return string.format('%d character%s connected. All up to date.', on, (on == 1) and '' or 's') end
@@ -1324,7 +1325,7 @@ local function diagnostics()
     local out = {}
     local function add(...) out[#out + 1] = string.format(...) end
     local lv = { love.getVersion() }
-    add('GoomSwap.exe %s (%s, LOVE %d.%d.%d)', tostring(updater.appVersion), love.system.getOS(), lv[1], lv[2], lv[3])
+    add('%s %s (%s, LOVE %d.%d.%d)', exe.name, tostring(updater.appVersion), love.system.getOS(), lv[1], lv[2], lv[3])
     add('Link: %s', (L.server ~= nil) and ('listening on ' .. L.PORT) or ('not listening: ' .. tostring(L.err)))
     add('Item data: %s', (app.db ~= nil) and ('layout ' .. tostring(app.db.version)) or 'none')
     for _, root in ipairs(updater.installs()) do
@@ -2149,6 +2150,16 @@ end
 
 
 function love.load(args)
+    -- GoomSwap.exe (the old name) with GoomSuite.exe beside it: start that and close (conf.lua: no window)
+    if exe.Forward() then
+        if exe.Start(exe.NEW) then
+            love.update, love.draw = function() end, function() end
+            love.event.quit()
+            return
+        end
+        love.window.setMode(1280, 760, { resizable = true, minwidth = 900, minheight = 500, vsync = 1 })
+        love.window.setTitle('GoomSuite')
+    end
     pcall(function() love.window.setIcon(love.image.newImageData('goomy.png')) end)
     pcall(load_window)
     cimgui.love.Init()

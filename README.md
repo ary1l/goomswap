@@ -49,7 +49,7 @@ Optional:
    /lac load
    ```
 
-5. Run `companion\app\GoomSwap.exe`. It finds the game by itself.
+5. Run `companion\app\GoomSuite.exe` (named GoomSwap.exe before; that name still starts it). It finds the game by itself.
 
 Done when this works:
 
