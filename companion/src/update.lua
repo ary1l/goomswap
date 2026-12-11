@@ -401,12 +401,21 @@ local function swap_app(from, dir)
         local path = dir .. '/' .. name
         local old = read(path)
         if (data ~= nil) and (old ~= data) then
+            local bak = path .. '.old'
             if old ~= nil then
-                os.remove(path .. '.old')
-                if not os.rename(path, path .. '.old') then error('could not move ' .. name .. ' (in use?)') end
+                os.remove(bak)
+                local ok, why = os.rename(path, bak)
+                if not ok then -- an earlier .old still held (an old app still open): another name, cleared at start too
+                    bak = path .. '.' .. os.time() .. '.old'
+                    ok, why = os.rename(path, bak)
+                end
+                if not ok then
+                    error('could not move ' .. name .. ': ' .. tostring(why) .. ' (close other GoomSwap windows; '
+                        .. 'the app\'s folder must be one you can write to)')
+                end
             end
             if not write(path, data) then
-                if old ~= nil then os.rename(path .. '.old', path) end
+                if old ~= nil then os.rename(bak, path) end
                 error('could not write ' .. path)
             end
             if string.match(string.lower(name), '%.exe$') then exe = true end
