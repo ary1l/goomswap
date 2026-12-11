@@ -48,6 +48,25 @@ local GS = {
 }
 local KINDS = { { 'ma', 'Spells' }, { 'ja', 'Abilities' }, { 'ws', 'Weapon skills' }, { 'item', 'Items' },
     { 'macro', 'Macros' }, { 'gs', 'GoomSwap' } }
+-- the library's second row: spells by their skill (the resource's Skill; 0 = trusts), weapon skills by weapon
+local SUBS = {
+    ma = { { 33, 'Healing' }, { 34, 'Enhancing' }, { 35, 'Enfeebling' }, { 36, 'Elemental' }, { 37, 'Dark' },
+        { 32, 'Divine' }, { 38, 'Summoning' }, { 39, 'Ninjutsu' }, { 40, 'Songs' }, { 43, 'Blue' }, { 44, 'Geomancy' },
+        { 0, 'Trust' } },
+    ws = { { 1, 'H2H' }, { 2, 'Dagger' }, { 3, 'Sword' }, { 4, 'GS' }, { 5, 'Axe' }, { 6, 'GA' }, { 7, 'Scythe' },
+        { 8, 'Polearm' }, { 9, 'Katana' }, { 10, 'GK' }, { 11, 'Club' }, { 12, 'Staff' }, { 25, 'Archery' },
+        { 26, 'Marksmanship' } },
+}
+-- weapon skill id -> its weapon's skill (Windower resources weapon_skills.lua `skill`; 158 Tachi: Suikawari has
+-- none there: Great Katana)
+local WS_SKILL = {}
+for sk, spans in pairs({ [1] = '1-15,228,230-231', [2] = '16-31,224,232', [3] = '32-47,225-227,229,233,238-239',
+    [4] = '48-62', [5] = '64-78', [6] = '80-94', [7] = '96-110', [8] = '112-126', [9] = '128-142', [10] = '144-159',
+    [11] = '160-175,234', [12] = '176-191,235,240', [25] = '192-194,196-204', [26] = '208-210,212-222' }) do
+    for a, b in string.gmatch(spans .. ',', '(%d+)%-?(%d*),') do
+        for id = tonumber(a), tonumber(b ~= '' and b or a) do WS_SKILL[id] = sk end
+    end
+end
 local LAYERS = { { 'pal', 'Palette' }, { 'job', 'Job' }, { 'all', 'All jobs' } }
 local FROM = { pal = 'this palette', job = 'the job (every palette)', all = 'all jobs' }
 
@@ -56,6 +75,7 @@ local st = {
     path = nil, text = nil, S = nil, readAt = -10, err = nil,
     barId = nil, ctx = nil, pal = 1, layer = 'pal',
     kind = 'ma', known = ffi.new('bool[1]', true), find = ffi.new('char[64]'),
+    sub = {}, -- kind -> the second row's pick (nil: all)
     pick = nil, drag = nil, dragSlot = nil, dragBar = nil,
     palOf = {}, -- 'ctx|bar id' -> the palette shown and edited on that bar (first: the one the game has on it)
     toJob = ffi.new('char[16]'), palName = ffi.new('char[33]'), ask = nil,
@@ -366,6 +386,7 @@ local function build(kind)
                 seen[nm] = true
                 action('ma', r)
                 out[#out].known = ((p.spells or {})[r.Index] == true) and spell_on_job(r)
+                out[#out].sub = r.Skill
             end
         end
     elseif (kind == 'ja') or (kind == 'ws') then
@@ -377,6 +398,7 @@ local function build(kind)
                 seen[nm] = true
                 action(kind, r)
                 out[#out].known = (p.abilities or {})[id] == true
+                if ws then out[#out].sub = WS_SKILL[r.Id] end
             end
         end
     elseif kind == 'item' then
@@ -970,6 +992,28 @@ local function draw_library(P)
         used = used + bw
         if K.button(k[2] .. '##hbk', (st.kind == k[1]) and P.save or P.btn) then st.kind = k[1] end
     end
+    local subs, sub = SUBS[st.kind], st.sub[st.kind]
+    if subs ~= nil then -- the second row: All, then the types this list has
+        local L = list(st.kind)
+        local hk = tostring(L) .. tostring(st.known[0])
+        if st.hasKey ~= hk then -- (worked out again only when the list or Known only changes)
+            st.hasKey, st.has = hk, {}
+            for _, e in ipairs(L) do
+                if (e.sub ~= nil) and ((not st.known[0]) or e.known) then st.has[e.sub] = true end
+            end
+        end
+        local has = st.has
+        if (sub ~= nil) and not has[sub] then sub = nil; st.sub[st.kind] = nil end -- (none left of it: all)
+        used = 0
+        for i, k in ipairs((next(has) ~= nil) and { { nil, 'All' }, unpack(subs) } or {}) do
+            if (i == 1) or has[k[1]] then
+                local bw = K.text_w(k[2]) + 16
+                if (used > 0) and (used + 4 + bw <= room) then C.SameLine(0, 4); used = used + 4 else used = 0 end
+                used = used + bw
+                if K.button(k[2] .. '##hbs', (sub == k[1]) and P.save or P.btn) then st.sub[st.kind] = k[1]; sub = k[1] end
+            end
+        end
+    end
     C.SetNextItemWidth(-(C.GetFrameHeight() + K.text_w('Known only') + 20)) -- (the checkbox whole beside it)
     C.InputTextWithHint('##hbfind', 'Find', st.find, 64, 0, nil, nil)
     C.SameLine(0, 8)
@@ -980,7 +1024,8 @@ local function draw_library(P)
     local dl = C.GetWindowDrawList()
     local shown = 0
     for i, e in ipairs(list(st.kind)) do
-        if ((not st.known[0]) or e.known) and ((find == '') or (string.find(e.low, find, 1, true) ~= nil)) then
+        if ((not st.known[0]) or e.known) and ((sub == nil) or (e.sub == sub))
+            and ((find == '') or (string.find(e.low, find, 1, true) ~= nil)) then
             shown = shown + 1
             local pos = C.GetCursorScreenPos()
             local px, py = pos.x, pos.y
