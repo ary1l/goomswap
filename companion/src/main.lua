@@ -1353,7 +1353,7 @@ end
 -- the update waiting, as a card: what it is and Update now, what changes (now > new), any error, then the notes
 local function update_panel(P, w)
     local pad = 14
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, panel_a()))
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.ok))
     cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(pad, 12))
@@ -1511,7 +1511,7 @@ local function draw_home()
         cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
     elseif app.justUpdated then -- what's new, on a card like the update's
         local l = updater.latest.goomswap
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel))
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, panel_a()))
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
         cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
         cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
@@ -1604,10 +1604,10 @@ local function draw_home()
             if cimgui.IsItemDeactivatedAfterEdit() then save_backdrop() end
             tip(tipS)
         end
-        slider('##home_pica', 'picA', 'Picture %.0f%%', 0, 100, 'How strong the picture is behind the set editor and Hotbars.')
+        slider('##home_pica', 'picA', 'Picture %.0f%%', 0, 100, 'How strong the picture is (here a little softer than behind the set editor and Hotbars).')
         cimgui.SameLine(0, 8)
         slider('##home_pana', 'panA', 'Panels %.0f%%', 30, 100,
-            'How solid the editor\'s and Hotbars\' panels are (less: more picture through them; cards a little more solid).')
+            'How solid the panels and cards are, here and in the set editor and Hotbars (less: more picture through them).')
     end
     row('Updates', 6)
     local box = ffi.new('bool[1]', updater.Auto())
@@ -2072,7 +2072,7 @@ local function draw_backdrop(P)
         local img = backdrop.art[pick.key]
         if img then -- cover: fills the window, centred, cut at the long side
             local s = math.max(w / img:getWidth(), h / img:getHeight())
-            love.graphics.setColor(1, 1, 1, app.showHome and 0.22 or home.picA) -- (behind the editor: Home > Look's Picture)
+            love.graphics.setColor(1, 1, 1, home.picA * (app.showHome and 0.6 or 1)) -- (Home > Look's Picture; Home a little softer)
             love.graphics.draw(img, (w - img:getWidth() * s) / 2, (h - img:getHeight() * s) / 2, 0, s, s)
             love.graphics.setColor(1, 1, 1, 1)
             return
