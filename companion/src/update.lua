@@ -92,10 +92,11 @@ local SOURCES = {
         present = function() return true end, -- (every GoomSwap game runs it)
         installed = function(root) return addon_version(read(root .. 'addons/luashitacast/luashitacast.lua')) end },
     -- goomui's own icon set (64 px, refined: abilities, spells, weapon skills, misc, skillchains), the zip on goomui's
-    -- pre-release icons-<n> (a pre-release: GitHub's latest release stays goomui's own), pinned. Put in where goomui
-    -- has no icons, and over an older set of these; never over a set of one's own.
+    -- pre-release 'icons' (a pre-release: GitHub's latest release stays goomui's own), pinned; version: the set's, in
+    -- its source.txt (a new set: its zip replaced on that release and this raised). Put in where goomui has no icons,
+    -- and over an older set of these; never over a set of one's own.
     { key = 'icons', name = 'goomui icons', reload = '/addon reload goomui',
-        pinned = 'icons-2', version = '2',
+        pinned = 'icons', version = '2',
         archive = 'https://github.com/ary1l/goomui/releases/download/%s/goomui_icons.zip',
         tree = 'https://github.com/ary1l/goomui/releases/tag/%s',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
