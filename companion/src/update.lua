@@ -3,8 +3,9 @@
 -- save folder). Update downloads what is newer and puts it in each Ashita folder the app knows (the characters'
 -- games), the files it replaces kept first:
 --   GoomSwap: common\ and examples\ into config\addons\luashitacast\ (old ones: luashitacast\goomswap\backup\<old>\),
---     then /lac reload; and the app's own files (companion\app\): a running exe can't be written but it can be
---     renamed (<name>.old, removed at the next start), then the new one starts and this one closes.
+--     then /lac reload; and the app's own files (companion\app\): renamed away (<name>.old, removed at the next
+--     start), or, the running exe (it can't be renamed), written as <name>.new and moved in by a hidden script once
+--     this app has closed; then the new app starts.
 --   goomui (only where addons\goomui\goomui.lua is): the addon into addons\goomui\ (its scripts\ left out; old files:
 --     config\addons\goomui\backup\<old>\), then /addon reload goomui. With GoomSwap updated too, that waits for the
 --     game's new GoomSwap (the one that lets the app send it): once the game's link says it loaded after the update.
@@ -394,7 +395,10 @@ local function copy_tree(from, dir, backup, skip, rel, n)
     return n
 end
 
--- the app's own files: changed ones renamed away (in use), the new ones written; true when the exe changed
+-- the app's own files: changed ones renamed away (in use), the new ones written; true when the exe changed.
+-- A fused LÖVE exe can't be renamed while it runs (PhysFS holds it open without FILE_SHARE_DELETE: Windows says
+-- Permission denied): such a file is written as <name>.new and moved in by restart's script once this app has closed.
+local moves = {}
 local function swap_app(from, dir)
     local exe = false
     for _, name in ipairs(love.filesystem.getDirectoryItems(from)) do
@@ -402,22 +406,20 @@ local function swap_app(from, dir)
         local path = dir .. '/' .. name
         local old = read(path)
         if (data ~= nil) and (old ~= data) then
-            local bak = path .. '.old'
-            if old ~= nil then
+            local ok, bak = (old == nil), path .. '.old'
+            if not ok then
                 os.remove(bak)
-                local ok, why = os.rename(path, bak)
-                if not ok then -- an earlier .old still held (an old app still open): another name, cleared at start too
-                    bak = path .. '.' .. os.time() .. '.old'
-                    ok, why = os.rename(path, bak)
-                end
-                if not ok then
-                    error('could not move ' .. name .. ': ' .. tostring(why) .. ' (close other GoomSwap windows; '
-                        .. 'the app\'s folder must be one you can write to)')
-                end
+                ok = os.rename(path, bak)
+                if not ok then bak = path .. '.' .. os.time() .. '.old'; ok = os.rename(path, bak) end
             end
-            if not write(path, data) then
-                if old ~= nil then os.rename(bak, path) end
-                error('could not write ' .. path)
+            if ok then
+                if not write(path, data) then
+                    if old ~= nil then os.rename(bak, path) end
+                    error('could not write ' .. path)
+                end
+            else
+                if not write(path .. '.new', data) then error('could not write ' .. path .. '.new') end
+                moves[#moves + 1] = name
             end
             if string.match(string.lower(name), '%.exe$') then exe = true end
         end
@@ -431,8 +433,24 @@ local function restart(dir)
     if jit.os == 'Windows' then
         pcall(ffi.cdef, 'void* ShellExecuteA(void* w, const char* op, const char* file, const char* params,'
             .. ' const char* dir, int show);')
-        local ok = pcall(function() ffi.load('shell32').ShellExecuteA(nil, 'open', exe, nil, native(dir), 1) end)
+        local file, params, show = exe, nil, 1
+        if #moves > 0 then -- a hidden cmd: waits for this app to close, moves the .new files in, starts the new app
+            local L = { '@echo off', 'cd /d "' .. native(dir) .. '"', 'set n=0', ':wait', 'set /a n+=1',
+                'ping -n 2 127.0.0.1 >nul' }
+            for _, m in ipairs(moves) do
+                L[#L + 1] = 'if exist "' .. m .. '.new" move /y "' .. m .. '.new" "' .. m .. '" >nul 2>&1'
+            end
+            for _, m in ipairs(moves) do L[#L + 1] = 'if exist "' .. m .. '.new" if %n% lss 30 goto wait' end
+            L[#L + 1] = 'start "" "GoomSwap.exe"'
+            L[#L + 1] = '(goto) 2>nul & del "%~f0"'
+            local bat = dir .. '/goomswap_update.cmd'
+            if not write(bat, table.concat(L, '\r\n') .. '\r\n') then return false end
+            file, params, show = 'cmd.exe', '/c "' .. native(bat) .. '"', 0
+        end
+        local ok = pcall(function() ffi.load('shell32').ShellExecuteA(nil, 'open', file, params, native(dir), show) end)
         if not ok then return false end
+    elseif #moves > 0 then
+        for _, m in ipairs(moves) do os.rename(dir .. '/' .. m .. '.new', dir .. '/' .. m) end
     end
     love.event.quit()
     return true
