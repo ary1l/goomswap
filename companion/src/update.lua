@@ -334,6 +334,7 @@ function U.Notes(key, version)
     local text = love.filesystem.read('update/' .. key .. '.json')
     if text == nil then return nil end
     local tag = string.match(text, '"tag_name"%s*:%s*"([^"]+)"')
+    if tag == 'dev-build' then tag = string.match(text, '"name"%s*:%s*"(%d[%d%.]*)"') end -- (a dev build: its title)
     if (tag == nil) or ((version ~= nil) and (string.gsub(tag, '^v', '') ~= version)) then return nil end
     local lines = {}
     for line in string.gmatch((json_str(text, 'body') or '') .. '\n', '([^\n]*)\n') do
