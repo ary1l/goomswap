@@ -289,8 +289,9 @@ local function icon_of(kind, res, own)
     if kind == 'ma' then return png(string.format('spells/%d.png', res.Index or -1)) end
     if kind == 'ws' then return png(string.format('weaponskills/%d.png', res.Id)) end
     if kind == 'ja' then
-        if (res.RecastTimerId == 0) or (res.RecastTimerId == 254) then return png('abilities/1hr.png') end
-        return png(string.format('abilities/%d.png', res.Id - 0x200))
+        local t, a = png(string.format('abilities/%d.png', res.Id - 0x200))
+        if (t == nil) and ((res.RecastTimerId == 0) or (res.RecastTimerId == 254)) then return png('abilities/1hr.png') end
+        return t, a
     end
     if kind == 'item' then return T.Icon(res.Id), 1 end
     return png('misc/command.png')
