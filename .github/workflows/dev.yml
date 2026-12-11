@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -27,6 +29,8 @@ jobs:
           v="$base.$GITHUB_RUN_NUMBER"
           sed -i "s/^gcinclude\.Version = '[^']*'/gcinclude.Version = '$v'/" common/gcinclude.lua
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          # notes: every change since that release (its tag), newest first
+          { echo "Changes since $base:"; git log --no-merges --format='- %s' "$base..HEAD" 2>/dev/null | head -40; } > /tmp/notes.md
       - name: Build the app
         run: bash companion/build/build.sh
       - name: Release dev
@@ -39,4 +43,4 @@ jobs:
             | sort -u | zip -X -q "$zip" -@
           gh release delete dev-build --cleanup-tag --yes || true
           gh release create dev-build "$zip" --target "$GITHUB_SHA" --prerelease --title "$v" \
-            --notes "Dev build $v: $(git log -1 --format=%s)"
+            --notes-file /tmp/notes.md
