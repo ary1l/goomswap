@@ -977,7 +977,7 @@ local function draw_layers(set)
     local style = (imgui.GetStyle ~= nil) and imgui.GetStyle() or nil
     local padY = (style and style.WindowPadding) and (style.WindowPadding.y or style.WindowPadding[2]) or 4
     local gapY = (style and style.ItemSpacing) and (style.ItemSpacing.y or style.ItemSpacing[2]) or 4
-    imgui.BeginChild('##gcedit_recs', { 0, line * math.min(rows, 4) - gapY + 2 * padY }, CHILD_BORDERS)
+    imgui.BeginChild('##gcedit_recs', { 0, line * math.min(rows, 9) - gapY + 2 * padY }, CHILD_BORDERS)
     if exp ~= nil then
         local main, kind = ctx.actions.ActionParts(exp)
         if imgui.Selectable(main .. '##gcexp', exp == pick) then

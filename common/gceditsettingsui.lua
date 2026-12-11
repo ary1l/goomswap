@@ -1644,7 +1644,12 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         -- categories on the left, always (Home included): while searching none is lit, and a click on one ends the
         -- search and goes there (hiding them left no way back but emptying the find box)
         local jobCat = 'This job (' .. job_abbr() .. ')'
-        imgui.BeginChild('##set_cats', CAT_W, 0)
+        -- a panel of its own, rows with room to click (ImGuiChildFlags_Borders; AlwaysUseWindowPadding: 1, 2)
+        local CHILD_PANEL = (ImGuiChildFlags_Borders or ImGuiChildFlags_Border or 1)
+            + (ImGuiChildFlags_AlwaysUseWindowPadding or 2)
+        imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 8, 8 })
+        imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, { 4, 6 })
+        imgui.BeginChild('##set_cats', CAT_W, CHILD_PANEL)
         local cats = { 'Home' }
         for _, c in ipairs(CATEGORIES) do cats[#cats + 1] = c[1] end
         cats[#cats + 1] = 'Modes'
@@ -1661,7 +1666,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             if col ~= nil then imgui.PopStyleColor() end
         end
         imgui.EndChild()
-        imgui.SameLine()
+        imgui.PopStyleVar(2)
+        imgui.SameLine(0, 10)
         imgui.BeginChild('##set_rows', { 0, 0 }, 0)
         local known = {}
         for _, k in ipairs(keys()) do known[k] = true end

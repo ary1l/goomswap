@@ -230,6 +230,14 @@ local function apply_theme(name)
             end
         end
     end
+    -- the companion app's Home > Look > Text (bright): the grey text halfway to the text colour, to read over a picture
+    ctx.brightApplied = (GcEditLook ~= nil) and (GcEditLook.brightText == true) or false
+    if ctx.brightApplied then
+        for _, key in ipairs({ 'dim', 'section' }) do
+            local c = palette[key]
+            for i = 1, 3 do c[i] = c[i] + (palette.text[i] - c[i]) * 0.5 end
+        end
+    end
 end
 
 local GRID_COLUMNS = 4
@@ -2755,32 +2763,36 @@ local function body()
     local tools = { backups = false, cleanup = false, rescan = false, reload = false }
     if imgui.Button('Editor##gcedit_more') then imgui.OpenPopup('##gcedit_tools') end
     if imgui.IsItemHovered() then
-        set_tip('This editor itself: its spacing, theme and Diagnostics. (Unused gear and moves: the Bags tab. '
+        set_tip((GcAppLook ~= nil) and 'This file\'s tools: Bags, Backups, Diagnostics. The look: Home > Look.' or
+            'This editor itself: its spacing, theme and Diagnostics. (Unused gear and moves: the Bags tab. '
             .. 'This file\'s tools, Rescan bags, Backups, and how GoomSwap behaves in game: GoomSwap settings.)')
     end
     if imgui.BeginPopup('##gcedit_tools') then
-        -- either/or choices as switches, each with what the one on does
-        imgui.PushTextWrapPos(imgui.GetCursorPosX() + 330)
-        imgui.TextColored(palette.dim, 'Spacing')
-        imgui.SameLine(90)
-        local dens = ctx.spacing()
-        local pickD = ctx.W.Switch('gct_dens', {
-            { 'Compact', 'Compact', 'Icon cards: each slot as its icon (its name and stats on hover). More fits.' },
-            { 'Comfortable', 'Comfortable', 'Named cards: each slot names its piece and what is under it.' },
-        }, dens)
-        if (pickD ~= nil) and (GcSpacingPick ~= nil) then -- the companion app keeps its own (in game: nil)
-            GcSpacingPick(pickD)
-        elseif pickD ~= nil then -- GoomSwap settings' EditorSpacing, in char.lua: every job, every session
-            local ok, err = settingsFiles.Write('own', { EditorSpacing = pickD })
-            GcEditSpacing = (not ok) and pickD or nil
-            if not ok then feedback('Spacing for this session only (not saved to char.lua: ' .. tostring(err) .. ').') end
+        if GcAppLook ~= nil then -- the companion app: its look (font, spacing, size, scale, theme) is on its Home
+            if imgui.Selectable('Font, spacing, size, theme: Home > Look##gct_look', false) then pcall(GcAppLook) end
+        else
+            -- either/or choices as switches, each with what the one on does
+            imgui.PushTextWrapPos(imgui.GetCursorPosX() + 330)
+            imgui.TextColored(palette.dim, 'Spacing')
+            imgui.SameLine(90)
+            local dens = ctx.spacing()
+            local pickD = ctx.W.Switch('gct_dens', {
+                { 'Compact', 'Compact', 'Icon cards: each slot as its icon (its name and stats on hover). More fits.' },
+                { 'Comfortable', 'Comfortable', 'Named cards: each slot names its piece and what is under it.' },
+            }, dens)
+            if (pickD ~= nil) and (GcSpacingPick ~= nil) then -- the companion app keeps its own (in game: nil)
+                GcSpacingPick(pickD)
+            elseif pickD ~= nil then -- GoomSwap settings' EditorSpacing, in char.lua: every job, every session
+                local ok, err = settingsFiles.Write('own', { EditorSpacing = pickD })
+                GcEditSpacing = (not ok) and pickD or nil
+                if not ok then feedback('Spacing for this session only (not saved to char.lua: ' .. tostring(err) .. ').') end
+            end
+            imgui.TextColored(palette.dim, (dens == 'Comfortable') and 'Comfortable: each slot card names its piece.'
+                or 'Compact: icon cards, name and stats on hover. More fits.')
+            imgui.PopTextWrapPos()
+            imgui.Spacing()
+            theme_menu()
         end
-        imgui.TextColored(palette.dim, (dens == 'Comfortable') and 'Comfortable: each slot card names its piece.'
-            or 'Compact: icon cards, name and stats on hover. More fits.')
-        imgui.PopTextWrapPos()
-        if GcAppMenu ~= nil then pcall(GcAppMenu, palette) end -- the companion app's (font, size); in game nil
-        imgui.Spacing()
-        theme_menu()
         imgui.Separator()
         if imgui.Selectable('Bags: unused gear, moves (the Bags tab)##gct_bags', false) then
             editorState.selection.tab, editorState.ui.bagsC = 'bags', nil
@@ -3002,7 +3014,16 @@ local function body()
     imgui.EndChild()
     if not rulesPage then
     imgui.SameLine(0, lay.gap)
+    -- the reading pane: near solid even when the companion app's backdrop thins the panels (GcEditLook.panelAlpha)
+    local pa = (GcEditLook ~= nil) and tonumber(GcEditLook.panelAlpha) or nil
+    if pa ~= nil then
+        ctx.readBg = ctx.readBg or { 0, 0, 0, 1 }
+        for i = 1, 3 do ctx.readBg[i] = palette.panel[i] end
+        ctx.readBg[4] = math.max(pa, 0.88)
+        imgui.PushStyleColor(ImGuiCol_ChildBg, ctx.readBg)
+    end
     imgui.BeginChild('##gcedit_right', { 0, 0 }, CHILD_BORDERS)
+    if pa ~= nil then imgui.PopStyleColor(1) end
     local nf = fill_list().n
     -- one set of tabs: what the set does in game, picking gear, its stats; Compare while one is picked
     local tabs = { { 'What goes on', 'action' }, { 'Gear', 'gear' }, { 'Stats', 'summary' } }
@@ -3304,6 +3325,9 @@ local function render()
     if imgui.SetNextWindowSizeConstraints ~= nil then -- dragged no smaller than stays readable; a binding that
         pcall(imgui.SetNextWindowSizeConstraints, editorPanels.MIN_SIZE, { 100000, 100000 }) -- refuses: no floor
     end
+    if ((GcEditLook ~= nil) and (GcEditLook.brightText == true) or false) ~= (ctx.brightApplied or false) then
+        apply_theme(themeApplied) -- (Home > Look > Text changed in the companion app)
+    end
     imgui.PushStyleColor(ImGuiCol_WindowBg, palette.bg)
     -- (the companion app with a backdrop: panels partly see-through, GcEditLook.panelAlpha)
     local pa = (GcEditLook ~= nil) and tonumber(GcEditLook.panelAlpha) or nil
@@ -3379,10 +3403,16 @@ local function render()
             pcall(imgui.SetNextWindowSizeConstraints, { settingsPanel.MinWidth(), 320 }, { 100000, 100000 })
         end
         local sok, serr = true, nil
+        -- solid, whatever the editor's window is (the companion app's backdrop thins that one)
+        ctx.panelSolid = ctx.panelSolid or { 0, 0, 0, 1 }
+        for i = 1, 3 do ctx.panelSolid[i] = palette.panel[i] end
+        imgui.PushStyleColor(ImGuiCol_WindowBg, ctx.popupBg)
+        imgui.PushStyleColor(ImGuiCol_ChildBg, ctx.panelSolid)
         if imgui.Begin('GoomSwap settings###gcedit_settings', editorState.ui.settingsOpen, 0) then
             sok, serr = guarded(settingsPanel.Body)
         end
         imgui.End()
+        imgui.PopStyleColor(2)
         if not sok then
             editorState.ui.settingsOpen[1] = false
             feedback('Settings closed after an error: ' .. tostring(serr))

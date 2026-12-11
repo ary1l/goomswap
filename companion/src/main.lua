@@ -594,6 +594,10 @@ local function icon(dl, kind, P)
         dl:AddLine(V(3, 7), V(7, 11), col, 1.8)
         dl:AddLine(V(11, 7), V(7, 11), col, 1.8)
         dl:AddLine(V(2, 13), V(12, 13), soft, 1.6)
+    elseif kind == 'sets' then -- a grid of gear cards
+        for i = 0, 1 do for j = 0, 1 do
+            dl:AddRectFilled(V(1.5 + i * 6, 1.5 + j * 6), V(6 + i * 6, 6 + j * 6), (i + j == 1) and soft or col, 1, 0)
+        end end
     elseif kind == 'bars' then -- a row of slots
         for i = 0, 2 do dl:AddRectFilled(V(1 + i * 4.6, 4), V(4.6 + i * 4.6, 10), col, 1, 0) end
     elseif kind == 'theme' then -- the theme's own accents
@@ -780,6 +784,7 @@ local function draw_strip()
         .. string.sub(themeName, 2)) or 'Theme') .. '##theme' -- the theme in use (Meeble), else Theme
     local labels = { '    Characters##chars', logLabel, '    On top##pin' }
     if app.active ~= nil then table.insert(labels, 1, '    Hotbars##hotbars') end
+    if app.active ~= nil then table.insert(labels, 1, '    Set editor##sets') end
     local upd = app.pending and (((#app.pending == 1) and ('    Update ' .. ((app.pending[1].src.key == 'goomswap')
         and app.pending[1].version or pending_words())) or ('    Updates (' .. #app.pending .. ')')) .. '##update') or nil
     -- Home leads the right group: the mascot, updates (an update waiting: named on it, glowing), characters
@@ -835,7 +840,17 @@ local function draw_strip()
             or ('Home: start here. Updates, Set up, characters, settings.'))
         cimgui.SameLine()
     end
-    if app.active ~= nil then
+    if app.active ~= nil then -- the set editor: what shows when nothing else covers it
+        local on = not (app.showHome or app.showChars or hotbars.IsOpen() or setup.IsOpen())
+        if button('    Set editor##sets', on and P.save or P.btn) and not on then
+            home_open(false)
+            hotbars.Close()
+            setup.Close()
+            app.showChars = false
+        end
+        icon(dl, 'sets', P)
+        tip('The set editor: this character\'s gear sets.')
+        cimgui.SameLine()
         if button('    Hotbars##hotbars', hotbars.IsOpen() and P.save or P.btn) then
             app.showHome = false
             hotbars.Toggle()
@@ -1838,7 +1853,7 @@ local function keep_min_size()
 end
 
 -- == LÖVE ==
--- Fonts: Windows' own; the face and size picked in the Editor menu (GcAppMenu), kept in font.txt. A face loads
+-- Fonts: Windows' own; the face and size picked on Home > Look, kept in font.txt. A face loads
 -- once (its bytes kept: Dear ImGui reads them as long as it runs); the size is Dear ImGui's base size (1.92).
 local FONTS = { { 'Segoe UI', 'C:/Windows/Fonts/segoeui.ttf' }, { 'Bahnschrift', 'C:/Windows/Fonts/bahnschrift.ttf' },
     { 'Calibri', 'C:/Windows/Fonts/calibri.ttf' }, { 'Verdana', 'C:/Windows/Fonts/verdana.ttf' },
@@ -1886,45 +1901,8 @@ local function font_apply(path, size) -- between frames
     cimgui.GetStyle().FontSizeBase = fontNow.size
     love.filesystem.write('font.txt', tostring(fontNow.face) .. '\n' .. fontNow.size)
 end
-GcAppMenu = function(palette) -- the Editor menu's app lines: font and size
-    imgui.Separator()
-    imgui.TextColored(palette.dim, 'Font')
-    imgui.SameLine()
-    local cur = 'Default'
-    for _, f in ipairs(FONTS) do if f[2] == fontNow.face then cur = f[1] end end
-    cimgui.SetNextItemWidth(180)
-    if cimgui.BeginCombo('##appfont', cur, 0) then
-        for _, f in ipairs(FONTS) do
-            if font_there(f[2]) and cimgui.Selectable_Bool(f[1] .. '##appfont_' .. f[1], fontNow.face == f[2], 0,
-                cimgui.ImVec2_Float(0, 0)) then fontNow.want = f[2] end
-        end
-        cimgui.EndCombo()
-    end
-    imgui.TextColored(palette.dim, 'Size')
-    imgui.SameLine()
-    if imgui.SmallButton('-##appfs') then fontNow.wantSize = fontNow.size - 1 end
-    imgui.SameLine()
-    imgui.Text(tostring(fontNow.size))
-    imgui.SameLine()
-    if imgui.SmallButton('+##appfs') then fontNow.wantSize = fontNow.size + 1 end
-    -- Scale: the editor's room, card sizes and corners (GcEditLook.scale; common\gceditui.lua's Density)
-    local sc = tonumber((GcEditLook or {}).scale) or 1
-    local function set_scale(v)
-        v = math.max(0.8, math.min(1.5, math.floor(v * 20 + 0.5) / 20))
-        if GcEditLook ~= nil then GcEditLook.scale = v end
-        love.filesystem.write('scale.txt', tostring(v))
-        if (app.editor ~= nil) and (app.editor.Relayout ~= nil) then app.editor.Relayout() end
-    end
-    imgui.TextColored(palette.dim, 'Scale')
-    imgui.SameLine()
-    if imgui.SmallButton('-##appsc') then set_scale(sc - 0.1) end
-    imgui.SameLine()
-    imgui.Text(math.floor(sc * 100 + 0.5) .. '%')
-    imgui.SameLine()
-    if imgui.SmallButton('+##appsc') then set_scale(sc + 0.1) end
-    imgui.TextColored(palette.dim, 'Keys: Ctrl+S save (its review first), Ctrl+F find a set, Ctrl+Tab the next character')
-end
--- Home > Look's editor lines: font, spacing, size, scale (the Editor menu's, where they are easy to find)
+GcAppLook = function() home_open(true) end -- the Editor menu's look line: Home, where Look is
+-- Home > Look's editor lines: font, spacing, size, scale (the Editor menu points here)
 app.look_editor = function(row, named, c1, c2, P)
     row('Editor', 6)
     named('Font', c1)
@@ -2287,7 +2265,10 @@ function love.draw()
     else
         local own = (app.editor ~= nil) and (app.editor.Palette ~= nil) and app.editor.Palette() or nil
         if (own ~= nil) and (own.bg ~= nil) then own.bg[4] = bg_alpha() end -- (the backdrop through it)
-        if GcEditLook ~= nil then GcEditLook.panelAlpha, GcEditLook.cardAlpha = home.bg and panel_a(), home.bg and card_a() end
+        if GcEditLook ~= nil then
+            GcEditLook.panelAlpha, GcEditLook.cardAlpha = home.bg and panel_a(), home.bg and card_a()
+            GcEditLook.brightText = bright
+        end
         ok, err = pcall(E.Fire, 'd3d_present')
     end
     if not ok and (err ~= app.lastErr) then
