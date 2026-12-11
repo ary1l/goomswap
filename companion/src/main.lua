@@ -1509,11 +1509,20 @@ local function draw_home()
     if app.pending then
         update_panel(P, colW)
         cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
-    elseif app.justUpdated then
+    elseif app.justUpdated then -- what's new, on a card like the update's
         local l = updater.latest.goomswap
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel))
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
+        cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
+        cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
+        cimgui.BeginChild_Str('##jucard', cimgui.ImVec2_Float(colW, 0),
+            bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
+        cimgui.PopStyleVar(2)
+        cimgui.PopStyleColor(2)
         release_notes(P, 'goomswap', app.justUpdated.to,
-            (l ~= nil) and (l.version == app.justUpdated.to) and l.page or nil, app.justUpdated.to, 'ju', colW)
-        cimgui.Dummy(cimgui.ImVec2_Float(colW, 6))
+            (l ~= nil) and (l.version == app.justUpdated.to) and l.page or nil, app.justUpdated.to, 'ju', colW - 28)
+        cimgui.EndChild()
+        cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
     end
     -- rows: a dim label in its own column, then that row's buttons (Characters, Open, Look, Updates, Help)
     local labW = text_w('Characters') + 18
@@ -1586,7 +1595,11 @@ local function draw_home()
         row('', 4)
         local function slider(id, key, fmtS, lo, hi, tipS)
             local f = ffi.new('float[1]', home[key] * 100)
-            cimgui.SetNextItemWidth(170)
+            local name = string.match(fmtS, '^(%a+)') -- its name beside it, not under the grab
+            cimgui.TextDisabled('%s', name)
+            cimgui.SameLine(0, 6)
+            fmtS = string.gsub(fmtS, '^%a+%s*', '')
+            cimgui.SetNextItemWidth(170 - text_w(name) - 6)
             if cimgui.SliderFloat(id, f, lo, hi, fmtS, 0) then home[key] = f[0] / 100 end
             if cimgui.IsItemDeactivatedAfterEdit() then save_backdrop() end
             tip(tipS)
