@@ -1415,8 +1415,14 @@ local function update_panel(P, w)
     -- what changes: where, now, new (versions in their own columns)
     cimgui.Dummy(cimgui.ImVec2_Float(inner, 2))
     local x0 = cimgui.GetCursorPosX()
-    local cNow = x0 + math.max(160, inner - 200)
-    local cNew = cNow + 100
+    -- the version columns as wide as their longest version (a dev build's is long), so they never run together
+    local vw = text_w('Now')
+    for _, it in ipairs(app.pending) do
+        vw = math.max(vw, text_w(tostring(it.version)), text_w(tostring(updater.appVersion or '?')))
+        for _, r in ipairs(it.roots) do vw = math.max(vw, text_w(tostring(r.version or '?'))) end
+    end
+    local cNew = x0 + inner - vw - 4
+    local cNow = math.max(x0 + 120, cNew - vw - 16)
     local function vrow(where, now, new)
         cimgui.TextDisabled('%s', fit(where, cNow - x0 - 12))
         cimgui.SameLine(cNow, 0)
