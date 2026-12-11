@@ -1552,11 +1552,17 @@ local function draw_home()
     end
     if #L.order > 0 then
         row('Characters')
+        -- as many to a line as fit the column; the rest on more lines under them
+        local rightX = cimgui.GetCursorScreenPos().x - labW + colW
+        local padX = cimgui.GetStyle().FramePadding.x
         for i, key in ipairs(L.order) do
             local c = L.chars[key]
             local job = job_of(c)
-            if i > 1 then cimgui.SameLine(0, 6) end
             local label = '    ' .. name_of(c) .. ((job ~= nil) and ('  ' .. job) or '') .. '##home_ch' .. i
+            if i > 1 then
+                local bw = text_w((string.gsub(label, '##.*$', ''))) + 2 * padX
+                if cimgui.GetItemRectMax().x + 6 + bw <= rightX then cimgui.SameLine(0, 6) else row('', 4) end
+            end
             if button(label, (app.active == c) and P.save or P.btn, nil, true) then
                 switch_to(c)
                 home_open(false)
