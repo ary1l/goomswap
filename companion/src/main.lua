@@ -534,7 +534,7 @@ local function log_popup()
     cimgui.Separator()
     local box = ffi.new('bool[1]', updater.Auto())
     if cimgui.Checkbox('Check for updates (GoomSwap, goomui)##gcapp_upd', box) then updater.SetAuto(box[0]) end
-    tip('At start and every ' .. updater.Hours() .. ' hours (Home > Updates): asks GitHub for the newest GoomSwap and goomui (nothing about you is sent).')
+    tip('At start and every ' .. updater.EveryWords(updater.Every()) .. ' (Home > Updates): asks GitHub for the newest GoomSwap and goomui (nothing about you is sent).')
     cimgui.SameLine()
     if cimgui.SmallButton('Check now##gcapp_updnow') then updater.Check() end
     local st = (updater.state == 'checking') and 'Checking...' or (updater.err and ('Last check: ' .. updater.err))
@@ -1666,16 +1666,16 @@ local function draw_home()
     if cimgui.Checkbox('Check every##home_upd', box) then updater.SetAuto(box[0]) end
     tip('At start and then every so often: asks GitHub for the newest GoomSwap and goomui (nothing about you is sent).')
     cimgui.SameLine(0, 6)
-    cimgui.SetNextItemWidth(text_w('24 hours') + 30)
-    if cimgui.BeginCombo('##home_updh', updater.Hours() .. (updater.Hours() == 1 and ' hour' or ' hours'), 0) then
-        for _, h in ipairs(updater.HOURS) do
-            if cimgui.Selectable_Bool(h .. (h == 1 and ' hour' or ' hours'), h == updater.Hours(), 0, cimgui.ImVec2_Float(0, 0)) then
-                updater.SetHours(h)
+    cimgui.SetNextItemWidth(text_w('15 minutes') + 30)
+    if cimgui.BeginCombo('##home_updh', updater.EveryWords(updater.Every()), 0) then
+        for _, h in ipairs(updater.EVERY) do
+            if cimgui.Selectable_Bool(updater.EveryWords(h), h == updater.Every(), 0, cimgui.ImVec2_Float(0, 0)) then
+                updater.SetEvery(h)
             end
         end
         cimgui.EndCombo()
     end
-    tip('How often to check while the app is open.')
+    tip('How often to check while the app is open (not under 15 minutes: GitHub allows about 60 checks an hour).')
     cimgui.SameLine(0, 10)
     local ibox = ffi.new('bool[1]', updater.AutoInstall())
     if cimgui.Checkbox('Install on its own##home_updi', ibox) then updater.SetAutoInstall(ibox[0]) end

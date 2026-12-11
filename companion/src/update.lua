@@ -1,5 +1,5 @@
 -- The app's updater: the newest GitHub release of GoomSwap (ary1l/goomswap: its zip) and of goomui (ary1l/goomui: its
--- tag's source zip), checked at start and every 6 hours (off: Home's or the Log's checkbox; update.txt in the app's
+-- tag's source zip), checked at start and every hour (Home > Updates: 15 minutes to 12 hours) (off: Home's or the Log's checkbox; update.txt in the app's
 -- save folder). Update downloads what is newer and puts it in each Ashita folder the app knows (the characters'
 -- games), the files it replaces kept first:
 --   GoomSwap: common\ and examples\ into config\addons\luashitacast\ (old ones: luashitacast\goomswap\backup\<old>\),
@@ -15,7 +15,9 @@
 local ffi = require('ffi')
 
 local U = {}
-local HOURS = { 1, 3, 6, 12, 24 } -- the choices for how often to check (update.txt)
+-- the choices for how often to check, in minutes (update.txt). Not under 15: each check asks GitHub about 3 times,
+-- and GitHub answers 60 an hour to one address without a login
+local EVERY = { 15, 30, 60, 180, 360, 720 }
 local LATER_FOR = 15 * 60 -- a reload waiting for its game's new GoomSwap: given up after 15 minutes
 local fs, H -- shim.fs, the app's helpers: installs() -> { root }, chars(root) -> { { key, online, loadedAt, send } },
 -- note(text, bad), busy() -> why or nil, closeLink()
@@ -25,7 +27,7 @@ U.latest = {} -- source key -> { tag, version, url, page }
 U.err = nil
 U.appVersion = nil
 local checkAt, job, queue = 3, nil, {} -- the first check 3 s after start; the running download; the ones waiting
-local auto, hours, autoInstall = true, 6, false -- check on its own; every <hours>; install what it finds
+local auto, every, autoInstall = true, 60, false -- check on its own; every <minutes>; install what it finds
 local autoRun = false -- this check was the timed one (installs on its own if autoInstall)
 local dev = false -- dev builds (U.SetDev)
 local later = {} -- { root, cmd, after, till, done = { char key } }
@@ -234,10 +236,11 @@ end
 
 function U.Init(fsShim, helpers, version)
     fs, H, U.appVersion = fsShim, helpers, version
-    -- update.txt: 'on|off <hours> [install]'
+    -- update.txt: 'on|off <minutes>m [install]' (no m: hours, as 0.98.0.7.2x wrote it)
     local t = love.filesystem.read('update.txt') or ''
     auto = t:match('^off') == nil
-    hours = tonumber(t:match('^%a+%s+(%d+)')) or 6
+    local n, m = t:match('^%a+%s+(%d+)(m?)')
+    every = tonumber(n) and math.max(15, (m == 'm') and tonumber(n) or tonumber(n) * 60) or 60
     autoInstall = t:match('install') ~= nil
     dev = (love.filesystem.read('dev.txt') or ''):match('^on') ~= nil
     load_later()
@@ -260,12 +263,13 @@ function U.SetDev(on)
 end
 function U.installs() return (H ~= nil) and H.installs() or {} end
 local function save_auto()
-    love.filesystem.write('update.txt', (auto and 'on' or 'off') .. ' ' .. hours .. (autoInstall and ' install' or '') .. '\n')
+    love.filesystem.write('update.txt', (auto and 'on' or 'off') .. ' ' .. every .. 'm' .. (autoInstall and ' install' or '') .. '\n')
 end
 function U.SetAuto(on) auto = on; save_auto() end
-U.HOURS = HOURS
-function U.Hours() return hours end
-function U.SetHours(h) hours = h; checkAt = love.timer.getTime() + h * 3600; save_auto() end
+U.EVERY = EVERY
+function U.Every() return every end -- minutes
+function U.SetEvery(m) every = m; checkAt = love.timer.getTime() + m * 60; save_auto() end
+function U.EveryWords(m) return (m < 60) and (m .. ' minutes') or ((m == 60) and '1 hour' or ((m / 60) .. ' hours')) end
 function U.AutoInstall() return autoInstall end
 function U.SetAutoInstall(on) autoInstall = on; save_auto() end
 
@@ -787,7 +791,7 @@ function U.Poll()
         run_later()
     end
     if auto and (t >= checkAt) then
-        checkAt = t + hours * 3600
+        checkAt = t + every * 60
         autoRun = true
         U.Check()
     end
