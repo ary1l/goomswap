@@ -83,7 +83,6 @@ local SOURCES = {
     { key = 'goomui', name = 'goomui', reload = '/addon reload goomui', quiet = true,
         api = 'https://api.github.com/repos/ary1l/goomui/releases/latest',
         devApi = 'https://api.github.com/repos/ary1l/goomui/releases/tags/dev-build',
-        devAsset = '^https://github%.com/ary1l/goomui/releases/download/dev%-build/goomui%-dev%.zip$',
         archive = 'https://github.com/ary1l/goomui/archive/refs/tags/%s.zip',
         page = '^https://github%.com/ary1l/goomui/releases/tag/',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
