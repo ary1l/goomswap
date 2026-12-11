@@ -534,7 +534,7 @@ local function log_popup()
     cimgui.Separator()
     local box = ffi.new('bool[1]', updater.Auto())
     if cimgui.Checkbox('Check for updates (GoomSwap, goomui)##gcapp_upd', box) then updater.SetAuto(box[0]) end
-    tip('At start and every 6 hours: asks GitHub for GoomSwap\'s newest release (nothing about you is sent).')
+    tip('At start and every ' .. updater.Hours() .. ' hours (Home > Updates): asks GitHub for the newest GoomSwap and goomui (nothing about you is sent).')
     cimgui.SameLine()
     if cimgui.SmallButton('Check now##gcapp_updnow') then updater.Check() end
     local st = (updater.state == 'checking') and 'Checking...' or (updater.err and ('Last check: ' .. updater.err))
@@ -1616,9 +1616,25 @@ local function draw_home()
     end
     row('Updates', 6)
     local box = ffi.new('bool[1]', updater.Auto())
-    if cimgui.Checkbox('Check for updates##home_upd', box) then updater.SetAuto(box[0]) end
-    tip('At start and every 6 hours: asks GitHub for GoomSwap\'s newest release (nothing about you is sent).')
-    cimgui.SameLine(0, 8)
+    if cimgui.Checkbox('Check every##home_upd', box) then updater.SetAuto(box[0]) end
+    tip('At start and then every so often: asks GitHub for the newest GoomSwap and goomui (nothing about you is sent).')
+    cimgui.SameLine(0, 6)
+    cimgui.SetNextItemWidth(text_w('24 hours') + 30)
+    if cimgui.BeginCombo('##home_updh', updater.Hours() .. (updater.Hours() == 1 and ' hour' or ' hours'), 0) then
+        for _, h in ipairs(updater.HOURS) do
+            if cimgui.Selectable_Bool(h .. (h == 1 and ' hour' or ' hours'), h == updater.Hours(), 0, cimgui.ImVec2_Float(0, 0)) then
+                updater.SetHours(h)
+            end
+        end
+        cimgui.EndCombo()
+    end
+    tip('How often to check while the app is open.')
+    cimgui.SameLine(0, 10)
+    local ibox = ffi.new('bool[1]', updater.AutoInstall())
+    if cimgui.Checkbox('Install on its own##home_updi', ibox) then updater.SetAutoInstall(ibox[0]) end
+    tip('Off (the default): a check only tells you; you press Update now.\nOn: what the timed check finds installs by'
+        .. ' itself (a backup is kept, the app starts again). Skipped while the set editor has unsaved edits.')
+    cimgui.SameLine(0, 10)
     if cimgui.SmallButton((updater.state == 'checking') and 'Checking...##home_chk' or 'Check now##home_chk') then
         updater.Check()
     end

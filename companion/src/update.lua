@@ -15,7 +15,7 @@
 local ffi = require('ffi')
 
 local U = {}
-local EVERY = 6 * 3600
+local HOURS = { 1, 3, 6, 12, 24 } -- the choices for how often to check (update.txt)
 local LATER_FOR = 15 * 60 -- a reload waiting for its game's new GoomSwap: given up after 15 minutes
 local fs, H -- shim.fs, the app's helpers: installs() -> { root }, chars(root) -> { { key, online, loadedAt, send } },
 -- note(text, bad), busy() -> why or nil, closeLink()
@@ -25,7 +25,8 @@ U.latest = {} -- source key -> { tag, version, url, page }
 U.err = nil
 U.appVersion = nil
 local checkAt, job, queue = 3, nil, {} -- the first check 3 s after start; the running download; the ones waiting
-local auto = true
+local auto, hours, autoInstall = true, 6, false -- check on its own; every <hours>; install what it finds
+local autoRun = false -- this check was the timed one (installs on its own if autoInstall)
 local dev = false -- dev builds (U.SetDev)
 local later = {} -- { root, cmd, after, till, done = { char key } }
 -- what a folder is to get though it isn't there yet (setup's "also goomui"): 'key\troot' lines in want.txt
@@ -233,7 +234,11 @@ end
 
 function U.Init(fsShim, helpers, version)
     fs, H, U.appVersion = fsShim, helpers, version
-    auto = (love.filesystem.read('update.txt') or ''):match('^off') == nil
+    -- update.txt: 'on|off <hours> [install]'
+    local t = love.filesystem.read('update.txt') or ''
+    auto = t:match('^off') == nil
+    hours = tonumber(t:match('^%a+%s+(%d+)')) or 6
+    autoInstall = t:match('install') ~= nil
     dev = (love.filesystem.read('dev.txt') or ''):match('^on') ~= nil
     load_later()
     for line in string.gmatch(love.filesystem.read('want.txt') or '', '[^\n]+') do wanted[line] = true end
@@ -254,12 +259,26 @@ function U.SetDev(on)
     U.Check()
 end
 function U.installs() return (H ~= nil) and H.installs() or {} end
-function U.SetAuto(on)
-    auto = on
-    love.filesystem.write('update.txt', on and 'on\n' or 'off\n')
+local function save_auto()
+    love.filesystem.write('update.txt', (auto and 'on' or 'off') .. ' ' .. hours .. (autoInstall and ' install' or '') .. '\n')
 end
+function U.SetAuto(on) auto = on; save_auto() end
+U.HOURS = HOURS
+function U.Hours() return hours end
+function U.SetHours(h) hours = h; checkAt = love.timer.getTime() + h * 3600; save_auto() end
+function U.AutoInstall() return autoInstall end
+function U.SetAutoInstall(on) autoInstall = on; save_auto() end
 
 -- == the check: each source's newest release ==
+local function checked() -- every source answered: install on its own if asked to (the timed check only)
+    U.state = 'idle'
+    local run = autoRun
+    autoRun = false
+    if run and autoInstall and (U.Pending() ~= nil) and (H.busy() == nil) then
+        H.note('Updating on its own (Home > Updates: Install on its own).', false)
+        U.Update()
+    end
+end
 function U.Check()
     if (job ~= nil) or (#queue > 0) or (U.state == 'downloading') or (U.state == 'installing') then return end
     U.state, U.err = 'checking', nil
@@ -269,7 +288,7 @@ function U.Check()
             U.latest[src.key] = { tag = src.pinned, version = src.version or (string.gsub(src.pinned, '^v', '')),
                 url = string.format(src.archive, src.pinned), page = string.format(src.tree, src.pinned) }
             left = left - 1
-            if left == 0 then U.state = 'idle' end
+            if left == 0 then checked() end
         else
         local isDev = dev and (src.devApi ~= nil)
         fetch(isDev and src.devApi or src.api, src.key .. '.json', function(ok, err)
@@ -306,7 +325,7 @@ function U.Check()
                     dev = isDev }
             end
             left = left - 1
-            if left == 0 then U.state = 'idle' end
+            if left == 0 then checked() end
         end)
         end
     end
@@ -730,6 +749,10 @@ function U.Update()
             local fine, e = pcall(install, items)
             U.state = fine and 'idle' or 'failed'
             U.err = (not fine) and tostring(e) or nil
+            -- (a dev build just made: GitHub serves the old zip for a minute or so)
+            if (not fine) and dev and string.find(U.err, 'zip holds', 1, true) then
+                U.err = 'the new dev build is still on its way: Update now again in a minute'
+            end
             if not fine then H.note('Update: ' .. U.err, true) end
         end)
     end
@@ -764,7 +787,8 @@ function U.Poll()
         run_later()
     end
     if auto and (t >= checkAt) then
-        checkAt = t + EVERY
+        checkAt = t + hours * 3600
+        autoRun = true
         U.Check()
     end
 end
