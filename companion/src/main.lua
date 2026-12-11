@@ -2017,7 +2017,15 @@ function love.load(args)
     textures.Init(cimgui)
     hotbars.Init(cimgui, textures, { bg_alpha = bg_alpha, panel_alpha = panel_a, card_alpha = card_a, db = function() return app.db end, char = function() return app.active end,
         fill = function() return imgui.FillRect() end, note = function(t, bad) E.Note(t, bad) end, u32 = u32, v4 = v4,
-        text_w = text_w, fit = fit, button = button, tip = tip })
+        text_w = text_w, fit = fit, button = button, tip = tip,
+        chars = function() -- every character the app knows (Hotbars > Copy, save, load: another character)
+            local out = {}
+            for _, key in ipairs(L.order) do
+                local c = L.chars[key]
+                if c ~= nil then out[#out + 1] = { c = c, name = name_of(c) } end
+            end
+            return out
+        end })
     GcIconSource = textures.Icon -- the editor's icon() and png() ask these (common\gcedit.lua)
     GcPngSource = textures.Png
     -- the app's own spacing (Comfortable, unless its Editor menu picks another; in game: your EditorSpacing) and its

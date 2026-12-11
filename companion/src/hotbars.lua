@@ -11,6 +11,7 @@
 -- abilities\<Id - 0x200>.png or 1hr.png for recast timer 0 / 254) from config\addons\goomui\icons.
 local ffi = require('ffi')
 local bit = require('bit')
+local fs = require('shim.fs')
 
 local HB = {}
 local C, T, K -- cimgui, shim.textures, the app's helpers (main.lua)
@@ -55,7 +56,9 @@ local st = {
     path = nil, text = nil, S = nil, readAt = -10, err = nil,
     barId = nil, ctx = nil, pal = 1, layer = 'pal',
     kind = 'ma', known = ffi.new('bool[1]', true), find = ffi.new('char[64]'),
-    pick = nil, drag = nil, dragSlot = nil,
+    pick = nil, drag = nil, dragSlot = nil, dragBar = nil,
+    palOf = {}, -- 'ctx|bar id' -> the palette shown and edited on that bar (first: the one the game has on it)
+    toJob = ffi.new('char[16]'), palName = ffi.new('char[33]'), ask = nil,
     undo = {}, lists = {}, listKey = nil,
 }
 
@@ -475,6 +478,114 @@ local function swap(b, from, to) -- two slots of the chosen layer (what each sho
     end)
 end
 
+-- the palette shown on bar b for the job picked (goomui's js.pal at first; picked on its card after that)
+local function pal_for(b)
+    local key = st.ctx .. '|' .. tostring(b.id)
+    local p = st.palOf[key]
+    if p == nil then
+        local js = st.S and job_read(st.S, b, st.ctx)
+        p = tonumber(js and js.pal) or 1
+        st.palOf[key] = p
+    end
+    return p
+end
+-- slot `from` of bar fb and slot `to` of bar tb swap (the chosen layer, each bar's palette): a move when one is empty
+local function swap2(fb, from, tb, to)
+    edit(function(S)
+        local xa, xz
+        for _, x in ipairs(S.bars) do
+            if x.id == fb.id then xa = x end
+            if x.id == tb.id then xz = x end
+        end
+        if (xa == nil) or (xz == nil) then return false end
+        local ta = layer_of(S, xa, st.ctx, st.layer, pal_for(xa))
+        local tz = layer_of(S, xz, st.ctx, st.layer, pal_for(xz))
+        local a, z = ta[tostring(from)], tz[tostring(to)]
+        if (a == nil) and (z == nil) then return false end
+        ta[tostring(from)], tz[tostring(to)] = z, a
+        return true
+    end)
+end
+
+-- == copies: a job's layout to another job, to / from another character, saved layouts (goomui's hotbar_jobs\:
+-- the same files as its Hotbars page > Job layouts, so either side loads what the other saved) ==
+local function walk_macros(t, fn)
+    if type(t) ~= 'table' then return end
+    if t.macro ~= nil then fn(t) end
+    for _, v in pairs(t) do if type(v) == 'table' then walk_macros(v, fn) end end
+end
+-- a job's bars, their names and the shared macros they use (goomui's job_save)
+local function job_pack(S, ctx)
+    local out = { ctx = ctx, bars = {}, names = {}, macros = {} }
+    for _, b in ipairs(S.bars) do
+        local js = S.binds and S.binds[ctx] and S.binds[ctx][tostring(b.id)]
+        if js ~= nil then
+            out.bars[tostring(b.id)] = deep_copy(js)
+            out.names[tostring(b.id)] = b.name
+            walk_macros(js, function(v)
+                local m = (S.macros or {})[tostring(v.macro)]
+                if m ~= nil then out.macros[tostring(v.macro)] = deep_copy(m) end
+            end)
+        end
+    end
+    return out
+end
+-- into S's job ctx (goomui's job_load): bars by id, else by name; another file's macros as new ones here
+local function job_unpack(S, t, ctx, sameFile)
+    local remap = {}
+    if not sameFile then
+        S.macros = S.macros or {}
+        for old, m in pairs(t.macros or {}) do
+            local id = tonumber(S.next_macro) or 1
+            while S.macros[tostring(id)] ~= nil do id = id + 1 end
+            S.next_macro = id + 1
+            local nm = deep_copy(m)
+            nm.id = id
+            S.macros[tostring(id)] = nm
+            remap[tostring(old)] = id
+        end
+    end
+    S.binds = S.binds or {}
+    S.binds[ctx] = S.binds[ctx] or {}
+    local n, miss = 0, {}
+    for id, js in pairs(t.bars or {}) do
+        local bar = nil
+        for _, b in ipairs(S.bars) do if tostring(b.id) == id then bar = b; break end end
+        if bar == nil then
+            for _, b in ipairs(S.bars) do if b.name == (t.names or {})[id] then bar = b; break end end
+        end
+        if bar ~= nil then
+            local c = deep_copy(js)
+            if not sameFile then walk_macros(c, function(v) v.macro = remap[tostring(v.macro)] or v.macro end) end
+            S.binds[ctx][tostring(bar.id)] = c
+            n = n + 1
+        else
+            miss[#miss + 1] = tostring((t.names or {})[id] or id)
+        end
+    end
+    return n, miss
+end
+local function job_has(S, ctx) return (S.binds ~= nil) and (S.binds[ctx] ~= nil) and (next(S.binds[ctx]) ~= nil) end
+local function jobs_dir() return (string.match(st.path, '^(.*/)[^/]+/$') or st.path) .. 'hotbar_jobs/' end
+local function job_file(ctx) return jobs_dir() .. (string.gsub(ctx, '[^%w]', '_')) .. '.lua' end
+local function saved_layout(ctx) return parse(read(job_file(ctx))) end
+local function miss_words(miss)
+    return (#miss > 0) and (' (no bar here for: ' .. table.concat(miss, ', ') .. ')') or ''
+end
+-- another character's hotbar.lua: read, changed by fn(S), written whole (hotbar.lua.bak: the file before)
+local function edit_other(path, fn)
+    local text = read(path)
+    local S = parse(text)
+    if S == nil then return false, 'its hotbar file did not read' end
+    if fn(S) == false then return false, 'nothing to copy' end
+    local out = { HEAD }
+    ser(S, '', out)
+    out[#out + 1] = ';\n'
+    write_text(path .. '.bak', text)
+    if not write_text(path, table.concat(out)) then return false, 'its hotbar file could not be written' end
+    return true
+end
+
 -- a crossbar as goomui's Hotbars page adds one (modules/hotbar.lua new_cross: the same fields and defaults)
 local function add_cross()
     edit(function(S)
@@ -629,15 +740,16 @@ local function draw_slot(P, dl, b, n, hint)
     end
     -- drag a slot (its own layer's) onto another: they swap
     if mine and C.BeginDragDropSource(0) then
-        st.dragSlot = n
+        st.dragSlot, st.dragBar = n, b
         C.SetDragDropPayload('GOOMUI_SLOT', nil, 0, 0)
         C.TextUnformatted('Move ' .. tostring((bd or {}).name or ('slot ' .. n)))
         C.EndDragDropSource()
     end
     if C.BeginDragDropTarget() then
         if (C.AcceptDragDropPayload('GOOMUI_ENTRY', 0) ~= nil) and (st.drag ~= nil) then assign(b, n, st.drag.entry) end
-        if (C.AcceptDragDropPayload('GOOMUI_SLOT', 0) ~= nil) and (st.dragSlot ~= nil) and (st.dragSlot ~= n) then
-            swap(b, st.dragSlot, n)
+        if (C.AcceptDragDropPayload('GOOMUI_SLOT', 0) ~= nil) and (st.dragSlot ~= nil) and (st.dragBar ~= nil)
+            and ((st.dragSlot ~= n) or (st.dragBar.id ~= b.id)) then
+            swap2(st.dragBar, st.dragSlot, b, n)
         end
         C.EndDragDropTarget()
     end
@@ -839,11 +951,9 @@ local function draw_bar(P, b)
     local dl = C.GetWindowDrawList()
     if b.cross then return draw_cross(P, dl, b) end
     local cols, rows = b.cols or 10, b.rows or 1
-    -- the slots fill the panel: as wide as it allows, and all rows (and the two help lines) in sight
+    -- the slots as wide as the panel allows (every bar is shown, one under another: the panel scrolls)
     local av = C.GetContentRegionAvail()
-    local byW = math.floor((av.x - (cols - 1) * 8) / cols)
-    local byH = math.floor((av.y - 3 * C.GetFrameHeightWithSpacing()) / rows) - 16 - C.GetStyle().ItemSpacing.y
-    SZ = math.max(56, math.min(84, byW, byH))
+    SZ = math.max(52, math.min(76, math.floor((av.x - (cols - 1) * 8) / cols)))
     for r = 1, rows do
         for c = 1, cols do
             if c > 1 then C.SameLine(0, 8) end
@@ -910,6 +1020,180 @@ local function panel_begin(P, id, size, flags, cflags)
     C.PopStyleColor(2)
 end
 
+-- a bar's palette: copy it, rename it, delete it (in the bar's ID scope: one popup a bar)
+function HB.pal_menu(P, b)
+    if not C.BeginPopup('##hbpalmenu', 0) then return end
+    local p, key = pal_for(b), st.ctx .. '|' .. tostring(b.id)
+    local function with_js(fn)
+        edit(function(S)
+            for _, x in ipairs(S.bars) do
+                if x.id == b.id then return fn(job_store(S, x, st.ctx)) end
+            end
+            return false
+        end)
+    end
+    if C.Selectable_Bool('Copy this palette (a new one, the same slots)##hbpc', false, 0, V(0, 0)) then
+        with_js(function(js)
+            local src = js.pals[p] or { name = 'Base', slots = {} }
+            local c = deep_copy(src)
+            c.name = string.sub(tostring(src.name or 'Palette') .. ' copy', 1, 32)
+            js.pals[#js.pals + 1] = c
+            st.palOf[key] = #js.pals
+            return true
+        end)
+        C.CloseCurrentPopup()
+    end
+    C.SetNextItemWidth(180)
+    C.InputTextWithHint('##hbpn', 'its name', st.palName, 33, 0, nil, nil)
+    C.SameLine(0, 6)
+    if K.button('Rename##hbpr', P.btn, nil, true) and (ffi.string(st.palName) ~= '') then
+        local nm = ffi.string(st.palName)
+        with_js(function(js)
+            if js.pals[p] == nil then return false end
+            js.pals[p].name = nm
+            return true
+        end)
+        C.CloseCurrentPopup()
+    end
+    local js = job_read(st.S, b, st.ctx)
+    if (js ~= nil) and (type(js.pals) == 'table') and (#js.pals > 1) then
+        if st.ask ~= ('del' .. b.id) then
+            if C.Selectable_Bool('Delete this palette...##hbpd', false, 1, V(0, 0)) then st.ask = 'del' .. b.id end
+        else
+            C.TextColored(K.v4(P.warn), '%s', 'Delete it? (Undo puts it back)')
+            if K.button('Yes, delete##hbpdy', P.btn, nil, true) then
+                with_js(function(j)
+                    if (j.pals[p] == nil) or (#j.pals < 2) then return false end
+                    table.remove(j.pals, p)
+                    if j.pal == p then j.pal = 1 elseif (tonumber(j.pal) or 1) > p then j.pal = j.pal - 1 end
+                    return true
+                end)
+                st.palOf[key], st.ask = 1, nil
+                C.CloseCurrentPopup()
+            end
+            C.SameLine(0, 6)
+            if K.button('Cancel##hbpdn', P.btn, nil, true) then st.ask = nil end
+        end
+    end
+    C.EndPopup()
+end
+
+-- Copy, save, load: this job's layout to another job, to / from another character, saved layouts
+function HB.copy_popup(P, S)
+    if not C.BeginPopup('##hbcopyp', 0) then return end
+    local ctx = st.ctx
+    local has = job_has(S, ctx)
+    C.TextUnformatted('Layout of ' .. ctx .. ' (every bar, its palettes and the shared macros it uses)')
+    if not has then C.TextDisabled('%s', 'Nothing on ' .. ctx .. ' yet: copy or load one into it below.') end
+    -- another job of this character (another subjob: goomui keeps one a subjob when its Hotbars page says so)
+    C.Separator()
+    C.TextDisabled('%s', 'Another job, this character')
+    C.SetNextItemWidth(110)
+    C.InputTextWithHint('##hbtojob', 'e.g. COR/NIN', st.toJob, 16, 0, nil, nil)
+    for k in pairs(S.binds or {}) do
+        if (k ~= 'ALL') and (k ~= ctx) then
+            C.SameLine(0, 4)
+            if K.button(k .. '##hbjob_' .. k, P.btn) then ffi.copy(st.toJob, string.sub(k, 1, 15)) end
+        end
+    end
+    local to = string.upper((string.gsub(ffi.string(st.toJob), '%s', '')))
+    local okJob = (string.match(to, '^%u%u%u$') or string.match(to, '^%u%u%u/%u%u%u$')) and (to ~= ctx)
+    if okJob then
+        if has and K.button('Copy ' .. ctx .. ' to ' .. to .. '##hbcj1', P.save, nil, true) then
+            edit(function(S2) return job_unpack(S2, job_pack(S2, ctx), to, true) > 0 end)
+            K.note('Hotbars: ' .. ctx .. ' copied to ' .. to .. ' (Undo puts ' .. to .. ' back).', false)
+        end
+        if job_has(S, to) then
+            C.SameLine(0, 6)
+            if K.button('Copy ' .. to .. ' into ' .. ctx .. '##hbcj2', P.btn, nil, true) then
+                edit(function(S2) return job_unpack(S2, job_pack(S2, to), ctx, true) > 0 end)
+                K.note('Hotbars: ' .. to .. ' copied into ' .. ctx .. ' (Undo puts it back).', false)
+            end
+        end
+    else
+        C.TextDisabled('%s', 'A job as goomui names it: WAR, or WAR/SAM when it keeps one a subjob.')
+    end
+    -- the other characters (their own files; hotbar.lua.bak beside each: the file before)
+    local others = {}
+    for _, o in ipairs(K.chars and K.chars() or {}) do
+        local path = file_of(o.c)
+        if (path ~= nil) and (path ~= st.path) then others[#others + 1] = { name = o.name, path = path } end
+    end
+    if #others > 0 then
+        C.Separator()
+        C.TextDisabled('%s', 'Another character (' .. ctx .. ' to ' .. ctx .. ')')
+        for i, o in ipairs(others) do
+            C.AlignTextToFramePadding()
+            C.TextUnformatted(o.name)
+            C.SameLine(140, 0)
+            if has and K.button('Copy to ' .. o.name .. '##hbco' .. i, P.btn, nil, true) then
+                local pack = job_pack(S, ctx)
+                local n, miss = 0, {}
+                local ok, err = edit_other(o.path .. 'hotbar.lua', function(T)
+                    n, miss = job_unpack(T, pack, ctx, false)
+                    return n > 0
+                end)
+                K.note(ok and ('Hotbars: ' .. ctx .. ' copied to ' .. o.name .. ' (' .. n .. ' bar(s))' .. miss_words(miss)
+                    .. '; its file before: hotbar.lua.bak.') or ('Hotbars: not copied to ' .. o.name .. ': ' .. err .. '.'),
+                    not ok)
+            end
+            C.SameLine(0, 6)
+            if K.button('Copy from ' .. o.name .. '##hbcf' .. i, P.btn, nil, true) then
+                local T = parse(read(o.path .. 'hotbar.lua'))
+                if (T == nil) or not job_has(T, ctx) then
+                    K.note('Hotbars: ' .. o.name .. ' has no ' .. ctx .. ' layout.', true)
+                else
+                    local pack, n, miss = job_pack(T, ctx), 0, {}
+                    edit(function(S2) n, miss = job_unpack(S2, pack, ctx, false); return n > 0 end)
+                    K.note('Hotbars: ' .. o.name .. '\'s ' .. ctx .. ' copied here' .. miss_words(miss) .. ' (Undo puts'
+                        .. ' it back).', false)
+                end
+            end
+        end
+    end
+    -- saved layouts: config\addons\goomui\hotbar_jobs\ (goomui's Hotbars page > Job layouts reads the same)
+    C.Separator()
+    C.TextDisabled('%s', 'Saved layouts (any character, also goomui\'s Hotbars page > Job layouts)')
+    if has and K.button('Save ' .. ctx .. ' layout##hbsv', P.save, nil, true) then
+        local pack = job_pack(S, ctx)
+        local h = (K.char() or { world = {} }).world.hello or {}
+        pack.by, pack.at = tostring(h.char or '?'), os.time()
+        local dir = jobs_dir()
+        if not fs.exists(dir) then fs.create_directory(dir) end
+        local out = { '-- goomui saved job layout (written by GoomSwap\'s app: Hotbars > Copy, save, load)\nreturn ' }
+        ser(pack, '', out)
+        out[#out + 1] = ';\n'
+        local ok = write_text(job_file(ctx), table.concat(out))
+        st.saved = nil
+        K.note(ok and ('Hotbars: ' .. ctx .. ' layout saved: any character loads it here or in game.')
+            or ('Hotbars: could not write ' .. job_file(ctx)), not ok)
+    end
+    -- (read again once a second while this is open)
+    local tnow = love.timer.getTime()
+    if (st.saved == nil) or (tnow - (st.savedAt or 0) > 1) then
+        st.saved, st.savedAt = {}, tnow
+        for _, f in ipairs(fs.exists(jobs_dir()) and fs.get_directory(jobs_dir(), '%.lua$') or {}) do
+            local t = parse(read(jobs_dir() .. f))
+            if t ~= nil then st.saved[#st.saved + 1] = t end
+        end
+        table.sort(st.saved, function(a, b) return tostring(a.ctx) < tostring(b.ctx) end)
+    end
+    local saved = st.saved
+    for i, t in ipairs(saved) do
+        if K.button('Load ' .. tostring(t.ctx) .. ((t.ctx ~= ctx) and (' into ' .. ctx) or '') .. '##hbld' .. i, P.btn,
+            nil, true) then
+            local n, miss = 0, {}
+            edit(function(S2) n, miss = job_unpack(S2, t, ctx, false); return n > 0 end)
+            K.note('Hotbars: saved ' .. tostring(t.ctx) .. ' layout loaded on ' .. ctx .. miss_words(miss) .. ' (Undo puts'
+                .. ' it back).', false)
+        end
+        K.tip('Saved by ' .. tostring(t.by or '?') .. ((tonumber(t.at) ~= nil) and (', ' .. os.date('%Y-%m-%d %H:%M',
+            tonumber(t.at))) or '') .. '. Replaces ' .. ctx .. '\'s bars that it has.')
+    end
+    if #saved == 0 then C.TextDisabled('%s', 'None saved yet.') end
+    C.EndPopup()
+end
+
 function HB.Draw(P)
     if not st.open then return end
     local c = K.char()
@@ -923,7 +1207,7 @@ function HB.Draw(P)
     local path = file_of(c)
     if path ~= st.path then -- another character: its own job, bar and palette, not the last one's
         st.path, st.S, st.text, st.undo, st.readAt, st.pick = path, nil, nil, {}, -10, nil
-        st.ctx, st.ctxPicked, st.barId, st.pal, st.palFor = nil, false, nil, 1, nil
+        st.ctx, st.ctxPicked, st.barId, st.pal, st.palFor, st.palOf, st.saved = nil, false, nil, 1, nil, {}, nil
     end
     if path ~= nil then reread(false) end
     if (path ~= nil) and (st.S ~= nil) then fix_spell_ids() end
@@ -952,18 +1236,6 @@ function HB.Draw(P)
         C.SameLine(0, 6)
         local pick = combo('##hbctx', st.ctx, ctxs, st.ctx, 120)
         if pick then st.ctx, st.ctxPicked, st.palFor = pick, pick ~= now, nil end
-        local bars, bar = {}, nil
-        for _, b in ipairs(S.bars) do
-            bars[#bars + 1] = { b.id, tostring(b.name or ('Bar ' .. b.id)) .. (b.on and '' or ' (off)') }
-            if b.id == st.barId then bar = b end
-        end
-        bar = bar or S.bars[1]
-        st.barId = bar and bar.id
-        C.SameLine(0, 16)
-        C.TextUnformatted('Bar')
-        C.SameLine(0, 6)
-        pick = combo('##hbbar', bar and tostring(bar.name) or '-', bars, st.barId, 160)
-        if pick then st.barId, st.palFor = pick, nil end
         C.SameLine(0, 16)
         C.TextUnformatted('Edits')
         for _, l in ipairs(LAYERS) do
@@ -972,21 +1244,13 @@ function HB.Draw(P)
         end
         K.tip('Where a change goes. A slot shows its palette\'s action, else the job\'s, else all jobs\' (goomui\'s'
             .. ' layers); dimmed: it comes from under the chosen one.')
-        local js = bar and job_read(S, bar, st.ctx)
-        -- a job / bar shown first: the palette the game has on it (goomui's js.pal), not always the first
-        local palFor = st.ctx .. '|' .. tostring(st.barId)
-        if st.palFor ~= palFor then st.palFor, st.pal = palFor, tonumber(js and js.pal) or 1 end
-        local pals = {}
-        for i, p in ipairs((js and js.pals) or { { name = 'Base' } }) do pals[i] = { i, tostring(p.name or i) } end
-        if st.pal > #pals then st.pal = 1 end
-        C.SameLine(0, 16)
-        C.TextUnformatted('Palette')
-        C.SameLine(0, 6)
-        pick = combo('##hbpal', pals[st.pal][2], pals, st.pal, 130)
-        if pick then st.pal = pick end
         C.SameLine(0, 16)
         if K.button(string.format('Undo (%d)##hbundo', #st.undo), P.btn, nil, true) and (#st.undo > 0) then undo() end
         K.tip('Puts back the file as it was before this app\'s last change (in game: /goomui hb undo).')
+        C.SameLine(0, 16)
+        if K.button('Copy, save, load##hbcopy', P.save, nil, true) then C.OpenPopup_Str('##hbcopyp', 0) end
+        K.tip('This job\'s layout to another job (another subjob), to or from another character, or saved for any'
+            .. ' character to load (the same saved layouts as goomui\'s Hotbars page > Job layouts).')
         local hasCross = false
         for _, b in ipairs(S.bars) do if b.cross then hasCross = true end end
         if not hasCross then
@@ -995,34 +1259,61 @@ function HB.Draw(P)
             K.tip('A controller crossbar (6 trigger sets x 8 buttons), as goomui\'s Hotbars page adds it. Its'
                 .. ' controller and buttons are set in game: /goomui > Hotbars > Crossbar.')
         end
+        HB.copy_popup(P, S)
         C.EndChild()
         C.Dummy(V(0, 2))
-        if bar ~= nil then
-            local libW = math.min(380, math.max(280, w * 0.3))
-            panel_begin(P, '##hbbars', V(w - libW - 24, 0), C.ImGuiWindowFlags_HorizontalScrollbar)
-            C.TextUnformatted(tostring(bar.name or ('Bar ' .. bar.id)))
-            C.SameLine(0, 10)
-            C.TextDisabled('%s', bar.cross and 'crossbar' or string.format('%d x %d, palette %s, %s', bar.rows or 1,
-                bar.cols or 10, pals[st.pal][2], st.ctx))
-            C.Dummy(V(0, 2))
-            draw_bar(P, bar)
-            C.Spacing()
-            C.TextDisabled('%s', (st.pick ~= nil) and ('Picked: ' .. st.pick.name .. '. Click a slot to put it there.')
-                or 'Drag an action onto a slot (or click it, then a slot). Drag a slot onto another: they swap.'
-                .. ' Right-click: clear.')
-            C.TextDisabled('%s', 'goomui reads the change in a couple of seconds. Pet layers and shared macros: in'
-                .. ' game (/goomui > Hotbars).')
-            C.Separator()
-            draw_editor(P, bar)
-            C.EndChild()
-            C.SameLine(0, 12)
-            panel_begin(P, '##hblib', V(libW, 0), 0)
-            draw_library(P)
-            C.EndChild()
+        local libW = math.min(380, math.max(280, w * 0.3))
+        panel_begin(P, '##hbbars', V(w - libW - 24, 0), 0)
+        C.PushTextWrapPos(0)
+        C.TextDisabled('%s', (st.pick ~= nil) and ('Picked: ' .. st.pick.name .. '. Click a slot to put it there.')
+            or 'Drag an action onto a slot (or click it, then a slot). Drag a slot onto another (any bar): they swap.'
+            .. ' Right-click: clear. goomui reads each change in a couple of seconds.')
+        C.PopTextWrapPos()
+        -- every bar, one under another, each on its own card with its palette
+        local edBar = nil
+        for _, b in ipairs(S.bars) do
+            C.PushID_Int(tonumber(b.id) or 0)
+            C.Dummy(V(0, 4))
+            C.AlignTextToFramePadding()
+            C.TextUnformatted(tostring(b.name or ('Bar ' .. b.id)))
+            C.SameLine(0, 8)
+            C.TextDisabled('%s', (b.on == false) and 'off in game' or (b.cross and 'crossbar'
+                or string.format('%d x %d', b.rows or 1, b.cols or 10)))
+            local js = job_read(S, b, st.ctx)
+            local pals = {}
+            for i, pp in ipairs((js and js.pals) or { { name = 'Base' } }) do pals[i] = { i, tostring(pp.name or i) } end
+            local key = st.ctx .. '|' .. tostring(b.id)
+            if pal_for(b) > #pals then st.palOf[key] = 1 end
+            C.SameLine(0, 16)
+            C.TextUnformatted('Palette')
+            C.SameLine(0, 6)
+            local pk = combo('##hbpal', pals[pal_for(b)][2], pals, pal_for(b), 130)
+            if pk then st.palOf[key] = pk end
+            K.tip('The palette shown and edited on this bar (first: the one the game has on it now).')
+            C.SameLine(0, 6)
+            if K.button('...##hbpalm', P.btn, nil, true) then
+                st.palMenu = b.id
+                ffi.copy(st.palName, string.sub(pals[pal_for(b)][2], 1, 32))
+                C.OpenPopup_Str('##hbpalmenu', 0)
+            end
+            K.tip('This palette: copy it (a new one to change a little, e.g. for another subjob), rename or delete it.')
+            HB.pal_menu(P, b)
+            st.pal = pal_for(b)
+            draw_bar(P, b)
+            if (ed ~= nil) and (ed.barId == b.id) then edBar = b end
+            C.PopID()
         end
+        C.Separator()
+        if edBar ~= nil then st.pal = pal_for(edBar) end
+        if (edBar or S.bars[1]) ~= nil then draw_editor(P, edBar or S.bars[1]) end
+        C.EndChild()
+        C.SameLine(0, 12)
+        panel_begin(P, '##hblib', V(libW, 0), 0)
+        draw_library(P)
+        C.EndChild()
     end
     -- (a drop arrives the frame after the button is let go: the dragged entry is kept until then)
-    if not C.IsMouseDown(0) and (C.GetDragDropPayload() == nil) then st.drag, st.dragSlot = nil, nil end
+    if not C.IsMouseDown(0) and (C.GetDragDropPayload() == nil) then st.drag, st.dragSlot, st.dragBar = nil, nil, nil end
     C.End()
     C.PopStyleColor(1)
 end
