@@ -710,16 +710,16 @@ local function draw_strip()
         cimgui.ImGuiWindowFlags_NoMove, cimgui.ImGuiWindowFlags_NoScrollbar, cimgui.ImGuiWindowFlags_NoSavedSettings))
     local space = text_w(' ')
     local dl = cimgui.GetWindowDrawList()
-    -- Home: the mascot's face (the theme's, or the one picked)
+    -- Home: the mascot's face (the theme's, or the one picked) and the word Home
     local m = mascot()
-    if button('     ##home', app.showHome and P.save or P.btn) then home_open(not app.showHome) end
+    if button('     Home##home', app.showHome and P.save or P.btn) then home_open(not app.showHome) end
     do
         local face = mascot_image(m.face, m.pixel)
         local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
         if face ~= nil then
             local fh = math.min(mx.y - mn.y - 4, 22)
             local fw = face.w * fh / face.h
-            local fx, fy = (mn.x + mx.x - fw) / 2, (mn.y + mx.y - fh) / 2
+            local fx, fy = mn.x + 6, (mn.y + mx.y - fh) / 2 -- left of the word Home
             dl:AddImage(textures.Ref(face.id), cimgui.ImVec2_Float(fx, fy), cimgui.ImVec2_Float(fx + fw, fy + fh),
                 cimgui.ImVec2_Float(0, 0), cimgui.ImVec2_Float(1, 1), 0xFFFFFFFF)
         end
