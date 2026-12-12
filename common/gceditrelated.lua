@@ -1563,14 +1563,13 @@ local function draw_over(set)
     end
     if o.hoxne then
         imgui.Spacing()
-        imgui.TextColored(palette.section, 'Hoxne + buff sets')
-        imgui.TextColored(palette.dim, '- Named Hoxne_<set>_<buff>: Hoxne_Tp_Impetus, Hoxne_Ws_Impetus, Hoxne_Idle_Berserk.')
-        imgui.TextColored(palette.dim, '- More than one buff: join them with &, any number: Hoxne_Tp_Impetus&Footwork, '
-            .. 'Hoxne_Tp_Impetus&Footwork&Aftermath: Lv.3. Worn only while every one is up.')
-        imgui.TextColored(palette.dim, '- Several match: fewest buffs first, so the one with the most buffs wins the '
-            .. 'slots they share. They go on over the plain buff sets (Buffs_Tp, Buffs_Ws...).')
-        if #o.buffs == 0 then
-            imgui.TextColored(palette.blue, '- Add buffs under Buffs up (top): their Hoxne sets are listed here with make.')
+        imgui.TextColored(palette.dim, 'Hoxne + buff sets: Hoxne_<set>_<buff>, e.g. Hoxne_Tp_Impetus'
+            .. ((#o.buffs == 0) and ' (add buffs under Buffs up to list them here)' or ''))
+        if imgui.IsItemHovered() then
+            set_tip(wrap('Named Hoxne_<set>_<buff>: Hoxne_Tp_Impetus, Hoxne_Ws_Impetus, Hoxne_Idle_Berserk.\n'
+                .. 'More than one buff: join them with &, any number: Hoxne_Tp_Impetus&Footwork. Worn only while '
+                .. 'every one is up.\nSeveral match: fewest buffs first, so the one with the most buffs wins the '
+                .. 'slots they share. They go on over the plain buff sets (Buffs_Tp, Buffs_Ws...).', 60))
         end
     end
     imgui.PopTextWrapPos()
