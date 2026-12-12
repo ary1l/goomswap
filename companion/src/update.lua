@@ -109,6 +109,12 @@ local function assets_version(root)
     return nil
 end
 
+-- Tourist's pictures there (goomui's Tourist): assets\tourist\version.txt, which the app writes; nil without it
+local function tourist_version(root)
+    return string.match(read(root .. 'addons/goomui/assets/tourist/version.txt') or '', '^%s*([%w%.]+)')
+end
+local function has_goomui(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end
+
 local SOURCES = {
     { key = 'goomswap', name = 'GoomSwap', app = true, reload = '/lac reload',
         api = 'https://api.github.com/repos/ary1l/goomswap/releases/latest',
@@ -140,6 +146,17 @@ local SOURCES = {
         tree = 'https://github.com/ary1l/goomui/tree/%s',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
         installed = function(root) return assets_version(root) end },
+    -- goomui Tourist's pictures (about 300 MB): straight from Bryenne's own repository (Bryenne-Sylph/tourist), at a
+    -- fixed commit so they can't change under goomui; its data\ put in addons\goomui\assets\tourist\ with her
+    -- ReadMe. Opt in (Home > Updates: Tourist pictures), where goomui is. Version: her addon's at that commit.
+    { key = 'tourist', name = 'Tourist pictures', reload = '/addon reload goomui',
+        pinned = '7fc18c9e8403fb785cff13bd99f5a91a5b98aaa6', version = '1.5',
+        archive = 'https://github.com/Bryenne-Sylph/tourist/archive/%s.zip',
+        tree = 'https://github.com/Bryenne-Sylph/tourist/tree/%s',
+        present = function(root)
+            return has_goomui(root) and (U.Wanted('tourist', root) or tourist_version(root) ~= nil)
+        end,
+        installed = tourist_version },
     -- Thorny's LuAshitacast (MIT), unchanged: the version GoomSwap is tested with (pinned: moved on by hand, here),
     -- from its tag's source zip. Never older over newer: a newer one there is left alone.
     { key = 'lac', name = 'LuAshitacast', reload = '/addon reload luashitacast',
@@ -963,6 +980,31 @@ function INSTALL.assets(item, sentLac)
             -- (pictures only, the same names a new set has: replaced without a backup of 70 MB)
             local n = copy_icons(top, mkdirs(r.root, 'addons/goomui/assets'), true)
             H.note(string.format('%s: goomui pictures %s put in (%d files).', r.root, item.version, n), false)
+            if not sentLac['goomui:' .. r.root] and fs.exists(r.root .. 'addons/goomui/goomui.lua') then
+                reload_later(r.root, '/addon reload goomui', sentLac[r.root] or 0)
+            end
+        end
+    end)
+end
+
+function INSTALL.tourist(item, sentLac)
+    with_zip('tourist.zip', 'gsu_tourist', function()
+        local top
+        for _, d in ipairs(love.filesystem.getDirectoryItems('gsu_tourist')) do
+            if love.filesystem.getInfo('gsu_tourist/' .. d .. '/data/large') then top = 'gsu_tourist/' .. d .. '/' end
+        end
+        if top == nil then error('the Tourist zip has no data/large') end
+        local readme = love.filesystem.read(top .. 'ReadMe.md')
+        for _, r in ipairs(item.roots) do
+            local dir = mkdirs(r.root, 'addons/goomui/assets/tourist')
+            -- (pictures only, the same names each time: replaced without a backup of 300 MB)
+            local n = copy_icons(top .. 'data/', dir, true)
+            if readme ~= nil then write(dir .. 'ReadMe.md', readme) end
+            write(dir .. 'source.txt', 'Tourist pictures by Bryenne [Sylph] (zoning lookup by Kenshi), unchanged from '
+                .. 'https://github.com/Bryenne-Sylph/tourist at commit ' .. item.src.pinned .. '. Her terms: ReadMe.md '
+                .. 'here and the headers of goomui\\modules\\tourist_zonelines.lua and tourist_subtitles.lua.\n')
+            write(dir .. 'version.txt', item.version .. '\n')
+            H.note(string.format('%s: Tourist pictures %s put in (%d files, Bryenne\'s).', r.root, item.version, n), false)
             if not sentLac['goomui:' .. r.root] and fs.exists(r.root .. 'addons/goomui/goomui.lua') then
                 reload_later(r.root, '/addon reload goomui', sentLac[r.root] or 0)
             end

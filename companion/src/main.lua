@@ -1972,6 +1972,25 @@ local function home_updates(P, bx, bw)
             .. ' decentwarp.lua; the newest is its main branch on GitHub (ary1l/decentwarp).', #st.roots))
         cimgui.Unindent(cimgui.GetFrameHeight() + 6)
     end
+    -- Tourist pictures (Bryenne's, for goomui's Tourist): opt in; the update puts them in each game folder with goomui
+    local tbox = ffi.new('bool[1]', updater.HasAny('tourist'))
+    if cimgui.Checkbox('Tourist pictures (about 300 MB)##home_tourist', tbox) then
+        updater.WantAll('tourist', tbox[0])
+        if tbox[0] and (updater.latest.tourist == nil) then updater.Check() end
+    end
+    tip('On: Update now downloads the zone pictures for goomui\'s Tourist once, straight from their maker Bryenne\'s'
+        .. ' own page (github.com/Bryenne-Sylph/tourist), into addons\\goomui\\assets\\tourist in each game folder'
+        .. ' with goomui. Off: not put in where they aren\'t yet; pictures already there stay.')
+    if tbox[0] then
+        local st = updater.Status('tourist')
+        local none = 0
+        for _, r in ipairs(st.roots) do if r.version == nil then none = none + 1 end end
+        cimgui.Indent(cimgui.GetFrameHeight() + 6)
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((none > 0) and P.ok or P.dim))
+        cimgui.TextUnformatted((none > 0) and string.format('Not in %d game folder(s) yet: Update now', none) or 'Installed')
+        cimgui.PopStyleColor(1)
+        cimgui.Unindent(cimgui.GetFrameHeight() + 6)
+    end
     -- dev builds: hidden unless on, or Ctrl + Alt + D held over Home
     home_builds(P, bw)
     cimgui.EndGroup()
