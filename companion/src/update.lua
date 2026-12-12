@@ -319,6 +319,70 @@ function U.Report(body, done)
     end }
 end
 
+-- == version info: at most once a day, after an update check, the relay is told which versions this PC runs (so the
+-- owner can see who is on what). Sent: a random install ID made once here (id.txt), the app's, GoomSwap's and goomui's
+-- versions, the channel (stable, dev or alpha) and the name typed on Home (blank: none); again the same day only when
+-- one of those changed. Nothing else; the relay keeps no address. Off on Home (Send version info). ping.txt: 'on|off'
+-- then the name ==
+U.PING_URL = 'https://goomsuite-report.aryllcycle.workers.dev/ping'
+local ping = nil -- { on, name } (read once)
+local function ping_load()
+    if ping ~= nil then return ping end
+    local t = love.filesystem.read('ping.txt') or ''
+    ping = { on = t:match('^off') == nil, name = t:match('^%a+\n([^\n]*)') or '' }
+    return ping
+end
+local function ping_save() love.filesystem.write('ping.txt', (ping.on and 'on' or 'off') .. '\n' .. ping.name .. '\n') end
+local function clean_name(n) -- (letters, digits, space, - _ . only; 24 at most: plain text in the JSON)
+    n = string.gsub(n or '', '[^%w %-_%.]', '')
+    return (string.gsub(string.sub(n, 1, 24), '^%s+', ''):gsub('%s+$', ''))
+end
+function U.PingOn() return ping_load().on end
+function U.SetPingOn(on) ping_load().on = on; ping_save() end
+function U.PingName() return ping_load().name end
+function U.SetPingName(n)
+    ping_load().name = clean_name(n)
+    ping_save()
+end
+local function install_id()
+    local id = string.match(love.filesystem.read('id.txt') or '', '^(%x+)')
+    if (id == nil) or (#id ~= 32) then
+        local t = {}
+        for i = 1, 8 do t[i] = string.format('%04x', love.math.random(0, 0xFFFF)) end
+        id = table.concat(t)
+        love.filesystem.write('id.txt', id .. '\n')
+    end
+    return id
+end
+local function newest_installed(key) -- the newest version of an addon among this PC's game folders (nil: none)
+    local best = nil
+    for _, r in ipairs(U.Status(key).roots) do
+        if (r.version ~= nil) and ((best == nil) or U.Newer(r.version, best, key)) then best = r.version end
+    end
+    return best
+end
+local function ping_due()
+    if (U.PING_URL == '') or not ping_load().on or (H == nil) then return end
+    local today = os.date('!%Y-%m-%d')
+    local function q(v) return (v == nil) and 'null' or ('"' .. clean_name(v) .. '"') end
+    local body = '{"id":"' .. install_id() .. '","app":' .. q(U.appVersion) .. ',"goomswap":' .. q(newest_installed('goomswap'))
+        .. ',"goomui":' .. q(newest_installed('goomui')) .. ',"channel":"' .. (alpha and 'alpha' or (dev and 'dev' or 'stable'))
+        .. '","name":' .. ((ping.name ~= '') and q(ping.name) or 'null') .. '}'
+    local sent = today .. '\t' .. body -- (once a day, or again when something in it changed: an update, the name)
+    if (love.filesystem.read('pinged.txt') or '') == sent then return end
+    love.filesystem.createDirectory('update')
+    love.filesystem.write('update/ping.json', body)
+    local file = string.gsub(native(save_dir() .. 'update/ping.json'), '\\', '\\\\')
+    local cfg = 'request = "POST"\nheader = "Content-Type: application/json"\nheader = "X-GoomSuite: ping-1"\n'
+        .. 'data-binary = "@' .. file .. '"\n'
+    queue[#queue + 1] = { url = U.PING_URL, name = 'ping_answer.json', soft = true, cfg = cfg, done = function(ok)
+        love.filesystem.remove('update/ping.json')
+        local text = ok and love.filesystem.read('update/ping_answer.json') or nil
+        love.filesystem.remove('update/ping_answer.json')
+        if text and string.find(text, '"ok"%s*:%s*true') then love.filesystem.write('pinged.txt', sent) end
+    end }
+end
+
 -- == the tester key's test: asks GitHub for each private repo (not its builds: there may be none yet); U.keyTest = { state = 'testing' | 'ok' |
 -- 'bad', text } (nil: not tested). GitHub's no: 401 Bad credentials (wrong, expired, deleted), 404 Not Found (the
 -- key can't see that repo: wrong owner or repos, or GoomSuite's owner has not approved it yet) ==
@@ -479,6 +543,7 @@ function U.SetAutoInstall(on) autoInstall = on; save_auto() end
 local function checked() -- every source answered: install on its own if asked to (the timed check only)
     U.state = 'idle'
     U.checkedAt = os.time()
+    ping_due()
     local run = autoRun
     autoRun = false
     if run and autoInstall and (U.Pending() ~= nil) and (H.busy() == nil) then

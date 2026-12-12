@@ -43,8 +43,10 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
 
 ## Good to know
 
-- Listens on `127.0.0.1:24250` only. It calls out only to GitHub, for updates (what's newest, then the
-  downloads). Nothing about you or your files is sent.
+- Listens on `127.0.0.1:24250` only. It calls out to GitHub for updates (what's newest, then the downloads), and to
+  GoomSuite's relay for **Report a problem** and version info. Nothing else about you or your files is sent.
+- **Send version info** (Home, on by default): once a day, the app, GoomSwap and goomui versions, the channel (stable,
+  dev or alpha), a random ID made on this PC and the optional name you type. No character names, account or address.
 - Game and app prove they share the link key (`%APPDATA%\goomswap-companion\link.key`, never sent) before anything
   else. Update the app and `common\` together.
 - The game runs only the app's own commands (`/lac reload`, `/lac load`, `/lac pack` (run as Pack), `/gcbuild`, `/gcbar`,

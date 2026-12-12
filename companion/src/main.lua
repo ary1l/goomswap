@@ -539,6 +539,7 @@ end
 
 local function tip(t) if cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', t) end end
 local homeKey = nil -- Home's tester key box (char[256])
+local homePingName = nil -- Home's name for the version list (char[32])
 local homeKeyHow = false -- its steps shown
 local function log_popup()
     if not cimgui.BeginPopup('##gcapp_log', 0) then return end
@@ -1699,7 +1700,8 @@ local function draw_home()
         or 'Check for updates now##home_chk', P.save, nil, true)
     cimgui.PopStyleVar(1)
     if chk then updater.Check() end
-    tip('Asks GitHub now for the newest GoomSwap and goomui (nothing about you is sent).')
+    tip('Asks GitHub now for the newest GoomSwap and goomui. Once a day it also sends your versions, if Send version'
+        .. ' info is on.')
     if updater.Held() > 0 then -- an automatic install: its game reloads wait for you
         cimgui.SameLine(0, 10)
         if button('Reload in game now##home_held', P.ok, P.bg, true) then updater.ReleaseHeld() end
@@ -1725,6 +1727,25 @@ local function draw_home()
     tip('Off (the default): a check only tells you; you press Update now.\nOn: what the timed check finds installs by'
         .. ' itself (a backup is kept, the app starts again). Skipped while the set editor has unsaved edits.\nThe games'
         .. ' are not reloaded mid-play: Reload in game now (beside Check for updates now) does that when it suits you.')
+    -- version info: on by default; the name box only while it's on
+    local pbox = ffi.new('bool[1]', updater.PingOn())
+    if cimgui.Checkbox('Send version info##home_ping', pbox) then updater.SetPingOn(pbox[0]) end
+    tip('Once a day, after a check: which app, GoomSwap and goomui versions this PC runs, the channel (stable, dev or'
+        .. ' alpha), a random ID made on this PC and the name below if you typed one. No character names, account or'
+        .. ' address. Lets the owner see who is on what. Off: nothing is sent.')
+    if pbox[0] then
+        if homePingName == nil then
+            homePingName = ffi.new('char[32]')
+            ffi.copy(homePingName, updater.PingName())
+        end
+        cimgui.Indent(cimgui.GetFrameHeight() + 6)
+        cimgui.SetNextItemWidth(text_w('Name for the version list') + 16)
+        if cimgui.InputTextWithHint('##home_pingname', 'Name for the version list', homePingName, 25, 0, nil, nil) then
+            updater.SetPingName(ffi.string(homePingName))
+        end
+        tip('Optional: a name the owner sees beside your versions (letters, numbers, spaces, - _ . only). Blank: no name.')
+        cimgui.Unindent(cimgui.GetFrameHeight() + 6)
+    end
     -- DecentWarp (ary1l/decentwarp): opt in; the update puts it in every game folder the app knows
     local wbox = ffi.new('bool[1]', updater.HasAny('decentwarp'))
     if cimgui.Checkbox('DecentWarp (warp addon)##home_dw', wbox) then
