@@ -244,7 +244,7 @@ do
             -- asleep with Stoneskin up: /cancel Stoneskin so damage can wake you (FFXIclopedia Sleep)
             SleepCancelStoneskin = true,
             -- after a job change: 'gear' Get gear (gcmoogle.lua; by a porter moogle, off your slips first);
-            -- 'swap' Get gear, then by a porter moogle Pack what the job does not use (/gcswap); 'off' neither.
+            -- 'swap' by a porter moogle Pack what the job does not use, then Get gear (/gcswap); 'off' neither.
             -- Replaces AutoGearOnJob / AutoPackOnJob, still read while this is off (gcinclude.AutoSwapMode).
             AutoSwapOnJob = 'off',
             -- Get gear's bags (gcmoogle.lua), in order. GearBags: where this job's gear goes, the first with room

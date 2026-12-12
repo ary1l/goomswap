@@ -67,7 +67,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     -- Settings with a few fixed values: a picker, not a text box (Theme: goomui's, GoomSwap's or a preset)
     local CHOICES = { EditorSpacing = { 'Compact', 'Comfortable' }, MoonshadeSlot = { 'Ear1', 'Ear2' },
         JubileeSlot = { 'Ring1', 'Ring2' },
-        AutoSwapOnJob = { { 'off', 'off' }, { 'gear', 'gear: Get gear' }, { 'swap', 'swap: Get gear, then Pack' } } }
+        AutoSwapOnJob = { { 'off', 'off' }, { 'gear', 'gear: Get gear' }, { 'swap', 'swap: Pack, then Get gear' } } }
     local function choices(key)
         if (key == 'Theme') and (CHOICES.Theme == nil) then
             local list, names = { { false, "goomui's own" }, 'goomswap' }, {}

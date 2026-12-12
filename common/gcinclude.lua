@@ -1554,7 +1554,7 @@ function gcinclude.SwapCommand(word)
     end
     return gcinclude.GetGear(true)
 end
--- After a job change: 'off', 'gear' (Get gear) or 'swap' (Get gear, then Pack by a Porter Moogle). AutoSwapOnJob,
+-- After a job change: 'off', 'gear' (Get gear) or 'swap' (Pack, then Get gear, by a Porter Moogle). AutoSwapOnJob,
 -- else a file's old AutoGearOnJob / AutoPackOnJob (pack on: 'swap', pack first; gear alone: 'gear'). Writing
 -- AutoSwapOnJob from the editor takes the old two out of that file.
 function gcinclude.AutoSwapMode()

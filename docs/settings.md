@@ -38,7 +38,7 @@ return {
 | `LockstyleSet` | none | lockstyle after load |
 | `Messages` | `false` | chat line on every mode change |
 | `EditorBackupKeep` | 3 | editor backups kept per file; 0 all |
-| `AutoSwapOnJob` | `'off'` | on job change: `'gear'` Get gear, `'swap'` Get gear then Pack |
+| `AutoSwapOnJob` | `'off'` | on job change: `'gear'` Get gear, `'swap'` Pack then Get gear |
 
 Every setting is listed, with what it does, in **GoomSwap settings**.
 
