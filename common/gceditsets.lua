@@ -573,10 +573,6 @@ local function wrap(s, n)
     return wrapped[key]
 end
 
-local function help_icon(text) -- a dim (?); hover it for the text (only where no label says what it explains)
-    imgui.TextColored(palette.dim, '(?)')
-    if imgui.IsItemHovered() then set_tip(wrap(text, 64)) end
-end
 local function help(text) -- the help of the item just drawn (the label it explains): its hover, no (?) beside it
     if imgui.IsItemHovered() then set_tip(wrap(text, 64)) end
 end

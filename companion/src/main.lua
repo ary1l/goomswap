@@ -2127,13 +2127,18 @@ local function draw_home()
         .. ' panel (the default): and these rows on a panel, as the update card.')
     if home.bg then -- how it shows behind the editor and Hotbars
         row('', 4)
-        local function slider(id, key, fmtS, lo, hi, tipS, x)
-            local f = ffi.new('float[1]', home[key] * 100)
-            named(string.match(fmtS, '^(%a+)'), x) -- its name beside it, not under the grab
-            fmtS = string.gsub(fmtS, '^%a+%s*', '')
-            if cimgui.SliderFloat(id, f, lo, hi, fmtS, 0) then home[key] = f[0] / 100 end
-            if cimgui.IsItemDeactivatedAfterEdit() then save_backdrop() end
+        local function slider(id, key, fmtS, lo, hi, tipS, x) -- - n% + in steps of 5 (exact, unlike a slider)
+            named(string.match(fmtS, '^(%a+)'), x)
+            local v = math.floor(home[key] * 100 + 0.5)
+            local n = v
+            if cimgui.Button('-' .. id .. '_dn', cimgui.ImVec2_Float(0, 0)) then n = math.max(lo, v - 5) end
             tip(tipS)
+            cimgui.SameLine(0, 6)
+            cimgui.Text(string.gsub(fmtS, '^%a+%s*', ''), v)
+            cimgui.SameLine(0, 6)
+            if cimgui.Button('+' .. id .. '_up', cimgui.ImVec2_Float(0, 0)) then n = math.min(hi, v + 5) end
+            tip(tipS)
+            if n ~= v then home[key] = n / 100; save_backdrop() end
         end
         slider('##home_pica', 'picA', 'Picture %.0f%%', 0, 100,
             'How strong the picture is (here a little softer than behind the set editor and Hotbars).', c1)
