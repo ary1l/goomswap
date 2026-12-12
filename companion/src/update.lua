@@ -118,7 +118,7 @@ local SOURCES = {
         alphaAsset = '^https://api%.github%.com/repos/goomsuite/goomswap%-dev/contents/goomswap%-alpha%-[%w%.]+%.zip%?ref=builds%-alpha$',
         asset = '^https://github%.com/ary1l/goomswap/releases/download/[%w%._%-]+/[%w%._%-]+%.zip$',
         page = '^https://github%.com/ary1l/goomswap/releases/tag/',
-        present = function() return true end, -- (every game the app knows runs GoomSwap)
+        present = function(root) return fs.exists(root .. 'addons') end, -- (every game the app knows runs GoomSwap; a moved or deleted one is skipped)
         installed = function(root) return gc_version(read(root .. 'config/addons/luashitacast/common/gcinclude.lua')) end },
     -- (quiet: a failed check says nothing, as GitHub answers 404 while a project has no release; GoomSwap's says)
     { key = 'goomui', name = 'goomui', reload = '/addon reload goomui', quiet = true,
@@ -146,7 +146,7 @@ local SOURCES = {
         pinned = 'v2.14',
         archive = 'https://github.com/ThornyFFXI/LuAshitacast/archive/refs/tags/%s.zip',
         tree = 'https://github.com/ThornyFFXI/LuAshitacast/tree/%s',
-        present = function() return true end, -- (every GoomSwap game runs it)
+        present = function(root) return fs.exists(root .. 'addons') end, -- (every GoomSwap game runs it; a moved or deleted one is skipped)
         installed = function(root) return addon_version(read(root .. 'addons/luashitacast/luashitacast.lua')) end },
     -- goomui's own icon set (64 px, refined: abilities, spells, weapon skills, misc, skillchains), the zip on goomui's
     -- pre-release 'icons' (a pre-release: GitHub's latest release stays goomui's own), pinned; version: the set's, in
@@ -667,10 +667,12 @@ local function restart(dir)
             L[#L + 1] = '(goto) 2>nul & del "%~f0"'
             local bat = dir .. '/goomswap_update.cmd'
             if not write(bat, table.concat(L, '\r\n') .. '\r\n') then return false end
-            file, params, show = 'cmd.exe', '/c "' .. native(bat) .. '"', 0
+            -- (outer quotes doubled: cmd /c strips one pair when the path has ( ) & @ ^, as in "Program Files (x86)")
+            file, params, show = 'cmd.exe', '/c ""' .. native(bat) .. '""', 0
         end
-        local ok = pcall(function() ffi.load('shell32').ShellExecuteA(nil, 'open', file, params, native(dir), show) end)
-        if not ok then return false end
+        local ok, r = pcall(function() return ffi.load('shell32').ShellExecuteA(nil, 'open', file, params, native(dir), show) end)
+        -- ShellExecute: a value of 32 or less is an error (nothing started: keep running)
+        if (not ok) or (tonumber(ffi.cast('intptr_t', r)) <= 32) then return false end
     elseif #moves > 0 then
         for _, m in ipairs(moves) do os.rename(dir .. '/' .. m .. '.new', dir .. '/' .. m) end
     end
