@@ -676,7 +676,7 @@ function U.Notes(key, version)
             line = string.gsub(line, '%[([^%]]*)%]%([^%)]*%)', '%1')
             line = string.gsub(line, '%*%*', '')
             line = string.gsub(line, '`', '')
-            local h = string.match(line, '^#+%s*(.*)$')
+            local h = string.match(line, '^#+%s*(.*)$') or string.match(line, '^(Changes since .+:)$') -- (a dev build's)
             if h then
                 lines[#lines + 1] = { h, heading = true }
             elseif line ~= '' then
@@ -685,7 +685,8 @@ function U.Notes(key, version)
             end
         end
     end
-    return lines
+    for _, l in ipairs(lines) do if not l.heading then return lines end end
+    return {} -- (headings only: nothing to show)
 end
 
 -- what an update would change: { { src, version, app, roots = { { root, version } } } }, nil when nothing

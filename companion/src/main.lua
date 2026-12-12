@@ -145,11 +145,11 @@ local function health_needs(c, out)
     return upd
 end
 
--- == Notes: what the app says comes up at the bottom right (a word 4 s, a problem 9 s; a hovered one waits; a
--- click puts it away), and the last 30 stay in the strip's Log. The strip's own line says what is open. ==
+-- == Notes: what the app says comes up at the top centre, under the strip (a word 4 s, a problem 9 s; a hovered one
+-- waits; a click puts it away), and the last 30 stay in the strip's Log. The strip's own line says what is open. ==
 local notes = { list = {}, shown = {}, unseen = 0 }
 local NOTE_KEEP, NOTE_SHOWN, NOTE_OK, NOTE_BAD, NOTE_FADE = 30, 3, 4, 9, 0.6
-function E.Note(text, bad, face)
+function E.Note(text, bad, face, logOnly) -- (logOnly: in the Log, not on screen: it is already showing elsewhere)
     text, bad = tostring(text), bad == true
     print((bad and 'ERR: ' or '') .. text)
     local t = love.timer.getTime()
@@ -157,6 +157,7 @@ function E.Note(text, bad, face)
         face = face == true } -- (face: the mascot's face beside it)
     table.insert(notes.list, 1, n)
     if #notes.list > NOTE_KEEP then notes.list[#notes.list] = nil end
+    if logOnly then return end
     for i, s in ipairs(notes.shown) do -- the same words again: one on screen, its time renewed
         if (s.text == text) and (s.bad == bad) then table.remove(notes.shown, i) break end
     end
@@ -1521,10 +1522,13 @@ end
 
 -- a release's notes (from the update check's saved answer), in a short scrolling box; the page link under it
 local notesCache = {}
-local function release_notes(P, key, version, page, title, id, w)
+local function notes_of(key, version)
     local ck = key .. ' ' .. tostring(version)
     if notesCache[ck] == nil then notesCache[ck] = updater.Notes(key, version) or false end
-    local lines = notesCache[ck]
+    return notesCache[ck]
+end
+local function release_notes(P, key, version, page, title, id, w)
+    local lines = notes_of(key, version)
     cimgui.TextDisabled('%s', 'What\'s new in ' .. title)
     if lines and (#lines > 0) then
         local lh = cimgui.GetTextLineHeightWithSpacing()
@@ -1883,20 +1887,23 @@ local function draw_home()
     if app.pending then
         update_panel(P, colW)
         cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
-    elseif app.justUpdated then -- what's new, on a card like the update's
+    elseif app.justUpdated then -- what's new, on a card like the update's (none when there is nothing to say)
         local l = updater.latest.goomswap
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, panel_a()))
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
-        cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
-        cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
-        cimgui.BeginChild_Str('##jucard', cimgui.ImVec2_Float(colW, 0),
-            bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
-        cimgui.PopStyleVar(2)
-        cimgui.PopStyleColor(2)
-        release_notes(P, 'goomswap', app.justUpdated.to,
-            (l ~= nil) and (l.version == app.justUpdated.to) and l.page or nil, app.justUpdated.to, 'ju', colW - 28)
-        cimgui.EndChild()
-        cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
+        local page = (l ~= nil) and (l.version == app.justUpdated.to) and l.page or nil
+        local lines = notes_of('goomswap', app.justUpdated.to)
+        if (page ~= nil) or (lines and #lines > 0) then
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, panel_a()))
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
+            cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
+            cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
+            cimgui.BeginChild_Str('##jucard', cimgui.ImVec2_Float(colW, 0),
+                bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
+            cimgui.PopStyleVar(2)
+            cimgui.PopStyleColor(2)
+            release_notes(P, 'goomswap', app.justUpdated.to, page, app.justUpdated.to, 'ju', colW - 28)
+            cimgui.EndChild()
+            cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
+        end
     end
     -- rows: a dim label in its own column, then that row's buttons (Characters, Open, Look, Updates, Help)
     local onPanel = (home.text == 'panel')
@@ -2161,7 +2168,7 @@ local function draw_home()
     cimgui.PopStyleVar(1)
 end
 
--- the notes on screen, newest at the bottom right, each fading out at its end
+-- the notes on screen, top centre under the strip, newest first, each fading out at its end
 local function draw_notes()
     local t = love.timer.getTime()
     for i = #notes.shown, 1, -1 do
@@ -2169,18 +2176,19 @@ local function draw_notes()
     end
     if #notes.shown == 0 then return end
     local P, w, h = pal(), love.graphics.getDimensions()
-    local y = h - 14
+    local y = strip_h() + 16
     for i, n in ipairs(notes.shown) do
         local alpha = math.max(0, math.min(1, (n.till - t) / NOTE_FADE, (t - n.born) / 0.15))
-        local rise = math.max(0, 1 - (t - n.born) / 0.22) -- sliding up into place (eased out)
+        local rise = math.max(0, 1 - (t - n.born) / 0.22) -- sliding down into place (eased out)
         if (rise > 0) or (alpha < 1) then app.animating = true end
         cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_Alpha, alpha)
-        cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(18, 9))
-        cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowRounding, 8)
+        cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(22, 13))
+        cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowRounding, 10)
+        cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowBorderSize, 2)
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(n.bad and P.badBg or P.panel))
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(n.bad and P.bad or P.edge))
-        cimgui.SetNextWindowPos(cimgui.ImVec2_Float(w - 14, y + rise * rise * 14), cimgui.ImGuiCond_Always,
-            cimgui.ImVec2_Float(1, 1))
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(n.bad and P.bad or P.ok))
+        cimgui.SetNextWindowPos(cimgui.ImVec2_Float(w / 2, y - rise * rise * 14), cimgui.ImGuiCond_Always,
+            cimgui.ImVec2_Float(0.5, 0))
         if cimgui.Begin('##gcapp_note' .. i, nil, flags(cimgui.ImGuiWindowFlags_NoDecoration,
             cimgui.ImGuiWindowFlags_AlwaysAutoResize, cimgui.ImGuiWindowFlags_NoFocusOnAppearing,
             cimgui.ImGuiWindowFlags_NoNav, cimgui.ImGuiWindowFlags_NoMove)) then
@@ -2198,7 +2206,7 @@ local function draw_notes()
                 imgui.Image(face.id, { 30, 30 })
                 cimgui.SameLine(0, 10)
             end
-            cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + 380)
+            cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + 520)
             cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(n.bad and P.bad or P.text))
             cimgui.TextUnformatted(n.text)
             cimgui.PopStyleColor(1)
@@ -2210,11 +2218,11 @@ local function draw_notes()
                 n.till = math.max(n.till, t + NOTE_FADE + 0.4) -- being read: it waits
                 if cimgui.IsMouseClicked(0, false) then n.till = t end -- a click: away
             end
-            y = y - cimgui.GetWindowHeight() - 8
+            y = y + cimgui.GetWindowHeight() + 8
         end
         cimgui.End()
         cimgui.PopStyleColor(2)
-        cimgui.PopStyleVar(3)
+        cimgui.PopStyleVar(4)
     end
 end
 
@@ -2519,7 +2527,7 @@ function love.load(args)
         local t = love.timer.getTime()
         local text = ok and 'Key accepted! Dev builds are yours.' or ('That key didn\'t work: ' .. tostring(why) .. '.')
         home.say, home.hop, home.tip = { text = text, ok = ok, till = t + 12 }, t, 0
-        E.Note(text, not ok, true)
+        E.Note(text, not ok, true, app.showHome) -- (Home open: its bubble says it, the Log keeps it)
     end
     updater.Init(fs, {
         installs = function() -- each game's Ashita folder the app knows (connected or saved characters)
