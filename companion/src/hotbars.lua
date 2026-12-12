@@ -386,6 +386,13 @@ local function has_targets() -- the game's data is new enough (DB_V 3: Targets)
 end
 
 -- the library: kind -> { { name, low, entry, kind, res, known } }, made again when the character or its data change
+-- Job ability menu groups: each opens a list in the game's menu, not an ability to use (its own abilities are
+-- listed). Same list as goomui's Bind window (modules/hbui.lua); Windower resources job_abilities.lua. Ready
+-- (BST, 251) is left in there too: whether using it alone does anything is not checked yet.
+local MENU_GROUP = { Stratagems = true, ['Phantom Roll'] = true, ['Quick Draw'] = true, Sambas = true, Waltzes = true,
+    Jigs = true, Steps = true, ['Flourishes I'] = true, ['Flourishes II'] = true, ['Flourishes III'] = true,
+    ['Rune Enchantment'] = true, Ward = true, Effusion = true, ['Blood Pact: Rage'] = true, ['Blood Pact: Ward'] = true }
+
 local function build(kind)
     local D, p, w = db(), player(), K.char().world
     local out = {}
@@ -417,7 +424,7 @@ local function build(kind)
         for id, r in pairs(D.abilities) do
             local nm = name_of(r)
             local ws = id < 0x200
-            if (nm ~= nil) and (nm ~= 'Stratagems') -- (SCH's menu group, not an ability)
+            if (nm ~= nil) and not MENU_GROUP[nm] -- (menu groups, not abilities)
                 and not seen[nm] and (ws == (kind == 'ws')) and (id <= 0x600) then
                 seen[nm] = true
                 action(kind, r)
