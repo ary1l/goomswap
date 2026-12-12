@@ -3638,7 +3638,7 @@ function gcedit.PickRecord(setName, key)
 end
 
 -- /gcbug: the report window, in the editor's look (the theme's colours and mascot), open with or without the editor.
--- The moment is captured when it opens (bug.Capture); Send posts it (bug.Send, checked each frame by bug.Poll).
+-- The data is collected when it opens (bug.Capture); Cancel or the window's x closes it; Send posts it (bug.Send, checked each frame by bug.Poll).
 gcedit.BugUI = { open = { false }, cat = 1, text = { '' } }
 function gcedit.BugUI.render()
     local bugUI = gcedit.BugUI
@@ -3675,7 +3675,7 @@ function gcedit.BugUI.render()
         if draw_png(art and art.icon or 'goomy.png', art and 40 or 34, 40) then imgui.SameLine(0, 12) end
         imgui.BeginGroup()
         imgui.TextColored(palette.text, 'Something went wrong?')
-        imgui.TextColored(palette.ok, 'I kept this moment (' .. tostring(bugUI.at) .. '). Tell me what happened.')
+        imgui.TextColored(palette.ok, 'Data was collected (' .. tostring(bugUI.at) .. ').')
         imgui.EndGroup()
         imgui.Spacing()
         imgui.TextColored(palette.dim, 'What is it about?')
@@ -3698,7 +3698,13 @@ function gcedit.BugUI.render()
         local can = (#text >= 10) and not busy
         imgui.PushStyleColor(ImGuiCol_Button, can and palette.save or palette.btn)
         imgui.PushStyleColor(ImGuiCol_ButtonHovered, can and palette.saveHi or palette.btn)
-        if imgui.Button((busy and 'Sending...' or 'Send it') .. '##gcbug_send', { -1, fs * 1.9 }) and can then
+        local send = imgui.Button((busy and 'Sending...' or 'Send report to dev') .. '##gcbug_send', { -fs * 5.5, fs * 1.9 })
+        imgui.PopStyleColor(2)
+        if (#text < 10) and not busy and imgui.IsItemHovered() then set_tip('Write a little about what happened first.') end
+        imgui.SameLine(0, fs * 0.4)
+        if imgui.Button('Cancel##gcbug_cancel', { -1, fs * 1.9 }) then bugUI.open[1] = false end
+        if imgui.IsItemHovered() then set_tip('Close without sending. What you wrote stays for next time.') end
+        if send and can then
             local err = bug.Send(bugUI.engine, cats[bugUI.cat], text, bugUI.info, function(ok, r)
                 if ok then
                     bugUI.said, bugUI.bad, bugUI.text[1] = 'Got it, thank you! It is report #' .. r .. ' on GitHub.', false, ''
@@ -3709,8 +3715,6 @@ function gcedit.BugUI.render()
             end)
             bugUI.said, bugUI.bad = err and ('Not sent: ' .. err .. '.') or nil, err ~= nil
         end
-        imgui.PopStyleColor(2)
-        if (#text < 10) and not busy and imgui.IsItemHovered() then set_tip('Write a little about what happened first.') end
         if bugUI.said ~= nil then
             imgui.PushTextWrapPos(0)
             imgui.TextColored(bugUI.bad and palette.bad or palette.ok, bugUI.said)

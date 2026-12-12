@@ -910,10 +910,11 @@ local function draw_strip()
     tip('What the app said lately.')
     log_popup()
     cimgui.SameLine()
-    if updater.REPORT_URL ~= '' then -- the bug: something wrong? keep this moment and say what happened
+    if updater.REPORT_URL ~= '' then -- the bug: something wrong? collect the data and say what happened
         if button(IP .. '##bug', rep.open and P.save or P.btn) then report_open() end
         icon(dl, 'bug', P)
-        tip('Something wrong? Press to keep this moment and tell me about it. No GitHub account or email needed.')
+        tip('Something wrong? Press to send a report to the dev. Data is collected the moment you press it. No GitHub'
+            .. ' account or email needed.')
         cimgui.SameLine()
     end
     if themes then
@@ -1397,8 +1398,8 @@ local function report_problem()
     love.system.openURL('https://github.com/ary1l/goomswap/issues/new?body=' .. b)
 end
 
--- the bug report: the bug in the strip (or Home's Report a problem) keeps this moment's diagnostics, then a small card
--- asks what it's about and what happened; Send hands it to updater.Report (GoomSuite's relay opens an issue on GitHub;
+-- the bug report: the bug in the strip (or Home's Report a problem) collects the diagnostics at that moment, then a small
+-- card asks what it's about and what happened (Cancel or Esc closes it); Send hands it to updater.Report (GoomSuite's relay opens an issue on GitHub;
 -- no account, no email, character names and the Windows user name left out)
 local REPORT_CATS = { { 'Set editor', 'App' }, { 'Hotbars', 'App' }, { 'Characters / connection', 'App' },
     { 'Updates / install', 'App' }, { 'GoomSwap in game', 'GoomSwap' }, { 'goomui in game', 'goomui' },
@@ -1427,9 +1428,9 @@ local function draw_report()
             cimgui.SameLine(0, 12)
         end
         cimgui.BeginGroup()
-        if card_title(P, 'Something went wrong?', 'report') then rep.open = false end
+        card_title(P, 'Something went wrong?')
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
-        cimgui.TextUnformatted('I kept this moment (' .. tostring(rep.at) .. '). Tell me what happened.')
+        cimgui.TextUnformatted('Data was collected (' .. tostring(rep.at) .. ').')
         cimgui.PopStyleColor(1)
         cimgui.EndGroup()
         cimgui.Spacing()
@@ -1453,8 +1454,13 @@ local function draw_report()
                 'like: I dragged a ring onto a set and it vanished', nil)
         end
         local can = (#text >= 10) and not rep.sending
-        if button((rep.sending and 'Sending...' or 'Send it') .. '##rep_send', can and P.save or P.btn, nil, true)
-            and can then
+        local send = button((rep.sending and 'Sending...' or 'Send report to dev') .. '##rep_send', can and P.save or P.btn,
+            nil, true)
+        if #text < 10 and not rep.sending then tip('Write a little about what happened first.') end
+        cimgui.SameLine(0, 8)
+        if button('Cancel##rep_cancel', P.btn, nil, true) then rep.open = false end
+        tip('Close without sending (Esc does the same). What you wrote stays for next time.')
+        if send and can then
             rep.sending, rep.said = true, nil
             local c = REPORT_CATS[rep.cat]
             local body = string.format('{"part":"%s","category":%s,"version":"%s","text":%s,"info":%s}', c[2],
@@ -1470,7 +1476,6 @@ local function draw_report()
                 end
             end)
         end
-        if #text < 10 and not rep.sending then tip('Write a little about what happened first.') end
         if rep.said then
             cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(rep.bad and P.bad or P.ok))
             cimgui.TextWrapped('%s', rep.said)
@@ -2743,6 +2748,7 @@ love.keypressed = function(key)
         if (key == 'f') and editing() and (app.editor.FocusFind ~= nil) then app.editor.FocusFind(); return end
         if key == 'tab' then next_character(love.keyboard.isDown('lshift', 'rshift') and -1 or 1); return end
     end
+    if (key == 'escape') and rep.open then rep.open = false; return end
     if (key == 'escape') and (app.importAsk ~= nil) then app.importAsk = nil; return end
     if (key == 'escape') and app.showChars then app.showChars = false; return end
     if (key == 'escape') and setup.IsOpen() then setup.Close(); return end
