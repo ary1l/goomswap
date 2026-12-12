@@ -2756,7 +2756,7 @@ function gcinclude.Help()
         'items  : /gce <item> | cancel, /warpring /mea /holla /dem',
         'checks : failing actions cancel, reason in chat',
         'gear   : /autogear [on|off|regen N|refresh N|dt N|petdt N], /gcbuild [JOB] (the example with your gear, as <JOB>.proposed.lua), /gcimport <file> [JOB] (a GearSwap file\'s sets, the same way), /gcedit [set|last [slot]] (set editor window, Ashita; last: the set your last action used)',
-        'bugs   : /gcbug (report a bug: captures this moment, asks what happened; no GitHub account or email)',
+        'bugs   : /gcbug (something wrong? keeps this moment, you tell me what happened; no GitHub account or email)',
         'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
         'grid   : /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off] (worn gear 4x4: locks, holds, RP)',
         'porter : /gcswap [gear|pack|preview|stop] (by a porter moogle: what this job doesn\'t use onto the slips, then this job\'s gear off the slips and into your bags, Packer supplies into Inventory; //po swap. preview: what it would do. stop: the escape)',

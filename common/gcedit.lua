@@ -3695,7 +3695,7 @@ function gcedit.BugUI.render()
         imgui.InputTextMultiline('##gcbug_text', bugUI.text, 4000, { -1, fs * 6 })
         if ((bugUI.text[1] or '') == '') and not imgui.IsItemActive() and (imgui.GetWindowDrawList ~= nil) then
             imgui.GetWindowDrawList():AddText({ x0 + 6, y0 + 4 }, imgui.GetColorU32(palette.dim),
-                'What happened, and what did you expect?')
+                'like: I pressed F1 and my hat did not swap')
         end
         local text = string.gsub(string.gsub(bugUI.text[1] or '', '^%s+', ''), '%s+$', '')
         local busy = bug.Busy()
