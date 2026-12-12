@@ -909,28 +909,8 @@ local function draw_upgrade(set)
 end
 
 -- Every set GoomSwap could put on for this set's action, grouped by what has to be on for it, have or missing.
-local function draw_over(set)
-    local wi = editorState.ui.wi
-    local values = melee_modes()
-    local now = ctx.actions.ModesNow()
-    -- the line, its help as its hover
-    imgui.PushTextWrapPos(0)
-    imgui.TextColored(
-        palette.dim,
-        'Sets that go on with ' .. set.name .. ', in order: a later one wins its slots.'
-    )
-    imgui.PopTextWrapPos()
-    help(
-        'Every set GoomSwap and your job file look for with this one, in the order they go on: a later one wins its slots.\n'
-            .. '- A set you have: click its name to open it; < Back over the slots returns.\n'
-            .. '- Not made too lists the sets your file does not have, in their place: make adds one empty (Make all: '
-            .. 'every one shown), saved on Save + reload. None is needed: hover one for what goes on instead.\n'
-            .. '- A name or condition cut with ... is whole in its hover.\n'
-            .. "- (on now): its modes are on in game right now.\n"
-            .. '- Hover a name: what it goes over, and the job file line that wears it (read from the file, not run).\n'
-            .. "- Ignore irrelevant candidates by exact set name in settings.EditorIgnoreSuggestions, e.g. T{'Singing'}.\n"
-            .. '- + /mset mode: a melee mode of your own and its sets (<set>_<mode>); also on the MELEE heading.'
-    )
+-- Related: the mode rows (All modes, As now, Pick; /mset, toggles, buffs). Returns the modes to list.
+local function over_modes(wi, values, now)
     -- which modes to list: every one (default), what is on in game now, or your own pick. The modes as the game
     -- has them: one /mset at a time, toggles lit when on, and the buffs up (each buff set, and Hoxne + buff). In
     -- All modes or As now, a click on any of them switches to Pick, from what was shown, with that change.
@@ -1059,6 +1039,10 @@ local function draw_over(set)
         o.low, o.high, o.pdl = shown.low, shown.high, shown.pdl
         o.dt, o.proc, o.hoxne = shown.dt, shown.proc, shown.hoxne
     end
+    return o
+end
+-- Related: the sets that go on with set under those modes, grouped; kept until the set, modes or set list change
+local function over_group(set, o)
     -- what_if (resource lookups) and the grouping, redone only when the set, the modes or the set list change
     local ignored, ignoreList = ignored_suggestion_names(), {}
     for name in pairs(ignored) do
@@ -1119,18 +1103,10 @@ local function draw_over(set)
         end
         editorState.ui.over = O
     end
-    local list, note = O.list, O.note
-    imgui.Separator()
-    -- what is shown: Find (a set's name or when it goes on) narrows it. The sets not made are one line under the list
-    -- until Not made too (or that line) lists them in their place, with make.
-    local ui = editorState.ui
-    ui.overFind = ui.overFind or { '' }
-    ui.overNotMade = ui.overNotMade or { false }
-    imgui.PushItemWidth(150)
-    imgui.InputTextWithHint('##gcwi_find', 'Find: Dt, Hoxne...', ui.overFind, 48)
-    imgui.PopItemWidth()
-    local find = string.lower(ui.overFind[1] or '')
-    local vkey = O.key .. '\0' .. find .. '\0' .. tostring(ui.overNotMade[1])
+    return O
+end
+-- Related: the rows Find and Not made too leave shown; kept until either changes
+local function over_view(O, o, ui, find, vkey)
     local V = O.view
     if (V == nil) or (V.key ~= vkey) then
         V = { key = vkey, rows = {}, nHave = 0, nMiss = 0, miss = {} }
@@ -1205,6 +1181,45 @@ local function draw_over(set)
         end
         O.view = V
     end
+    return V
+end
+local function draw_over(set)
+    local wi = editorState.ui.wi
+    local values = melee_modes()
+    local now = ctx.actions.ModesNow()
+    -- the line, its help as its hover
+    imgui.PushTextWrapPos(0)
+    imgui.TextColored(
+        palette.dim,
+        'Sets that go on with ' .. set.name .. ', in order: a later one wins its slots.'
+    )
+    imgui.PopTextWrapPos()
+    help(
+        'Every set GoomSwap and your job file look for with this one, in the order they go on: a later one wins its slots.\n'
+            .. '- A set you have: click its name to open it; < Back over the slots returns.\n'
+            .. '- Not made too lists the sets your file does not have, in their place: make adds one empty (Make all: '
+            .. 'every one shown), saved on Save + reload. None is needed: hover one for what goes on instead.\n'
+            .. '- A name or condition cut with ... is whole in its hover.\n'
+            .. "- (on now): its modes are on in game right now.\n"
+            .. '- Hover a name: what it goes over, and the job file line that wears it (read from the file, not run).\n'
+            .. "- Ignore irrelevant candidates by exact set name in settings.EditorIgnoreSuggestions, e.g. T{'Singing'}.\n"
+            .. '- + /mset mode: a melee mode of your own and its sets (<set>_<mode>); also on the MELEE heading.'
+    )
+    local o = over_modes(wi, values, now)
+    local O = over_group(set, o)
+    local list, note = O.list, O.note
+    imgui.Separator()
+    -- what is shown: Find (a set's name or when it goes on) narrows it. The sets not made are one line under the list
+    -- until Not made too (or that line) lists them in their place, with make.
+    local ui = editorState.ui
+    ui.overFind = ui.overFind or { '' }
+    ui.overNotMade = ui.overNotMade or { false }
+    imgui.PushItemWidth(150)
+    imgui.InputTextWithHint('##gcwi_find', 'Find: Dt, Hoxne...', ui.overFind, 48)
+    imgui.PopItemWidth()
+    local find = string.lower(ui.overFind[1] or '')
+    local vkey = O.key .. '\0' .. find .. '\0' .. tostring(ui.overNotMade[1])
+    local V = over_view(O, o, ui, find, vkey)
     imgui.SameLine()
     imgui.Checkbox('Not made too (' .. V.nMiss .. ')##gcwi_miss', ui.overNotMade)
     if imgui.IsItemHovered() then

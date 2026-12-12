@@ -1704,27 +1704,9 @@ local function update_panel(P, w)
     cimgui.EndChild()
 end
 
-local function draw_home()
-    if not app.showHome then return end
-    local P, t = pal(), love.timer.getTime()
-    local x, y, w, h = imgui.FillRect()
-    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(x, y), cimgui.ImGuiCond_Always, cimgui.ImVec2_Float(0, 0))
-    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, h), cimgui.ImGuiCond_Always)
-    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(0, 0))
-    -- scrolls when the window is shorter than Home (the wheel, or its scrollbar at the right)
-    cimgui.Begin('##home', nil, flags(cimgui.ImGuiWindowFlags_NoTitleBar, cimgui.ImGuiWindowFlags_NoResize,
-        cimgui.ImGuiWindowFlags_NoCollapse, cimgui.ImGuiWindowFlags_NoMove,
-        cimgui.ImGuiWindowFlags_NoBackground, cimgui.ImGuiWindowFlags_NoBringToFrontOnFocus))
-    y = y - cimgui.GetScrollY() -- (everything below is placed from y: it moves with the scroll)
-    -- the rows' columns, from the font: a dim label, then two columns of a name and its field (a field as wide as its
-    -- longest choice, Bright on a panel, plus the arrow), and the column as wide as they need (at least 640)
-    local labW = text_w('Characters') + 18
-    local fp = cimgui.GetStyle().FramePadding.x
-    local longest = math.max(text_w('Bright on a panel'), text_w('Match theme (Shiny Goomy)'), text_w('Grape daifuku'))
-    local nW, fW = text_w('Backdrop') + 8, math.max(170, longest + cimgui.GetFrameHeight() + fp * 2 + 6)
-    local colW = math.min(math.max(640, labW + 2 * (nW + fW) + 18 + 8), w - 48)
-    local cx = (w - colW) / 2
-    local dl = cimgui.GetWindowDrawList()
+-- Home, top: the mascot, bobbing (a hop when clicked), its speech bubble and the app's name and version under it.
+-- Returns the mascot, the top of its column and its height, and the bubble's left edge and width.
+local function home_mascot(P, t, x, y, h, cx, colW, dl)
     -- the mascot, bobbing (a hop when clicked), and its speech bubble beside it
     local m = mascot()
     local img = mascot_image(m.file, m.pixel)
@@ -1786,6 +1768,73 @@ local function draw_home()
     cimgui.PopStyleColor(1)
     cimgui.SameLine(0, 10)
     cimgui.TextDisabled('%s', 'with ' .. m.name)
+    return m, top, mh, bx, bw
+end
+-- Home, under the update settings: dev and alpha builds
+local function home_builds(P, bw)
+    local io = cimgui.GetIO()
+    local ca = io.KeyCtrl and io.KeyAlt and not io.KeyShift
+    if updater.Dev() or (ca and love.keyboard.isDown('d')) then
+        local dbox = ffi.new('bool[1]', updater.Dev())
+        if cimgui.Checkbox('Dev builds (test versions, may break)##home_dev', dbox) then updater.SetDev(dbox[0]) end
+        tip('Test builds: GoomSwap and goomui from their dev branch, made on each change (may break). Off again: the'
+            .. ' next release replaces them.')
+        if updater.Dev() then -- the tester key: dev and alpha builds are in GoomSuite's private repos
+            if homeKey == nil then homeKey = ffi.new('char[256]') end
+            local has = updater.Key() ~= ''
+            cimgui.SetNextItemWidth(text_w('github_pat_0000000000000000'))
+            cimgui.InputTextWithHint('##home_key', has and 'key saved (paste to replace)' or 'paste your tester key', homeKey,
+                256, cimgui.ImGuiInputTextFlags_Password or 0, nil, nil)
+            cimgui.SameLine(0, 6)
+            if button('Save key##home_keysave', P.save, nil, true) and (ffi.string(homeKey) ~= '') then
+                updater.SetKey(ffi.string(homeKey))
+                ffi.fill(homeKey, 256)
+                updater.TestKey() -- (then checks for updates, when the key works)
+            end
+            if has then
+                cimgui.SameLine(0, 6)
+                if button('Test key##home_keytest', P.btn, nil, true) then updater.TestKey() end
+                cimgui.SameLine(0, 6)
+                if button('Forget##home_keydel', P.btn, nil, true) then updater.SetKey('') end
+            end
+            local kt = updater.keyTest
+            if kt ~= nil then
+                cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
+                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((kt.state == 'ok') and P.ok
+                    or ((kt.state == 'bad') and P.bad or P.dim)))
+                cimgui.TextUnformatted(kt.text)
+                cimgui.PopStyleColor(1)
+                cimgui.PopTextWrapPos()
+            elseif has then
+                cimgui.TextDisabled('%s', 'Key saved, not tested yet: Test key.')
+            end
+            tip('Dev and alpha builds come from GoomSuite\'s private repos. Your key stays on this PC (%APPDATA%\\goomswap-companion\\key.txt;'
+                .. ' Forget deletes it) and goes only to GitHub, for those downloads.')
+            if button((homeKeyHow and 'Hide how to get a key' or 'How to get a tester key') .. '##home_keyhow', P.btn, nil, true) then
+                homeKeyHow = not homeKeyHow
+            end
+            if homeKeyHow then
+                cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
+                cimgui.TextUnformatted('1. Accept the invite to the GoomSuite organization (GitHub email, or github.com/GoomSuite).\n'
+                    .. '2. Open github.com/settings/personal-access-tokens/new (Fine-grained tokens > Generate new token).\n'
+                    .. '3. Name: GoomSuite app. Resource owner: GoomSuite. Expiration: your pick.\n'
+                    .. '4. Repository access: Only select repositories > goomswap-dev and goomui-dev.\n'
+                    .. '5. Permissions > Repository permissions > Contents: Read-only. Nothing else.\n'
+                    .. '6. Generate token, copy it, paste it here, Save key.\n'
+                    .. 'If GoomSuite asks an owner to approve tokens, it works once approved.')
+                cimgui.PopTextWrapPos()
+            end
+        end
+    end
+    -- alpha builds (the owner's): hidden unless on, or Ctrl + Alt + A held over Home
+    if updater.Alpha() or (ca and love.keyboard.isDown('a')) then
+        local abox = ffi.new('bool[1]', updater.Alpha())
+        if cimgui.Checkbox('Alpha builds (untested, before dev)##home_alpha', abox) then updater.SetAlpha(abox[0]) end
+        tip('Builds from the alpha branch: new work before testers get it on dev. Off: back to dev builds.')
+    end
+end
+-- Home, beside the mascot: the update buttons and settings. Returns the bottom of the group.
+local function home_updates(P, bx, bw)
     -- updates, beside the mascot under its name: a big Check button first (what most come here for), then how it
     -- checks by itself, then dev builds
     cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(bx + 4, cimgui.GetCursorScreenPos().y + 6))
@@ -1877,66 +1926,7 @@ local function draw_home()
         cimgui.Unindent(cimgui.GetFrameHeight() + 6)
     end
     -- dev builds: hidden unless on, or Ctrl + Alt + D held over Home
-    local io = cimgui.GetIO()
-    local ca = io.KeyCtrl and io.KeyAlt and not io.KeyShift
-    if updater.Dev() or (ca and love.keyboard.isDown('d')) then
-        local dbox = ffi.new('bool[1]', updater.Dev())
-        if cimgui.Checkbox('Dev builds (test versions, may break)##home_dev', dbox) then updater.SetDev(dbox[0]) end
-        tip('Test builds: GoomSwap and goomui from their dev branch, made on each change (may break). Off again: the'
-            .. ' next release replaces them.')
-        if updater.Dev() then -- the tester key: dev and alpha builds are in GoomSuite's private repos
-            if homeKey == nil then homeKey = ffi.new('char[256]') end
-            local has = updater.Key() ~= ''
-            cimgui.SetNextItemWidth(text_w('github_pat_0000000000000000'))
-            cimgui.InputTextWithHint('##home_key', has and 'key saved (paste to replace)' or 'paste your tester key', homeKey,
-                256, cimgui.ImGuiInputTextFlags_Password or 0, nil, nil)
-            cimgui.SameLine(0, 6)
-            if button('Save key##home_keysave', P.save, nil, true) and (ffi.string(homeKey) ~= '') then
-                updater.SetKey(ffi.string(homeKey))
-                ffi.fill(homeKey, 256)
-                updater.TestKey() -- (then checks for updates, when the key works)
-            end
-            if has then
-                cimgui.SameLine(0, 6)
-                if button('Test key##home_keytest', P.btn, nil, true) then updater.TestKey() end
-                cimgui.SameLine(0, 6)
-                if button('Forget##home_keydel', P.btn, nil, true) then updater.SetKey('') end
-            end
-            local kt = updater.keyTest
-            if kt ~= nil then
-                cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
-                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((kt.state == 'ok') and P.ok
-                    or ((kt.state == 'bad') and P.bad or P.dim)))
-                cimgui.TextUnformatted(kt.text)
-                cimgui.PopStyleColor(1)
-                cimgui.PopTextWrapPos()
-            elseif has then
-                cimgui.TextDisabled('%s', 'Key saved, not tested yet: Test key.')
-            end
-            tip('Dev and alpha builds come from GoomSuite\'s private repos. Your key stays on this PC (%APPDATA%\\goomswap-companion\\key.txt;'
-                .. ' Forget deletes it) and goes only to GitHub, for those downloads.')
-            if button((homeKeyHow and 'Hide how to get a key' or 'How to get a tester key') .. '##home_keyhow', P.btn, nil, true) then
-                homeKeyHow = not homeKeyHow
-            end
-            if homeKeyHow then
-                cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
-                cimgui.TextUnformatted('1. Accept the invite to the GoomSuite organization (GitHub email, or github.com/GoomSuite).\n'
-                    .. '2. Open github.com/settings/personal-access-tokens/new (Fine-grained tokens > Generate new token).\n'
-                    .. '3. Name: GoomSuite app. Resource owner: GoomSuite. Expiration: your pick.\n'
-                    .. '4. Repository access: Only select repositories > goomswap-dev and goomui-dev.\n'
-                    .. '5. Permissions > Repository permissions > Contents: Read-only. Nothing else.\n'
-                    .. '6. Generate token, copy it, paste it here, Save key.\n'
-                    .. 'If GoomSuite asks an owner to approve tokens, it works once approved.')
-                cimgui.PopTextWrapPos()
-            end
-        end
-    end
-    -- alpha builds (the owner's): hidden unless on, or Ctrl + Alt + A held over Home
-    if updater.Alpha() or (ca and love.keyboard.isDown('a')) then
-        local abox = ffi.new('bool[1]', updater.Alpha())
-        if cimgui.Checkbox('Alpha builds (untested, before dev)##home_alpha', abox) then updater.SetAlpha(abox[0]) end
-        tip('Builds from the alpha branch: new work before testers get it on dev. Off: back to dev builds.')
-    end
+    home_builds(P, bw)
     if updater.err and (updater.state ~= 'failed') then
         cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
         cimgui.TextDisabled('%s', 'Last check: ' .. updater.err)
@@ -1946,73 +1936,10 @@ local function draw_home()
     end
     cimgui.EndGroup()
     local updBottom = cimgui.GetItemRectMax().y
-    -- below: the update (when there is one), the characters, the way back
-    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(x + cx, math.max(top + mh + 30, updBottom + 16)))
-    cimgui.BeginGroup()
-    cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + colW)
-    if app.pending then
-        update_panel(P, colW)
-        cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
-    elseif app.justUpdated then -- what's new, on a card like the update's (none when there is nothing to say)
-        local l = updater.latest.goomswap
-        local page = (l ~= nil) and (l.version == app.justUpdated.to) and l.page or nil
-        local lines = notes_of('goomswap', app.justUpdated.to)
-        if (page ~= nil) or (lines and #lines > 0) then
-            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, panel_a()))
-            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
-            cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
-            cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
-            cimgui.BeginChild_Str('##jucard', cimgui.ImVec2_Float(colW, 0),
-                bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
-            cimgui.PopStyleVar(2)
-            cimgui.PopStyleColor(2)
-            release_notes(P, 'goomswap', app.justUpdated.to, page, app.justUpdated.to, 'ju', colW - 28)
-            cimgui.EndChild()
-            cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
-        end
-    end
-    -- rows: a dim label in its own column, then that row's buttons (Characters, Open, Look, Updates, Help)
-    local onPanel = (home.text == 'panel')
-    if onPanel then -- (Home > Look > Text: on a panel, as the update card)
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, math.max(0.8, panel_a())))
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
-        cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
-        cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
-        cimgui.BeginChild_Str('##homerows', cimgui.ImVec2_Float(colW + 28, 0),
-            bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
-        cimgui.PopStyleVar(2)
-        cimgui.PopStyleColor(2)
-        cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + colW)
-    end
-    local function row(label, gap)
-        if gap then cimgui.Dummy(cimgui.ImVec2_Float(colW, gap)) end
-        cimgui.AlignTextToFramePadding()
-        cimgui.TextDisabled('%s', label)
-        cimgui.SameLine(labW, 0)
-    end
-    if #L.order > 0 then
-        row('Characters')
-        -- as many to a line as fit the column; the rest on more lines under them
-        local rightX = cimgui.GetCursorScreenPos().x - labW + colW
-        local padX = cimgui.GetStyle().FramePadding.x
-        for i, key in ipairs(L.order) do
-            local c = L.chars[key]
-            local job = job_of(c)
-            local label = string.rep(' ', math.ceil(18 / math.max(1, text_w(' ')))) .. name_of(c) .. ((job ~= nil) and ('  ' .. job) or '') .. '##home_ch' .. i
-            if i > 1 then
-                local bw = text_w((string.gsub(label, '##.*$', ''))) + 2 * padX
-                if cimgui.GetItemRectMax().x + 6 + bw <= rightX then cimgui.SameLine(0, 6) else row('', 4) end
-            end
-            if button(label, (app.active == c) and P.save or P.btn, nil, true) then
-                switch_to(c)
-                home_open(false)
-            end
-            local mn, mx2 = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
-            dl:AddCircleFilled(cimgui.ImVec2_Float(mn.x + 12, (mn.y + mx2.y) / 2), 3.5,
-                u32(quiet(c) and P.warn or (c.online and P.ok or P.dim)), 12)
-            tip(c.online and 'Connected: open its file.' or ('Offline (its data from ' .. when(c.savedAt) .. ').'))
-        end
-    end
+    return updBottom
+end
+-- Home > Running: what each connected game runs now
+local function home_running(P, labW, row)
     -- what each connected game runs now, a column per addon (GoomSwap, goomui, LuAshitacast): its version, warn
     -- coloured when its folder holds another one (a reload is due), and its reload, on one box or (the column's
     -- head) all of them
@@ -2114,17 +2041,9 @@ local function draw_home()
             tip('/addon reload luashitacast on ' .. name_of(c) .. '.')
         end
     end
-    row('Open', (#L.order > 0) and 6 or nil)
-    if button('Set editor##home_ed', P.save, nil, true) then home_open(false) end
-    if app.active ~= nil then
-        cimgui.SameLine()
-        if button('Hotbars##home_hb', P.btn, nil, true) then home_open(false); hotbars.Toggle() end
-    end
-    cimgui.SameLine()
-    if button('Characters##home_chars', P.btn, nil, true) then home_open(false); app.showChars = true end
-    cimgui.SameLine()
-    if button('Set up##home_setup', P.btn, nil, true) then setup_open() end
-    tip('A game folder from nothing to working: GoomSwap (and goomui) put in, the load lines, job files.')
+end
+-- Home > Look: mascot, backdrop, theme and text
+local function home_look(P, row, labW, nW, fW, m, t)
     -- the mascot and backdrop to show
     row('Look', 6)
     -- two columns, each a dim name then its field: Mascot | Backdrop, and under them Picture | Panels
@@ -2212,6 +2131,110 @@ local function draw_home()
             'How solid the panels and cards are, here and in the set editor and Hotbars (less: more picture through them).', c2)
     end
     if app.look_editor ~= nil then app.look_editor(row, named, c1, c2, P) end
+end
+local function draw_home()
+    if not app.showHome then return end
+    local P, t = pal(), love.timer.getTime()
+    local x, y, w, h = imgui.FillRect()
+    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(x, y), cimgui.ImGuiCond_Always, cimgui.ImVec2_Float(0, 0))
+    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, h), cimgui.ImGuiCond_Always)
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(0, 0))
+    -- scrolls when the window is shorter than Home (the wheel, or its scrollbar at the right)
+    cimgui.Begin('##home', nil, flags(cimgui.ImGuiWindowFlags_NoTitleBar, cimgui.ImGuiWindowFlags_NoResize,
+        cimgui.ImGuiWindowFlags_NoCollapse, cimgui.ImGuiWindowFlags_NoMove,
+        cimgui.ImGuiWindowFlags_NoBackground, cimgui.ImGuiWindowFlags_NoBringToFrontOnFocus))
+    y = y - cimgui.GetScrollY() -- (everything below is placed from y: it moves with the scroll)
+    -- the rows' columns, from the font: a dim label, then two columns of a name and its field (a field as wide as its
+    -- longest choice, Bright on a panel, plus the arrow), and the column as wide as they need (at least 640)
+    local labW = text_w('Characters') + 18
+    local fp = cimgui.GetStyle().FramePadding.x
+    local longest = math.max(text_w('Bright on a panel'), text_w('Match theme (Shiny Goomy)'), text_w('Grape daifuku'))
+    local nW, fW = text_w('Backdrop') + 8, math.max(170, longest + cimgui.GetFrameHeight() + fp * 2 + 6)
+    local colW = math.min(math.max(640, labW + 2 * (nW + fW) + 18 + 8), w - 48)
+    local cx = (w - colW) / 2
+    local dl = cimgui.GetWindowDrawList()
+    local m, top, mh, bx, bw = home_mascot(P, t, x, y, h, cx, colW, dl)
+    local updBottom = home_updates(P, bx, bw)
+    -- below: the update (when there is one), the characters, the way back
+    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(x + cx, math.max(top + mh + 30, updBottom + 16)))
+    cimgui.BeginGroup()
+    cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + colW)
+    if app.pending then
+        update_panel(P, colW)
+        cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
+    elseif app.justUpdated then -- what's new, on a card like the update's (none when there is nothing to say)
+        local l = updater.latest.goomswap
+        local page = (l ~= nil) and (l.version == app.justUpdated.to) and l.page or nil
+        local lines = notes_of('goomswap', app.justUpdated.to)
+        if (page ~= nil) or (lines and #lines > 0) then
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, panel_a()))
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
+            cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
+            cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
+            cimgui.BeginChild_Str('##jucard', cimgui.ImVec2_Float(colW, 0),
+                bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
+            cimgui.PopStyleVar(2)
+            cimgui.PopStyleColor(2)
+            release_notes(P, 'goomswap', app.justUpdated.to, page, app.justUpdated.to, 'ju', colW - 28)
+            cimgui.EndChild()
+            cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
+        end
+    end
+    -- rows: a dim label in its own column, then that row's buttons (Characters, Open, Look, Updates, Help)
+    local onPanel = (home.text == 'panel')
+    if onPanel then -- (Home > Look > Text: on a panel, as the update card)
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, math.max(0.8, panel_a())))
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
+        cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
+        cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
+        cimgui.BeginChild_Str('##homerows', cimgui.ImVec2_Float(colW + 28, 0),
+            bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
+        cimgui.PopStyleVar(2)
+        cimgui.PopStyleColor(2)
+        cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + colW)
+    end
+    local function row(label, gap)
+        if gap then cimgui.Dummy(cimgui.ImVec2_Float(colW, gap)) end
+        cimgui.AlignTextToFramePadding()
+        cimgui.TextDisabled('%s', label)
+        cimgui.SameLine(labW, 0)
+    end
+    if #L.order > 0 then
+        row('Characters')
+        -- as many to a line as fit the column; the rest on more lines under them
+        local rightX = cimgui.GetCursorScreenPos().x - labW + colW
+        local padX = cimgui.GetStyle().FramePadding.x
+        for i, key in ipairs(L.order) do
+            local c = L.chars[key]
+            local job = job_of(c)
+            local label = string.rep(' ', math.ceil(18 / math.max(1, text_w(' ')))) .. name_of(c) .. ((job ~= nil) and ('  ' .. job) or '') .. '##home_ch' .. i
+            if i > 1 then
+                local bw = text_w((string.gsub(label, '##.*$', ''))) + 2 * padX
+                if cimgui.GetItemRectMax().x + 6 + bw <= rightX then cimgui.SameLine(0, 6) else row('', 4) end
+            end
+            if button(label, (app.active == c) and P.save or P.btn, nil, true) then
+                switch_to(c)
+                home_open(false)
+            end
+            local mn, mx2 = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
+            dl:AddCircleFilled(cimgui.ImVec2_Float(mn.x + 12, (mn.y + mx2.y) / 2), 3.5,
+                u32(quiet(c) and P.warn or (c.online and P.ok or P.dim)), 12)
+            tip(c.online and 'Connected: open its file.' or ('Offline (its data from ' .. when(c.savedAt) .. ').'))
+        end
+    end
+    home_running(P, labW, row)
+    row('Open', (#L.order > 0) and 6 or nil)
+    if button('Set editor##home_ed', P.save, nil, true) then home_open(false) end
+    if app.active ~= nil then
+        cimgui.SameLine()
+        if button('Hotbars##home_hb', P.btn, nil, true) then home_open(false); hotbars.Toggle() end
+    end
+    cimgui.SameLine()
+    if button('Characters##home_chars', P.btn, nil, true) then home_open(false); app.showChars = true end
+    cimgui.SameLine()
+    if button('Set up##home_setup', P.btn, nil, true) then setup_open() end
+    tip('A game folder from nothing to working: GoomSwap (and goomui) put in, the load lines, job files.')
+    home_look(P, row, labW, nW, fW, m, t)
     -- help: what's needed to look into a problem
     row('Help', 6)
     if button('Copy diagnostics##home_diag', P.btn, nil, true) then
