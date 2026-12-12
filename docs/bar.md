@@ -11,8 +11,8 @@ drive that box.
 
 - **Show:** `/gcbar` (or `DisplayBar = true`). `/gchud` turns on the drop (`HUDOwners` boxes at load).
 - **Move:** drag it. `/gcbar reset` puts it back. **Size:** `/gcbar scale 0.5`–`3`.
-- **Click** a pill to cycle it. **Right-click** for its values (weapon pill: modes and slot picks) and its **Key**.
-- **Right-click a pill** (this box) for its menu:
+- **Click** a pill to cycle it. **Right-click** it for its menu: its values (weapon pill: modes and slot picks), its
+  **Key**, and:
   - **Save for** `PLD` / `all jobs`: where the changes below go (`char.lua`, `settings.Modes`). A job's own wins over
     all jobs'.
   - Mode values: **drag** one onto another to move it in the cycle; its **dot** loads the job on it; its **slashed**

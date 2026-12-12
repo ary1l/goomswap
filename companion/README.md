@@ -21,32 +21,29 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
   `/lac reload`. **Reload in game** appears when the game connects.
 - **Drop a GearSwap file** on the window: it is imported as a draft ([/gcimport](../docs/gcimport.md)). The character
   needs one login with GoomSwap loaded and the app open first.
-- **Home** (the mascot's face, far left): Goomy, Shiny Goomy, Meeble or Daifuku (the theme's, or pick one), the
-  release notes, the characters, updates. **Copy diagnostics** (versions, game folders, the link, recent notes;
-  character names, your Windows user name and folder paths left out) and **Report a problem** (a GitHub issue with them filled in).
+- **Home** (the mascot's face, top right): release notes, characters, updates, settings. **Copy diagnostics** copies
+  versions, game folders and recent notes, without character names or your Windows user name.
+- **Report a bug:** the bug at the top right (or Home > **Report a problem**) keeps that moment, asks what it's about
+  and what happened, and sends it to GoomSuite's bug list on GitHub. No GitHub account or email needed.
 - **Set up** (Home, or drop your Ashita folder on the window): checks debuff, puts LuAshitacast, GoomSwap (and
   goomui, if ticked) in, adds the missing `/addon load` lines to the startup script your boot config names (it asks
   first and keeps a copy beside it), and adds a job file from `examples` for each character folder (never over one).
 - **Characters** also shows each game folder's health: GoomSwap or goomui behind, goomui's pictures missing.
-- **Updates** (Home): **Check for updates now**, or every 15 minutes to 12 hours; **Install updates automatically**
-  (game reloads wait for **Reload in game now**). **Update now** puts the newest GoomSwap (`common`, `examples`),
-  [goomui](https://github.com/ary1l/goomui) (where installed), its pictures and LuAshitacast (the version GoomSwap is
-  tested with) in each game folder the app knows, keeps the replaced files (in `backup` folders, named
-  in the app's notes), reloads connected games and restarts the app if it changed. Job files, settings and hotbars are not touched.
-  Tick **DecentWarp** to have it put in and kept up to date too.
+- **Updates** (Home): checked every 15 minutes to 12 hours, or **Check for updates now**. **Update now** puts the
+  newest GoomSwap, [goomui](https://github.com/ary1l/goomui) and its pictures, and LuAshitacast in each game folder
+  the app knows, keeps the old files in `backup` folders and reloads connected games. Job files, settings and hotbars
+  are never touched. Tick **DecentWarp** to keep it up to date too.
 - **On top** keeps the window over a windowed / borderless game. Theme, font and **Scale**: Home > Look.
-- **Hotbars** (with [goomui](https://github.com/ary1l/goomui)): that character's goomui bars. Drag a spell, ability,
-  weapon skill, item, macro or GoomSwap mode onto a slot; drag slot to slot to swap; right-click to clear. Click a
-  slot to edit its lines, target, label and key. **Edits** picks the layer (palette, job, all jobs). goomui picks the
-  change up within 2 s (`/goomui hb undo` undoes it); edits made in game meanwhile are merged. Pet slots and shared
+- **Hotbars** (with goomui): drag actions onto that character's goomui bars, slot to slot to swap, right-click to
+  clear. **Edits** picks the layer (palette, job, all jobs). goomui loads the change within 2 s. Pet slots and shared
   macros stay in game.
 
 ## Good to know
 
-- Listens on `127.0.0.1:24250` only. It calls out to GitHub for updates (what's newest, then the downloads), and to
-  GoomSuite's relay for **Report a problem** and version info. Nothing else about you or your files is sent.
-- **Send version info** (Home, on by default): once a day, the app, GoomSwap and goomui versions, the channel (stable,
-  dev or alpha), a random ID made on this PC and the optional name you type. No character names, account or address.
+- Listens on `127.0.0.1:24250` only. It calls out to GitHub for updates, and to GoomSuite's relay for bug reports
+  and version info. Nothing else is sent.
+- **Send version info** (Home, on by default): once a day, the app, GoomSwap and goomui versions, the channel, a
+  random ID made on this PC and the optional name you type.
 - Game and app prove they share the link key (`%APPDATA%\goomswap-companion\link.key`, never sent) before anything
   else. Update the app and `common\` together.
 - The game runs only the app's own commands (`/lac reload`, `/lac load`, `/lac pack` (run as Pack), `/gcbuild`, `/gcbar`,
