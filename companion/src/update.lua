@@ -135,6 +135,14 @@ local SOURCES = {
         tree = 'https://github.com/ary1l/goomui/releases/tag/%s',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
         installed = icons_version },
+    -- DecentWarp (ary1l/decentwarp): no releases, its main branch is the release; the version is decentwarp.lua's
+    -- addon.version there ('.18'). Updated only where it is in addons\decentwarp already.
+    { key = 'decentwarp', name = 'DecentWarp', reload = '/addon reload decentwarp', quiet = true,
+        raw = 'https://raw.githubusercontent.com/ary1l/decentwarp/main/decentwarp.lua', branch = 'main',
+        archive = 'https://github.com/ary1l/decentwarp/archive/refs/heads/%s.zip',
+        tree = 'https://github.com/ary1l/decentwarp/tree/%s',
+        present = function(root) return fs.exists(root .. 'addons/decentwarp/decentwarp.lua') end,
+        installed = function(root) return addon_version(read(root .. 'addons/decentwarp/decentwarp.lua')) end },
 }
 U.SOURCES = SOURCES
 U.SRC = {} -- by key: U.SRC.lac (the list's order is the check's, so never read it by number)
@@ -335,6 +343,18 @@ function U.Check()
                 url = string.format(src.archive, src.pinned), page = string.format(src.tree, src.pinned) }
             left = left - 1
             if left == 0 then checked() end
+        elseif src.raw then -- (a branch: the version read from its main file)
+            fetch(src.raw, src.key .. '.lua', function(ok, err)
+                local v = ok and addon_version(love.filesystem.read('update/' .. src.key .. '.lua')) or nil
+                if v ~= nil then
+                    U.latest[src.key] = { tag = src.branch, version = v, url = string.format(src.archive, src.branch),
+                        page = string.format(src.tree, src.branch) }
+                elseif not src.quiet then
+                    U.err = src.name .. ': ' .. (ok and 'its version did not read' or ('no answer from GitHub (' .. tostring(err) .. ')'))
+                end
+                left = left - 1
+                if left == 0 then checked() end
+            end)
         else
         local isDev = dev and (src.devApi ~= nil)
         local isAlpha = isDev and alpha and (src.alphaApi ~= nil)
@@ -745,6 +765,26 @@ function INSTALL.lac(item, sentLac)
                 -- (after GoomSwap's reload, when that came too: its new link lets the app send this)
                 reload_later(r.root, '/addon reload luashitacast', sentLac[r.root] or 0)
             end
+        end
+    end)
+end
+
+function INSTALL.decentwarp(item, sentLac)
+    with_zip('decentwarp.zip', 'gsu_dw', function()
+        local top
+        for _, d in ipairs(love.filesystem.getDirectoryItems('gsu_dw')) do
+            if love.filesystem.getInfo('gsu_dw/' .. d .. '/decentwarp.lua') then top = 'gsu_dw/' .. d .. '/' end
+        end
+        if top == nil then error('the DecentWarp zip has no decentwarp.lua') end
+        local v = addon_version(love.filesystem.read(top .. 'decentwarp.lua'))
+        if v ~= item.version then error('the DecentWarp zip holds ' .. tostring(v) .. ', not ' .. item.version) end
+        local skip = function(_, name) return string.sub(name, 1, 1) == '.' end
+        for _, r in ipairs(item.roots) do
+            local backup = mkdirs(r.root, 'config/addons/decentwarp/backup/' .. string.gsub(r.version or 'new', '[^%w%.]', '_'))
+            local n = copy_tree(top, r.root .. 'addons/decentwarp/', backup, skip)
+            H.note(string.format('%s: DecentWarp %s (%d files; the old ones in config\\addons\\decentwarp\\backup\\%s).',
+                r.root, item.version, n, r.version or 'new'), false)
+            reload_later(r.root, '/addon reload decentwarp', sentLac[r.root] or 0)
         end
     end)
 end
