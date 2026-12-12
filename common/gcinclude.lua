@@ -3891,6 +3891,7 @@ function gcinclude.InitStep(tries)
     local job = gcinclude.ActiveJobId
     if (GcLastJob ~= nil) and (job ~= nil) and (job ~= GcLastJob) then
         local function auto()
+            if gcinclude.Stopped then return end -- unloaded (another job change, /lac load) in those 6 s
             local mode = gcinclude.AutoSwapMode()
             if mode == 'off' then return end
             gcinclude.GetGear(mode == 'swap')
