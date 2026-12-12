@@ -6,10 +6,14 @@
 #   sign.sh keygen [key.pem]            once: makes the key (asks for a passphrase) and prints its public key, the
 #                                       128 hex digits for U.SIGN_KEY in companion/src/update.lua
 #   sign.sh pubkey [key.pem]            prints that public key again
+#   sign.sh release-all VERSION [GOOMUI_VERSION] [key.pem]
+#                                       release day: GoomSwap's and goomui's releases of that version (goomui's
+#                                       own when it differs) signed in one go, one passphrase. Each signature goes in
+#                                       ./sig-<project>-<version>/goomsuite-manifest.sig, to attach to its release
 #   sign.sh release goomswap|goomui VERSION [key.pem]
-#                                       each public release, once GitHub has made it: fetches its
-#                                       goomsuite-manifest.txt, shows it, signs it as goomsuite-manifest.sig, checks
-#                                       the signature, and uploads it to the release (gh) or says where to attach it
+#                                       one release: the same for that one
+# Both fetch each release's goomsuite-manifest.txt from GitHub (no login), show it, ask, sign it, check the signature.
+# Nothing is uploaded: attaching the .sig on the release's page is the last step (no GitHub token on this PC).
 # key.pem: the argument, else $GOOMSUITE_KEY, else goomsuite-signing.pem here.
 set -euo pipefail
 
@@ -38,39 +42,52 @@ pubkey)
     ask_pass
     pubhex
     ;;
-release)
-    project=${2:-}; version=${3:-}; key=${4:-$key}
-    case "$project" in goomswap|goomui) ;; *) die "sign.sh release goomswap|goomui VERSION [key.pem]" ;; esac
-    [[ "$version" =~ ^[A-Za-z0-9._-]+$ ]] || die "the version: letters, digits, . _ - only"
+release|release-all)
+    if [ "$1" = release ]; then
+        p=${2:-}; v=${3:-}; key=${4:-$key}
+        case "$p" in goomswap|goomui) ;; *) die "sign.sh release goomswap|goomui VERSION [key.pem]" ;; esac
+        jobs=("$p $v")
+    else
+        v=${2:-}; vu=${3:-$v}; key=${4:-$key}
+        [ -n "$v" ] || die "sign.sh release-all VERSION [GOOMUI_VERSION] [key.pem]"
+        jobs=("goomswap $v" "goomui $vu")
+    fi
     [ -r "$key" ] || die "no key at $key"
     command -v curl >/dev/null || die "curl is not here"
     dir=$(mktemp -d)
     trap 'rm -rf "$dir"' EXIT
-    url="https://github.com/ary1l/$project/releases/download/$version/goomsuite-manifest.txt"
-    curl -fsSL -o "$dir/goomsuite-manifest.txt" "$url" || die "no goomsuite-manifest.txt on $project's release $version yet"
-    m="$dir/goomsuite-manifest.txt"
-    head -3 "$m"
-    [ "$(sed -n 1p "$m")" = "# goomsuite-manifest 1" ] || die "not a GoomSuite manifest"
-    [ "$(sed -n 2p "$m")" = "# repo ary1l/$project" ] || die "the manifest is for another project"
-    [ "$(sed -n 3p "$m")" = "# version $version" ] || die "the manifest is for another version"
-    echo "$(grep -vc '^#' "$m") files."
-    read -r -p "Tested in game, and sign $project $version? [y/N] " yes
+    # every manifest fetched and checked before anything is signed
+    for j in "${jobs[@]}"; do
+        set -- $j
+        [[ "$2" =~ ^[A-Za-z0-9._-]+$ ]] || die "the version: letters, digits, . _ - only"
+        m="$dir/$1.txt"
+        url="https://github.com/ary1l/$1/releases/download/$2/goomsuite-manifest.txt"
+        curl -fsSL -o "$m" "$url" || die "$1 $2: no goomsuite-manifest.txt on its release yet (not published, or still being made): nothing signed"
+        [ "$(sed -n 1p "$m")" = "# goomsuite-manifest 1" ] || die "$1 $2: not a GoomSuite manifest: nothing signed"
+        [ "$(sed -n 2p "$m")" = "# repo ary1l/$1" ] || die "$1 $2: the manifest is for another project: nothing signed"
+        [ "$(sed -n 3p "$m")" = "# version $2" ] || die "$1 $2: the manifest is for another version: nothing signed"
+        echo "$1 $2: $(grep -vc '^#' "$m") files."
+    done
+    read -r -p "Tested in game, and sign these? [y/N] " yes
     [ "$yes" = y ] || [ "$yes" = Y ] || die "Not signed."
     ask_pass
-    openssl dgst -sha256 -sign "$key" -passin env:GS_PASS -out "$dir/goomsuite-manifest.sig" "$m"
-    openssl pkey -in "$key" -passin env:GS_PASS -pubout -out "$dir/pub.pem"
-    openssl dgst -sha256 -verify "$dir/pub.pem" -signature "$dir/goomsuite-manifest.sig" "$m" >/dev/null \
-        || die "the signature did not check: not uploaded"
-    cp "$dir/goomsuite-manifest.sig" ./goomsuite-manifest.sig
-    if command -v gh >/dev/null && gh release upload "$version" goomsuite-manifest.sig -R "ary1l/$project" --clobber; then
-        echo "Signed and uploaded: players' apps offer $project $version now."
-    else
-        echo "Signed: ./goomsuite-manifest.sig. Attach it to the release: https://github.com/ary1l/$project/releases/tag/$version"
-        echo "(Edit, drop the file in, Update release.) Players' apps offer it once it is there."
-    fi
+    openssl pkey -in "$key" -passin env:GS_PASS -pubout -out "$dir/pub.pem" || die "the key did not open (passphrase?)"
+    for j in "${jobs[@]}"; do
+        set -- $j
+        m="$dir/$1.txt"
+        out="sig-$1-$2"
+        mkdir -p "$out"
+        openssl dgst -sha256 -sign "$key" -passin env:GS_PASS -out "$out/goomsuite-manifest.sig" "$m"
+        openssl dgst -sha256 -verify "$dir/pub.pem" -signature "$out/goomsuite-manifest.sig" "$m" >/dev/null \
+            || die "$1 $2: the signature did not check"
+        echo "Signed $1 $2: $PWD/$out/goomsuite-manifest.sig"
+        echo "  attach it at https://github.com/ary1l/$1/releases/edit/$2 (drop the file in, Update release)"
+    done
+    unset GS_PASS
+    echo "Players' apps offer each release once its .sig is attached."
     ;;
 *)
-    sed -n '2,15p' "$0"
+    sed -n '2,20p' "$0"
     exit 1
     ;;
 esac
