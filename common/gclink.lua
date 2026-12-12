@@ -886,7 +886,11 @@ function M.Stop()
     ashita.events.unregister('d3d_present', 'gclink_pump')
     ashita.events.unregister('packet_in', 'gclink_packet')
     if gcmove ~= nil then gcmove.OnReport = nil end
-    if state.db ~= nil then pcall(state.db.file.close, state.db.file); state.db = nil end
+    if state.db ~= nil then -- cut short: its header says whole, so the next connect would reuse it; gone instead
+        pcall(state.db.file.close, state.db.file)
+        state.db = nil
+        os.remove(cache_path())
+    end
     close_sock()
 end
 
