@@ -511,6 +511,31 @@ local function reload_in_game(c) -- its job file, again (its files changed since
         E.Note(name_of(c) .. ': reloading its job file...', false)
     end
 end
+-- Check for updates: first the reloads waiting (an automatic install's), then each connected game whose GoomSwap or
+-- goomui folder holds another version than it loaded (Home > Running's amber boxes): /lac reload, /addon reload goomui
+-- (after its /lac reload, when both are due)
+local function check_and_reload()
+    if updater.Held() > 0 then updater.ReleaseHeld() end
+    for _, key in ipairs(L.order) do
+        local c = L.chars[key]
+        if c.online then
+            local hl = c.world.hello or {}
+            local root = install_root(hl.install)
+            local h = health(root) or {}
+            local function due(v, folder) return (v ~= nil) and (folder ~= nil) and (folder ~= '?') and (v ~= folder) end
+            local gs = due(hl.gs, h.gs)
+            if gs then reload_in_game(c) end
+            local r = goomui_running(c)
+            if due(r and r.v, h.gu) then
+                if gs and (root ~= nil) then updater.ReloadLater(root, '/addon reload goomui', os.time())
+                elseif c.Send({ t = 'cmd', text = '/addon reload goomui' }) then
+                    E.Note(name_of(c) .. ': /addon reload goomui sent.', false, nil, true)
+                end
+            end
+        end
+    end
+    updater.Check()
+end
 local function next_character(step)
     local n = #L.order
     if n < 2 then return end
@@ -563,7 +588,7 @@ local function log_popup()
     if cimgui.Checkbox('Check for updates automatically##gcapp_upd', box) then updater.SetAuto(box[0]) end
     tip('At start and every ' .. updater.EveryWords(updater.Every()) .. ' (Home > Updates): asks GitHub for the newest GoomSwap and goomui (nothing about you is sent).')
     cimgui.SameLine()
-    if cimgui.SmallButton('Check for updates now##gcapp_updnow') then updater.Check() end
+    if cimgui.SmallButton('Check for updates now##gcapp_updnow') then check_and_reload() end
     local st = (updater.state == 'checking') and 'Checking...' or (updater.err and ('Last check: ' .. updater.err))
         or (updater.latest.goomswap and ('Newest: ' .. updater.latest.goomswap.version .. ', this app: '
             .. tostring(updater.appVersion)))
@@ -1888,12 +1913,12 @@ local function home_updates(P, bx, bw)
         or ((updater.state == 'checking') and 'Checking for updates...##home_chk')
         or 'Check for updates now##home_chk', go and P.ok or P.save, nil, true)
     cimgui.PopStyleVar(1)
-    if chk and not busy then if go then updater.Update() else updater.Check() end end
+    if chk and not busy then if go then updater.ReleaseHeld(); updater.Update() else check_and_reload() end end
     if go then
         tip('Installs ' .. pending_words() .. ' (the card below says what changes). Files replaced are backed up first.')
     else
-        tip('Asks GitHub now for the newest GoomSwap and goomui. Once a day it also sends your versions, if Send'
-            .. ' version info is on.')
+        tip('Asks GitHub now for the newest GoomSwap and goomui, and reloads in game what changed since a game loaded'
+            .. ' it. Once a day it also sends your versions, if Send version info is on.')
     end
     if updater.Held() > 0 then -- an automatic install: its game reloads wait for you
         cimgui.SameLine(0, 10)
@@ -2694,7 +2719,7 @@ function love.load(args)
             end
             return out
         end,
-        note = function(t, bad) E.Note(t, bad) end,
+        note = function(t, bad, logOnly) E.Note(t, bad, nil, logOnly) end,
         chars = function(root) -- the games in that folder: what the waiting reloads need
             local out = {}
             for _, key in ipairs(L.order) do
@@ -2702,7 +2727,7 @@ function love.load(args)
                 local h = c.world.hello or {}
                 local i = install_root(h.install)
                 if (i ~= nil) and (string.lower(i) == string.lower(root)) then
-                    out[#out + 1] = { key = key, online = c.online, loadedAt = h.loadedAt,
+                    out[#out + 1] = { key = key, name = name_of(c), online = c.online, loadedAt = h.loadedAt,
                         send = function(text)
                             if text == '/lac reload' then reload_in_game(c) return c.online end
                             return c.Send({ t = 'cmd', text = text })

@@ -492,7 +492,10 @@ local function run_later()
         if l.held then goto next_one end
         for _, c in ipairs(H.chars(l.root)) do
             if c.online and not l.done[c.key] and ((tonumber(c.loadedAt) or 0) >= l.after) then
-                if c.send(l.cmd) then l.done[c.key], changed = true, true end
+                if c.send(l.cmd) then
+                    l.done[c.key], changed = true, true
+                    H.note(tostring(c.name or c.key) .. ': ' .. l.cmd .. ' sent.', false, true)
+                end
             end
         end
         if os.time() > l.till then
@@ -555,6 +558,9 @@ function U.Held()
     for _, l in ipairs(later) do if l.held then n = n + 1 end end
     return n
 end
+-- cmd to every game at root once it has loaded at or after `after` (os.time()): Check for updates' goomui reload
+-- after its /lac reload
+function U.ReloadLater(root, cmd, after) reload_later(root, cmd, after) end
 function U.ReleaseHeld()
     for _, l in ipairs(later) do
         if l.held then l.held, l.till = nil, os.time() + LATER_FOR end
