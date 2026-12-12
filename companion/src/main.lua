@@ -542,6 +542,7 @@ local function tip(t) if cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', t)
 local homeKey = nil -- Home's tester key box (char[256])
 local homePingName = nil -- Home's name for the version list (char[32])
 local homeKeyHow = false -- its steps shown
+local homeUi = { keyEdit = false, notesAll = {} } -- the key box open to change a saved key; notes shown whole
 local function log_popup()
     if not cimgui.BeginPopup('##gcapp_log', 0) then return end
     local P = pal()
@@ -1597,9 +1598,7 @@ local function release_notes(P, key, version, page, title, id, w)
     local lines = notes_of(key, version)
     cimgui.TextDisabled('%s', 'What\'s new in ' .. title)
     if lines and (#lines > 0) then
-        local lh = cimgui.GetTextLineHeightWithSpacing()
-        cimgui.BeginChild_Str('##notes' .. id, cimgui.ImVec2_Float(w or 0, math.min(#lines, 8) * lh + 10), cimgui.ImGuiChildFlags_Borders, 0)
-        for _, l in ipairs(lines) do
+        local function draw(l)
             if l.heading then
                 cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.sel))
                 cimgui.TextWrapped('%s', l[1])
@@ -1608,7 +1607,27 @@ local function release_notes(P, key, version, page, title, id, w)
                 cimgui.TextWrapped('%s', l[1])
             end
         end
-        cimgui.EndChild()
+        -- the first 3 lines that say something (headings left out), the rest behind Show all
+        local short, n = {}, 0
+        for _, l in ipairs(lines) do
+            if not l.heading then n = n + 1; if #short < 3 then short[#short + 1] = l end end
+        end
+        local all = homeUi.notesAll[id] or (n <= 3)
+        if all then
+            local lh = cimgui.GetTextLineHeightWithSpacing()
+            cimgui.BeginChild_Str('##notes' .. id, cimgui.ImVec2_Float(w or 0, math.min(#lines, 8) * lh + 10), cimgui.ImGuiChildFlags_Borders, 0)
+            for _, l in ipairs(lines) do draw(l) end
+            cimgui.EndChild()
+        else
+            if w then cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + w) end
+            for _, l in ipairs(short) do draw(l) end
+            if w then cimgui.PopTextWrapPos() end
+        end
+        if n > 3 then
+            if cimgui.SmallButton((all and 'Show fewer' or ('Show all (' .. n .. ')')) .. '##notes_all' .. id) then
+                homeUi.notesAll[id] = not all
+            end
+        end
     else
         cimgui.TextUnformatted('(no notes written for this one)')
     end
@@ -1771,9 +1790,19 @@ local function home_mascot(P, t, x, y, h, cx, colW, dl)
     return m, top, mh, bx, bw
 end
 -- Home, under the update settings: dev and alpha builds
+-- Home: a small coloured heading over a group of settings
+local function home_group(P, title)
+    cimgui.Spacing()
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.sel))
+    cimgui.TextUnformatted(title)
+    cimgui.PopStyleColor(1)
+end
 local function home_builds(P, bw)
     local io = cimgui.GetIO()
     local ca = io.KeyCtrl and io.KeyAlt and not io.KeyShift
+    if updater.Dev() or updater.Alpha() or (ca and (love.keyboard.isDown('d') or love.keyboard.isDown('a'))) then
+        home_group(P, 'Testers')
+    end
     if updater.Dev() or (ca and love.keyboard.isDown('d')) then
         local dbox = ffi.new('bool[1]', updater.Dev())
         if cimgui.Checkbox('Dev builds (test versions, may break)##home_dev', dbox) then updater.SetDev(dbox[0]) end
@@ -1782,20 +1811,30 @@ local function home_builds(P, bw)
         if updater.Dev() then -- the tester key: dev and alpha builds are in GoomSuite's private repos
             if homeKey == nil then homeKey = ffi.new('char[256]') end
             local has = updater.Key() ~= ''
-            cimgui.SetNextItemWidth(text_w('github_pat_0000000000000000'))
-            cimgui.InputTextWithHint('##home_key', has and 'key saved (paste to replace)' or 'paste your tester key', homeKey,
-                256, cimgui.ImGuiInputTextFlags_Password or 0, nil, nil)
-            cimgui.SameLine(0, 6)
-            if button('Save key##home_keysave', P.save, nil, true) and (ffi.string(homeKey) ~= '') then
-                updater.SetKey(ffi.string(homeKey))
-                ffi.fill(homeKey, 256)
-                updater.TestKey() -- (then checks for updates, when the key works)
-            end
-            if has then
-                cimgui.SameLine(0, 6)
+            if has and not homeUi.keyEdit then -- a saved key: one line, the box only to change it
+                cimgui.AlignTextToFramePadding()
+                cimgui.TextDisabled('%s', 'Tester key saved')
+                cimgui.SameLine(0, 10)
                 if button('Test key##home_keytest', P.btn, nil, true) then updater.TestKey() end
                 cimgui.SameLine(0, 6)
+                if button('Change##home_keychg', P.btn, nil, true) then homeUi.keyEdit = true end
+                cimgui.SameLine(0, 6)
                 if button('Forget##home_keydel', P.btn, nil, true) then updater.SetKey('') end
+            else
+                cimgui.SetNextItemWidth(text_w('github_pat_0000000000000000'))
+                cimgui.InputTextWithHint('##home_key', has and 'paste the new key' or 'paste your tester key', homeKey,
+                    256, cimgui.ImGuiInputTextFlags_Password or 0, nil, nil)
+                cimgui.SameLine(0, 6)
+                if button('Save key##home_keysave', P.save, nil, true) and (ffi.string(homeKey) ~= '') then
+                    updater.SetKey(ffi.string(homeKey))
+                    ffi.fill(homeKey, 256)
+                    homeUi.keyEdit = false
+                    updater.TestKey() -- (then checks for updates, when the key works)
+                end
+                if has then
+                    cimgui.SameLine(0, 6)
+                    if button('Cancel##home_keyno', P.btn, nil, true) then ffi.fill(homeKey, 256); homeUi.keyEdit = false end
+                end
             end
             local kt = updater.keyTest
             if kt ~= nil then
@@ -1853,6 +1892,14 @@ local function home_updates(P, bx, bw)
         tip('An automatic update was installed; the games still run the old one. This sends /lac reload and'
             .. ' /addon reload goomui to them (a second or two of reloading: not in the middle of a fight).')
     end
+    if updater.err and (updater.state ~= 'failed') then
+        cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
+        cimgui.TextDisabled('%s', 'Last check: ' .. updater.err)
+        cimgui.PopTextWrapPos()
+    elseif updater.checkedAt then
+        cimgui.TextDisabled('%s', 'Last checked ' .. os.date('%H:%M', updater.checkedAt))
+    end
+    home_group(P, 'Updates')
     local box = ffi.new('bool[1]', updater.Auto())
     if cimgui.Checkbox('Check every##home_upd', box) then updater.SetAuto(box[0]) end
     tip('At start and then every so often, while the app is open. Off: only when you press Check for updates now.')
@@ -1927,13 +1974,6 @@ local function home_updates(P, bx, bw)
     end
     -- dev builds: hidden unless on, or Ctrl + Alt + D held over Home
     home_builds(P, bw)
-    if updater.err and (updater.state ~= 'failed') then
-        cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
-        cimgui.TextDisabled('%s', 'Last check: ' .. updater.err)
-        cimgui.PopTextWrapPos()
-    elseif updater.checkedAt then
-        cimgui.TextDisabled('%s', 'Last checked ' .. os.date('%H:%M', updater.checkedAt))
-    end
     cimgui.EndGroup()
     local updBottom = cimgui.GetItemRectMax().y
     return updBottom
@@ -2017,28 +2057,28 @@ local function home_running(P, labW, row)
             cimgui.SameLine(cGs, 0)
             local gsOld = ver(hl.gs, h.gs, nGs, nil, { ok = 'GoomSwap as loaded in this game.',
                 unknown = 'Not known yet: this game\'s GoomSwap says its version from this build on (LuAshitacast: reload).' })
-            cimgui.SameLine(cGs + gsW - rel, 0)
-            if button('Reload##home_rgs' .. i, gsOld and P.warnBg or P.btn, gsOld and P.warn or nil) then reload_in_game(c) end
-            tip('/lac reload on ' .. name_of(c) .. '.')
+            if gsOld then -- its Reload only when its folder holds another one (Reload all, over the column, does every game)
+                cimgui.SameLine(cGs + gsW - rel, 0)
+                if button('Reload##home_rgs' .. i, P.warnBg, P.warn) then reload_in_game(c) end
+                tip('/lac reload on ' .. name_of(c) .. '.')
+            end
             -- goomui
             cimgui.SameLine(cGu, 0)
             local r = goomui_running(c)
             local guOld = ver(r and r.v, h.gu, nGu, (r and r.loaded) and (' (' .. os.date('%H:%M', r.loaded) .. ')') or nil,
                 { ok = 'goomui as loaded in this game (in brackets: when it loaded).',
                 unknown = 'Not known: goomui not loaded there, or older than this build (it says its version from then on).' })
-            cimgui.SameLine(cGu + guW - rel, 0)
-            if button('Reload##home_rg' .. i, guOld and P.warnBg or P.btn, guOld and P.warn or nil) then
-                if c.Send({ t = 'cmd', text = GU }) then E.Note(name_of(c) .. ': goomui reload sent.', false) end
+            if guOld then
+                cimgui.SameLine(cGu + guW - rel, 0)
+                if button('Reload##home_rg' .. i, P.warnBg, P.warn) then
+                    if c.Send({ t = 'cmd', text = GU }) then E.Note(name_of(c) .. ': goomui reload sent.', false) end
+                end
+                tip('/addon reload goomui on ' .. name_of(c) .. '.')
             end
-            tip('/addon reload goomui on ' .. name_of(c) .. '.')
             -- LuAshitacast: its folder's version (the game does not say which it loaded)
             cimgui.SameLine(cLac, 0)
             ver(h.lac, nil, nLac, nil, { ok = 'LuAshitacast in this game\'s folder.', unknown = 'Not found in its folder.' })
-            cimgui.SameLine(cLac + lacW - rel, 0)
-            if button('Reload##home_rlac' .. i, P.btn) then
-                if c.Send({ t = 'cmd', text = LAC }) then E.Note(name_of(c) .. ': LuAshitacast reload sent.', false) end
-            end
-            tip('/addon reload luashitacast on ' .. name_of(c) .. '.')
+            -- (no Reload per game: the game does not say which one it loaded, so never shown as behind; Reload all is over the column)
         end
     end
 end
