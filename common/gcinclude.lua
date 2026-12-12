@@ -2142,7 +2142,8 @@ end
 
 -- Sub vs Main (FFXIclopedia Category:Grips): a two-handed main (Great Sword, Great Axe, Scythe, Polearm, Great
 -- Katana, Staff: skills 4 6 7 8 10 12) takes only a grip in Sub, and a grip needs a two-handed main. LAC's equip
--- buffer is shadowed so the check sees the final Main of the handler; a Sub that can't go with it is dropped.
+-- buffer is shadowed so the check sees the final Main of the handler (when it is in the equip bags; else the
+-- worn Main); a Sub that can't go with it is dropped.
 gcinclude.TwoHandSkills = T{4, 6, 7, 8, 10, 12}
 local resByName, resById = {}, {}
 local function itemRes(v)
@@ -2212,9 +2213,9 @@ function gcinclude.SubFits(main, sub)
     end
     local mainRes
     if (type(mainName) == 'string') and not gcinclude.WeaponKeywords:contains(string.lower(mainName))
-        and (gState.Disabled[1] ~= true) then
+        and (gState.Disabled[1] ~= true) and (carriedName(mainName) ~= nil) then
         mainRes = itemRes(main)
-    else
+    else -- (a Main not in the equip bags, e.g. on the Porter Moogle, won't go on: the worn one stays)
         mainRes = wornMainRes()
     end
     local subRes = itemRes(sub)
