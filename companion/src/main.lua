@@ -25,7 +25,7 @@ local fs = require('shim.fs')
 local hotbars = require('hotbars') -- goomui's hotbars (the strip's Hotbars button)
 local setup = require('setup') -- a game folder from nothing to working (Home's Set up)
 local updater = require('update') -- GoomSwap's newest release: the strip's Update button
-local exe = require('exe') -- the app's exe name; the hand-over from GoomSwap.exe
+local exe = require('exe') -- the app's exe name; deletes the old GoomSwap.exe
 
 local STRIP = 34 -- the character strip's least height (more for a bigger font); the editor fills the rest
 local BANNER = 26 -- the offline bar under the strip, while the open character's game is away
@@ -2602,16 +2602,7 @@ end
 
 
 function love.load(args)
-    -- GoomSwap.exe (the old name) with GoomSuite.exe beside it: start that and close (conf.lua: no window)
-    if exe.Forward() then
-        if exe.Start(exe.NEW) then
-            love.update, love.draw = function() end, function() end
-            love.event.quit()
-            return
-        end
-        love.window.setMode(1280, 760, { resizable = true, minwidth = 900, minheight = 500, vsync = 1 })
-        love.window.setTitle('GoomSuite')
-    end
+    app.oldExe = not exe.RemoveOld() -- (still running: tried again for a few seconds, in love.update)
     pcall(function() love.window.setIcon(love.image.newImageData('goomy.png')) end)
     pcall(load_window)
     cimgui.love.Init()
@@ -2766,6 +2757,10 @@ function love.update(dt)
         end
     end
     updater.Poll()
+    if app.oldExe and (love.timer.getTime() < 20) and (love.timer.getTime() - (app.oldExeAt or 0) > 2) then
+        app.oldExeAt = love.timer.getTime()
+        app.oldExe = not exe.RemoveOld()
+    end
     if (next(updater.latest) ~= nil) and (love.timer.getTime() - (app.pendingAt or -10) > 5) then
         app.pendingAt = love.timer.getTime() -- (reads each game's common\gcinclude.lua: every 5 s, not each frame)
         app.pending = updater.Pending()

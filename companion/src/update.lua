@@ -799,10 +799,7 @@ local function swap_app(from, dir)
 end
 
 local function restart(dir)
-    -- GoomSuite.exe (the app's name since the rename); GoomSwap.exe where only that is there
-    local f = io.open(dir .. '/GoomSuite.exe', 'rb')
-    if f ~= nil then f:close() end
-    local name = (f ~= nil) and 'GoomSuite.exe' or 'GoomSwap.exe'
+    local name = 'GoomSuite.exe'
     local exe = native(dir .. '/' .. name)
     if H.closeLink ~= nil then pcall(H.closeLink) end -- (the new app takes the port)
     if jit.os == 'Windows' then

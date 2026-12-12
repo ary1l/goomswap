@@ -10,7 +10,6 @@ C="$(dirname "$B")"
 D="$B/downloads"
 W="$B/work"
 APP="GoomSuite"
-OLD="GoomSwap" # the name before: the same build again, for apps that update from before the rename (src/exe.lua)
 LOVE_URL=https://github.com/love2d/love/releases/download/11.5/love-11.5-win64.zip
 LOVE_SHA=ba6e56be2685e53c817749c4a5007f51137136fe5a3ab64920508babc2e74369
 CIMGUI_URL=https://codeberg.org/apicici/cimgui-love/releases/download/1.92-0-1/cimgui-love-windows-x64-1.92.0-1.zip
@@ -78,8 +77,7 @@ EOF
 # the exe: Goomy as its icon, then the app inside it (a fused LÖVE game); all of it into companion/app/
 node "$B/seticon.mjs" "$W/love.exe" "$B/goomy.ico" "$W/love-goomy.exe" >/dev/null
 cat "$W/love-goomy.exe" "$W/game.love" > "$W/app/$APP.exe"
-cp "$W/app/$APP.exe" "$W/app/$OLD.exe"
 mkdir -p "$C/app"
 cp "$W/app/"* "$C/app/"
 rm -rf "$W"
-echo "Built $C/app/$APP.exe and its copy $OLD.exe (with its DLLs beside them)"
+echo "Built $C/app/$APP.exe (with its DLLs beside it)"

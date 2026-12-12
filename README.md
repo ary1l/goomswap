@@ -51,7 +51,7 @@ Optional:
    /lac load
    ```
 
-5. Run `companion\app\GoomSuite.exe`. It finds the game by itself. (GoomSwap.exe ships beside it only so old shortcuts still open the app.)
+5. Run `companion\app\GoomSuite.exe`. It finds the game by itself. (It deletes an old GoomSwap.exe beside it.)
 
 Or run the app first: Home > **Set up** covers steps 2 to 4 for every game folder (it asks before changing your boot script).
 
