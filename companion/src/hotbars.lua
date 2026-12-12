@@ -901,7 +901,17 @@ local function key_clash(b, n, k)
     return nil
 end
 
-local SZ = 56 -- a slot's size: set by draw_bar to fill the panel (56 to 84)
+local SZ = 56 -- a slot's size: set by draw_bar / draw_cross to fill the panel (52 to 96 / 56 to 84)
+-- slot names cut to the slot's width: worked out once per name, size and font (not every frame)
+local fitc, fitW, fitF = {}, 0, 0
+local function fit_label(t)
+    local w, f = SZ + 6, C.GetFontSize()
+    if (w ~= fitW) or (f ~= fitF) then fitc, fitW, fitF = {}, w, f end
+    local v = fitc[t]
+    if v == nil then v = K.fit(t, w); fitc[t] = v end
+    return v
+end
+
 local function draw_slot(P, dl, b, n, hint)
     local S = st.S
     local v, where = slot_raw(S, b, st.ctx, st.pal, n)
@@ -920,11 +930,14 @@ local function draw_slot(P, dl, b, n, hint)
                 dl:AddText_Vec2(V(x + 6, y + (SZ - C.GetFontSize()) / 2), K.u32(P.dim), '/', nil)
             end
         end
-        local lab = K.fit(label_of(bd, kind, res), SZ + 6)
+        local lab = fit_label(label_of(bd, kind, res))
         dl:AddText_Vec2(V(x + (SZ - K.text_w(lab)) / 2, y + SZ + 1), K.u32(mine and P.text or P.dim), lab, nil)
         if v.macro ~= nil then dl:AddCircleFilled(V(x + SZ - 7, y + 7), 3.5, K.u32(P.ok), 10) end
     elseif hint ~= nil then
-        dl:AddText_Vec2(V(x + (SZ - K.text_w(hint)) / 2, y + (SZ - C.GetFontSize()) / 2), K.u32(P.dim), hint, nil)
+        dl:AddText_Vec2(V(x + (SZ - K.text_w(hint)) / 2, y + (SZ - C.GetFontSize()) / 2), K.u32(P.dim, 0.6), hint, nil)
+        if hov and (st.pick == nil) and (st.drag == nil) and not C.IsMouseDragging(0, -1) then
+            C.SetTooltip('%s', 'Empty. Drag an action here from the list on the right (or click one there, then here).')
+        end
     end
     local key = key_label(b, n)
     if key ~= '' then
@@ -1157,11 +1170,11 @@ local function draw_bar(P, b)
     local cols, rows = b.cols or 10, b.rows or 1
     -- the slots as wide as the panel allows (every bar is shown, one under another: the panel scrolls)
     local av = C.GetContentRegionAvail()
-    SZ = math.max(52, math.min(76, math.floor((av.x - (cols - 1) * 8) / cols)))
+    SZ = math.max(52, math.min(96, math.floor((av.x - (cols - 1) * 8) / cols)))
     for r = 1, rows do
         for c = 1, cols do
             if c > 1 then C.SameLine(0, 8) end
-            draw_slot(P, dl, b, (r - 1) * cols + c)
+            draw_slot(P, dl, b, (r - 1) * cols + c, '+')
         end
     end
 end
@@ -1231,12 +1244,34 @@ local function draw_library(P)
             dl:AddText_Vec2(V(px + 34, py + (rowH - C.GetFontSize()) / 2), K.u32(e.known and P.text or P.dim), e.name, nil)
         end
     end
-    if shown == 0 then C.TextDisabled('%s', 'Nothing here.') end
+    if shown == 0 then
+        C.PushTextWrapPos(0)
+        local all = 0 -- (any at all in this list and row, known or not)
+        if find == '' then
+            for _, e in ipairs(list(st.kind)) do
+                if (sub == nil and not (e.kind == 'ma' and e.sub == 0)) or (e.sub == sub) then all = all + 1; break end
+            end
+        end
+        C.TextDisabled('%s', (find ~= '') and ('Nothing matches "' .. find .. '".')
+            or ((st.known[0] and all > 0) and ('None known on ' .. tostring(st.ctx or 'this job')
+                .. ' now. Untick Known only to see them all.') or 'Nothing here.'))
+        C.PopTextWrapPos()
+    end
     C.EndChild()
 end
 
 -- the bars and the library each on a panel (the theme's panel colour, rounded, an edge), as the app's cards
 -- (never under 85% solid here: the slots and names must read over a backdrop, whatever Home's Panels slider says)
+-- the tools row: a caption in the dim colour, and a thin upright line between groups
+local function caption(t) C.AlignTextToFramePadding(); C.TextDisabled('%s', t) end
+local function group_gap(P)
+    C.SameLine(0, 10)
+    local p, h = C.GetCursorScreenPos(), C.GetFrameHeight()
+    C.GetWindowDrawList():AddLine(V(p.x, p.y + 3), V(p.x, p.y + h - 3), K.u32(P.edge), 1)
+    C.Dummy(V(1, h))
+    C.SameLine(0, 10)
+end
+
 local function panel_a() return math.max(0.85, K.panel_alpha and K.panel_alpha() or 1) end
 local function panel_begin(P, id, size, flags, cflags)
     C.PushStyleColor_Vec4(C.ImGuiCol_ChildBg, K.v4({ P.panel[1], P.panel[2], P.panel[3], panel_a() }))
@@ -1557,13 +1592,12 @@ function HB.Draw(P)
         end
         if not seen[st.ctx] then ctxs[#ctxs + 1] = { st.ctx, st.ctx } end
         panel_begin(P, '##hbtools', V(0, 0), 0, C.ImGuiChildFlags_AutoResizeY or 32)
-        C.AlignTextToFramePadding()
-        C.TextUnformatted('Job')
+        caption('Job')
         C.SameLine(0, 6)
         local pick = combo('##hbctx', st.ctx, ctxs, st.ctx, 120)
         if pick then st.ctx, st.ctxPicked, st.palFor = pick, pick ~= now, nil end
-        C.SameLine(0, 16)
-        C.TextUnformatted('Edits')
+        group_gap(P)
+        caption('Edits')
         if (st.layer == 'sub') and not has_sub(st.ctx) then st.layer = 'job' end
         for _, l in ipairs(LAYERS) do
             if (l[1] ~= 'sub') or has_sub(st.ctx) then
@@ -1576,7 +1610,7 @@ function HB.Draw(P)
         K.tip('Where a change goes. A slot shows its palette\'s action, else the sub job\'s (this main/sub only), else'
             .. ' the main job\'s (every subjob), else all jobs\' (goomui\'s layers); dimmed: it comes from under the'
             .. ' chosen one. Palettes belong to the main job.')
-        C.SameLine(0, 16)
+        group_gap(P)
         if K.button(string.format('Undo (%d)##hbundo', #st.undo), P.btn, nil, true) and (#st.undo > 0) then undo() end
         K.tip('Puts back the file as it was before this app\'s last change (in game: /goomui hb undo).')
         C.SameLine(0, 16)
@@ -1591,8 +1625,8 @@ function HB.Draw(P)
             K.tip('A controller crossbar (6 trigger sets x 8 buttons), as goomui\'s Hotbars page adds it. Its'
                 .. ' controller and buttons are set in game: /goomui > Hotbars > Crossbar.')
         end
-        C.SameLine(0, 16)
-        C.TextUnformatted('Import')
+        group_gap(P)
+        caption('Import')
         for _, w in ipairs({ { 'thotbar', 'tHotBar' }, { 'tcrossbar', 'tCrossBar' } }) do
             C.SameLine(0, 6)
             if K.button(w[2] .. '##hbimp' .. w[1], P.btn, nil, true) then import_thorny(w[1]) end
@@ -1616,7 +1650,7 @@ function HB.Draw(P)
             C.PushID_Int(tonumber(b.id) or 0)
             C.Dummy(V(0, 4))
             C.AlignTextToFramePadding()
-            C.TextUnformatted(tostring(b.name or ('Bar ' .. b.id)))
+            C.TextColored(K.v4(P.sel), '%s', tostring(b.name or ('Bar ' .. b.id)))
             C.SameLine(0, 8)
             C.TextDisabled('%s', (b.on == false) and 'off in game' or (b.cross and 'crossbar'
                 or string.format('%d x %d', b.rows or 1, b.cols or 10)))
