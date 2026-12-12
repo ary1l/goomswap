@@ -67,8 +67,9 @@ for sk, spans in pairs({ [1] = '1-15,228,230-231', [2] = '16-31,224,232', [3] = 
         for id = tonumber(a), tonumber(b ~= '' and b or a) do WS_SKILL[id] = sk end
     end
 end
-local LAYERS = { { 'pal', 'Palette' }, { 'job', 'Job' }, { 'all', 'All jobs' } }
-local FROM = { pal = 'this palette', job = 'the job (every palette)', all = 'all jobs' }
+local LAYERS = { { 'pal', 'Palette' }, { 'sub', 'Sub job' }, { 'job', 'Main job' }, { 'all', 'All jobs' } }
+local FROM = { pal = 'this palette', sub = 'the sub job (every palette)', job = 'the main job (every subjob and palette)',
+    all = 'all jobs' }
 
 local st = {
     open = false,
@@ -202,14 +203,16 @@ local function deep_copy(t)
     for k, v in pairs(t) do o[k] = deep_copy(v) end
     return o
 end
+-- palettes, the main job layer and pets belong to the main job ('WAR'); 'WAR/SAM' holds only its sub job slots
+local function main_of(ctx) return string.match(tostring(ctx), '^([^/]+)') or tostring(ctx) end
+local function has_sub(ctx) return string.find(tostring(ctx), '/', 1, true) ~= nil end
 local function job_store(S, b, ctx)
+    ctx = main_of(ctx)
     S.binds[ctx] = S.binds[ctx] or {}
     local id = tostring(b.id)
     local js = S.binds[ctx][id]
     if js == nil then
-        local main = string.match(ctx, '^([^/]+)/')
-        local from = main and S.binds[main] and S.binds[main][id]
-        js = from and deep_copy(from) or { pal = 1, pals = { { name = 'Base', slots = {} } } }
+        js = { pal = 1, pals = { { name = 'Base', slots = {} } } }
         S.binds[ctx][id] = js
     end
     if (type(js.pals) ~= 'table') or (#js.pals == 0) then js.pals = { { name = 'Base', slots = {} } } end
@@ -219,12 +222,13 @@ local function job_store(S, b, ctx)
     return js
 end
 local function job_read(S, b, ctx) -- as it is, nothing made (nil: none yet)
-    local js = S.binds[ctx] and S.binds[ctx][tostring(b.id)]
-    if js == nil then
-        local main = string.match(ctx, '^([^/]+)/')
-        js = main and S.binds[main] and S.binds[main][tostring(b.id)]
-    end
-    return js
+    ctx = main_of(ctx)
+    return S.binds[ctx] and S.binds[ctx][tostring(b.id)]
+end
+local function sub_read(S, b, ctx)
+    if not has_sub(ctx) then return nil end
+    local ss = S.binds[ctx] and S.binds[ctx][tostring(b.id)]
+    return (type(ss) == 'table') and ss or nil
 end
 local function layer_of(S, b, ctx, where, pal)
     if where == 'all' then
@@ -232,6 +236,14 @@ local function layer_of(S, b, ctx, where, pal)
         local id = tostring(b.id)
         S.binds.ALL[id] = S.binds.ALL[id] or { slots = {} }
         return S.binds.ALL[id].slots
+    end
+    if (where == 'sub') and has_sub(ctx) then
+        S.binds[ctx] = S.binds[ctx] or {}
+        local id = tostring(b.id)
+        local ss = S.binds[ctx][id]
+        if type(ss) ~= 'table' then ss = { slots = {} }; S.binds[ctx][id] = ss end
+        if type(ss.slots) ~= 'table' then ss.slots = {} end
+        return ss.slots
     end
     local js = job_store(S, b, ctx)
     if where == 'job' then return js.slots end
@@ -242,15 +254,16 @@ end
 local function slot_raw(S, b, ctx, pal, n)
     local key = tostring(n)
     local js = job_read(S, b, ctx)
-    if js ~= nil then
-        local p = (type(js.pals) == 'table') and js.pals[pal]
-        local v = p and p.slots and p.slots[key]
-        if v ~= nil then return v, 'pal' end
-        v = js.slots and js.slots[key]
-        if v ~= nil then return v, 'job' end
-    end
+    local p = js and (type(js.pals) == 'table') and js.pals[pal]
+    local v = p and p.slots and p.slots[key]
+    if v ~= nil then return v, 'pal' end
+    local ss = sub_read(S, b, ctx)
+    v = ss and (type(ss.slots) == 'table') and ss.slots[key]
+    if v ~= nil then return v, 'sub' end
+    v = js and js.slots and js.slots[key]
+    if v ~= nil then return v, 'job' end
     local a = S.binds.ALL and S.binds.ALL[tostring(b.id)]
-    local v = a and a.slots and a.slots[key]
+    v = a and a.slots and a.slots[key]
     if v ~= nil then return v, 'all' end
     return nil, nil
 end
@@ -338,7 +351,6 @@ end
 local function ctx_now(S)
     local p = player()
     local main = abbr(p.main) or 'NONE'
-    if not S.subjob then return main end
     local sub = abbr(p.sub)
     return sub and (main .. '/' .. sub) or main
 end
@@ -465,7 +477,7 @@ local function tip_entry(name, lines, extra)
     C.EndTooltip()
 end
 
-local PRI = { pal = 3, job = 2, all = 1 } -- which layer wins (goomui's slot_raw order; pets are goomui's)
+local PRI = { pal = 4, sub = 3, job = 2, all = 1 } -- which layer wins (goomui's slot_raw order; pets are goomui's)
 -- a slot's entry in a layer over the edited one would hide it: that one is taken out, a move (goomui hbui U.put)
 local function assign(b, n, entry)
     edit(function(S)
@@ -512,7 +524,7 @@ end
 
 -- the palette shown on bar b for the job picked (goomui's js.pal at first; picked on its card after that)
 local function pal_for(b)
-    local key = st.ctx .. '|' .. tostring(b.id)
+    local key = main_of(st.ctx) .. '|' .. tostring(b.id)
     local p = st.palOf[key]
     if p == nil then
         local js = st.S and job_read(st.S, b, st.ctx)
@@ -549,15 +561,27 @@ end
 -- a job's bars, their names and the shared macros they use (goomui's job_save)
 local function job_pack(S, ctx)
     local out = { ctx = ctx, bars = {}, names = {}, macros = {} }
+    local function take(t) walk_macros(t, function(v)
+        local m = (S.macros or {})[tostring(v.macro)]
+        if m ~= nil then out.macros[tostring(v.macro)] = deep_copy(m) end
+    end) end
     for _, b in ipairs(S.bars) do
-        local js = S.binds and S.binds[ctx] and S.binds[ctx][tostring(b.id)]
+        local id = tostring(b.id)
+        local js = S.binds and S.binds[ctx] and S.binds[ctx][id]
         if js ~= nil then
-            out.bars[tostring(b.id)] = deep_copy(js)
-            out.names[tostring(b.id)] = b.name
-            walk_macros(js, function(v)
-                local m = (S.macros or {})[tostring(v.macro)]
-                if m ~= nil then out.macros[tostring(v.macro)] = deep_copy(m) end
-            end)
+            out.bars[id] = deep_copy(js)
+            out.names[id] = b.name
+            take(js)
+        end
+        for k, bs in pairs(S.binds or {}) do -- its sub job layers (goomui's job_save: subs[SUB])
+            local sub = (type(k) == 'string') and string.match(k, '^' .. ctx .. '/(.+)$')
+            if (sub ~= nil) and (type(bs) == 'table') and (bs[id] ~= nil) then
+                out.subs = out.subs or {}
+                out.subs[sub] = out.subs[sub] or {}
+                out.subs[sub][id] = deep_copy(bs[id])
+                out.names[id] = b.name
+                take(bs[id])
+            end
         end
     end
     return out
@@ -578,22 +602,25 @@ local function job_unpack(S, t, ctx, sameFile)
         end
     end
     S.binds = S.binds or {}
-    S.binds[ctx] = S.binds[ctx] or {}
-    local n, miss = 0, {}
-    for id, js in pairs(t.bars or {}) do
+    local function put(key, id, js)
         local bar = nil
         for _, b in ipairs(S.bars) do if tostring(b.id) == id then bar = b; break end end
         if bar == nil then
             for _, b in ipairs(S.bars) do if b.name == (t.names or {})[id] then bar = b; break end end
         end
-        if bar ~= nil then
-            local c = deep_copy(js)
-            if not sameFile then walk_macros(c, function(v) v.macro = remap[tostring(v.macro)] or v.macro end) end
-            S.binds[ctx][tostring(bar.id)] = c
-            n = n + 1
-        else
-            miss[#miss + 1] = tostring((t.names or {})[id] or id)
-        end
+        if bar == nil then return false end
+        local c = deep_copy(js)
+        if not sameFile then walk_macros(c, function(v) v.macro = remap[tostring(v.macro)] or v.macro end) end
+        S.binds[key] = S.binds[key] or {}
+        S.binds[key][tostring(bar.id)] = c
+        return true
+    end
+    local n, miss = 0, {}
+    for id, js in pairs(t.bars or {}) do
+        if put(ctx, id, js) then n = n + 1 else miss[#miss + 1] = tostring((t.names or {})[id] or id) end
+    end
+    for sub, bs in pairs((type(t.subs) == 'table') and t.subs or {}) do
+        for id, ss in pairs(bs) do put(ctx .. '/' .. sub, id, ss) end
     end
     return n, miss
 end
@@ -744,10 +771,7 @@ local function import_thorny(which)
             local t = ab and tb_read(dir .. ab .. '.lua') or nil
             if t ~= nil then
                 files[#files + 1] = ab
-                local ctxs = { ab }
-                for k in pairs(S.binds) do
-                    if (type(k) == 'string') and (string.sub(k, 1, #ab + 1) == ab .. '/') then ctxs[#ctxs + 1] = k end
-                end
+                local ctxs = { ab } -- the main job (sub job layers stay over it)
                 put(function(b)
                     local out = {}
                     for _, c in ipairs(ctxs) do out[#out + 1] = job_store(S, b, c).slots end
@@ -1218,7 +1242,7 @@ end
 -- a bar's palette: copy it, rename it, delete it (in the bar's ID scope: one popup a bar)
 function HB.pal_menu(P, b)
     if not C.BeginPopup('##hbpalmenu', 0) then return end
-    local p, key = pal_for(b), st.ctx .. '|' .. tostring(b.id)
+    local p, key = pal_for(b), main_of(st.ctx) .. '|' .. tostring(b.id)
     local function with_js(fn)
         edit(function(S)
             for _, x in ipairs(S.bars) do
@@ -1276,23 +1300,23 @@ end
 -- Copy, save, load: this job's layout to another job, to / from another character, saved layouts
 function HB.copy_popup(P, S)
     if not C.BeginPopup('##hbcopyp', 0) then return end
-    local ctx = st.ctx
+    local ctx = main_of(st.ctx)
     local has = job_has(S, ctx)
-    C.TextUnformatted('Layout of ' .. ctx .. ' (every bar, its palettes and the shared macros it uses)')
+    C.TextUnformatted('Layout of ' .. ctx .. ' (every bar, its palettes, its sub job layers and the shared macros they use)')
     if not has then C.TextDisabled('%s', 'Nothing on ' .. ctx .. ' yet: copy or load one into it below.') end
-    -- another job of this character (another subjob: goomui keeps one a subjob when its Hotbars page says so)
+    -- another main job of this character (with its sub job layers)
     C.Separator()
     C.TextDisabled('%s', 'Another job, this character')
     C.SetNextItemWidth(110)
-    C.InputTextWithHint('##hbtojob', 'e.g. COR/NIN', st.toJob, 16, 0, nil, nil)
+    C.InputTextWithHint('##hbtojob', 'e.g. COR', st.toJob, 16, 0, nil, nil)
     for k in pairs(S.binds or {}) do
-        if (k ~= 'ALL') and (k ~= ctx) then
+        if (k ~= 'ALL') and (k ~= ctx) and not has_sub(k) then
             C.SameLine(0, 4)
             if K.button(k .. '##hbjob_' .. k, P.btn) then ffi.copy(st.toJob, string.sub(k, 1, 15)) end
         end
     end
     local to = string.upper((string.gsub(ffi.string(st.toJob), '%s', '')))
-    local okJob = (string.match(to, '^%u%u%u$') or string.match(to, '^%u%u%u/%u%u%u$')) and (to ~= ctx)
+    local okJob = string.match(to, '^%u%u%u$') and (to ~= ctx)
     if okJob then
         if has and K.button('Copy ' .. ctx .. ' to ' .. to .. '##hbcj1', P.save, nil, true) then
             edit(function(S2) return job_unpack(S2, job_pack(S2, ctx), to, true) > 0 end)
@@ -1306,7 +1330,7 @@ function HB.copy_popup(P, S)
             end
         end
     else
-        C.TextDisabled('%s', 'A job as goomui names it: WAR, or WAR/SAM when it keeps one a subjob.')
+        C.TextDisabled('%s', 'A main job as goomui names it: WAR (its sub job layers go with it).')
     end
     -- the other characters (their own files; hotbar.lua.bak beside each: the file before)
     local others = {}
@@ -1433,12 +1457,18 @@ function HB.Draw(P)
         if pick then st.ctx, st.ctxPicked, st.palFor = pick, pick ~= now, nil end
         C.SameLine(0, 16)
         C.TextUnformatted('Edits')
+        if (st.layer == 'sub') and not has_sub(st.ctx) then st.layer = 'pal' end
         for _, l in ipairs(LAYERS) do
-            C.SameLine(0, 6)
-            if K.button(l[2] .. '##hbl', (st.layer == l[1]) and P.save or P.btn, nil, true) then st.layer = l[1] end
+            if (l[1] ~= 'sub') or has_sub(st.ctx) then
+                C.SameLine(0, 6)
+                local nm = (l[1] == 'sub') and ('Sub job (' .. st.ctx .. ')') or (l[1] == 'job') and ('Main job ('
+                    .. main_of(st.ctx) .. ')') or l[2]
+                if K.button(nm .. '##hbl' .. l[1], (st.layer == l[1]) and P.save or P.btn, nil, true) then st.layer = l[1] end
+            end
         end
-        K.tip('Where a change goes. A slot shows its palette\'s action, else the job\'s, else all jobs\' (goomui\'s'
-            .. ' layers); dimmed: it comes from under the chosen one.')
+        K.tip('Where a change goes. A slot shows its palette\'s action, else the sub job\'s (this main/sub only), else'
+            .. ' the main job\'s (every subjob), else all jobs\' (goomui\'s layers); dimmed: it comes from under the'
+            .. ' chosen one. Palettes belong to the main job.')
         C.SameLine(0, 16)
         if K.button(string.format('Undo (%d)##hbundo', #st.undo), P.btn, nil, true) and (#st.undo > 0) then undo() end
         K.tip('Puts back the file as it was before this app\'s last change (in game: /goomui hb undo).')
