@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-Easiest: `/gcedit` → **GoomSwap settings**. **Applies to** picks where a change goes.
+Easiest: `/gcedit` → **GoomSwap settings**. **Change for** picks where a change goes.
 
 | Scope | Where |
 |---|---|

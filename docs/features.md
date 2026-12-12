@@ -8,7 +8,7 @@
 - Out of combat, idle sets' own weapons win (`IdleWeapons`).
 - At `WeaponTPGuard`+ TP, Main/Sub/Range stay on (Aftermath too: `AftermathHold`). Weapon commands always swap.
 - `Weapon_<Mode>_1h` is worn when you can't dual wield.
-- Slot picks `/mw` `/subw` `/rw` beat the mode for their slot until the next `/wm`.
+- Slot picks `/mw` `/subw` `/rw` beat the mode for their slot until a `/wm` mode whose set names that slot.
 - COR/RNG: `/wm` is the melee pair, `/rw` the gun or bow.
 
 ## Defense, locks, Hoxne
@@ -34,7 +34,7 @@ Twilight Cloak), Honor March (Marsyas), Aria of Passion (Loughnashade). List: `g
   needed. No other bag is ever used. Both are set in `/gcedit` Settings, Items & Packer; drag to reorder. Supplies in this job's Packer list (food, Remedies, Silent Oil...; per character, per
   job: the job file's `profile.Packer`) come into Inventory as whole stacks until it holds the count. By a Porter Moogle, pieces you own nowhere come off your storage slips first.
 - **Pack** (`/gcswap pack`, by a Porter Moogle): gear this job doesn't use goes onto your storage slips.
-  `PackExclude` (per character, in `char.lua`) lists items Pack never stores: `/gcedit` Settings, Items & Packer,
+  `PackExclude` (in `char.lua`, or `goomswap-shared.lua` for every character) lists items Pack never stores: `/gcedit` Settings, Items & Packer,
   or right-click an item in the Bags tab, Never pack. `/gcswap preview` lists what `/gcswap` would do, in its
   order (onto slips, off slips, into your bags), moving nothing.
 - `/gcswap`: both, like Windower's `//po swap`. `/gcswap stop` is the escape: it ends the run, drops queued bag

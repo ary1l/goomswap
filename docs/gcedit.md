@@ -8,7 +8,7 @@ file; nothing is written until **Save + reload**. `/gcedit Savage Blade` opens t
 ## Layout
 
 - **Top bar:** character, job file (click: other job files, **New job file**), **GoomSwap settings**, **Editor**
-  (spacing, theme, backups), **Save + reload**.
+  (spacing and theme; in game only, the app has them on Home > Look), **Save + reload**.
 - **Left:** your sets by heading. **Middle:** the open set. **Right:** tabs **What goes on**, **Gear**, **Stats**,
   **Related**, **To fill**, **Bags**.
 - **Spacing:** Compact (icon cards, hover for names) or Comfortable (named cards).
@@ -52,10 +52,10 @@ differ with it (`Tp_Mpu`, `Ws_Mpu`...), **Make**, Save. A `Weapon_` set only hol
   - **The set's kind first**: WS (WSD, PDL...), TP (Store TP, multi-attack...), Burst (MAB, MBD...), Quick Draw,
     rolls...; then **Pinned** (click a stat to pin it); **All stats** folded.
   - **Conditions:** tick a latent, set bonus or buff to count it.
-- **Compare:** two sets' stats side by side.
+  - **Compare with** another set: both sets' stats side by side.
 - **Related:** the sets that go on with this one; missing ones have **make**.
 - **To fill:** empty or missing slots. Click one, pick, next.
-- **Bags:** every bag; drag items between them, **Get gear** for a set, **Unused gear** to put away.
+- **Bags:** every bag; drag items between them, **This set** with **Get it into:** for the open set's gear, **Unused gear** to put away.
 
 ![Equip order: each layer's pieces, what it wore and why](gcedit_order.png)
 
@@ -67,4 +67,4 @@ differ with it (`Tp_Mpu`, `Ws_Mpu`...), **Make**, Save. A `Weapon_` set only hol
 ## Save and backups
 
 **Save + reload** shows a review first. Every save keeps a dated backup (`backups` folder beside the file, newest 3:
-`EditorBackupKeep`). **Editor → Backups** to compare or restore.
+`EditorBackupKeep`). **GoomSwap settings → Home → Backups** to compare or restore.

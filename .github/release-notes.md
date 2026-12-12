@@ -4,7 +4,7 @@
 
 **New**
 - **Report a bug** without a GitHub account: `/gcbug` in game, or the bug at the top right of the app. It keeps the moment you open it; **What gets sent** shows everything first. Crashes are saved and the app offers to send them.
-- **Home & updates:** updates, characters, what's running in each game, look and help in one place. Checks every 15 min to 24 h, optional automatic install, and reload in game only when you choose.
+- **Home & updates:** updates, characters, what's running in each game, look and help in one place. Checks every 15 min to 12 h, optional automatic install, and reload in game only when you choose.
 - **DecentWarp** (opt in on Home): installed in every game folder and kept up to date (now .19).
 - **Tourist pictures** for goomui: a one-time download, opt in on Home.
 - **Hotbars editor:** every bar at once, drag between bars, edit Palette / Sub job / Main job / All jobs layers, share a layout as text or a file, import tHotBar / tCrossBar.

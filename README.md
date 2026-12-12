@@ -51,7 +51,7 @@ Optional:
    /lac load
    ```
 
-5. Run `companion\app\GoomSuite.exe`. It finds the game by itself (GoomSwap.exe is its old name and can go).
+5. Run `companion\app\GoomSuite.exe`. It finds the game by itself. (GoomSwap.exe ships beside it only so old shortcuts still open the app.)
 
 Or run the app first: Home > **Set up** covers steps 2 to 4 for every game folder (it asks before changing your boot script).
 
@@ -73,7 +73,7 @@ config/addons/luashitacast/
 
 Then fill empty slots (**To fill** tab) and click **Save + reload**.
 
-**Stats** tab: the stats that matter for the set come first (WS: WSD, PDL; TP: Store TP; burst: MAB, MBD).
+**Stats** tab: the stats that matter for the set come first (WS: WSD, PDL; TP: Store TP; burst: MBD, MAB).
 ([details](docs/gcedit.md))
 
 ## Main commands
@@ -106,7 +106,7 @@ Then fill empty slots (**To fill** tab) and click **Save + reload**.
 ## Report a bug
 
 `/gcbug` in game, or the bug at the top right of the [app](companion/README.md). Pick what it's about, say what happened,
-press **Send report to dev**. No GitHub account or email.
+press **Send report to dev**. No GitHub account or email. It's posted as a public issue on this repo.
 
 Sent: versions, zone and job, job file name, errors since load (the app adds its link, each character's job and file,
 and recent notes). Never character names or your Windows user name. **What gets sent** shows it before you send.
