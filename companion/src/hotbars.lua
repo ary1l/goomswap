@@ -103,8 +103,13 @@ local function read(path)
     f:close()
     return s
 end
+-- Lua text only: LuaJIT also loads compiled bytecode (first byte 27), which can reach past setfenv
+local function text_chunk(text, name)
+    if (text == nil) or text:find('\27', 1, true) then return nil end
+    return loadstring(text, name)
+end
 local function parse(text)
-    local fn = (text ~= nil) and loadstring(text, '=hotbar.lua') or nil
+    local fn = text_chunk(text, '=hotbar.lua')
     if fn == nil then return nil end
     setfenv(fn, {})
     local ok, t = pcall(fn)
@@ -691,7 +696,7 @@ local TB_KIND = { Ability = 'ja', Weaponskill = 'ws', Spell = 'ma', Trust = 'ma'
 local TC_ROW = { LT = 1, RT = 2, LTRT = 3, RTLT = 4, LT2 = 5, RT2 = 6 }
 local function tb_read(path)
     local text = read(path)
-    local fn = (text ~= nil) and loadstring(text, '=' .. path) or nil
+    local fn = text_chunk(text, '=' .. path)
     if fn == nil then return nil end
     setfenv(fn, { T = function(t) return t end })
     local ok, t = pcall(fn)
