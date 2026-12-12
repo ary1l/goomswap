@@ -112,7 +112,7 @@ local SOURCES = {
     -- branch so an update of the code is a small download; pinned (a new set: that branch changed and this raised, its
     -- assets/version.txt the same). Put in addons\goomui\assets\ where goomui is.
     { key = 'assets', name = 'goomui pictures', reload = '/addon reload goomui',
-        pinned = 'assets', version = '3',
+        pinned = 'assets', version = '4',
         archive = 'https://github.com/ary1l/goomui/archive/refs/heads/%s.zip',
         tree = 'https://github.com/ary1l/goomui/tree/%s',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
