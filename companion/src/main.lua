@@ -1614,6 +1614,12 @@ local function draw_home()
         tip('Test builds: GoomSwap and goomui from their dev branch, made on each change (may break). Off again: the'
             .. ' next release replaces them.')
     end
+    -- alpha builds (the owner's): hidden unless on, or Ctrl + Shift + Alt held over Home
+    if updater.Alpha() or (io.KeyCtrl and io.KeyShift and io.KeyAlt) then
+        local abox = ffi.new('bool[1]', updater.Alpha())
+        if cimgui.Checkbox('Alpha builds (untested, before dev)##home_alpha', abox) then updater.SetAlpha(abox[0]) end
+        tip('Builds from the alpha branch: new work before testers get it on dev. Off: back to dev builds.')
+    end
     if updater.err and (updater.state ~= 'failed') then
         cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
         cimgui.TextDisabled('%s', 'Last check: ' .. updater.err)

@@ -30,6 +30,7 @@ local checkAt, job, queue = 3, nil, {} -- the first check 3 s after start; the r
 local auto, every, autoInstall = true, 60, false -- check on its own; every <minutes>; install what it finds
 local autoRun = false -- this check was the timed one (installs on its own if autoInstall)
 local dev = false -- dev builds (U.SetDev)
+local alpha = false -- alpha builds (U.SetAlpha; the owner's: the alpha branch, before dev; implies dev)
 local later = {} -- { root, cmd, after, till, done = { char key }, held } (held: an automatic install's, sent on
 -- U.ReleaseHeld: a reload in the middle of a fight is not wanted)
 local holding = false -- installing automatically: the reloads are held
@@ -90,6 +91,8 @@ local SOURCES = {
         api = 'https://api.github.com/repos/ary1l/goomswap/releases/latest',
         devApi = 'https://raw.githubusercontent.com/ary1l/goomswap/builds/release.json',
         devAsset = '^https://raw%.githubusercontent%.com/ary1l/goomswap/builds/goomswap%-dev%-[%w%.]+%.zip$',
+        alphaApi = 'https://raw.githubusercontent.com/ary1l/goomswap/builds-alpha/release.json',
+        alphaAsset = '^https://raw%.githubusercontent%.com/ary1l/goomswap/builds%-alpha/goomswap%-alpha%-[%w%.]+%.zip$',
         asset = '^https://github%.com/ary1l/goomswap/releases/download/[%w%._%-]+/[%w%._%-]+%.zip$',
         page = '^https://github%.com/ary1l/goomswap/releases/tag/',
         present = function() return true end, -- (every game the app knows runs GoomSwap)
@@ -99,6 +102,8 @@ local SOURCES = {
         api = 'https://api.github.com/repos/ary1l/goomui/releases/latest',
         devApi = 'https://raw.githubusercontent.com/ary1l/goomui/builds/release.json',
         devAsset = '^https://raw%.githubusercontent%.com/ary1l/goomui/builds/goomui%-dev%-[%w%.]+%.zip$',
+        alphaApi = 'https://raw.githubusercontent.com/ary1l/goomui/builds-alpha/release.json',
+        alphaAsset = '^https://raw%.githubusercontent%.com/ary1l/goomui/builds%-alpha/goomui%-alpha%-[%w%.]+%.zip$',
         archive = 'https://github.com/ary1l/goomui/archive/refs/tags/%s.zip',
         page = '^https://github%.com/ary1l/goomui/releases/tag/',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
@@ -254,7 +259,9 @@ function U.Init(fsShim, helpers, version)
     local n, m = t:match('^%a+%s+(%d+)(m?)')
     every = tonumber(n) and math.max(15, (m == 'm') and tonumber(n) or tonumber(n) * 60) or 60
     autoInstall = t:match('install') ~= nil
-    dev = (love.filesystem.read('dev.txt') or ''):match('^on') ~= nil
+    local d = love.filesystem.read('dev.txt') or ''
+    alpha = d:match('^alpha') ~= nil
+    dev = alpha or (d:match('^on') ~= nil)
     load_later()
     for line in string.gmatch(love.filesystem.read('want.txt') or '', '[^\n]+') do wanted[line] = true end
     -- what the last update renamed out of the way (the app's own files, in use then)
@@ -270,9 +277,17 @@ function U.Auto() return auto end
 function U.Dev() return dev end
 function U.SetDev(on)
     dev = on
-    love.filesystem.write('dev.txt', on and 'on\n' or 'off\n')
+    if not on then alpha = false end
+    love.filesystem.write('dev.txt', alpha and 'alpha\n' or (on and 'on\n' or 'off\n'))
     U.latest = {}
     U.Check()
+end
+-- alpha builds: the hidden branch 'builds-alpha' (the alpha branch, the owner's, built on each push as dev is; same
+-- build numbers, so a later build is always newer whichever branch made it). Off: back to dev builds.
+function U.Alpha() return alpha end
+function U.SetAlpha(on)
+    alpha = on
+    U.SetDev(dev or on)
 end
 -- an automatic install's reloads, waiting for the player (Home: Reload in game now)
 function U.Held()
@@ -322,14 +337,15 @@ function U.Check()
             if left == 0 then checked() end
         else
         local isDev = dev and (src.devApi ~= nil)
-        fetch(isDev and src.devApi or src.api, src.key .. '.json', function(ok, err)
+        local isAlpha = isDev and alpha and (src.alphaApi ~= nil)
+        fetch(isAlpha and src.alphaApi or (isDev and src.devApi or src.api), src.key .. '.json', function(ok, err)
             local text = ok and love.filesystem.read('update/' .. src.key .. '.json') or nil
             local tag = text and string.match(text, '"tag_name"%s*:%s*"([^"]+)"')
             -- a dev build's version is its release's title (the tag is always 'dev-build')
             local version = isDev and text and string.match(text, '"name"%s*:%s*"(%d[%d%.]*)"') or nil
             if isDev and (version == nil) then tag = nil end
             local url
-            local asset = isDev and src.devAsset or src.asset
+            local asset = isAlpha and src.alphaAsset or (isDev and src.devAsset or src.asset)
             if asset then
                 for u in string.gmatch(text or '', '"browser_download_url"%s*:%s*"([^"]+)"') do
                     -- (lower case: GitHub names goomui's repository GoomUI in its links)
