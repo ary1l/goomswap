@@ -23,8 +23,9 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
   needs one login with GoomSwap loaded and the app open first.
 - **Home** (the mascot's face, top right): release notes, characters, updates, settings. **Copy diagnostics** copies
   versions, game folders and recent notes, without character names or your Windows user name.
-- **Report a bug:** the bug at the top right (or Home > **Report a problem**) keeps that moment, asks what it's about
-  and what happened, and sends it to GoomSuite's bug list on GitHub. No GitHub account or email needed.
+- **Report a bug:** the bug at the top right (or Home > **Report a problem**) keeps that moment; pick what it's about,
+  say what happened, **Send report to dev**. Sent: app and addon versions, the link, each character's job and file,
+  update status, recent notes (**What gets sent** shows it). No character names, GitHub account or email.
 - **Set up** (Home, or drop your Ashita folder on the window): checks debuff, puts LuAshitacast, GoomSwap (and
   goomui, if ticked) in, adds the missing `/addon load` lines to the startup script your boot config names (it asks
   first and keeps a copy beside it), and adds a job file from `examples` for each character folder (never over one).

@@ -76,7 +76,7 @@
 | `/gcconfig [init]` | Settings file paths; `init` makes `char.lua` ([Settings](settings.md)) |
 | `/gcperf` | Timings in chat; `/gcperf off` stops |
 | `/gcmessages` `/gchelp` | Chat lines / help |
-| `/gcbug` | Send a bug report to the dev: data is collected when it opens, you say what happened, then Send report to dev (or Cancel). No GitHub account or email |
+| `/gcbug` | Report a bug: say what happened, **Send report to dev**. Sends versions, zone and job, job file, errors since load (**What gets sent** shows it). No GitHub account or email |
 | `/gckey <key> <cmd>` | Bind a key |
 
 ## Keys

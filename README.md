@@ -99,6 +99,14 @@ Then fill empty slots (**To fill** tab) and click **Save + reload**.
 | Action got cancelled | Reason is in chat. |
 | App won't connect | App and addon must be the same release. |
 
+## Report a bug
+
+`/gcbug` in game, or the bug at the top right of the [app](companion/README.md). Pick what it's about, say what happened,
+press **Send report to dev**. No GitHub account or email.
+
+Sent: versions, zone and job, job file name, errors since load (the app adds its link, each character's job and file,
+and recent notes). Never character names or your Windows user name. **What gets sent** shows it before you send.
+
 ## More
 
 [Features](docs/features.md) · [Sets](docs/sets.md) · [Commands](docs/commands.md) · [Settings](docs/settings.md) ·
