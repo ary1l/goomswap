@@ -13,6 +13,45 @@ function gcinclude.Err(msg)
     table.insert(GcRecentErrors, 1, os.date('%H:%M:%S') .. ' ' .. tostring(msg))
     if #GcRecentErrors > 10 then GcRecentErrors[#GcRecentErrors] = nil end
 end
+-- A fault with its traceback (xpcall(fn, debug.traceback)): said once (where + its first line) like Err, and saved
+-- with what /gcbug sends to luashitacast\goomswap\crash\goomswap-<date>-<time>.txt (the newest 10 kept), for when
+-- /gcbug can't be used; GoomSwap's app offers to send new ones.
+local crashSaid = {}
+function gcinclude.Crash(where, trace)
+    trace = tostring(trace)
+    local first = string.match(trace, '[^\n]*')
+    if crashSaid[where .. first] then return end
+    crashSaid[where .. first] = true
+    gcinclude.Err(where .. ': ' .. (string.gsub(first, '^.-[\\/]addons[\\/]', '')))
+    local ok, name = pcall(function()
+        if gcinclude.Bug == nil then gcinclude.Bug = gFunc.LoadFile('common\\gcbug.lua') end
+        local dir = AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\goomswap\\crash\\'
+        ashita.fs.create_directory(dir)
+        local name, n = os.date('goomswap-%Y%m%d-%H%M%S'), 1
+        while ashita.fs.exists(dir .. name .. '.txt') do n = n + 1; name = os.date('goomswap-%Y%m%d-%H%M%S-') .. n end
+        local lines, k = {}, 0
+        for l in string.gmatch(trace, '[^\n]+') do k = k + 1; if k > 12 then break end lines[k] = '  ' .. l end
+        local f = io.open(dir .. name .. '.txt', 'w')
+        f:write(gcinclude.Bug.Capture(gcinclude), '\n\n', where, ':\n', gcinclude.Bug.Scrub(table.concat(lines, '\n')), '\n')
+        f:close()
+        local list = ashita.fs.get_directory(dir, '^goomswap-.*\\.txt$') or {}
+        table.sort(list)
+        for i = 1, #list - 10 do os.remove(dir .. list[i]) end
+        local idx = io.open(dir .. 'list.txt', 'w') -- the kept names, for the app
+        if idx then idx:write(table.concat(list, '\n', math.max(1, #list - 9)), '\n'); idx:close() end
+        return name .. '.txt'
+    end)
+    if ok then gcinclude.Say('Saved for the developer: config\\addons\\luashitacast\\goomswap\\crash\\' .. name
+        .. ' (/gcbug or the GoomSuite app sends it).') end
+end
+-- fn guarded for an event: a fault goes to Crash, the event goes on
+function gcinclude.Guard(where, fn)
+    local function after(ok, ...)
+        if ok then return ... end
+        gcinclude.Crash(where, (...))
+    end
+    return function(...) return after(xpcall(fn, debug.traceback, ...)) end
+end
 function gcinclude.Queue(cmd) AshitaCore:GetChatManager():QueueCommand(-1, cmd) end -- a chat command, as typed
 
 -- A job file that isn't GoomSwap (/lac newlua's, your own) never sets /gcbuild, /gcimport, /gcedit. This listener
@@ -681,8 +720,8 @@ function gcinclude.Tick()
     for i = 1, 3 do
         local f = tickFns[i]
         if f then
-            local ok, e = pcall(f)
-            if (not ok) and (not tickErr) then tickErr = true; gcinclude.Err('tick: ' .. tostring(e)) end
+            local ok, e = xpcall(f, debug.traceback)
+            if (not ok) and (not tickErr) then tickErr = true; gcinclude.Crash('tick', e) end
         end
     end
     gcinclude.HoldTick()
@@ -3901,7 +3940,7 @@ function gcinclude.InitStep(tries)
     gcinclude.ApplyLockstyle()
     gcinclude.ApplyMacros()
     gcauto.Start()
-    ashita.events.register('d3d_present', 'gcinclude_tick', gcinclude.Tick)
+    ashita.events.register('d3d_present', 'gcinclude_tick', gcinclude.Guard('Tick', gcinclude.Tick))
     gcinclude.FillPacker() -- what Get gear gets on top of the sets
     -- a job change (not a reload: the same job): Get gear, and for 'swap' Pack first, then Get gear (one run, gcmoogle),
     -- as AutoSwapOnJob says (gcinclude.AutoSwapMode); GcLastJob outlives the profile (a global), so the first load

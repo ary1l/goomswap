@@ -863,11 +863,11 @@ function M.Start()
     state.on, state.retry, state.nextTry = true, RETRY_MIN, 0
     ashita.events.register('d3d_present', 'gclink_pump', function()
         local t0 = ((inc ~= nil) and (inc.Perf ~= nil)) and inc.PerfNow() or nil -- /gcperf: 'app link'
-        local ok, e = pcall(pump)
+        local ok, e = xpcall(pump, debug.traceback)
         if t0 ~= nil then inc.PerfAdd('link', t0) end
         if not ok then
             close_sock(); backoff()
-            if inc ~= nil then inc.Err('Companion link: ' .. tostring(e)) end
+            if inc ~= nil then inc.Crash('Companion link', e) end
         end
         if state.dropAsk ~= nil then
             local dok, derr = pcall(drop_window)

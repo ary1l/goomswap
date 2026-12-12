@@ -23,6 +23,8 @@ local function scrub(s)
     return s
 end
 
+gcbug.Scrub = scrub
+
 function gcbug.Capture(engine)
     local out = {}
     local player = AshitaCore:GetMemoryManager():GetPlayer()

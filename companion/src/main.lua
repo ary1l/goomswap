@@ -1434,8 +1434,72 @@ local function json_str(v) -- a JSON string (quotes, backslashes and control cha
     end) .. '"'
 end
 report_open = function()
-    rep.info, rep.at = diagnostics(), os.date('%H:%M:%S') -- (the moment it's pressed, not when it's sent)
+    rep.info, rep.at, rep.crash = diagnostics(), os.date('%H:%M:%S'), nil -- (the moment it's pressed, not when it's sent)
     rep.open, rep.said, rep.bad, rep.focus = true, nil, false, true
+end
+-- crash files the addons save (goomui: config/addons/goomui/crash, GoomSwap: .../luashitacast/goomswap/crash; each
+-- keeps its newest names in list.txt there): the newest one not offered yet, as a card (draw_crash) whose Send opens
+-- the report with the file as its details; either button sets aside every one found with it (no card per old file).
+-- Set aside: crashes.txt in the app's own folder. Looked at every 30 s.
+rep.crashes = { seen = nil, new = nil, found = {}, next = 0 }
+function rep.crash_check()
+    local cr = rep.crashes
+    local now = love.timer.getTime()
+    if (now < cr.next) or rep.open or (cr.new ~= nil) then return end
+    cr.next, cr.found = now + 30, {}
+    if cr.seen == nil then
+        cr.seen = {}
+        for l in string.gmatch(love.filesystem.read('crashes.txt') or '', '[^\r\n]+') do cr.seen[l] = true end
+    end
+    for _, root in ipairs(updater.installs()) do
+        for _, d in ipairs({ { 'config/addons/goomui/crash/', 6, 'goomui' },
+            { 'config/addons/luashitacast/goomswap/crash/', 5, 'GoomSwap' } }) do
+            local f = io.open(root .. d[1] .. 'list.txt', 'rb')
+            local list = f and f:read('*a') or ''
+            if f then f:close() end
+            for name in string.gmatch(list, '[^\r\n]+') do
+                local key = root .. d[1] .. name
+                local g = (not cr.seen[key]) and io.open(key, 'rb')
+                if g then
+                    local text = g:read('*a')
+                    g:close()
+                    cr.found[#cr.found + 1] = key
+                    if (cr.new == nil) or (string.match(name, '%d.*') > string.match(cr.new.name, '%d.*')) then
+                        cr.new = { key = key, name = name, cat = d[2], who = d[3], text = text }
+                    end
+                end
+            end
+        end
+    end
+end
+local function crash_seen(cr)
+    for _, k in ipairs(cr.found) do cr.seen[k] = true end
+    local keys = {}
+    for k in pairs(cr.seen) do keys[#keys + 1] = k end
+    love.filesystem.write('crashes.txt', table.concat(keys, '\n') .. '\n')
+    cr.new = nil
+end
+local function draw_crash()
+    local cr = rep.crashes
+    rep.crash_check()
+    if rep.open or (cr.new == nil) then return end
+    local x, y, w = imgui.FillRect()
+    local n = cr.new
+    local Y, M, D, h, m = string.match(n.name, '(%d%d%d%d)(%d%d)(%d%d)%-(%d%d)(%d%d)')
+    card('##crash', x + w / 2, y + 40, 0.5, 0, math.min(460, w - 40), nil, function(P)
+        card_title(P, n.who .. ' hit an error')
+        cimgui.TextWrapped('%s', 'It saved the details' .. (Y and (' on ' .. Y .. '-' .. M .. '-' .. D .. ' at ' .. h .. ':' .. m) or '')
+            .. ': the error, its version, zone and job. No names.')
+        cimgui.Spacing()
+        if button('Send crash report##crash_send', P.save, nil, true) then
+            rep.info, rep.at, rep.crash = n.text, os.date('%H:%M:%S'), n.name
+            rep.cat, rep.open, rep.said, rep.bad, rep.focus = n.cat, true, nil, false, true
+            crash_seen(cr)
+        end
+        cimgui.SameLine(0, 8)
+        if button('Not now##crash_skip', P.btn, nil, true) then crash_seen(cr) end
+        tip('It stays in the game folder; this card won\'t show it again.')
+    end)
 end
 local function draw_report()
     if not rep.open then return end
@@ -1452,7 +1516,7 @@ local function draw_report()
         cimgui.BeginGroup()
         card_title(P, 'Something went wrong?')
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
-        cimgui.TextUnformatted('Data was collected (' .. tostring(rep.at) .. ').')
+        cimgui.TextUnformatted(rep.crash and 'From the crash file, as saved.' or ('Data was collected (' .. tostring(rep.at) .. ').'))
         cimgui.PopStyleColor(1)
         cimgui.EndGroup()
         cimgui.Spacing()
@@ -1475,10 +1539,10 @@ local function draw_report()
             cimgui.GetWindowDrawList():AddText_Vec2(cimgui.ImVec2_Float(p.x + 6, p.y + 4), u32(P.dim),
                 'like: I dragged a ring onto a set and it vanished', nil)
         end
-        local can = (#text >= 10) and not rep.sending
+        local can = ((#text >= 10) or (rep.crash ~= nil)) and not rep.sending
         local send = button((rep.sending and 'Sending...' or 'Send report to dev') .. '##rep_send', can and P.save or P.btn,
             nil, true)
-        if #text < 10 and not rep.sending then tip('Write a little about what happened first.') end
+        if (#text < 10) and (rep.crash == nil) and not rep.sending then tip('Write a little about what happened first.') end
         cimgui.SameLine(0, 8)
         if button('Cancel##rep_cancel', P.btn, nil, true) then rep.open = false end
         tip('Close without sending (Esc does the same). What you wrote stays for next time.')
@@ -1486,7 +1550,8 @@ local function draw_report()
             rep.sending, rep.said = true, nil
             local c = REPORT_CATS[rep.cat]
             local body = string.format('{"part":"%s","category":%s,"version":"%s","text":%s,"info":%s}', c[2],
-                json_str(c[1]), tostring(updater.appVersion or '?'), json_str(text), json_str(rep.info))
+                json_str(c[1]), tostring(updater.appVersion or '?'), json_str((text ~= '') and text or '(crash file, no note)'),
+                json_str(rep.info))
             updater.Report(body, function(ok, r)
                 rep.sending = false
                 if ok then
@@ -2762,6 +2827,7 @@ function love.draw()
     draw_import_ask()
     draw_home()
     setup.Draw()
+    draw_crash()
     draw_report()
     draw_notes()
     keep_min_size()

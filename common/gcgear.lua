@@ -890,11 +890,11 @@ end
 local function present()
     if not cfg.on then return end
     local t0 = (inc ~= nil) and (inc.Perf ~= nil) and inc.PerfNow() or nil -- /gcperf
-    local ok, why = pcall(render)
+    local ok, why = xpcall(render, debug.traceback)
     if (t0 ~= nil) then inc.PerfAdd('gear', t0) end
     if not ok then
         cfg.on = false
-        if (inc ~= nil) then inc.Err('Gear grid off after an error: ' .. tostring(why)) end
+        if (inc ~= nil) then inc.Crash('Gear grid off after an error', why) end
     end
 end
 

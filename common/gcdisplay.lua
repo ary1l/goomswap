@@ -1896,11 +1896,11 @@ function gcdisplay.Initialize(settings, include)
     ashita.events.register('d3d_present', 'gcdisplay_bar', function ()
         local t0 = (inc ~= nil) and (inc.Perf ~= nil) and inc.PerfNow() or nil -- /gcperf
         if followGoomui then pcall(follow_goomui) end
-        local ok, why = pcall(render_bar)
+        local ok, why = xpcall(render_bar, debug.traceback)
         if (t0 ~= nil) then inc.PerfAdd('bar', t0) end
         if (not ok) and (cfg ~= nil) and (cfg.DisplayBar == true) then
             cfg.DisplayBar = false
-            err('Display bar off after an error: ' .. tostring(why))
+            if (inc ~= nil) then inc.Crash('Display bar off after an error', why) else err('Display bar off after an error: ' .. tostring(why)) end
         end
     end)
 end

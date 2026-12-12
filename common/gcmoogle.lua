@@ -909,10 +909,10 @@ function M.Install(engine, gcmove, slips, augmentInfo, orders)
         if (not on) or registered then return end
         registered = true
         ashita.events.register('d3d_present', 'gcmoogle_tick', function()
-            local ok, e = pcall(runner.Tick)
+            local ok, e = xpcall(runner.Tick, debug.traceback)
             if not ok then -- a fault every frame would spam: stop, say it once
                 runner.Cancel()
-                engine.Err('Get gear / Pack stopped: ' .. tostring(e))
+                engine.Crash('Get gear / Pack stopped', e)
             end
         end)
         ashita.events.register('packet_in', 'gcmoogle_in', function(e)

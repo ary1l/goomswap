@@ -322,10 +322,10 @@ start_pump = function(queued)
     if (queued > 0) and not registered then
         registered = true
         ashita.events.register('d3d_present', 'gcmove_pump', function()
-            local ok, e = pcall(pump)
+            local ok, e = xpcall(pump, debug.traceback)
             if not ok then -- a fault every frame would spam: stop the moves, say it once
                 M.Cancel()
-                err('Moves stopped: ' .. tostring(e))
+                if inc ~= nil then inc.Crash('Moves stopped', e) else err('Moves stopped: ' .. tostring(e)) end
                 pcall(finish)
             end
         end)
