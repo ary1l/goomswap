@@ -76,6 +76,7 @@
 | `/gcconfig [init]` | Settings file paths; `init` makes `char.lua` ([Settings](settings.md)) |
 | `/gcperf` | Timings in chat; `/gcperf off` stops |
 | `/gcmessages` `/gchelp` | Chat lines / help |
+| `/gcbug` | Report a bug: keeps this moment, you say what happened, Send. No GitHub account or email |
 | `/gckey <key> <cmd>` | Bind a key |
 
 ## Keys

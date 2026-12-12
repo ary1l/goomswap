@@ -3320,7 +3320,7 @@ local function render()
     local keepSize = (settingsFiles.Get('EditorKeepSize') == true)
     local openCond = keepSize and ImGuiCond_FirstUseEver or (ImGuiCond_Appearing or 8)
     local ePos, eSize = editorPanels.DefaultRect('editor', display.x or display[1], display.y or display[2])
-    if imgui.SetNextWindowPos ~= nil then imgui.SetNextWindowPos(ePos, openCond) end
+    if (display ~= nil) and (imgui.SetNextWindowPos ~= nil) then imgui.SetNextWindowPos(ePos, openCond) end
     imgui.SetNextWindowSize(eSize, openCond)
     if imgui.SetNextWindowSizeConstraints ~= nil then -- dragged no smaller than stays readable; a binding that
         pcall(imgui.SetNextWindowSizeConstraints, editorPanels.MIN_SIZE, { 100000, 100000 }) -- refuses: no floor
@@ -3396,7 +3396,7 @@ local function render()
             local cond = (settingsFiles.Get('EditorKeepSize') == true) and (ImGuiCond_FirstUseEver or 4)
                 or (ImGuiCond_Appearing or 8)
             local sPos, sSize = editorPanels.DefaultRect('settings', d.x or d[1], d.y or d[2])
-            if imgui.SetNextWindowPos ~= nil then imgui.SetNextWindowPos(sPos, cond) end
+            if (display ~= nil) and (imgui.SetNextWindowPos ~= nil) then imgui.SetNextWindowPos(sPos, cond) end
             imgui.SetNextWindowSize(sSize, cond)
         end
         if (imgui.SetNextWindowSizeConstraints ~= nil) and (settingsPanel.MinWidth ~= nil) then -- every name whole
@@ -3639,6 +3639,119 @@ function gcedit.PickRecord(setName, key)
     local hit = editorState.document.model.byLower[string.lower(setName)]
     if hit == nil then return end
     editorState.cache.recKey, editorState.cache.recFor, editorState.selection.tab = key, hit.name, 'action'
+end
+
+-- /gcbug: the report window, in the editor's look (the theme's colours and mascot), open with or without the editor.
+-- The moment is captured when it opens (bug.Capture); Send posts it (bug.Send, checked each frame by bug.Poll).
+gcedit.BugUI = { open = { false }, cat = 1, text = { '' } }
+function gcedit.BugUI.render()
+    local bugUI = gcedit.BugUI
+    local bug = bugUI.bug
+    if bug ~= nil then bug.Poll() end
+    if not bugUI.open[1] then
+        if (bug == nil) or not bug.Busy() then ashita.events.unregister('d3d_present', 'gcedit_bug') end
+        return
+    end
+    if (AshitaCore:GetFontManager():GetVisible() == false) or (AshitaCore:GetGuiManager():GetVisible() == false) then
+        return
+    end
+    imgui.PushStyleColor(ImGuiCol_WindowBg, palette.bg)
+    imgui.PushStyleColor(ImGuiCol_Border, palette.edge)
+    imgui.PushStyleColor(ImGuiCol_Text, palette.text)
+    imgui.PushStyleColor(ImGuiCol_PopupBg, { palette.bg[1], palette.bg[2], palette.bg[3], 1 })
+    local n = 4
+    for _, kc in ipairs(theme()) do
+        imgui.PushStyleColor(kc[1], kc[2])
+        n = n + 1
+    end
+    imgui.PushStyleVar(ImGuiStyleVar_WindowRounding, 8)
+    imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 5)
+    local fs = imgui.GetFontSize()
+    imgui.SetNextWindowSize({ fs * 27, 0 }, ImGuiCond_Always)
+    local display = imgui.GetIO().DisplaySize
+    if (display ~= nil) and (imgui.SetNextWindowPos ~= nil) then
+        imgui.SetNextWindowPos({ (display.x or display[1]) / 2, (display.y or display[2]) / 3 }, ImGuiCond_Appearing or 8,
+            { 0.5, 0.5 })
+    end
+    if imgui.Begin('Bug report##gcbug', bugUI.open, bit.bor(ImGuiWindowFlags_NoCollapse, ImGuiWindowFlags_NoSavedSettings)) then
+        -- the mascot, and what it says
+        local art = ctx.theme_art()
+        if draw_png(art and art.icon or 'goomy.png', art and 40 or 34, 40) then imgui.SameLine(0, 12) end
+        imgui.BeginGroup()
+        imgui.TextColored(palette.text, 'Something went wrong?')
+        imgui.TextColored(palette.ok, 'I kept this moment (' .. tostring(bugUI.at) .. '). Tell me what happened.')
+        imgui.EndGroup()
+        imgui.Spacing()
+        imgui.TextColored(palette.dim, 'What is it about?')
+        imgui.SetNextItemWidth(-1)
+        local cats = bug.CATEGORIES
+        if imgui.BeginCombo('##gcbug_cat', cats[bugUI.cat]) then
+            for i, c in ipairs(cats) do
+                if imgui.Selectable(c .. '##gcbug_c' .. i, i == bugUI.cat) then bugUI.cat = i end
+            end
+            imgui.EndCombo()
+        end
+        local x0, y0 = xy(imgui.GetCursorScreenPos())
+        imgui.InputTextMultiline('##gcbug_text', bugUI.text, 4000, { -1, fs * 6 })
+        if ((bugUI.text[1] or '') == '') and not imgui.IsItemActive() and (imgui.GetWindowDrawList ~= nil) then
+            imgui.GetWindowDrawList():AddText({ x0 + 6, y0 + 4 }, imgui.GetColorU32(palette.dim),
+                'What happened, and what did you expect?')
+        end
+        local text = string.gsub(string.gsub(bugUI.text[1] or '', '^%s+', ''), '%s+$', '')
+        local busy = bug.Busy()
+        local can = (#text >= 10) and not busy
+        imgui.PushStyleColor(ImGuiCol_Button, can and palette.save or palette.btn)
+        imgui.PushStyleColor(ImGuiCol_ButtonHovered, can and palette.saveHi or palette.btn)
+        if imgui.Button((busy and 'Sending...' or 'Send it') .. '##gcbug_send', { -1, fs * 1.9 }) and can then
+            local err = bug.Send(bugUI.engine, cats[bugUI.cat], text, bugUI.info, function(ok, r)
+                if ok then
+                    bugUI.said, bugUI.bad, bugUI.text[1] = 'Got it, thank you! It is report #' .. r .. ' on GitHub.', false, ''
+                    bugUI.engine.Say('Bug report sent (#' .. r .. ').')
+                else
+                    bugUI.said, bugUI.bad = 'Not sent: ' .. tostring(r) .. '.', true
+                end
+            end)
+            bugUI.said, bugUI.bad = err and ('Not sent: ' .. err .. '.') or nil, err ~= nil
+        end
+        imgui.PopStyleColor(2)
+        if (#text < 10) and not busy and imgui.IsItemHovered() then set_tip('Write a little about what happened first.') end
+        if bugUI.said ~= nil then
+            imgui.PushTextWrapPos(0)
+            imgui.TextColored(bugUI.bad and palette.bad or palette.ok, bugUI.said)
+            imgui.PopTextWrapPos()
+        end
+        imgui.PushStyleColor(ImGuiCol_Button, { 0, 0, 0, 0 })
+        imgui.PushStyleColor(ImGuiCol_Text, palette.dim)
+        if imgui.SmallButton((bugUI.show and 'Hide what gets sent' or 'What gets sent') .. '##gcbug_show') then
+            bugUI.show = not bugUI.show
+        end
+        imgui.PopStyleColor(2)
+        if imgui.IsItemHovered() then
+            set_tip('It goes to GoomSuite\'s public bug list on GitHub, without your name or email.')
+        end
+        if bugUI.show then
+            imgui.BeginChild('##gcbug_prev', { 0, fs * 9 }, CHILD_BORDERS)
+            imgui.PushTextWrapPos(0)
+            imgui.TextUnformatted('About: ' .. cats[bugUI.cat] .. '\n\n' .. ((text ~= '') and text or '(what you write)')
+                .. '\n\n' .. tostring(bugUI.info))
+            imgui.PopTextWrapPos()
+            imgui.EndChild()
+        end
+    end
+    imgui.End()
+    imgui.PopStyleVar(2)
+    imgui.PopStyleColor(n)
+end
+function gcedit.Bug(engine, bug)
+    local bugUI = gcedit.BugUI
+    if (themeChoice == nil) then theme_load() else theme_set(themeChoice, false) end
+    use_theme(themeTarget)
+    bugUI.engine, bugUI.bug = engine, bug
+    local ok, info = pcall(bug.Capture, engine)
+    bugUI.info = ok and info or ('(the capture failed: ' .. tostring(info) .. ')')
+    bugUI.at, bugUI.said, bugUI.bad, bugUI.open[1] = os.date('%H:%M:%S'), nil, false, true
+    ashita.events.unregister('d3d_present', 'gcedit_bug')
+    ashita.events.register('d3d_present', 'gcedit_bug', bugUI.render)
 end
 
 function gcedit.Close()

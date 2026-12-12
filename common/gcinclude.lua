@@ -6,7 +6,13 @@ function gcinclude.Relay(msg, isErr) -- also shown on the box with the HUD open 
     if (gchud ~= nil) and (gchud.Relay ~= nil) then pcall(gchud.Relay, msg, isErr) end
 end
 function gcinclude.Say(msg) print(chat.header('GoomSwap'):append(chat.message(msg))); gcinclude.Relay(msg, false) end
-function gcinclude.Err(msg) print(chat.header('GoomSwap'):append(chat.error(msg))); gcinclude.Relay(msg, true) end
+function gcinclude.Err(msg)
+    print(chat.header('GoomSwap'):append(chat.error(msg))); gcinclude.Relay(msg, true)
+    -- the last errors, for /gcbug (a global: kept across /lac reload)
+    GcRecentErrors = GcRecentErrors or {}
+    table.insert(GcRecentErrors, 1, os.date('%H:%M:%S') .. ' ' .. tostring(msg))
+    if #GcRecentErrors > 10 then GcRecentErrors[#GcRecentErrors] = nil end
+end
 function gcinclude.Queue(cmd) AshitaCore:GetChatManager():QueueCommand(-1, cmd) end -- a chat command, as typed
 
 -- A job file that isn't GoomSwap (/lac newlua's, your own) never sets /gcbuild, /gcimport, /gcedit. This listener
@@ -97,7 +103,7 @@ gcinclude.AliasList = T{'gcmessages','wsdistance','dt','mdt','th','kite','mset',
     'death','sir','tankset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','gchud','lock','unlock',
     'hoxne','gchelp','gckey','def','gce','checksets','gcperf','smartswap','autogear','gcbar','forcestring','songlock',
     'siphon','warpring','mea','holla','dem','capacity','jubilee','abyproc','dw','dynamisrp','gcbuild','gcimport','gcedit',
-    'gcconfig','idleset','gcgear','gcmove','gcapp','gcswap'}
+    'gcconfig','idleset','gcgear','gcmove','gcapp','gcswap','gcbug'}
 -- Exit/use-on-self items: key = /command, value = exact /item name. Add a line, /lac reload.
 gcinclude.ExitItems = { ontic = 'ontic extremity', shard = 'v. con. shard', }
 for k in pairs(gcinclude.ExitItems) do
@@ -2750,6 +2756,7 @@ function gcinclude.Help()
         'items  : /gce <item> | cancel, /warpring /mea /holla /dem',
         'checks : failing actions cancel, reason in chat',
         'gear   : /autogear [on|off|regen N|refresh N|dt N|petdt N], /gcbuild [JOB] (the example with your gear, as <JOB>.proposed.lua), /gcimport <file> [JOB] (a GearSwap file\'s sets, the same way), /gcedit [set|last [slot]] (set editor window, Ashita; last: the set your last action used)',
+        'bugs   : /gcbug (report a bug: captures this moment, asks what happened; no GitHub account or email)',
         'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
         'grid   : /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off] (worn gear 4x4: locks, holds, RP)',
         'porter : /gcswap [gear|pack|preview|stop] (by a porter moogle: what this job doesn\'t use onto the slips, then this job\'s gear off the slips and into your bags, Packer supplies into Inventory; //po swap. preview: what it would do. stop: the escape)',
@@ -3626,6 +3633,17 @@ local function loadEditor()
         gcinclude.Editor = mod
     end
     return true
+end
+
+-- /gcbug: the moment captured now (common/gcbug.lua), then the report window (the set editor's look)
+function gcinclude.BugCommand()
+    if not loadEditor() then return end
+    if gcinclude.Bug == nil then
+        local ok, bug = pcall(gFunc.LoadFile, 'common\\gcbug.lua')
+        if not ok or (type(bug) ~= 'table') then gcinclude.Err('/gcbug: common\\gcbug.lua failed to load: ' .. tostring(bug)) return end
+        gcinclude.Bug = bug
+    end
+    gcinclude.Editor.Bug(gcinclude, gcinclude.Bug)
 end
 
 -- /gcedit [set]: open the set editor on that set, or close it. Saving reloads the job file; GcEditReopen (a
