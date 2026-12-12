@@ -646,6 +646,145 @@ local function slot_key(b, n)
     if k ~= nil then return k end
     return default_key(b, n)
 end
+-- == Thorny's tHotBar / tCrossBar import (as goomui's modules/hbimport.lua) ==
+-- Their bindings: config/addons/<addon>/<Name>_<id>/bindings/globals.lua (all jobs) and <JOB>.lua = { Default (the
+-- job), Palettes = { { Name, Bindings } } }, written as 'return T{ ... }'. A binding is keyed by its hotkey ('1', '^1':
+-- goomui's key syntax) or, tCrossBar, '<combo>:<button>' (LT RT LTRT RTLT LT2 RT2 = the crossbar's rows, buttons 1-8
+-- its columns). Fields: ActionType (Ability / Weaponskill / Item: Id; Spell / Trust: Id = the spell's Index;
+-- Command), Macro lines, Label, Image.
+local TB_KIND = { Ability = 'ja', Weaponskill = 'ws', Spell = 'ma', Trust = 'ma', Item = 'item', Command = 'cmd' }
+local TC_ROW = { LT = 1, RT = 2, LTRT = 3, RTLT = 4, LT2 = 5, RT2 = 6 }
+local function tb_read(path)
+    local text = read(path)
+    local fn = (text ~= nil) and loadstring(text, '=' .. path) or nil
+    if fn == nil then return nil end
+    setfenv(fn, { T = function(t) return t end })
+    local ok, t = pcall(fn)
+    return (ok and (type(t) == 'table')) and t or nil
+end
+local function tb_default_icon(e, img) -- tHotBar's own picture for the action: dropped, goomui picks its own
+    if e.kind == 'ja' then return (img == string.format('abilities/%d.png', e.id - 0x200)) or (img == 'abilities/1hr.png') end
+    if e.kind == 'ma' then return img == string.format('spells/%d.png', e.id) end
+    if e.kind == 'ws' then return img == string.format('weaponskills/%d.png', e.id) end
+    if e.kind == 'item' then return img == string.format('ITEM:%d', e.id) end
+    return img == 'misc/command.png'
+end
+local function tb_entry(v)
+    local kind = (type(v) == 'table') and TB_KIND[v.ActionType] or nil
+    if kind == nil then return nil end
+    local e = { kind = kind, lines = {} }
+    for _, l in ipairs((type(v.Macro) == 'table') and v.Macro or {}) do
+        if (type(l) == 'string') and string.match(l, '%S') then e.lines[#e.lines + 1] = l end
+    end
+    if #e.lines == 0 then return nil end
+    if kind ~= 'cmd' then
+        local D, id = db(), tonumber(v.Id)
+        local res = (id == nil) and nil or ((kind == 'ma') and D.spells[id] or (kind == 'item') and D.items[id]
+            or D.abilities[id])
+        local nm = name_of(res)
+        if (nm == nil) or (nm == '') then e.kind = 'cmd' else e.id, e.name = id, nm end
+    end
+    local label = ((type(v.Label) == 'string') and (v.Label ~= '')) and v.Label or nil
+    if e.kind == 'cmd' then e.name = label or e.lines[1] end
+    if (label ~= nil) and (label ~= e.name) then e.label = label end
+    local img = (type(v.Image) == 'string') and v.Image or ''
+    if (img ~= '') and not string.match(img, '^STATUS:') and not tb_default_icon(e, img) then
+        local item = string.match(img, '^ITEM:(%d+)$')
+        e.icon = item and ('item:' .. item) or img
+    end
+    return e
+end
+-- which: 'thotbar' | 'tcrossbar'. Their slots replace goomui's in the same place (one undo step). A job's layout
+-- goes to that job and to each of its main/sub layouts made so far (Layouts per subjob: those are shown).
+local function import_thorny(which)
+    local cross = (which == 'tcrossbar')
+    local addon = cross and 'tCrossBar' or 'tHotBar'
+    local dir = string.gsub(st.path, 'config/addons/goomui/', 'config/addons/' .. addon .. '/', 1) .. 'bindings/'
+    local msg
+    edit(function(S)
+        local where = {}
+        for _, b in ipairs(S.bars) do
+            if cross and b.cross and (where.cross == nil) then where.cross = b end
+            if (not cross) and not b.cross then
+                for n = 1, b.rows * b.cols do
+                    local k = string.lower(slot_key(b, n))
+                    if (k ~= '') and (where[k] == nil) then where[k] = { b, n } end
+                end
+            end
+        end
+        if cross and (where.cross == nil) then msg = 'Add a crossbar first.'; return false end
+        local function spot(key)
+            if type(key) ~= 'string' then return nil end
+            if cross then
+                local c, btn = string.match(key, '^(%w+):(%d+)$')
+                local row, col = TC_ROW[c or ''], tonumber(btn)
+                if (row == nil) or (col == nil) or (col < 1) or (col > 8) then return nil end
+                return where.cross, (row - 1) * 8 + col
+            end
+            local w = where[string.lower(key)]
+            if w == nil then return nil end
+            return w[1], w[2]
+        end
+        local set, miss, files = 0, 0, {}
+        local function put(slots_of, binds)
+            if type(binds) ~= 'table' then return end
+            for key, v in pairs(binds) do
+                local b, n = spot(key)
+                local e = (b ~= nil) and tb_entry(v) or nil
+                if e ~= nil then
+                    for _, slots in ipairs(slots_of(b)) do slots[tostring(n)] = deep_copy(e) end
+                    set = set + 1
+                else miss = miss + 1 end
+            end
+        end
+        local g = tb_read(dir .. 'globals.lua')
+        if g ~= nil then files[#files + 1] = 'all jobs'; put(function(b) return { layer_of(S, b, nil, 'all') } end, g) end
+        for j = 1, 22 do
+            local ab = abbr(j)
+            local t = ab and tb_read(dir .. ab .. '.lua') or nil
+            if t ~= nil then
+                files[#files + 1] = ab
+                local ctxs = { ab }
+                for k in pairs(S.binds) do
+                    if (type(k) == 'string') and (string.sub(k, 1, #ab + 1) == ab .. '/') then ctxs[#ctxs + 1] = k end
+                end
+                put(function(b)
+                    local out = {}
+                    for _, c in ipairs(ctxs) do out[#out + 1] = job_store(S, b, c).slots end
+                    return out
+                end, t.Default)
+                for _, p in ipairs((type(t.Palettes) == 'table') and t.Palettes or {}) do
+                    local pname = ((type(p) == 'table') and (type(p.Name) == 'string') and (p.Name ~= '')) and p.Name or 'Base'
+                    put(function(b)
+                        local out = {}
+                        for _, c in ipairs(ctxs) do
+                            local js, found = job_store(S, b, c), nil
+                            for _, q in ipairs(js.pals) do
+                                if string.lower(tostring(q.name)) == string.lower(pname) then found = q; break end
+                            end
+                            if found == nil then
+                                found = { name = pname, slots = {} }
+                                js.pals[#js.pals + 1] = found
+                            end
+                            found.slots = found.slots or {}
+                            out[#out + 1] = found.slots
+                        end
+                        return out
+                    end, p.Bindings)
+                end
+            end
+        end
+        if #files == 0 then
+            msg = string.format('No %s bindings for this character (looked in %s).', addon, dir)
+            return false
+        end
+        msg = string.format('%s: %d slot(s) imported (%s)%s.%s', addon, set, table.concat(files, ', '),
+            (miss > 0) and string.format(', %d left out (no goomui slot on that key)', miss) or '',
+            (set > 0) and ' Undo puts back what they replaced.' or '')
+        return set > 0
+    end)
+    if msg ~= nil then K.note(msg, string.match(msg, '^No ') ~= nil or string.match(msg, '^Add ') ~= nil) end
+end
 local function key_label(b, n, k)
     k = k or slot_key(b, n)
     if k == '' then return '' end
@@ -1314,6 +1453,15 @@ function HB.Draw(P)
             if K.button('Add crossbar##hbaddx', P.btn, nil, true) then add_cross() end
             K.tip('A controller crossbar (6 trigger sets x 8 buttons), as goomui\'s Hotbars page adds it. Its'
                 .. ' controller and buttons are set in game: /goomui > Hotbars > Crossbar.')
+        end
+        C.SameLine(0, 16)
+        C.TextUnformatted('Import')
+        for _, w in ipairs({ { 'thotbar', 'tHotBar' }, { 'tcrossbar', 'tCrossBar' } }) do
+            C.SameLine(0, 6)
+            if K.button(w[2] .. '##hbimp' .. w[1], P.btn, nil, true) then import_thorny(w[1]) end
+            K.tip('Thorny\'s ' .. w[2] .. ' bindings for this character (all jobs and each job, with their palettes)'
+                .. ' into these bars, on the same keys' .. ((w[1] == 'tcrossbar') and ' (the crossbar)' or '')
+                .. '. They replace what is there; Undo puts it back.')
         end
         HB.copy_popup(P, S)
         C.EndChild()
