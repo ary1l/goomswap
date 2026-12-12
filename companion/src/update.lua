@@ -19,7 +19,7 @@ local U = {}
 -- The owner's public signing key (ECDSA P-256, X and Y: 128 hex digits; companion/build/sign.sh keygen prints it).
 -- Set: a GoomSwap or goomui release (not dev or alpha builds) is put in only with its goomsuite-manifest.txt signed by
 -- that key, every file checked against it. '' until the key is made: releases go in unsigned, as before.
-U.SIGN_KEY = ''
+U.SIGN_KEY = '6b2dcfb3d4b39e93cd2771542277737acf0cb095deecae0c79c40534e21abf1087aabedaa4221ed391f3602daf6653d4f0a1732b613e64adf851e590ee295a58'
 -- the choices for how often to check, in minutes (update.txt). Not under 15: each check asks GitHub about 3 times,
 -- and GitHub answers 60 an hour to one address without a login
 local EVERY = { 15, 30, 60, 180, 360, 720 }
