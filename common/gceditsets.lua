@@ -75,7 +75,7 @@ local function suggestions(standard, noSpells)
             and player:HasSpell(r.Index) then
             local lr = r.LevelRequired
             local ok = (type(lr) == 'table')
-                and (lr[2] ~= 1) -- trusts read WAR 1 (as tHotBar)
+                and (lr[2] ~= 1) and (r.Type ~= 8) and (r.Skill ~= 0) -- not trusts (WAR 1 as tHotBar; magic type 8; skill 0)
                 and (
                     ((lr[main + 1] or -1) ~= -1)
                     or (not editorState.document.inactive and ((lr[sub + 1] or -1) ~= -1)

@@ -356,6 +356,13 @@ local function spell_on_job(r)
     local sr = lr[sub + 1]
     return (bit.band(bit.rshift(jpm, sub), 1) == 0) and (sr ~= nil) and (sr >= 0) and ((p.subLevel or 0) >= sr)
 end
+-- a trust spell: magic type 8 (Trust; Windower ResourceExtractor MagicType, ISpell.Type), skill 0 (only trusts
+-- have none), or castable by WAR at 1 (tHotBar's check: only trusts are)
+local function is_trust(r)
+    if (tonumber(r.Type) == 8) or (tonumber(r.Skill) == 0) then return true end
+    local lr = r.LevelRequired
+    return (type(lr) == 'table') and (lr[2] == 1)
+end
 local function default_target(kind, r)
     return (bit.band(tonumber(r.Targets) or 0, 0xFC) ~= 0) and '<t>' or '<me>'
 end
@@ -383,11 +390,13 @@ local function build(kind)
         for _, r in pairs(D.spells) do
             local nm = name_of(r)
             if (nm ~= nil) and not seen[nm] then
-                seen[nm] = true
                 action('ma', r)
+                seen[nm] = out[#out]
                 out[#out].known = ((p.spells or {})[r.Index] == true) and spell_on_job(r)
                 out[#out].sub = r.Skill
             end
+            -- a name any trust spell has is a trust (Trust only, not in All), whichever id of it was listed
+            if (nm ~= nil) and is_trust(r) then seen[nm].sub = 0 end
         end
     elseif (kind == 'ja') or (kind == 'ws') then
         local seen = {}
@@ -1025,7 +1034,7 @@ local function draw_library(P)
     local dl = C.GetWindowDrawList()
     local shown = 0
     for i, e in ipairs(list(st.kind)) do
-        if ((not st.known[0]) or e.known) and ((sub == nil) or (e.sub == sub))
+        if ((not st.known[0]) or e.known) and ((sub == nil and not (e.kind == 'ma' and e.sub == 0)) or (e.sub == sub))
             and ((find == '') or (string.find(e.low, find, 1, true) ~= nil)) then
             shown = shown + 1
             local pos = C.GetCursorScreenPos()
