@@ -451,7 +451,7 @@ ctx.spacing = function()
     return (v == 'Comfortable') and 'Comfortable' or 'Compact'
 end
 ctx.words = gFunc.LoadFile('common\\gceditwords.lua')(editorState) -- plain words for set names (the list's hover)
-ctx.newjob = gFunc.LoadFile('common\\gceditnewjob.lua')({ imgui = imgui, palette = palette, set_tip = set_tip,
+ctx.newjob = gFunc.LoadFile('common\\gceditnewjob.lua')({ imgui = imgui, palette = palette, set_tip = set_tip, read = read_file,
     feedback = feedback }) -- the file menu's New job file
 -- the Rules page (gcinclude.Rules), in ctx: this chunk is at Lua's 200-local limit
 ctx.rules = gFunc.LoadFile('common\\gceditrules.lua')({ imgui = imgui, palette = palette, set_tip = set_tip,

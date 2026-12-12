@@ -2,7 +2,7 @@
 -- with only what you own, as a draft to fill), the example as it is, or the example's sets emptied (its set names,
 -- handlers and rules, no gear). The last two are written as <JOB>.lua in the character's folder, only when it has
 -- none; LuAshitacast loads it on that job (on this job: now).
--- o: { imgui, palette, set_tip, feedback }
+-- o: { imgui, palette, set_tip, feedback, read }
 return function(o)
     local imgui, palette, set_tip, feedback = o.imgui, o.palette, o.set_tip, o.feedback
     local JOBS = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG',
@@ -15,13 +15,7 @@ return function(o)
         local dir = string.format('%s%s_%u\\', root, gState.PlayerName, gState.PlayerId)
         return root .. 'examples\\' .. job .. '.lua', dir .. job .. '.lua', dir
     end
-    local function read(path)
-        local f = io.open(path, 'rb')
-        if f == nil then return nil end
-        local t = f:read('*a')
-        f:close()
-        return t
-    end
+    local read = o.read -- (gcedit's read_file: the whole file, nil when it can't open)
     local function current_job()
         return JOBS[AshitaCore:GetMemoryManager():GetPlayer():GetMainJob()]
     end

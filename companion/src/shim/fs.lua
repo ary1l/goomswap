@@ -29,7 +29,8 @@ if jit.os == 'Windows' then
         local p = slashes(path):gsub('\\+$', '')
         return k32.GetFileAttributesA(p) ~= INVALID_ATTR
     end
-    function fs.get_directory(folder, pattern)
+    -- the names in a folder: folders (dirs true) or files, files matching pattern when one is given
+    local function names(folder, dirs, pattern)
         local out = {}
         local data = ffi.new('GCC_WIN32_FIND_DATAA')
         local base = slashes(folder)
@@ -38,7 +39,7 @@ if jit.os == 'Windows' then
         if h == INVALID_HANDLE then return out end
         repeat
             local name = ffi.string(data.cFileName)
-            if (name ~= '.') and (name ~= '..') and (bit.band(data.dwFileAttributes, DIR) == 0)
+            if (name ~= '.') and (name ~= '..') and ((bit.band(data.dwFileAttributes, DIR) ~= 0) == dirs)
                 and ((pattern == nil) or (string.match(name, pattern) ~= nil)) then
                 out[#out + 1] = name
             end
@@ -46,24 +47,12 @@ if jit.os == 'Windows' then
         k32.FindClose(h)
         return out
     end
+    function fs.get_directory(folder, pattern) return names(folder, false, pattern) end
     function fs.create_directory(path) return k32.CreateDirectoryA(slashes(path), nil) ~= 0 end
     -- an empty folder away (false while anything is in it)
     function fs.remove_dir(path) return k32.RemoveDirectoryA((slashes(path):gsub('\\+$', ''))) ~= 0 end
     -- the folders in a folder (names)
-    function fs.get_dirs(folder)
-        local out = {}
-        local data = ffi.new('GCC_WIN32_FIND_DATAA')
-        local base = slashes(folder)
-        if not string.match(base, '\\$') then base = base .. '\\' end
-        local h = k32.FindFirstFileA(base .. '*', data)
-        if h == INVALID_HANDLE then return out end
-        repeat
-            local name = ffi.string(data.cFileName)
-            if (name ~= '.') and (name ~= '..') and (bit.band(data.dwFileAttributes, DIR) ~= 0) then out[#out + 1] = name end
-        until k32.FindNextFileA(h, data) == 0
-        k32.FindClose(h)
-        return out
-    end
+    function fs.get_dirs(folder) return names(folder, true) end
     -- when a file was last written (seconds, as os.time), or nil
     function fs.modified(path)
         local data = ffi.new('GCC_WIN32_FIND_DATAA')
