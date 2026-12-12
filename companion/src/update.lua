@@ -286,7 +286,10 @@ local function start(q)
     love.thread.getChannel(ch):clear()
     local t = love.thread.newThread(THREAD)
     local cfg = ''
-    if keyed(q.url) then -- (the key goes only to api.github.com, only for GoomSuite's repos)
+    if q.cfg then -- (a POST: its headers and body file in curl's config file)
+        love.filesystem.write('update/curl.cfg', q.cfg)
+        cfg = native(save_dir() .. 'update/curl.cfg')
+    elseif keyed(q.url) then -- (the key goes only to api.github.com, only for GoomSuite's repos)
         love.filesystem.write('update/curl.cfg', 'header = "Authorization: Bearer ' .. U.Key() .. '"\n'
             .. 'header = "Accept: application/vnd.github.raw+json"\nheader = "X-GitHub-Api-Version: 2022-11-28"\n')
         cfg = native(save_dir() .. 'update/curl.cfg')
@@ -295,6 +298,26 @@ local function start(q)
     job = { thread = t, ch = ch, done = q.done }
 end
 local function fetch(url, name, done, soft) queue[#queue + 1] = { url = url, name = name, done = done, soft = soft } end
+
+-- == bug reports: sent to GoomSuite's relay (a Cloudflare Worker: goomsuite-notes relay/bugreport), which opens a
+-- GitHub issue. No account, no email. '' until the relay is up (then Home's Report a problem opens GitHub instead) ==
+U.REPORT_URL = ''
+-- body: the report as JSON text; done(ok, words): ok and the issue's number, or why not
+function U.Report(body, done)
+    love.filesystem.createDirectory('update')
+    love.filesystem.write('update/report.json', body)
+    local file = string.gsub(native(save_dir() .. 'update/report.json'), '\\', '\\\\') -- (curl config: \\ for \)
+    local cfg = 'request = "POST"\nheader = "Content-Type: application/json"\nheader = "X-GoomSuite: report-1"\n'
+        .. 'data-binary = "@' .. file .. '"\n'
+    queue[#queue + 1] = { url = U.REPORT_URL, name = 'report_answer.json', soft = true, cfg = cfg, done = function(ok, err)
+        love.filesystem.remove('update/report.json')
+        local text = ok and love.filesystem.read('update/report_answer.json') or nil
+        love.filesystem.remove('update/report_answer.json')
+        local n = text and tonumber(string.match(text, '"number"%s*:%s*(%d+)'))
+        if n then return done(true, n) end
+        done(false, (text and string.match(text, '"error"%s*:%s*"([^"]+)"')) or (ok and 'no answer' or tostring(err)))
+    end }
+end
 
 -- == the tester key's test: asks GitHub for each private repo (not its builds: there may be none yet); U.keyTest = { state = 'testing' | 'ok' |
 -- 'bad', text } (nil: not tested). GitHub's no: 401 Bad credentials (wrong, expired, deleted), 404 Not Found (the

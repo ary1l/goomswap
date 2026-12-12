@@ -1379,6 +1379,68 @@ local function report_problem()
     love.system.openURL('https://github.com/ary1l/goomswap/issues/new?body=' .. b)
 end
 
+-- Home's report form: what happened, which part, a look at what goes, Send (updater.Report: GoomSuite's relay opens
+-- an issue on GitHub; no account, no email, character names and the Windows user name left out)
+local REPORT_PARTS = { 'App', 'GoomSwap', 'goomui', 'Other' }
+local rep = { open = false, text = nil, part = 1, show = false, sending = false, said = nil, bad = false }
+local function json_str(v) -- a JSON string (quotes, backslashes and control characters escaped)
+    return '"' .. string.gsub(tostring(v), '[%c"\\]', function(c)
+        local m = { ['"'] = '\\"', ['\\'] = '\\\\', ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t' }
+        return m[c] or string.format('\\u%04x', string.byte(c))
+    end) .. '"'
+end
+local function report_form(P)
+    if rep.text == nil then rep.text = ffi.new('char[4000]') end
+    local w = cimgui.GetContentRegionAvail().x
+    cimgui.TextUnformatted('What happened? What you did, what you saw, what you expected.')
+    cimgui.InputTextMultiline('##rep_text', rep.text, 4000, cimgui.ImVec2_Float(w, cimgui.GetTextLineHeight() * 6 + 8), 0,
+        nil, nil)
+    cimgui.AlignTextToFramePadding()
+    cimgui.TextDisabled('%s', 'About')
+    for i, p in ipairs(REPORT_PARTS) do
+        cimgui.SameLine(0, 10)
+        if cimgui.RadioButton_Bool(p .. '##rep_part' .. i, rep.part == i) then rep.part = i end
+    end
+    local text = string.gsub(ffi.string(rep.text), '^%s+', '')
+    local now = love.timer.getTime()
+    if (rep.info == nil) or (now > rep.infoAt) then rep.info, rep.infoAt = diagnostics(), now + 3 end -- (reads files: not each frame)
+    local info = rep.info
+    if button((rep.show and 'Hide what gets sent' or 'Show what gets sent') .. '##rep_show', P.btn, nil, true) then
+        rep.show = not rep.show
+    end
+    cimgui.SameLine(0, 8)
+    local can = (#text >= 10) and not rep.sending
+    if button((rep.sending and 'Sending...' or 'Send') .. '##rep_send', can and P.save or P.btn, nil, true) and can then
+        rep.sending, rep.said = true, nil
+        local body = string.format('{"part":"%s","version":"%s","text":%s,"info":%s}', REPORT_PARTS[rep.part],
+            tostring(updater.appVersion or '?'), json_str(text), json_str(info))
+        updater.Report(body, function(ok, r)
+            rep.sending = false
+            if ok then
+                rep.said, rep.bad = 'Sent, thank you! It\'s report #' .. r .. ' on GitHub.', false
+                ffi.fill(rep.text, 4000)
+                E.Note('Bug report sent (#' .. r .. ').')
+            else
+                rep.said, rep.bad = 'Not sent: ' .. tostring(r) .. '. Try again, or Copy diagnostics and tell us.', true
+            end
+        end)
+    end
+    if #text < 10 and not rep.sending then tip('Write a little about what happened first.') end
+    cimgui.TextDisabled('%s', 'It goes to GoomSuite\'s public bug list on GitHub, without your name or email.')
+    if rep.said then
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(rep.bad and P.bad or P.ok))
+        cimgui.TextWrapped('%s', rep.said)
+        cimgui.PopStyleColor(1)
+    end
+    if rep.show then
+        local shown = 'About: ' .. REPORT_PARTS[rep.part] .. '\n\n' .. ((text ~= '') and text or '(what you write)') .. '\n\n' .. info
+        local lh = cimgui.GetTextLineHeightWithSpacing()
+        cimgui.BeginChild_Str('##rep_preview', cimgui.ImVec2_Float(w, lh * 10 + 10), cimgui.ImGuiChildFlags_Borders, 0)
+        cimgui.TextUnformatted(shown)
+        cimgui.EndChild()
+    end
+end
+
 -- a release's notes (from the update check's saved answer), in a short scrolling box; the page link under it
 local notesCache = {}
 local function release_notes(P, key, version, page, title, id, w)
@@ -1982,8 +2044,16 @@ local function draw_home()
     end
     tip('Versions, game folders, the link, and recent notes, ready to paste.\nCharacter names and your Windows user name are left out.')
     cimgui.SameLine(0, 8)
-    if button('Report a problem##home_report', P.btn, nil, true) then report_problem() end
-    tip('Opens a new GitHub issue with the diagnostics filled in (you need a GitHub login). Nothing is sent until you press Submit there.')
+    if updater.REPORT_URL == '' then
+        if button('Report a problem##home_report', P.btn, nil, true) then report_problem() end
+        tip('Opens a new GitHub issue with the diagnostics filled in (you need a GitHub login). Nothing is sent until you press Submit there.')
+    else
+        if button((rep.open and 'Close the report' or 'Report a problem') .. '##home_report', P.btn, nil, true) then
+            rep.open = not rep.open
+        end
+        tip('Tell us what went wrong, right here: no GitHub account and no email needed.')
+        if rep.open then report_form(P) end
+    end
     if onPanel then
         cimgui.PopTextWrapPos()
         cimgui.EndChild()
