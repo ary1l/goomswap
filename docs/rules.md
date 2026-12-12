@@ -31,13 +31,13 @@ gcinclude.Rules = {
 | `when` | every key must hold; `any = { {...}, {...} }` for one of |
 | `wear`, `exact` | the set; `exact`: not its versions |
 | `item` | one piece: `{ Head = 'Pixie Hairpin +1' }` |
-| `layer = 'top'` | over everything |
-| `stop = true` | cancel the action |
+| `layer = 'top'` | over GoomSwap's layers (still under `/lock`, holds, Incapacitated, Sleeping, Doomed) |
+| `stop = true` | cancel the action (Precast, Ability, Weaponskill, Item, Preshot only) |
 
 ## Convert your code
 
 The Rules page lists your job file's `if`s. **Convert** turns the ones it can into rules, after checking both give
-the same gear over 400 test states. The rest stays code, with why.
+the same gear over 400 test states per handler. The rest stays code, with why.
 
 ## Adopt a plain LuAshitacast file
 

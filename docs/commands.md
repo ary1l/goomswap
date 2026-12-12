@@ -16,11 +16,11 @@
 | `/mw` `/subw` `/rw` `/ammoset [name\|none]` | One slot's pick over the mode |
 | `/dw [on\|off\|auto]` | Dual Wield; `off` = `_1h` sets always |
 | `/smartswap` | Light spells (Dia, Blink...) keep weapons at `SmartSwapTP`+ |
-| `/mset [sb\|acc\|base]` | Melee mode: `_Default` → `_SubtleBlow` → `_Acc` TP/WS sets; `acc` also wears `Midshot_Acc` |
+| `/mset [sb\|acc\|base]` | Melee mode: `_Default` → `_SubtleBlow` → `_Acc` TP/WS sets; `acc` also wears `Midshot_Acc` (COR/RNG/PLD files) |
 | `/wsset [default\|low\|high\|pdl\|acc\|sb]` | WS sets add `_LowBuff` (attack not capped) / `_HighBuff` / `_PDL` / `_Acc` / `_SubtleBlow` |
 | `/th` | `TH` until tagged (THF main: always) |
 | `/wsdistance [yalms\|on\|off]` | Cancel a WS out of reach; no word: state and target's distance |
-| `/tankset` `/proc` | PLD/RUN tank set / `Proc` set only |
+| `/tankset` `/proc` | PLD/RUN tank set / `Proc` set only (any job) |
 
 ### Defense and idle
 
@@ -40,7 +40,7 @@
 | `/nukeset [power\|macc\|oa]` | Nuke sets; `oa` = `OccultAcumen` |
 | `/burst` | `Burst` on every nuke |
 | `/weapon` `/death` | BLM/SCH Club/Staff / BLM Death set |
-| `/forcestring` `/songlock` | BRD: Daurdabla every song / keep Main+Sub on songs |
+| `/forcestring` `/songlock` | BRD: Daurdabla every song / keep Main+Sub on enemy songs |
 | `/siphon` `/pupmode` | SMN / PUP |
 
 ### Items
@@ -76,7 +76,7 @@
 | `/gcconfig [init]` | Settings file paths; `init` makes `char.lua` ([Settings](settings.md)) |
 | `/gcperf` | Timings in chat; `/gcperf off` stops |
 | `/gcmessages` `/gchelp` | Chat lines / help |
-| `/gcbug` | Report a bug: say what happened, **Send report to dev**. Sends versions, zone and job, job file, errors since load (**What gets sent** shows it). No GitHub account or email |
+| `/gcbug` | Report a bug: say what happened, **Send report to dev**. Sends versions, zone and job, job file name, errors since load (**What gets sent** shows it). No GitHub account or email |
 | `/gckey <key> <cmd>` | Bind a key |
 
 ## Keys
