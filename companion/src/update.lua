@@ -56,6 +56,18 @@ function U.HasAny(key)
     return false
 end
 
+-- an addon source's state for Home: { latest = version or nil, roots = { { root, version or nil } } } for every game
+-- folder that has it (or wants it)
+function U.Status(key)
+    local src = U.SRC[key]
+    local out = { latest = U.latest[key] and U.latest[key].version or nil, roots = {} }
+    if src == nil then return out end
+    for _, root in ipairs(H.installs()) do
+        if src.present(root) then out.roots[#out.roots + 1] = { root = root, version = src.installed(root) } end
+    end
+    return out
+end
+
 local function read(path)
     local f = io.open(path, 'rb')
     if f == nil then return nil end

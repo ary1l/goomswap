@@ -1615,16 +1615,42 @@ local function draw_home()
     tip('On: Update now puts DecentWarp in addons\\decentwarp in each game folder, and keeps it up to date (load it'
         .. ' in game with /addon load decentwarp, or add the line on Set up). Off: not put in where it isn\'t yet; a'
         .. ' copy already there stays and keeps updating.')
-    -- dev builds: hidden unless on, or Ctrl + Shift held over Home
+    if wbox[0] then -- its version in each game folder, against the newest
+        local st = updater.Status('decentwarp')
+        local have, old, none = {}, 0, 0
+        for _, r in ipairs(st.roots) do
+            if r.version == nil then none = none + 1
+            else
+                have[r.version] = true
+                if st.latest and updater.Newer(st.latest, r.version, 'decentwarp') then old = old + 1 end
+            end
+        end
+        local vs = {}
+        for v in pairs(have) do vs[#vs + 1] = v end
+        table.sort(vs)
+        local line = (#vs > 0) and ('Installed ' .. table.concat(vs, ', ')) or 'Not installed yet'
+        if st.latest == nil then line = line .. '; newest: not checked yet'
+        elseif (old > 0) or (none > 0) then line = line .. '; newest ' .. st.latest .. ': Update now'
+        else line = line .. ' (newest)' end
+        cimgui.Indent(cimgui.GetFrameHeight() + 6)
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(((old > 0) or (none > 0)) and (st.latest ~= nil) and P.ok or P.dim or P.text))
+        cimgui.TextUnformatted(line)
+        cimgui.PopStyleColor(1)
+        tip(string.format('%d game folder(s) have or want it (addons\\decentwarp). The version is the addon.version line of'
+            .. ' decentwarp.lua; the newest is its main branch on GitHub (ary1l/decentwarp).', #st.roots))
+        cimgui.Unindent(cimgui.GetFrameHeight() + 6)
+    end
+    -- dev builds: hidden unless on, or Ctrl + Alt + D held over Home
     local io = cimgui.GetIO()
-    if updater.Dev() or (io.KeyCtrl and io.KeyShift) then
+    local ca = io.KeyCtrl and io.KeyAlt and not io.KeyShift
+    if updater.Dev() or (ca and love.keyboard.isDown('d')) then
         local dbox = ffi.new('bool[1]', updater.Dev())
         if cimgui.Checkbox('Dev builds (test versions, may break)##home_dev', dbox) then updater.SetDev(dbox[0]) end
         tip('Test builds: GoomSwap and goomui from their dev branch, made on each change (may break). Off again: the'
             .. ' next release replaces them.')
     end
-    -- alpha builds (the owner's): hidden unless on, or Ctrl + Shift + Alt held over Home
-    if updater.Alpha() or (io.KeyCtrl and io.KeyShift and io.KeyAlt) then
+    -- alpha builds (the owner's): hidden unless on, or Ctrl + Alt + A held over Home
+    if updater.Alpha() or (ca and love.keyboard.isDown('a')) then
         local abox = ffi.new('bool[1]', updater.Alpha())
         if cimgui.Checkbox('Alpha builds (untested, before dev)##home_alpha', abox) then updater.SetAlpha(abox[0]) end
         tip('Builds from the alpha branch: new work before testers get it on dev. Off: back to dev builds.')
