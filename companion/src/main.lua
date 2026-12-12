@@ -1493,7 +1493,8 @@ local function draw_crash()
         cimgui.Spacing()
         if button('Send crash report##crash_send', P.save, nil, true) then
             rep.info, rep.at, rep.crash = n.text, os.date('%H:%M:%S'), n.name
-            rep.cat, rep.open, rep.said, rep.bad, rep.focus = n.cat, true, nil, false, true
+            rep.cat = string.find(n.text, 'gcedit', 1, true) and 1 or n.cat -- (editor crash: Set editor)
+            rep.open, rep.said, rep.bad, rep.focus = true, nil, false, true
             crash_seen(cr)
         end
         cimgui.SameLine(0, 8)
