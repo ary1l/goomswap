@@ -3467,7 +3467,7 @@ function gcedit.Open(include, setName, slot, draft)
             bind_actions()
             rescan()
             gearEngine.Say('/gcedit: unsaved edits restored.')
-            ashita.events.register('d3d_present', 'gcedit_render', gearEngine.Guard('Set editor', render))
+            ashita.events.register('d3d_present', 'gcedit_render', (gearEngine.Guard or function(_, f) return f end)('Set editor', render))
             ctx.watch_bags(true)
             return
         end
@@ -3525,7 +3525,7 @@ function gcedit.Open(include, setName, slot, draft)
     end
     editorState.selection.setName = want or (model.byName.Idle and 'Idle') or (model.list[1] and model.list[1].name)
     editorState.selection.slot = slot
-    ashita.events.register('d3d_present', 'gcedit_render', gearEngine.Guard('Set editor', render))
+    ashita.events.register('d3d_present', 'gcedit_render', (gearEngine.Guard or function(_, f) return f end)('Set editor', render))
     ctx.watch_bags(true)
 end
 
@@ -3751,7 +3751,7 @@ function gcedit.Bug(engine, bug)
     bugUI.info = ok and info or ('(the capture failed: ' .. tostring(info) .. ')')
     bugUI.at, bugUI.said, bugUI.bad, bugUI.open[1] = os.date('%H:%M:%S'), nil, false, true
     ashita.events.unregister('d3d_present', 'gcedit_bug')
-    ashita.events.register('d3d_present', 'gcedit_bug', engine.Guard('Bug report window', bugUI.render))
+    ashita.events.register('d3d_present', 'gcedit_bug', (engine.Guard or function(_, f) return f end)('Bug report window', bugUI.render))
 end
 
 function gcedit.Close()
