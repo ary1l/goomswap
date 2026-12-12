@@ -788,9 +788,11 @@ local function draw_addable()
         elseif s.more then
             imgui.TextColored(palette.dim, 'More:')
         elseif s.legend then
-            imgui.TextColored(palette.dim, 'Click when the gear goes on while the buff is up (each its own set): '
-                .. 'Idle+TP = idle or engaged, TP = engaged only, Idle = not engaged, WS = weapon skills, '
-                .. 'Precast / Midcast = spells. Green: made, opens it.')
+            imgui.TextColored(palette.dim, 'Click when the gear goes on (hover for which is which).')
+            if imgui.IsItemHovered() then
+                set_tip('Each is its own set, worn while the buff is up. Idle+TP = idle or engaged, TP = engaged only, '
+                    .. 'Idle = not engaged, WS = weapon skills, Precast / Midcast = spells. Green: made, opens it.')
+            end
         else
             local x0 = (imgui.GetCursorPosX ~= nil) and imgui.GetCursorPosX() or nil
             if s.buff ~= nil then -- a buff's sets: one button per holder; green: made (opens it)

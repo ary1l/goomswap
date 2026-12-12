@@ -1474,8 +1474,11 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             for _, m in ipairs(wm) do if m ~= 'None' then opts[#opts + 1] = m end end
             imgui.SetCursorPosX(LABEL_W)
             if imgui.PushTextWrapPos ~= nil then imgui.PushTextWrapPos(0) end
-            imgui.TextColored(palette.dim, 'Shortcuts: /wm <word> switches to the mode picked beside it (/wm aoe, '
-                .. '/wm melee...). Use them in macros: they keep working when you rename or add modes.')
+            imgui.TextColored(palette.dim, 'Shortcuts: /wm <word> (hover)')
+            if imgui.IsItemHovered() then
+                set_tip('/wm <word> switches to the mode picked beside it (/wm aoe, /wm melee...). Use them in '
+                    .. 'macros: they keep working when you rename or add modes.')
+            end
             if imgui.PopTextWrapPos ~= nil then imgui.PopTextWrapPos() end
             local function stage(t)
                 files.StageJob('WeaponRoles', (next(t) ~= nil) and t or files.REMOVE)

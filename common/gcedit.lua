@@ -3021,17 +3021,25 @@ local function body()
     imgui.BeginChild('##gcedit_right', { 0, 0 }, CHILD_BORDERS)
     if pa ~= nil then imgui.PopStyleColor(1) end
     local nf = fill_list().n
-    -- one set of tabs: what the set does in game, picking gear, its stats; Compare while one is picked
+    -- one set of tabs: what the set does in game, picking gear, its stats (Compare: a switch inside Stats)
     local tabs = { { 'What goes on', 'action' }, { 'Gear', 'gear' }, { 'Stats', 'summary' } }
-    if set and cmp_of(set) then tabs[#tabs + 1] = { 'Compare', 'compare' } end
+    local cmpWith = set and cmp_of(set)
+    if (editorState.selection.tab == 'compare') and not cmpWith then editorState.selection.tab = 'summary' end
     tabs[#tabs + 1] = { 'Related', 'over' }
     tabs[#tabs + 1] = { nf > 0 and ('To fill (' .. nf .. ')') or 'To fill', 'fill' }
     tabs[#tabs + 1] = { 'Bags', 'bags' }
-    local tab = editorPanels.Tabs(imgui, palette, editorState.selection.tab, tabs,
+    local inCmp = (editorState.selection.tab == 'compare')
+    local tab = editorPanels.Tabs(imgui, palette, inCmp and 'summary' or editorState.selection.tab, tabs,
         editorPanels.Density(ctx.spacing()).padding)
+    if inCmp and (tab == 'summary') then tab = 'compare' end
     if tab ~= editorState.selection.tab then editorState.ui.fromFill = nil end -- a tab of your own choosing
     editorState.selection.tab = tab
     imgui.Separator()
+    if cmpWith and ((tab == 'summary') or (tab == 'compare')) then -- Stats: this set alone, or against the other
+        editorState.selection.tab = editorPanels.Tabs(imgui, palette, tab,
+            { { 'This set', 'summary' }, { 'Compare with ' .. cmpWith.name, 'compare' } },
+            editorPanels.Density(ctx.spacing()).padding)
+    end
     -- Pinned stats (Stats and Compare), this job's: EditorComparePins in char.lua (gceditstats PinsFor).
     local function stat_pins()
         if editorState.ui.comparePins == nil then

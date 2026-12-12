@@ -607,6 +607,10 @@ local function draw_cell(set, slot, compact)
         end
     end
     if imgui.IsItemClicked(1) then request_context('slot', set, slot) end
+    -- (the old Slot tips button, per card: its colour, then what a click does)
+    local hint = (changed and 'Amber: an unsaved change.\n' or '')
+        .. ((rp and rp.unfinished) and 'Violet: its RP is not finished.\n' or '')
+        .. 'Click: pick gear on the right. Right-click: inspect, undo or clear.'
     if fbHover then -- the 'if' pill's own hover is up: not the card's over it
     elseif imgui.IsItemHovered() and (gh ~= nil) then
         set_tip(
@@ -616,7 +620,7 @@ local function draw_cell(set, slot, compact)
                     .. ' commented out here ('
                     .. (gh.why or 'no reason given')
                     .. ').\nClick the slot and pick gear you own: it takes that line.', 60
-            )
+            ) .. '\n' .. hint
         )
     elseif imgui.IsItemHovered() and (v ~= nil) and itemTooltip.HoverReady(imgui, 'card:' .. set.name .. ':' .. slot,
         editorState.ui.frame) then
@@ -638,20 +642,22 @@ local function draw_cell(set, slot, compact)
                 usedIn = (ctx.used_in ~= nil) and not is_slot_word(v) and ctx.used_in(v.name) or nil,
             })
             if fb then model.notes[#model.notes + 1] = string.match(fallback_words(v), '^[^\n]+') end
+            model.notes[#model.notes + 1] = hint
             itemTooltip.Draw(imgui, palette, model)
             profiler.Finish('Item tooltip', tooltipStarted)
         else
-            set_tip(wrap(v.raw or '', 68))
+            set_tip(wrap(v.raw or '', 68) .. '\n' .. hint)
         end
     elseif imgui.IsItemHovered() and v == nil and not diff then
         local inh = (ghost_of(set, slot) == nil) and inherited_of(set, slot) or nil
         set_tip((inh ~= nil)
             and (wrap('Not in this set: ' .. inh.from .. ' puts ' .. inh.name .. ' here, and it stays (the layers '
                 .. 'Stats uses; its Base: picks another). Click: pick gear for this set.', 60))
-            or 'This set leaves the slot alone. Gear from an earlier layer stays equipped.')
+            or ('This set leaves the slot alone. Gear from an earlier layer stays equipped.\n' .. hint))
     elseif imgui.IsItemHovered() and (v == nil) and diff then -- an item's card waits for its own tooltip
         local w = current(other, slot)
-        set_tip('Empty here.\n' .. other.name .. ' has: ' .. ((w ~= nil) and (w.name or w.raw) or 'nothing'))
+        set_tip('Empty here.\n' .. other.name .. ' has: ' .. ((w ~= nil) and (w.name or w.raw) or 'nothing')
+            .. '\n' .. hint)
     end
     imgui.PopStyleColor(2)
 end
@@ -1665,28 +1671,6 @@ local function draw_set(set)
     end
     if draw_set_actions(set, more_first) then return end
     if winfo ~= nil then draw_weapon_checks(set, winfo) end
-    -- its own button: hover for the tips, a click keeps them open (help() on whatever came before would take over
-    -- that one's hover)
-    editorPanels.SameLineIfFits(imgui, text_w('? Slot tips') + 24)
-    if sbutton('? Slot tips##gcedit_tips', 'plain') then imgui.OpenPopup('##gcedit_slot_tips') end
-    local tips = (
-        '- Click a slot: pick gear for it on the right.\n'
-            .. '- Right-click a slot: inspect its item, choose gear, undo or clear.\n'
-            .. 'Bag colour:\n'
-            .. '- green: you can equip from it\n'
-            .. '- orange: move it to a wardrobe first\n'
-            .. '- red: you do not own it\n'
-            .. 'Aug / Path: the file lists augments (hover the slot).\n'
-            .. 'Outline in the focus colour: the slot being edited. Amber: unsaved changes. Violet: unfinished RP.\n'
-            .. 'if: the slot has a fallback (hover it). Displaced / Remove / Ignore: a slot word (hover it).\n'
-            .. 'An unsaved card keeps its amber fill while selected. Path/rank has its own footer row.\n'
-            .. 'Replaced labels (Unsaved > source on an edited slot) use the action selected on the right.'
-    )
-    help(tips)
-    if imgui.BeginPopup('##gcedit_slot_tips') then
-        imgui.TextUnformatted(tips)
-        imgui.EndPopup()
-    end
     imgui.Spacing()
     -- a Weapon_ set: its weapon row only (Main, Sub, Range, Ammo: all a weapon mode puts on), the rest while old
     -- armor in it still needs clearing
