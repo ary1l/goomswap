@@ -585,10 +585,10 @@ end
 -- == What the app asks ==
 -- The chat commands the app sends (Save's /lac reload or load; an older app's Pack: /lac pack, run as Pack) and the GoomSwap
 -- commands its buttons forward (/gcbuild, /gcbar on, /gcimport): those exactly, never another /lac command (/lac exec
--- runs any Lua it is given), another addon's or the game's; /addon reload goomui and
--- /addon reload luashitacast after the app's updater wrote their files.
+-- runs any Lua it is given), another addon's or the game's; /addon reload goomui, luashitacast and decentwarp after the
+-- app's updater wrote their files.
 local APP_CMDS = { ['/lac reload'] = true, ['/lac load'] = true, ['/lac pack'] = true, ['/addon reload goomui'] = true,
-    ['/addon reload luashitacast'] = true }
+    ['/addon reload luashitacast'] = true, ['/addon reload decentwarp'] = true }
 local APP_FWD = { gcbuild = true, gcbar = true, gcimport = true }
 function M.AppMayRun(text)
     if (type(text) ~= 'string') or string.find(text, '%c') then return false end
