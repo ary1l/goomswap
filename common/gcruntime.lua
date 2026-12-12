@@ -2464,9 +2464,19 @@ function runtime.NewAuto()
     -- 47 cannot cast, 48 cannot be cast on target, 49 unable to cast, 313 out of range.
     local SPELL_REFUSED = { [17] = true, [18] = true, [34] = true, [40] = true, [47] = true, [48] = true,
         [49] = true, [313] = true }
-    local function refused_packet(data)
+    -- Gear refusals (39 Dual Wield, 512 / 513 grip): the game's line shown once; the same line again within
+    -- QUIET s of the last is blocked (chat only: GoomSwap still reads it). Quiet that long: shown again.
+    local GEAR_MSG, QUIET, gearSeen = { [39] = true, [512] = true, [513] = true }, 60, {}
+    local function refused_packet(data, e)
         if (inc == nil) then return end
         local msg = struct.unpack('H', data, 0x18 + 1)
+        if GEAR_MSG[msg] then
+            local key = msg * 0x10000 + (struct.unpack('L', data, 0x0C + 1) % 0x10000)
+            local now = os.clock()
+            local last = gearSeen[key]
+            gearSeen[key] = now
+            if (last ~= nil) and (now - last < QUIET) then e.blocked = true end
+        end
         -- 39: "You need the Dual Wield ability to equip the ${item} as a sub-weapon." (Data 0x0C = the item)
         if (msg == 39) then
             if (inc.OnSubRefused ~= nil) then inc.OnSubRefused(struct.unpack('L', data, 0x0C + 1)) end
@@ -2509,7 +2519,7 @@ function runtime.NewAuto()
                         P); pcall(predict_packet, P); pcall(swing_packet, P)
                 end
             end
-            if (e.id == 0x0029) then pcall(refused_packet, e.data) end
+            if (e.id == 0x0029) then pcall(refused_packet, e.data, e) end
             -- LogoutState
             if (e.id == 0x000B) and (inc ~= nil)
                 and (inc.OnZoneOut ~= nil) then pcall(function() inc.OnZoneOut(struct.unpack('L', e.data,
