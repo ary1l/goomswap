@@ -1880,12 +1880,21 @@ local function home_updates(P, bx, bw)
     cimgui.BeginGroup()
     local fpad = cimgui.GetStyle().FramePadding
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_FramePadding, cimgui.ImVec2_Float(fpad.x * 2 + 6, fpad.y * 2 + 3))
-    local chk = button((updater.state == 'checking') and 'Checking for updates...##home_chk'
-        or 'Check for updates now##home_chk', P.save, nil, true)
+    -- an update found: the same button installs it
+    local busy = (updater.state == 'downloading') or (updater.state == 'installing')
+    local go = (app.pending ~= nil) and not busy
+    local chk = button(busy and (((updater.state == 'downloading') and 'Downloading' or 'Installing') .. '...##home_chk')
+        or (go and 'Update now##home_chk')
+        or ((updater.state == 'checking') and 'Checking for updates...##home_chk')
+        or 'Check for updates now##home_chk', go and P.ok or P.save, nil, true)
     cimgui.PopStyleVar(1)
-    if chk then updater.Check() end
-    tip('Asks GitHub now for the newest GoomSwap and goomui. Once a day it also sends your versions, if Send version'
-        .. ' info is on.')
+    if chk and not busy then if go then updater.Update() else updater.Check() end end
+    if go then
+        tip('Installs ' .. pending_words() .. ' (the card below says what changes). Files replaced are backed up first.')
+    else
+        tip('Asks GitHub now for the newest GoomSwap and goomui. Once a day it also sends your versions, if Send'
+            .. ' version info is on.')
+    end
     if updater.Held() > 0 then -- an automatic install: its game reloads wait for you
         cimgui.SameLine(0, 10)
         if button('Reload in game now##home_held', P.ok, P.bg, true) then updater.ReleaseHeld() end
@@ -1918,7 +1927,7 @@ local function home_updates(P, bx, bw)
     if cimgui.Checkbox('Install updates automatically##home_updi', ibox) then updater.SetAutoInstall(ibox[0]) end
     tip('Off (the default): a check only tells you; you press Update now.\nOn: what the timed check finds installs by'
         .. ' itself (a backup is kept, the app starts again). Skipped while the set editor has unsaved edits.\nThe games'
-        .. ' are not reloaded mid-play: Reload in game now (beside Check for updates now) does that when it suits you.')
+        .. ' are not reloaded mid-play: Reload in game now (beside the update button) does that when it suits you.')
     -- version info: on by default; the name box only while it's on
     local pbox = ffi.new('bool[1]', updater.PingOn())
     if cimgui.Checkbox('Send version info##home_ping', pbox) then updater.SetPingOn(pbox[0]) end
