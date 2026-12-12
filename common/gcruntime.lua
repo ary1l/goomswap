@@ -2472,6 +2472,13 @@ function runtime.NewAuto()
             if (inc.OnSubRefused ~= nil) then inc.OnSubRefused(struct.unpack('L', data, 0x0C + 1)) end
             return
         end
+        -- 512: "You must have a two-handed weapon equipped in the main weapon slot in order to equip a grip."
+        -- 513: "This grip is not compatible with the two-handed weapon you currently have equipped." (Windower
+        -- Resources action_messages)
+        if (msg == 512) or (msg == 513) then
+            if (inc.OnGripRefused ~= nil) then inc.OnGripRefused() end
+            return
+        end
         if (inc.OnSpellRefused == nil) or not SPELL_REFUSED[msg] then return end
         local party = AshitaCore:GetMemoryManager():GetParty()
         local me = party and party:GetMemberServerId(0)

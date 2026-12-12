@@ -1768,11 +1768,31 @@ function gcinclude.OnSubRefused(itemId)
     gcinclude.SubRefused[string.lower(name)] = os.clock() + gcinclude.SubRefuseHold
     gcinclude.NextDualCheck = 0 -- CheckDualWieldChange: 1h weapons now
 end
+-- The game refused a grip (0x029 message 512: a grip needs a two-handed Main; 513: not with this two-handed
+-- weapon): that grip stays off Sub while the same Main is worn (60 s at most), instead of LAC re-sending it, and
+-- the game's line coming back, every packet. Dual Wield is not touched.
+gcinclude.GripRefused = {} -- [lower item name] = { main = worn Main's item id then, till = os.clock() }
+local function wornMainId()
+    local e = (gEquip ~= nil) and gEquip.GetCurrentEquip(1) or nil
+    return (e ~= nil) and (e.Item ~= nil) and e.Item.Id or 0
+end
+function gcinclude.OnGripRefused()
+    local name = gcinclude.LastSubSent
+    if (type(name) ~= 'string') then return end
+    gcinclude.GripRefused[string.lower(name)] = { main = wornMainId(), till = os.clock() + 60 }
+end
 function gcinclude.SubRefusedNow(item)
     local name = (type(item) == 'table') and item.Name or item
     if (type(name) ~= 'string') then return false end
-    local untilT = gcinclude.SubRefused[string.lower(name)]
-    return (untilT ~= nil) and (os.clock() < untilT)
+    local key = string.lower(name)
+    local untilT = gcinclude.SubRefused[key]
+    if (untilT ~= nil) and (os.clock() < untilT) then return true end
+    local g = gcinclude.GripRefused[key]
+    if (g ~= nil) then
+        if (os.clock() < g.till) and (wornMainId() == g.main) then return true end
+        gcinclude.GripRefused[key] = nil -- another Main (or the wait is over): tried again
+    end
+    return false
 end
 local function subRefused()
     local now = os.clock()
