@@ -46,4 +46,6 @@ jobs:
           { git ls-files | grep -v '^CLAUDE\.md$\|^companion/src/\|^companion/build/\|^\.github/\|^companion/app/'; ls companion/app/* ; } \
             | sort -u | zip -X -q "$zip" -@
           unzip -l "$zip" | tail -1
-          gh release create "$v" "$zip" --target "$GITHUB_SHA" --title "$v" --generate-notes
+          # .github/release-notes.md when it names this version (its first line), else GitHub's notes
+          if head -1 .github/release-notes.md 2>/dev/null | grep -qF " $v"; then notes=(--notes-file .github/release-notes.md); else notes=(--generate-notes); fi
+          gh release create "$v" "$zip" --target "$GITHUB_SHA" --title "$v" "${notes[@]}"
