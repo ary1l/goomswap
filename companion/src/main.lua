@@ -624,6 +624,15 @@ local function icon(dl, kind, P)
         end end
     elseif kind == 'bars' then -- a row of slots
         for i = 0, 2 do dl:AddRectFilled(V(1 + i * 4.6, 4), V(4.6 + i * 4.6, 10), col, 1, 0) end
+    elseif kind == 'bug' then -- a little bug: head, body, legs and feelers
+        dl:AddCircleFilled(V(7, 3.6), 1.8, col, 10)
+        dl:AddCircleFilled(V(7, 8.4), 3.4, col, 12)
+        for _, k in ipairs({ -1, 1 }) do
+            dl:AddLine(V(7 + k * 2.6, 6.4), V(7 + k * 5.6, 4.8), soft, 1.3)
+            dl:AddLine(V(7 + k * 3.2, 8.6), V(7 + k * 6, 8.6), soft, 1.3)
+            dl:AddLine(V(7 + k * 2.6, 10.8), V(7 + k * 5.4, 13), soft, 1.3)
+            dl:AddLine(V(7 + k * 0.8, 2.2), V(7 + k * 2.6, 0.2), soft, 1.3)
+        end
     elseif kind == 'theme' then -- the theme's own accents
         dl:AddCircleFilled(V(2.6, 7), 2.6, u32(P.sel), 12)
         dl:AddCircleFilled(V(7.6, 7), 2.6, u32(P.ok), 12)
@@ -737,6 +746,7 @@ local function setup_open()
     setup.Open()
 end
 
+local rep, report_open -- (the bug report, below: the strip's bug opens it)
 -- the strip: a button per character (a dot: green connected, amber quiet, grey not; its job in the job's colour),
 -- the open file, and at the right: unsaved edits, Characters, the Log, the pin
 local function draw_strip()
@@ -809,6 +819,7 @@ local function draw_strip()
     local themeLabel = IP .. ((type(themeName) == 'string') and (string.upper(string.sub(themeName, 1, 1))
         .. string.sub(themeName, 2)) or 'Theme') .. '##theme' -- the theme in use (Meeble), else Theme
     local labels = { IP .. 'Characters##chars', logLabel, IP .. 'On top##pin' }
+    if updater.REPORT_URL ~= '' then table.insert(labels, IP .. '##bug') end
     if app.active ~= nil then table.insert(labels, 1, IP .. 'Hotbars##hotbars') end
     if app.active ~= nil then table.insert(labels, 1, IP .. 'Set editor##sets') end
     local upd = app.pending and (((#app.pending == 1) and (IP .. 'Update ' .. ((app.pending[1].src.key == 'goomswap')
@@ -898,6 +909,12 @@ local function draw_strip()
     tip('What the app said lately.')
     log_popup()
     cimgui.SameLine()
+    if updater.REPORT_URL ~= '' then -- the bug: something wrong? keep this moment and say what happened
+        if button(IP .. '##bug', rep.open and P.save or P.btn) then report_open() end
+        icon(dl, 'bug', P)
+        tip('Something wrong? Press to keep this moment and tell me about it. No GitHub account or email needed.')
+        cimgui.SameLine()
+    end
     if themes then
         if button(themeLabel, (app.themeOpen == '##gcapp_theme') and P.save or P.btn) then
             app.themeOpening = true
@@ -1379,66 +1396,100 @@ local function report_problem()
     love.system.openURL('https://github.com/ary1l/goomswap/issues/new?body=' .. b)
 end
 
--- Home's report form: what happened, which part, a look at what goes, Send (updater.Report: GoomSuite's relay opens
--- an issue on GitHub; no account, no email, character names and the Windows user name left out)
-local REPORT_PARTS = { 'App', 'GoomSwap', 'goomui', 'Other' }
-local rep = { open = false, text = nil, part = 1, show = false, sending = false, said = nil, bad = false }
+-- the bug report: the bug in the strip (or Home's Report a problem) keeps this moment's diagnostics, then a small card
+-- asks what it's about and what happened; Send hands it to updater.Report (GoomSuite's relay opens an issue on GitHub;
+-- no account, no email, character names and the Windows user name left out)
+local REPORT_CATS = { { 'Set editor', 'App' }, { 'Hotbars', 'App' }, { 'Characters / connection', 'App' },
+    { 'Updates / install', 'App' }, { 'GoomSwap in game', 'GoomSwap' }, { 'goomui in game', 'goomui' },
+    { 'Freeze / crash', 'App' }, { 'Other', 'Other' } }
+rep = { open = false, text = nil, cat = 1, show = false, sending = false, said = nil, bad = false }
 local function json_str(v) -- a JSON string (quotes, backslashes and control characters escaped)
     return '"' .. string.gsub(tostring(v), '[%c"\\]', function(c)
         local m = { ['"'] = '\\"', ['\\'] = '\\\\', ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t' }
         return m[c] or string.format('\\u%04x', string.byte(c))
     end) .. '"'
 end
-local function report_form(P)
+report_open = function()
+    rep.info, rep.at = diagnostics(), os.date('%H:%M:%S') -- (the moment it's pressed, not when it's sent)
+    rep.open, rep.said, rep.bad, rep.focus = true, nil, false, true
+end
+local function draw_report()
+    if not rep.open then return end
     if rep.text == nil then rep.text = ffi.new('char[4000]') end
-    local w = cimgui.GetContentRegionAvail().x
-    cimgui.TextUnformatted('What happened? What you did, what you saw, what you expected.')
-    cimgui.InputTextMultiline('##rep_text', rep.text, 4000, cimgui.ImVec2_Float(w, cimgui.GetTextLineHeight() * 6 + 8), 0,
-        nil, nil)
-    cimgui.AlignTextToFramePadding()
-    cimgui.TextDisabled('%s', 'About')
-    for i, p in ipairs(REPORT_PARTS) do
-        cimgui.SameLine(0, 10)
-        if cimgui.RadioButton_Bool(p .. '##rep_part' .. i, rep.part == i) then rep.part = i end
-    end
-    local text = string.gsub(ffi.string(rep.text), '^%s+', '')
-    local now = love.timer.getTime()
-    if (rep.info == nil) or (now > rep.infoAt) then rep.info, rep.infoAt = diagnostics(), now + 3 end -- (reads files: not each frame)
-    local info = rep.info
-    if button((rep.show and 'Hide what gets sent' or 'Show what gets sent') .. '##rep_show', P.btn, nil, true) then
-        rep.show = not rep.show
-    end
-    cimgui.SameLine(0, 8)
-    local can = (#text >= 10) and not rep.sending
-    if button((rep.sending and 'Sending...' or 'Send') .. '##rep_send', can and P.save or P.btn, nil, true) and can then
-        rep.sending, rep.said = true, nil
-        local body = string.format('{"part":"%s","version":"%s","text":%s,"info":%s}', REPORT_PARTS[rep.part],
-            tostring(updater.appVersion or '?'), json_str(text), json_str(info))
-        updater.Report(body, function(ok, r)
-            rep.sending = false
-            if ok then
-                rep.said, rep.bad = 'Sent, thank you! It\'s report #' .. r .. ' on GitHub.', false
-                ffi.fill(rep.text, 4000)
-                E.Note('Bug report sent (#' .. r .. ').')
-            else
-                rep.said, rep.bad = 'Not sent: ' .. tostring(r) .. '. Try again, or Copy diagnostics and tell us.', true
-            end
-        end)
-    end
-    if #text < 10 and not rep.sending then tip('Write a little about what happened first.') end
-    cimgui.TextDisabled('%s', 'It goes to GoomSuite\'s public bug list on GitHub, without your name or email.')
-    if rep.said then
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(rep.bad and P.bad or P.ok))
-        cimgui.TextWrapped('%s', rep.said)
+    local x, y, w = imgui.FillRect()
+    if rep.focus then cimgui.SetNextWindowFocus(); rep.focus = false end
+    card('##report', x + w / 2, y + 40, 0.5, 0, math.min(520, w - 40), nil, function(P)
+        local m = mascot()
+        local face = mascot_image(m.face, m.pixel)
+        if face ~= nil then
+            imgui.Image(face.id, { math.floor(face.w * 44 / face.h + 0.5), 44 })
+            cimgui.SameLine(0, 12)
+        end
+        cimgui.BeginGroup()
+        if card_title(P, 'Something went wrong?', 'report') then rep.open = false end
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
+        cimgui.TextUnformatted('I kept this moment (' .. tostring(rep.at) .. '). Tell me what happened.')
         cimgui.PopStyleColor(1)
-    end
-    if rep.show then
-        local shown = 'About: ' .. REPORT_PARTS[rep.part] .. '\n\n' .. ((text ~= '') and text or '(what you write)') .. '\n\n' .. info
-        local lh = cimgui.GetTextLineHeightWithSpacing()
-        cimgui.BeginChild_Str('##rep_preview', cimgui.ImVec2_Float(w, lh * 10 + 10), cimgui.ImGuiChildFlags_Borders, 0)
-        cimgui.TextUnformatted(shown)
-        cimgui.EndChild()
-    end
+        cimgui.EndGroup()
+        cimgui.Spacing()
+        local iw = cimgui.GetContentRegionAvail().x
+        cimgui.TextDisabled('%s', 'What is it about?')
+        cimgui.SetNextItemWidth(iw)
+        if cimgui.BeginCombo('##rep_cat', REPORT_CATS[rep.cat][1], 0) then
+            for i, c in ipairs(REPORT_CATS) do
+                if cimgui.Selectable_Bool(c[1] .. '##rep_c' .. i, i == rep.cat, 0, cimgui.ImVec2_Float(0, 0)) then
+                    rep.cat = i
+                end
+            end
+            cimgui.EndCombo()
+        end
+        local p = cimgui.GetCursorScreenPos()
+        cimgui.InputTextMultiline('##rep_text', rep.text, 4000,
+            cimgui.ImVec2_Float(iw, cimgui.GetTextLineHeight() * 6 + 8), 0, nil, nil)
+        local text = string.gsub(string.gsub(ffi.string(rep.text), '^%s+', ''), '%s+$', '')
+        if (text == '') and not cimgui.IsItemActive() then -- the example, inside the empty box
+            cimgui.GetWindowDrawList():AddText_Vec2(cimgui.ImVec2_Float(p.x + 6, p.y + 4), u32(P.dim),
+                'like: I dragged a ring onto a set and it vanished', nil)
+        end
+        local can = (#text >= 10) and not rep.sending
+        if button((rep.sending and 'Sending...' or 'Send it') .. '##rep_send', can and P.save or P.btn, nil, true)
+            and can then
+            rep.sending, rep.said = true, nil
+            local c = REPORT_CATS[rep.cat]
+            local body = string.format('{"part":"%s","category":%s,"version":"%s","text":%s,"info":%s}', c[2],
+                json_str(c[1]), tostring(updater.appVersion or '?'), json_str(text), json_str(rep.info))
+            updater.Report(body, function(ok, r)
+                rep.sending = false
+                if ok then
+                    rep.said, rep.bad = 'Got it, thank you! It\'s report #' .. r .. ' on GitHub.', false
+                    ffi.fill(rep.text, 4000)
+                    E.Note('Bug report sent (#' .. r .. ').', false, true)
+                else
+                    rep.said, rep.bad = 'Not sent: ' .. tostring(r) .. '. Try again, or Copy diagnostics on Home.', true
+                end
+            end)
+        end
+        if #text < 10 and not rep.sending then tip('Write a little about what happened first.') end
+        if rep.said then
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(rep.bad and P.bad or P.ok))
+            cimgui.TextWrapped('%s', rep.said)
+            cimgui.PopStyleColor(1)
+        end
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, v4(P.panel, 0))
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.dim))
+        if cimgui.SmallButton((rep.show and 'Hide what gets sent' or 'What gets sent') .. '##rep_show') then
+            rep.show = not rep.show
+        end
+        cimgui.PopStyleColor(2)
+        tip('It goes to GoomSuite\'s public bug list on GitHub, without your name or email.')
+        if rep.show then
+            local lh = cimgui.GetTextLineHeightWithSpacing()
+            cimgui.BeginChild_Str('##rep_preview', cimgui.ImVec2_Float(iw, lh * 10 + 10), cimgui.ImGuiChildFlags_Borders, 0)
+            cimgui.TextUnformatted('About: ' .. REPORT_CATS[rep.cat][1] .. '\n\n'
+                .. ((text ~= '') and text or '(what you write)') .. '\n\n' .. tostring(rep.info))
+            cimgui.EndChild()
+        end
+    end)
 end
 
 -- a release's notes (from the update check's saved answer), in a short scrolling box; the page link under it
@@ -2048,11 +2099,9 @@ local function draw_home()
         if button('Report a problem##home_report', P.btn, nil, true) then report_problem() end
         tip('Opens a new GitHub issue with the diagnostics filled in (you need a GitHub login). Nothing is sent until you press Submit there.')
     else
-        if button((rep.open and 'Close the report' or 'Report a problem') .. '##home_report', P.btn, nil, true) then
-            rep.open = not rep.open
-        end
-        tip('Tell us what went wrong, right here: no GitHub account and no email needed.')
-        if rep.open then report_form(P) end
+        if button('Report a problem##home_report', P.btn, nil, true) then report_open() end
+        tip('Something wrong? Keeps this moment and asks what happened. No GitHub account or email needed.\n'
+            .. 'The bug at the top right does the same from anywhere.')
     end
     if onPanel then
         cimgui.PopTextWrapPos()
@@ -2653,6 +2702,7 @@ function love.draw()
     draw_import_ask()
     draw_home()
     setup.Draw()
+    draw_report()
     draw_notes()
     keep_min_size()
     if bright then cimgui.PopStyleColor(1) end
