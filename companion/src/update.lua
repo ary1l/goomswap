@@ -13,8 +13,13 @@
 -- Downloads run in a thread (the window keeps drawing): urlmon's URLDownloadToFileA on Windows (no console window),
 -- else curl. Zips are read with LÖVE's own (love.filesystem.mount), nothing to install.
 local ffi = require('ffi')
+local verify = require('verify') -- (digests and signatures: verify.lua)
 
 local U = {}
+-- The owner's public signing key (ECDSA P-256, X and Y: 128 hex digits; companion/build/sign.sh keygen prints it).
+-- Set: a GoomSwap or goomui release (not dev or alpha builds) is put in only with its goomsuite-manifest.txt signed by
+-- that key, every file checked against it. '' until the key is made: releases go in unsigned, as before.
+U.SIGN_KEY = ''
 -- the choices for how often to check, in minutes (update.txt). Not under 15: each check asks GitHub about 3 times,
 -- and GitHub answers 60 an hour to one address without a login
 local EVERY = { 15, 30, 60, 180, 360, 720 }
@@ -116,7 +121,8 @@ end
 local function has_goomui(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end
 
 local SOURCES = {
-    { key = 'goomswap', name = 'GoomSwap', app = true, reload = '/lac reload',
+    { key = 'goomswap', name = 'GoomSwap', app = true, reload = '/lac reload', repo = 'ary1l/goomswap',
+        signed = '^https://github%.com/ary1l/goomswap/releases/download/[%w%._%-]+/goomsuite%-manifest%.(%a+)$',
         api = 'https://api.github.com/repos/ary1l/goomswap/releases/latest',
         devApi = 'https://api.github.com/repos/GoomSuite/goomswap-dev/contents/release.json?ref=builds',
         devAsset = '^https://api%.github%.com/repos/goomsuite/goomswap%-dev/contents/goomswap%-dev%-[%w%.]+%.zip%?ref=builds$',
@@ -127,7 +133,8 @@ local SOURCES = {
         present = function(root) return fs.exists(root .. 'addons') end, -- (every game the app knows runs GoomSwap; a moved or deleted one is skipped)
         installed = function(root) return gc_version(read(root .. 'config/addons/luashitacast/common/gcinclude.lua')) end },
     -- (quiet: a failed check says nothing, as GitHub answers 404 while a project has no release; GoomSwap's says)
-    { key = 'goomui', name = 'goomui', reload = '/addon reload goomui', quiet = true,
+    { key = 'goomui', name = 'goomui', reload = '/addon reload goomui', quiet = true, repo = 'ary1l/goomui',
+        signed = '^https://github%.com/ary1l/goomui/releases/download/[%w%._%-]+/goomsuite%-manifest%.(%a+)$',
         api = 'https://api.github.com/repos/ary1l/goomui/releases/latest',
         devApi = 'https://api.github.com/repos/GoomSuite/goomui-dev/contents/release.json?ref=builds',
         devAsset = '^https://api%.github%.com/repos/goomsuite/goomui%-dev/contents/goomui%-dev%-[%w%.]+%.zip%?ref=builds$',
@@ -138,11 +145,12 @@ local SOURCES = {
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
         installed = function(root) return addon_version(read(root .. 'addons/goomui/goomui.lua')) end },
     -- goomui's pictures (minimap art, Sheol floors, icons: about 70 MB), kept apart from its code on goomui's 'assets'
-    -- branch so an update of the code is a small download; pinned (a new set: that branch changed and this raised, its
-    -- assets/version.txt the same). Put in addons\goomui\assets\ where goomui is.
+    -- branch so an update of the code is a small download; pinned to that branch's commit, every file checked against
+    -- the digest (a new set: the commit, the digest and this version raised, its assets/version.txt the same). Put in addons\goomui\assets\ where goomui is.
     { key = 'assets', name = 'goomui pictures', reload = '/addon reload goomui',
-        pinned = 'assets', version = '4',
-        archive = 'https://github.com/ary1l/goomui/archive/refs/heads/%s.zip',
+        pinned = 'f0ef889bf8c7fe56e28f21f1eb5bb7cc63a84e11', version = '4', -- (the 'assets' branch's commit)
+        digest = '788c43c70a89170938bc1843eb4f89184855b8788e0fd8f357025c471667c5f0', -- (manifest.py digest --top)
+        archive = 'https://github.com/ary1l/goomui/archive/%s.zip',
         tree = 'https://github.com/ary1l/goomui/tree/%s',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
         installed = function(root) return assets_version(root) end },
@@ -157,20 +165,22 @@ local SOURCES = {
             return has_goomui(root) and (U.Wanted('tourist', root) or tourist_version(root) ~= nil)
         end,
         installed = tourist_version },
-    -- Thorny's LuAshitacast (MIT), unchanged: the version GoomSwap is tested with (pinned: moved on by hand, here),
-    -- from its tag's source zip. Never older over newer: a newer one there is left alone.
+    -- Thorny's LuAshitacast (MIT), unchanged: the version GoomSwap is tested with (pinned to its tag's commit, every
+    -- file checked against the digest: moved on by hand, here), from that commit's source zip. Never older over newer: a newer one there is left alone.
     { key = 'lac', name = 'LuAshitacast', reload = '/addon reload luashitacast',
-        pinned = 'v2.14',
-        archive = 'https://github.com/ThornyFFXI/LuAshitacast/archive/refs/tags/%s.zip',
+        pinned = '7ed398edd3ebbdc8af86a79e5d3427da42e3a34a', version = '2.14', -- (tag v2.14's commit)
+        digest = '951fa0c524dc7f35a9d6822a1546c3496d3fa720d45923ea7386fb2687c7f2e7', -- (manifest.py digest --top)
+        archive = 'https://github.com/ThornyFFXI/LuAshitacast/archive/%s.zip',
         tree = 'https://github.com/ThornyFFXI/LuAshitacast/tree/%s',
         present = function(root) return fs.exists(root .. 'addons') end, -- (every GoomSwap game runs it; a moved or deleted one is skipped)
         installed = function(root) return addon_version(read(root .. 'addons/luashitacast/luashitacast.lua')) end },
     -- goomui's own icon set (64 px, refined: abilities, spells, weapon skills, misc, skillchains), the zip on goomui's
     -- pre-release 'icons' (a pre-release: GitHub's latest release stays goomui's own), pinned; version: the set's, in
-    -- its source.txt (a new set: its zip replaced on that release and this raised). Put in where goomui has no icons,
+    -- its source.txt (a new set: its zip replaced on that release, this and its digest raised). Put in where goomui has no icons,
     -- and over an older set of these; never over a set of one's own.
     { key = 'icons', name = 'goomui icons', reload = '/addon reload goomui',
         pinned = 'icons', version = '2',
+        digest = '1aee3a5afabfccd987c7fba57365da41763abdc8dda495316fad80985766c81c', -- (manifest.py digest: the zip's root)
         archive = 'https://github.com/ary1l/goomui/releases/download/%s/goomui_icons.zip',
         tree = 'https://github.com/ary1l/goomui/releases/tag/%s',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
@@ -222,13 +232,15 @@ local url, out, ch, cfg, soft = ...
 require('love.thread')
 local ffi = require('ffi')
 local ok, err = false, nil
-if cfg ~= '' then -- the private dev repos: curl with the tester key's headers (curl's config file: not on the command line)
-    -- (soft: the key test, which reads GitHub's answer even when it says no)
-    local cmd = string.format('curl %s --max-time 300 -K "%s" -o "%s" "%s"', soft and '-sSL' or '-fsSL', cfg, out, url)
-    local code
-    if jit.os == 'Windows' then -- (Windows 10 and 11's own curl.exe, by its full path: never one beside the app; no window)
-        local exe = (os.getenv('SystemRoot') or 'C:\\Windows') .. '\\System32\\curl.exe'
-        pcall(ffi.cdef, [[
+-- curl with cmd's arguments: Windows 10 and 11's own curl.exe by its full path (never one beside the app or on the
+-- PATH), no window; elsewhere the system's. Its exit code, or nil and why
+local function curl(cmd)
+    if jit.os ~= 'Windows' then
+        local r = os.execute(cmd)
+        return ((r == 0) or (r == true)) and 0 or 1
+    end
+    local exe = (os.getenv('SystemRoot') or 'C:\\Windows') .. '\\System32\\curl.exe'
+    pcall(ffi.cdef, [[
 typedef struct { uint32_t cb; void* r1; void* desk; void* title; uint32_t x, y, w, h, cx, cy, attr, flags;
     uint16_t show, r2; void* r3; void* in; void* out; void* err; } GS_SI;
 typedef struct { void* process; void* thread; uint32_t pid, tid; } GS_PI;
@@ -237,23 +249,23 @@ int CreateProcessA(const char* app, char* cmd, void* pa, void* ta, int inherit, 
 uint32_t WaitForSingleObject(void* h, uint32_t ms);
 int GetExitCodeProcess(void* h, uint32_t* code);
 int CloseHandle(void* h);]])
-        local si, pi = ffi.new('GS_SI'), ffi.new('GS_PI')
-        si.cb = ffi.sizeof('GS_SI')
-        local buf = ffi.new('char[?]', #cmd + 1, cmd)
-        if ffi.C.CreateProcessA(exe, buf, nil, nil, 0, 0x08000000, nil, nil, si, pi) ~= 0 then
-            ffi.C.WaitForSingleObject(pi.process, 0xFFFFFFFF)
-            local c = ffi.new('uint32_t[1]')
-            ffi.C.GetExitCodeProcess(pi.process, c)
-            code = c[0]
-            ffi.C.CloseHandle(pi.thread)
-            ffi.C.CloseHandle(pi.process)
-        else
-            err = 'curl.exe did not start'
-        end
-    else
-        local r = os.execute(cmd)
-        code = ((r == 0) or (r == true)) and 0 or 1
+    local si, pi = ffi.new('GS_SI'), ffi.new('GS_PI')
+    si.cb = ffi.sizeof('GS_SI')
+    local buf = ffi.new('char[?]', #cmd + 1, cmd)
+    if ffi.C.CreateProcessA(exe, buf, nil, nil, 0, 0x08000000, nil, nil, si, pi) == 0 then
+        return nil, 'curl.exe did not start'
     end
+    ffi.C.WaitForSingleObject(pi.process, 0xFFFFFFFF)
+    local c = ffi.new('uint32_t[1]')
+    ffi.C.GetExitCodeProcess(pi.process, c)
+    ffi.C.CloseHandle(pi.thread)
+    ffi.C.CloseHandle(pi.process)
+    return c[0]
+end
+if cfg ~= '' then -- the private dev repos: curl with the tester key's headers (curl's config file: not on the command line)
+    -- (soft: the key test, which reads GitHub's answer even when it says no)
+    local code
+    code, err = curl(string.format('curl %s --max-time 300 -K "%s" -o "%s" "%s"', soft and '-sSL' or '-fsSL', cfg, out, url))
     ok = (code == 0)
     if (not ok) and (err == nil) then
         err = (code == 22) and 'GitHub refused the tester key, or it can\'t read GoomSuite\'s dev builds'
@@ -274,9 +286,9 @@ if jit.os == 'Windows' then
     end
 end
 if not ok then
-    local r = os.execute(string.format('curl -fsSL --max-time 300 -o "%s" "%s"', out, url))
-    ok = (r == 0) or (r == true)
-    if not ok then err = err or 'curl failed' end
+    local code, e = curl(string.format('curl -fsSL --max-time 300 -o "%s" "%s"', out, url))
+    ok = (code == 0)
+    if not ok then err = err or e or ('curl exit ' .. tostring(code)) end
 end
 love.thread.getChannel(ch):push({ ok = ok, err = err })
 ]=]
@@ -505,6 +517,12 @@ function U.Init(fsShim, helpers, version)
     alpha = d:match('^alpha') ~= nil
     dev = alpha or (d:match('^on') ~= nil)
     load_later()
+    -- the signature check works on this PC (alpha: said each start, to test it; with the key set: said when it doesn't)
+    if alpha or (U.SIGN_KEY ~= '') then
+        local ok, why = verify.SelfTest(native(save_dir()))
+        if not ok then H.note('Update signatures: the check does not work on this PC: ' .. why .. '.', true)
+        elseif alpha then H.note('Update signatures: the check works on this PC.', false) end
+    end
     for line in string.gmatch(love.filesystem.read('want.txt') or '', '[^\n]+') do wanted[line] = true end
     -- what the last update renamed out of the way (the app's own files, in use then)
     local dir = love.filesystem.isFused() and love.filesystem.getSourceBaseDirectory() or nil
@@ -629,8 +647,20 @@ function U.Check()
                 for p in string.gmatch(text, '"html_url"%s*:%s*"([^"]+)"') do
                     if string.match(string.lower(p), src.page) then page = p break end
                 end
-                U.latest[src.key] = { tag = tag, version = version or (string.gsub(tag, '^v', '')), url = url, page = page,
+                local l = { tag = tag, version = version or (string.gsub(tag, '^v', '')), url = url, page = page,
                     dev = isDev }
+                -- a release (not a dev or alpha build), once the owner's key is set: only with its signed file list
+                if (U.SIGN_KEY ~= '') and (not isDev) and src.signed then
+                    for u in string.gmatch(text, '"browser_download_url"%s*:%s*"([^"]+)"') do
+                        local ext = string.match(string.lower(u), src.signed)
+                        if ext == 'txt' then l.manifest = u elseif ext == 'sig' then l.sig = u end
+                    end
+                    if (l.manifest == nil) or (l.sig == nil) then
+                        U.err = string.format('%s %s is out but not signed yet: it is offered once it is.', src.name, l.version)
+                        l = nil
+                    end
+                end
+                U.latest[src.key] = l
             end
             left = left - 1
             if left == 0 then checked() end
@@ -1074,7 +1104,44 @@ local function merge_old_backup(root)
     end
 end
 
+-- each download checked before anything is put in (a failed check: nothing of this update goes in): a pinned source's
+-- files against its digest; a signed release's signature, then its files against the signed list
+local function check(item)
+    local src, l = item.src, U.latest[item.src.key]
+    local name = src.key .. '.zip'
+    local function one_top(mp) -- (a GitHub source zip: its files in one folder)
+        local d = love.filesystem.getDirectoryItems(mp)
+        if #d ~= 1 then error(src.name .. ': the zip is not one folder: nothing was put in', 0) end
+        return mp .. '/' .. d[1] .. '/'
+    end
+    if src.digest then
+        with_zip(name, 'gsu_check_' .. src.key, function()
+            local top = (src.key == 'icons') and ('gsu_check_icons/') or one_top('gsu_check_' .. src.key)
+            if verify.Digest(top) ~= src.digest then
+                error(src.name .. ': the download is not the pinned files (its digest differs): nothing was put in', 0)
+            end
+        end)
+    end
+    if l.manifest then
+        local text = love.filesystem.read('update/' .. src.key .. '.manifest.txt')
+        local ok, why = verify.Verify(text, love.filesystem.read('update/' .. src.key .. '.manifest.sig'), U.SIGN_KEY,
+            native(save_dir() .. 'update/'))
+        if not ok then error(src.name .. ' ' .. item.version .. ': ' .. tostring(why) .. ': nothing was put in', 0) end
+        local m, e = verify.ParseManifest(text)
+        if m == nil then error(src.name .. ': ' .. e .. ': nothing was put in', 0) end
+        if (string.lower(m.head.repo or '') ~= src.repo) or (m.head.version ~= item.version) then
+            error(src.name .. ': the signed list is for another release: nothing was put in', 0)
+        end
+        with_zip(name, 'gsu_check_' .. src.key, function()
+            local top = (src.key == 'goomswap') and 'gsu_check_goomswap/' or one_top('gsu_check_' .. src.key)
+            local fine, err = verify.CheckTree(top, m)
+            if not fine then error(src.name .. ' ' .. item.version .. ': ' .. err .. ': nothing was put in', 0) end
+        end)
+    end
+end
+
 local function install(items, auto)
+    for _, item in ipairs(items) do check(item) end
     holding = auto == true
     local sentLac, restartDir = {}, nil
     for _, item in ipairs(items) do -- (GoomSwap first: SOURCES' order)
@@ -1099,10 +1166,19 @@ function U.Update(auto)
     local why = H.busy()
     if why ~= nil then H.note(why, true) return end
     U.state, U.err = 'downloading', nil
-    local left, failed = #items, nil
+    local gets = {} -- the zips, and a signed release's file list and signature
     for _, item in ipairs(items) do
-        fetch(U.latest[item.src.key].url, item.src.key .. '.zip', function(ok, err)
-            if not ok then failed = failed or (item.src.name .. ' download: ' .. tostring(err)) end
+        local l, k = U.latest[item.src.key], item.src.key
+        gets[#gets + 1] = { l.url, k .. '.zip', item.src.name }
+        if l.manifest then
+            gets[#gets + 1] = { l.manifest, k .. '.manifest.txt', item.src.name .. '\'s signed list' }
+            gets[#gets + 1] = { l.sig, k .. '.manifest.sig', item.src.name .. '\'s signature' }
+        end
+    end
+    local left, failed = #gets, nil
+    for _, g in ipairs(gets) do
+        fetch(g[1], g[2], function(ok, err)
+            if not ok then failed = failed or (g[3] .. ' download: ' .. tostring(err)) end
             left = left - 1
             if left > 0 then return end
             if failed then

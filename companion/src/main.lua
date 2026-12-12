@@ -133,7 +133,7 @@ local function health_needs(c, out)
         out[#out + 1] = 'goomui ' .. h.gu .. ' > ' .. newest.version
         upd = true
     end
-    local pin = updater.SRC.lac.pinned and string.gsub(updater.SRC.lac.pinned, '^v', '')
+    local pin = updater.SRC.lac.version
     if h.lac and pin and updater.Newer(pin, h.lac) then
         out[#out + 1] = 'LuAshitacast ' .. h.lac .. ' > ' .. pin
         upd = true
@@ -2054,7 +2054,7 @@ local function home_running(P, labW, row)
         local lgs, lgu = updater.latest.goomswap, updater.latest.goomui
         local nGs = (lgs ~= nil) and lgs.version or updater.appVersion
         local nGu = (lgu ~= nil) and lgu.version or nil
-        local nLac = updater.SRC.lac.pinned and string.gsub(updater.SRC.lac.pinned, '^v', '') or nil
+        local nLac = updater.SRC.lac.version
         row('', 0)
         for _, h in ipairs({ { cGs, nGs }, { cGu, nGu }, { cLac, nLac } }) do
             if h[2] ~= nil then

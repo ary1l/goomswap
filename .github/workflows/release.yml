@@ -1,8 +1,8 @@
 # GoomSwap's releases: when common/gcinclude.lua's gcinclude.Version changes on main, this builds the companion app
 # (companion/build/build.sh: the same exe from the same sources) and makes the release of that version: its tag, notes
 # and goomswap-<version>.zip (the repository without companion/src, companion/build and .github; files at its root,
-# as the app's updater reads them). Players' apps update from the newest release, so bump the version only when main
-# is ready for players.
+# as the app's updater reads them) with goomsuite-manifest.txt, its file list, for the owner to sign. Players' apps
+# update from the newest release, so bump the version only when main is ready for players.
 name: Release
 on:
   push:
@@ -46,6 +46,10 @@ jobs:
           { git ls-files | grep -v '^CLAUDE\.md$\|^companion/src/\|^companion/build/\|^\.github/\|^companion/app/'; ls companion/app/* ; } \
             | sort -u | zip -X -q "$zip" -@
           unzip -l "$zip" | tail -1
+          # the zip's file list for the owner to sign (companion/build/sign.sh): with the app's key set, players' apps
+          # put this release in only once goomsuite-manifest.sig is on it too
+          repo=$(echo '${{ github.repository }}' | tr 'A-Z' 'a-z')
+          python3 companion/build/manifest.py make "$zip" --repo "$repo" --version "$v" -o goomsuite-manifest.txt
           # .github/release-notes.md when it names this version (its first line), else GitHub's notes
           if head -1 .github/release-notes.md 2>/dev/null | grep -qF " $v"; then notes=(--notes-file .github/release-notes.md); else notes=(--generate-notes); fi
-          gh release create "$v" "$zip" --target "$GITHUB_SHA" --title "$v" "${notes[@]}"
+          gh release create "$v" "$zip" goomsuite-manifest.txt --target "$GITHUB_SHA" --title "$v" "${notes[@]}"

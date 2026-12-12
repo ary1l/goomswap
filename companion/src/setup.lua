@@ -207,7 +207,7 @@ local function draw_root(P, root)
     local lacV = lac and U.SRC.lac.installed(root) or nil
     step(P, lac, 'LuAshitacast addon' .. (lacV and (' (' .. lacV .. ')') or ''))
     if not lac then
-        detail('Not in addons\\luashitacast: Install now (below) puts Thorny\'s LuAshitacast ' .. U.SRC.lac.pinned
+        detail('Not in addons\\luashitacast: Install now (below) puts Thorny\'s LuAshitacast ' .. U.SRC.lac.version
             .. ' in, unchanged (MIT; its LICENSE comes with it).')
     end
     local debuff = fs.exists(root .. 'addons/debuff/debuff.lua')
