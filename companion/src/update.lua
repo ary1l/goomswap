@@ -201,12 +201,13 @@ local function native(p) return (jit.os == 'Windows') and (string.gsub(p, '/', '
 
 -- == downloads: one at a time, in a thread ==
 local THREAD = [=[
-local url, out, ch, cfg = ...
+local url, out, ch, cfg, soft = ...
 require('love.thread')
 local ffi = require('ffi')
 local ok, err = false, nil
 if cfg ~= '' then -- the private dev repos: curl with the tester key's headers (curl's config file: not on the command line)
-    local cmd = string.format('curl -fsSL --max-time 300 -K "%s" -o "%s" "%s"', cfg, out, url)
+    -- (soft: the key test, which reads GitHub's answer even when it says no)
+    local cmd = string.format('curl %s --max-time 300 -K "%s" -o "%s" "%s"', soft and '-sSL' or '-fsSL', cfg, out, url)
     local code
     if jit.os == 'Windows' then -- (Windows 10 and 11's own curl.exe, by its full path: never one beside the app; no window)
         local exe = (os.getenv('SystemRoot') or 'C:\\Windows') .. '\\System32\\curl.exe'
@@ -271,6 +272,7 @@ function U.Key()
 end
 function U.SetKey(k)
     key = string.match(k or '', '^%s*(%S+)') or ''
+    U.keyTest = nil
     if key == '' then love.filesystem.remove('key.txt') else love.filesystem.write('key.txt', key .. '\n') end
 end
 local function keyed(url)
@@ -289,10 +291,54 @@ local function start(q)
             .. 'header = "Accept: application/vnd.github.raw+json"\nheader = "X-GitHub-Api-Version: 2022-11-28"\n')
         cfg = native(save_dir() .. 'update/curl.cfg')
     end
-    t:start(q.url, native(save_dir() .. 'update/' .. q.name), ch, cfg)
+    t:start(q.url, native(save_dir() .. 'update/' .. q.name), ch, cfg, q.soft == true)
     job = { thread = t, ch = ch, done = q.done }
 end
-local function fetch(url, name, done) queue[#queue + 1] = { url = url, name = name, done = done } end
+local function fetch(url, name, done, soft) queue[#queue + 1] = { url = url, name = name, done = done, soft = soft } end
+
+-- == the tester key's test: asks GitHub for each private repo (not its builds: there may be none yet); U.keyTest = { state = 'testing' | 'ok' |
+-- 'bad', text } (nil: not tested). GitHub's no: 401 Bad credentials (wrong, expired, deleted), 404 Not Found (the
+-- key can't see that repo: wrong owner or repos, or GoomSuite's owner has not approved it yet) ==
+U.keyTest = nil
+U.OnKey = nil -- (the app's: function(ok, why) when a test ends)
+local KEY_REPOS = { 'goomswap-dev', 'goomui-dev' }
+function U.TestKey()
+    if U.Key() == '' then U.keyTest = nil return end
+    if (U.keyTest ~= nil) and (U.keyTest.state == 'testing') then return end
+    U.keyTest = { state = 'testing', text = 'Testing the key with GitHub...' }
+    local i = 0
+    local function step()
+        i = i + 1
+        local repo = KEY_REPOS[i]
+        if repo == nil then
+            U.keyTest = { state = 'ok', text = 'Key works: it reads goomswap-dev and goomui-dev.' }
+            if U.OnKey then pcall(U.OnKey, true) end
+            U.Check()
+            return
+        end
+        fetch('https://api.github.com/repos/GoomSuite/' .. repo, 'keytest.json',
+            function(ok, err)
+                local text = ok and love.filesystem.read('update/keytest.json') or nil
+                love.filesystem.remove('update/keytest.json')
+                if text and string.find(string.lower(text), '"full_name"%s*:%s*"goomsuite/' .. (string.gsub(repo, '%-', '%%-')) .. '"') then
+                    return step()
+                end
+                local why
+                if not ok then why = 'no answer from GitHub (' .. tostring(err) .. ')'
+                elseif string.find(text or '', 'Bad credentials', 1, true) then
+                    why = 'GitHub does not know this key (mistyped, expired or deleted): make a new one'
+                elseif string.find(text or '', 'Not Found', 1, true) then
+                    why = 'the key can\'t see ' .. repo .. ': give it GoomSuite as owner and both repos, or wait for'
+                        .. ' GoomSuite\'s owner to approve it'
+                else
+                    why = 'GitHub said: ' .. (string.match(text or '', '"message"%s*:%s*"([^"]+)"') or 'no')
+                end
+                U.keyTest = { state = 'bad', text = 'Key not working: ' .. why .. '.' }
+                if U.OnKey then pcall(U.OnKey, false, why) end
+            end, true)
+    end
+    step()
+end
 
 -- == the waiting reloads (kept across a restart) ==
 local function save_later()

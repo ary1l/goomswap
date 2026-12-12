@@ -149,11 +149,12 @@ end
 -- click puts it away), and the last 30 stay in the strip's Log. The strip's own line says what is open. ==
 local notes = { list = {}, shown = {}, unseen = 0 }
 local NOTE_KEEP, NOTE_SHOWN, NOTE_OK, NOTE_BAD, NOTE_FADE = 30, 3, 4, 9, 0.6
-function E.Note(text, bad)
+function E.Note(text, bad, face)
     text, bad = tostring(text), bad == true
     print((bad and 'ERR: ' or '') .. text)
     local t = love.timer.getTime()
-    local n = { text = text, bad = bad, at = os.time(), born = t, till = t + (bad and NOTE_BAD or NOTE_OK) }
+    local n = { text = text, bad = bad, at = os.time(), born = t, till = t + (bad and NOTE_BAD or NOTE_OK),
+        face = face == true } -- (face: the mascot's face beside it)
     table.insert(notes.list, 1, n)
     if #notes.list > NOTE_KEEP then notes.list[#notes.list] = nil end
     for i, s in ipairs(notes.shown) do -- the same words again: one on screen, its time renewed
@@ -1304,6 +1305,7 @@ end
 
 -- what the mascot says: the news first, else how things stand, else (clicked) a tip
 local function home_says()
+    if home.say and (love.timer.getTime() < home.say.till) then return home.say.text end
     if home.tip > 0 then return TIPS[(home.tip - 1) % #TIPS + 1] end
     -- a newer update waiting says so first (not the last one's 'All new')
     if app.pending then return pending_words() .. ((#app.pending == 1) and ' is' or ' are') .. ' out. One click below.' end
@@ -1561,7 +1563,9 @@ local function draw_home()
     dl:AddLine(cimgui.ImVec2_Float(bx - 12, ty), cimgui.ImVec2_Float(bx, ty + 8), u32(P.edge), 1)
     cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(bx + pad, by + pad))
     cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - pad * 2)
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((app.pending or app.justUpdated) and P.ok or P.text))
+    local said = home.say and (says == home.say.text) and home.say or nil -- (the key test's word: green or red)
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(said and (said.ok and P.ok or P.bad)
+        or ((app.pending or app.justUpdated) and P.ok or P.text)))
     cimgui.TextUnformatted(says)
     cimgui.PopStyleColor(1)
     cimgui.PopTextWrapPos()
@@ -1660,11 +1664,24 @@ local function draw_home()
             if button('Save key##home_keysave', P.save, nil, true) and (ffi.string(homeKey) ~= '') then
                 updater.SetKey(ffi.string(homeKey))
                 ffi.fill(homeKey, 256)
-                updater.Check()
+                updater.TestKey() -- (then checks for updates, when the key works)
             end
             if has then
                 cimgui.SameLine(0, 6)
+                if button('Test key##home_keytest', P.btn, nil, true) then updater.TestKey() end
+                cimgui.SameLine(0, 6)
                 if button('Forget##home_keydel', P.btn, nil, true) then updater.SetKey('') end
+            end
+            local kt = updater.keyTest
+            if kt ~= nil then
+                cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
+                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((kt.state == 'ok') and P.ok
+                    or ((kt.state == 'bad') and P.bad or P.dim)))
+                cimgui.TextUnformatted(kt.text)
+                cimgui.PopStyleColor(1)
+                cimgui.PopTextWrapPos()
+            elseif has then
+                cimgui.TextDisabled('%s', 'Key saved, not tested yet: Test key.')
             end
             tip('Dev and alpha builds come from GoomSuite\'s private repos. Your key stays on this PC (key.txt in the'
                 .. ' app\'s folder) and goes only to GitHub, for those downloads.')
@@ -2002,6 +2019,15 @@ local function draw_notes()
             cimgui.ImGuiWindowFlags_AlwaysAutoResize, cimgui.ImGuiWindowFlags_NoFocusOnAppearing,
             cimgui.ImGuiWindowFlags_NoNav, cimgui.ImGuiWindowFlags_NoMove)) then
             local face = (theme_art() ~= nil) and art_image(theme_art().icon) or nil -- the theme's (meeble)
+            if n.face then -- the mascot's own face (Home's), a little bigger
+                local m = mascot()
+                local mf = mascot_image(m.face, m.pixel)
+                if mf ~= nil then
+                    imgui.Image(mf.id, { math.floor(mf.w * 40 / mf.h + 0.5), 40 })
+                    cimgui.SameLine(0, 10)
+                    face = nil
+                end
+            end
             if face ~= nil then
                 imgui.Image(face.id, { 30, 30 })
                 cimgui.SameLine(0, 10)
@@ -2323,6 +2349,12 @@ function love.load(args)
         app.justUpdated, app.showHome = { from = last, to = now }, true
     end
     if now ~= nil then love.filesystem.write('last_version.txt', now .. '\n') end
+    updater.OnKey = function(ok, why) -- the tester key's test: the mascot says how it went (Home's bubble, a hop, a note)
+        local t = love.timer.getTime()
+        local text = ok and 'Key accepted! Dev builds are yours.' or ('That key didn\'t work: ' .. tostring(why) .. '.')
+        home.say, home.hop, home.tip = { text = text, ok = ok, till = t + 12 }, t, 0
+        E.Note(text, not ok, true)
+    end
     updater.Init(fs, {
         installs = function() -- each game's Ashita folder the app knows (connected or saved characters)
             local out, seen = {}, {}
