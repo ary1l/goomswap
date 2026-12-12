@@ -6,7 +6,7 @@ A LuAshitacast framework for FFXI on **Ashita v4**: one shared engine, a Lua job
 set editor (in game and as a desktop app). You build sets by picking gear you own; the editor writes the Lua, no text
 editor needed.
 
-- **Get gear / Pack:** one command (`/gcswap`, at a Porter Moogle) packs what this job doesn't use onto storage slips,
+- **Pack, then Get gear:** one command (`/gcswap`, at a Porter Moogle) packs what this job doesn't use onto storage slips,
   then takes this job's gear off the slips and into your Wardrobes and tops up your Packer supplies (food, meds) in
   Inventory. Built in, no Packer or Porter needed. `/gcswap stop` stops it ([Items](docs/features.md#items)).
 - **Editor:** every slot shows if you own the piece and where it is; **To fill** lists empty slots; Stats totals the
@@ -20,6 +20,8 @@ editor needed.
 - **Rules:** "while Cover is up, wear Fealty" made in the editor ([Rules](docs/rules.md)).
 - **Bring sets in:** from a GearSwap file, or a starting file built from gear you own.
 - **Bar and HUD:** modes as clickable pills, every boxed character under it; worn-gear grid.
+- **GoomSuite app** ([details](companion/README.md)): the set editor outside the game, goomui's hotbars, every
+  character at once, and updates for GoomSwap, goomui, LuAshitacast and (opt in) DecentWarp.
 
 ![The companion app](docs/companion.png)
 
@@ -49,7 +51,9 @@ Optional:
    /lac load
    ```
 
-5. Run `companion\app\GoomSuite.exe` (named GoomSwap.exe before; that name still starts it). It finds the game by itself.
+5. Run `companion\app\GoomSuite.exe`. It finds the game by itself (GoomSwap.exe is its old name and can go).
+
+Or run the app first: Home > **Set up** covers steps 2 to 4 for every game folder (it asks before changing your boot script).
 
 Done when this works:
 
