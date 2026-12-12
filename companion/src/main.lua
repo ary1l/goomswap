@@ -1349,12 +1349,21 @@ local function home_says()
     return 'Waiting for the game...'
 end
 
--- == Diagnostics: what a problem report needs, with names and the Windows user name left out ==
+-- == Diagnostics: what a problem report needs, with names and folder paths left out (a game folder: its own name only,
+-- as <Ashita>; any other full path: its last part only, as .../file.lua) ==
+local function lit(x) return (string.gsub(x, '%p', '%%%0')) end
 local function private_path(p)
     p = string.gsub(tostring(p), '\\', '/')
-    p = string.gsub(p, '([Uu]sers/)[^/]+', '%1<you>')
-    p = string.gsub(p, '(/home/)[^/]+', '%1<you>')
-    return p
+    for _, root in ipairs(updater.installs()) do
+        local r = string.gsub(string.gsub(tostring(root), '\\', '/'), '/+$', '')
+        if r ~= '' then p = string.gsub(p, lit(r), '<' .. (string.match(r, '([^/]+)$') or 'ashita') .. '>') end
+    end
+    p = string.gsub(p, '([Uu]sers/)[^/]+', '%1<you>') -- (first: a user name may have spaces)
+    p = string.gsub(p, '/home/[^/]+', '/home/<you>')
+    return (string.gsub(p, '%a:/[^%s"\']*', function(m) -- (stops at a space: a folder name with one leaves its rest)
+        local last = string.match(string.gsub(m, '/+$', ''), '([^/]+)$')
+        return (last ~= nil) and ('.../' .. last) or '...'
+    end))
 end
 local function diagnostics()
     local out = {}

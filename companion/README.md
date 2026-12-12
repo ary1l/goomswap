@@ -23,7 +23,7 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
   needs one login with GoomSwap loaded and the app open first.
 - **Home** (the mascot's face, far left): Goomy, Shiny Goomy, Meeble or Daifuku (the theme's, or pick one), the
   release notes, the characters, updates. **Copy diagnostics** (versions, game folders, the link, recent notes;
-  character names and your Windows user name left out) and **Report a problem** (a GitHub issue with them filled in).
+  character names, your Windows user name and folder paths left out) and **Report a problem** (a GitHub issue with them filled in).
 - **Set up** (Home, or drop your Ashita folder on the window): checks debuff, puts LuAshitacast, GoomSwap (and
   goomui, if ticked) in, adds the missing `/addon load` lines to the startup script your boot config names (it asks
   first and keeps a copy beside it), and adds a job file from `examples` for each character folder (never over one).
