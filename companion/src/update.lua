@@ -301,7 +301,7 @@ local function fetch(url, name, done, soft) queue[#queue + 1] = { url = url, nam
 
 -- == bug reports: sent to GoomSuite's relay (a Cloudflare Worker: goomsuite-notes relay/bugreport), which opens a
 -- GitHub issue. No account, no email. '' until the relay is up (then Home's Report a problem opens GitHub instead) ==
-U.REPORT_URL = ''
+U.REPORT_URL = 'https://goomsuite-report.aryllcycle.workers.dev/report'
 -- body: the report as JSON text; done(ok, words): ok and the issue's number, or why not
 function U.Report(body, done)
     love.filesystem.createDirectory('update')
