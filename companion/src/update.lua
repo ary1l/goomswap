@@ -208,7 +208,8 @@ local ok, err = false, nil
 if cfg ~= '' then -- the private dev repos: curl with the tester key's headers (curl's config file: not on the command line)
     local cmd = string.format('curl -fsSL --max-time 300 -K "%s" -o "%s" "%s"', cfg, out, url)
     local code
-    if jit.os == 'Windows' then -- (curl.exe is in Windows 10 and 11; no console window)
+    if jit.os == 'Windows' then -- (Windows 10 and 11's own curl.exe, by its full path: never one beside the app; no window)
+        local exe = (os.getenv('SystemRoot') or 'C:\\Windows') .. '\\System32\\curl.exe'
         pcall(ffi.cdef, [[
 typedef struct { uint32_t cb; void* r1; void* desk; void* title; uint32_t x, y, w, h, cx, cy, attr, flags;
     uint16_t show, r2; void* r3; void* in; void* out; void* err; } GS_SI;
@@ -221,7 +222,7 @@ int CloseHandle(void* h);]])
         local si, pi = ffi.new('GS_SI'), ffi.new('GS_PI')
         si.cb = ffi.sizeof('GS_SI')
         local buf = ffi.new('char[?]', #cmd + 1, cmd)
-        if ffi.C.CreateProcessA(nil, buf, nil, nil, 0, 0x08000000, nil, nil, si, pi) ~= 0 then
+        if ffi.C.CreateProcessA(exe, buf, nil, nil, 0, 0x08000000, nil, nil, si, pi) ~= 0 then
             ffi.C.WaitForSingleObject(pi.process, 0xFFFFFFFF)
             local c = ffi.new('uint32_t[1]')
             ffi.C.GetExitCodeProcess(pi.process, c)
