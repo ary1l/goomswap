@@ -45,6 +45,17 @@ function U.Want(key, root, on)
     love.filesystem.write('want.txt', table.concat(out, '\n') .. '\n')
 end
 
+-- every game folder the app knows: wanted (on) or not (off); and whether any has it (in, or wanted)
+function U.WantAll(key, on)
+    for _, root in ipairs(H.installs()) do U.Want(key, root, on) end
+end
+function U.HasAny(key)
+    local src = U.SRC[key]
+    if src == nil then return false end
+    for _, root in ipairs(H.installs()) do if src.present(root) then return true end end
+    return false
+end
+
 local function read(path)
     local f = io.open(path, 'rb')
     if f == nil then return nil end
@@ -136,12 +147,13 @@ local SOURCES = {
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
         installed = icons_version },
     -- DecentWarp (ary1l/decentwarp): no releases, its main branch is the release; the version is decentwarp.lua's
-    -- addon.version there ('.18'). Updated only where it is in addons\decentwarp already.
+    -- addon.version there ('.18'). Put in where Home > Updates: DecentWarp is ticked (U.Want), kept up to date
+    -- where it is in addons\decentwarp.
     { key = 'decentwarp', name = 'DecentWarp', reload = '/addon reload decentwarp', quiet = true,
         raw = 'https://raw.githubusercontent.com/ary1l/decentwarp/main/decentwarp.lua', branch = 'main',
         archive = 'https://github.com/ary1l/decentwarp/archive/refs/heads/%s.zip',
         tree = 'https://github.com/ary1l/decentwarp/tree/%s',
-        present = function(root) return fs.exists(root .. 'addons/decentwarp/decentwarp.lua') end,
+        present = function(root) return U.Wanted('decentwarp', root) or fs.exists(root .. 'addons/decentwarp/decentwarp.lua') end,
         installed = function(root) return addon_version(read(root .. 'addons/decentwarp/decentwarp.lua')) end },
 }
 U.SOURCES = SOURCES

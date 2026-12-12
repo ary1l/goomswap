@@ -108,6 +108,7 @@ end
 local function wanted_addons(root)
     local list = { 'luashitacast', 'debuff' }
     if U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') then list[#list + 1] = 'goomui' end
+    if U.SRC.decentwarp.present(root) then list[#list + 1] = 'decentwarp' end
     return list
 end
 local function missing_lines(text, list)

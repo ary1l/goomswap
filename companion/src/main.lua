@@ -1606,6 +1606,15 @@ local function draw_home()
     tip('Off (the default): a check only tells you; you press Update now.\nOn: what the timed check finds installs by'
         .. ' itself (a backup is kept, the app starts again). Skipped while the set editor has unsaved edits.\nThe games'
         .. ' are not reloaded mid-play: Reload in game now (beside Check for updates now) does that when it suits you.')
+    -- DecentWarp (ary1l/decentwarp): opt in; the update puts it in every game folder the app knows
+    local wbox = ffi.new('bool[1]', updater.HasAny('decentwarp'))
+    if cimgui.Checkbox('DecentWarp (warp addon)##home_dw', wbox) then
+        updater.WantAll('decentwarp', wbox[0])
+        if wbox[0] and (updater.latest.decentwarp == nil) then updater.Check() end
+    end
+    tip('On: Update now puts DecentWarp in addons\\decentwarp in each game folder, and keeps it up to date (load it'
+        .. ' in game with /addon load decentwarp, or add the line on Set up). Off: not put in where it isn\'t yet; a'
+        .. ' copy already there stays and keeps updating.')
     -- dev builds: hidden unless on, or Ctrl + Shift held over Home
     local io = cimgui.GetIO()
     if updater.Dev() or (io.KeyCtrl and io.KeyShift) then
