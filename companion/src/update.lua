@@ -112,10 +112,10 @@ end
 local SOURCES = {
     { key = 'goomswap', name = 'GoomSwap', app = true, reload = '/lac reload',
         api = 'https://api.github.com/repos/ary1l/goomswap/releases/latest',
-        devApi = 'https://raw.githubusercontent.com/ary1l/goomswap/builds/release.json',
-        devAsset = '^https://raw%.githubusercontent%.com/ary1l/goomswap/builds/goomswap%-dev%-[%w%.]+%.zip$',
-        alphaApi = 'https://raw.githubusercontent.com/ary1l/goomswap/builds-alpha/release.json',
-        alphaAsset = '^https://raw%.githubusercontent%.com/ary1l/goomswap/builds%-alpha/goomswap%-alpha%-[%w%.]+%.zip$',
+        devApi = 'https://api.github.com/repos/GoomSuite/goomswap-dev/contents/release.json?ref=builds',
+        devAsset = '^https://api%.github%.com/repos/goomsuite/goomswap%-dev/contents/goomswap%-dev%-[%w%.]+%.zip%?ref=builds$',
+        alphaApi = 'https://api.github.com/repos/GoomSuite/goomswap-dev/contents/release.json?ref=builds-alpha',
+        alphaAsset = '^https://api%.github%.com/repos/goomsuite/goomswap%-dev/contents/goomswap%-alpha%-[%w%.]+%.zip%?ref=builds%-alpha$',
         asset = '^https://github%.com/ary1l/goomswap/releases/download/[%w%._%-]+/[%w%._%-]+%.zip$',
         page = '^https://github%.com/ary1l/goomswap/releases/tag/',
         present = function() return true end, -- (every game the app knows runs GoomSwap)
@@ -123,10 +123,10 @@ local SOURCES = {
     -- (quiet: a failed check says nothing, as GitHub answers 404 while a project has no release; GoomSwap's says)
     { key = 'goomui', name = 'goomui', reload = '/addon reload goomui', quiet = true,
         api = 'https://api.github.com/repos/ary1l/goomui/releases/latest',
-        devApi = 'https://raw.githubusercontent.com/ary1l/goomui/builds/release.json',
-        devAsset = '^https://raw%.githubusercontent%.com/ary1l/goomui/builds/goomui%-dev%-[%w%.]+%.zip$',
-        alphaApi = 'https://raw.githubusercontent.com/ary1l/goomui/builds-alpha/release.json',
-        alphaAsset = '^https://raw%.githubusercontent%.com/ary1l/goomui/builds%-alpha/goomui%-alpha%-[%w%.]+%.zip$',
+        devApi = 'https://api.github.com/repos/GoomSuite/goomui-dev/contents/release.json?ref=builds',
+        devAsset = '^https://api%.github%.com/repos/goomsuite/goomui%-dev/contents/goomui%-dev%-[%w%.]+%.zip%?ref=builds$',
+        alphaApi = 'https://api.github.com/repos/GoomSuite/goomui-dev/contents/release.json?ref=builds-alpha',
+        alphaAsset = '^https://api%.github%.com/repos/goomsuite/goomui%-dev/contents/goomui%-alpha%-[%w%.]+%.zip%?ref=builds%-alpha$',
         archive = 'https://github.com/ary1l/goomui/archive/refs/tags/%s.zip',
         page = '^https://github%.com/ary1l/goomui/releases/tag/',
         present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
@@ -200,11 +200,49 @@ local function save_dir() return love.filesystem.getSaveDirectory() .. '/' end
 local function native(p) return (jit.os == 'Windows') and (string.gsub(p, '/', '\\')) or p end
 
 -- == downloads: one at a time, in a thread ==
-local THREAD = [[
-local url, out, ch = ...
+local THREAD = [=[
+local url, out, ch, cfg = ...
 require('love.thread')
 local ffi = require('ffi')
 local ok, err = false, nil
+if cfg ~= '' then -- the private dev repos: curl with the tester key's headers (curl's config file: not on the command line)
+    local cmd = string.format('curl -fsSL --max-time 300 -K "%s" -o "%s" "%s"', cfg, out, url)
+    local code
+    if jit.os == 'Windows' then -- (curl.exe is in Windows 10 and 11; no console window)
+        pcall(ffi.cdef, [[
+typedef struct { uint32_t cb; void* r1; void* desk; void* title; uint32_t x, y, w, h, cx, cy, attr, flags;
+    uint16_t show, r2; void* r3; void* in; void* out; void* err; } GS_SI;
+typedef struct { void* process; void* thread; uint32_t pid, tid; } GS_PI;
+int CreateProcessA(const char* app, char* cmd, void* pa, void* ta, int inherit, uint32_t flags, void* env,
+    const char* dir, GS_SI* si, GS_PI* pi);
+uint32_t WaitForSingleObject(void* h, uint32_t ms);
+int GetExitCodeProcess(void* h, uint32_t* code);
+int CloseHandle(void* h);]])
+        local si, pi = ffi.new('GS_SI'), ffi.new('GS_PI')
+        si.cb = ffi.sizeof('GS_SI')
+        local buf = ffi.new('char[?]', #cmd + 1, cmd)
+        if ffi.C.CreateProcessA(nil, buf, nil, nil, 0, 0x08000000, nil, nil, si, pi) ~= 0 then
+            ffi.C.WaitForSingleObject(pi.process, 0xFFFFFFFF)
+            local c = ffi.new('uint32_t[1]')
+            ffi.C.GetExitCodeProcess(pi.process, c)
+            code = c[0]
+            ffi.C.CloseHandle(pi.thread)
+            ffi.C.CloseHandle(pi.process)
+        else
+            err = 'curl.exe did not start'
+        end
+    else
+        local r = os.execute(cmd)
+        code = ((r == 0) or (r == true)) and 0 or 1
+    end
+    ok = (code == 0)
+    if (not ok) and (err == nil) then
+        err = (code == 22) and 'GitHub refused the tester key, or it can\'t read GoomSuite\'s dev builds'
+            or ('curl exit ' .. tostring(code))
+    end
+    love.thread.getChannel(ch):push({ ok = ok, err = err })
+    return
+end
 if jit.os == 'Windows' then
     pcall(ffi.cdef, 'long URLDownloadToFileA(void* c, const char* url, const char* file, unsigned long r, void* cb);')
     pcall(ffi.cdef, 'int DeleteUrlCacheEntryA(const char* url);')
@@ -222,14 +260,35 @@ if not ok then
     if not ok then err = err or 'curl failed' end
 end
 love.thread.getChannel(ch):push({ ok = ok, err = err })
-]]
+]=]
+-- the tester key (a GitHub fine-grained token, Contents read-only on GoomSuite's private dev repos): key.txt in the
+-- app's save folder, on this PC only; sent only to api.github.com for GoomSuite's repos (the dev and alpha builds)
+local key = nil
+function U.Key()
+    if key == nil then key = string.match(love.filesystem.read('key.txt') or '', '^%s*(%S+)') or '' end
+    return key
+end
+function U.SetKey(k)
+    key = string.match(k or '', '^%s*(%S+)') or ''
+    if key == '' then love.filesystem.remove('key.txt') else love.filesystem.write('key.txt', key .. '\n') end
+end
+local function keyed(url)
+    return (U.Key() ~= '') and (string.find(string.lower(url), '^https://api%.github%.com/repos/goomsuite/') ~= nil)
+end
+
 local function start(q)
     love.filesystem.createDirectory('update')
     love.filesystem.remove('update/' .. q.name)
     local ch = 'gs_update_' .. q.name
     love.thread.getChannel(ch):clear()
     local t = love.thread.newThread(THREAD)
-    t:start(q.url, native(save_dir() .. 'update/' .. q.name), ch)
+    local cfg = ''
+    if keyed(q.url) then -- (the key goes only to api.github.com, only for GoomSuite's repos)
+        love.filesystem.write('update/curl.cfg', 'header = "Authorization: Bearer ' .. U.Key() .. '"\n'
+            .. 'header = "Accept: application/vnd.github.raw+json"\nheader = "X-GitHub-Api-Version: 2022-11-28"\n')
+        cfg = native(save_dir() .. 'update/curl.cfg')
+    end
+    t:start(q.url, native(save_dir() .. 'update/' .. q.name), ch, cfg)
     job = { thread = t, ch = ch, done = q.done }
 end
 local function fetch(url, name, done) queue[#queue + 1] = { url = url, name = name, done = done } end
@@ -303,8 +362,8 @@ function U.Init(fsShim, helpers, version)
     end
 end
 function U.Auto() return auto end
--- dev builds: GoomSwap's and goomui's hidden branch 'builds' (their dev branch, built on each push; .github/workflows/
--- dev.yml): release.json, read as a release, and the zip it links; versioned <last release>.<build>: newer than that
+-- dev builds: the branch 'builds' of GoomSuite/goomswap-dev and GoomSuite/goomui-dev (private: read with the tester
+-- key, U.Key; their dev branch, built on each push; .github/workflows/dev.yml): release.json, read as a release, and the zip it links; versioned <last release>.<build>: newer than that
 -- release, older than the next one
 function U.Dev() return dev end
 function U.SetDev(on)
@@ -382,6 +441,12 @@ function U.Check()
         else
         local isDev = dev and (src.devApi ~= nil)
         local isAlpha = isDev and alpha and (src.alphaApi ~= nil)
+        if isDev and (U.Key() == '') then
+            U.err = 'dev and alpha builds need your tester key (Home, under Dev builds)'
+            left = left - 1
+            if left == 0 then checked() end
+            goto next_src
+        end
         fetch(isAlpha and src.alphaApi or (isDev and src.devApi or src.api), src.key .. '.json', function(ok, err)
             local text = ok and love.filesystem.read('update/' .. src.key .. '.json') or nil
             local tag = text and string.match(text, '"tag_name"%s*:%s*"([^"]+)"')
@@ -419,6 +484,7 @@ function U.Check()
             if left == 0 then checked() end
         end)
         end
+        ::next_src::
     end
 end
 
@@ -889,6 +955,7 @@ function U.Poll()
         if (r ~= nil) or (terr ~= nil) then
             local done = job.done
             job = nil
+            love.filesystem.remove('update/curl.cfg')
             done(r ~= nil and r.ok, (r ~= nil) and r.err or terr)
         end
         return

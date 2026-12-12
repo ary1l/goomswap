@@ -537,6 +537,7 @@ local function pin(on)
 end
 
 local function tip(t) if cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', t) end end
+local homeKey = nil -- Home's tester key box (char[256])
 local function log_popup()
     if not cimgui.BeginPopup('##gcapp_log', 0) then return end
     local P = pal()
@@ -1648,6 +1649,36 @@ local function draw_home()
         if cimgui.Checkbox('Dev builds (test versions, may break)##home_dev', dbox) then updater.SetDev(dbox[0]) end
         tip('Test builds: GoomSwap and goomui from their dev branch, made on each change (may break). Off again: the'
             .. ' next release replaces them.')
+        if updater.Dev() then -- the tester key: dev and alpha builds are in GoomSuite's private repos
+            if homeKey == nil then homeKey = ffi.new('char[256]') end
+            local has = updater.Key() ~= ''
+            cimgui.SetNextItemWidth(text_w('github_pat_0000000000000000'))
+            cimgui.InputTextWithHint('##home_key', has and 'key saved (paste to replace)' or 'paste your tester key', homeKey,
+                256, cimgui.ImGuiInputTextFlags_Password or 0, nil, nil)
+            cimgui.SameLine(0, 6)
+            if button('Save key##home_keysave', P.save, nil, true) and (ffi.string(homeKey) ~= '') then
+                updater.SetKey(ffi.string(homeKey))
+                ffi.fill(homeKey, 256)
+                updater.Check()
+            end
+            if has then
+                cimgui.SameLine(0, 6)
+                if button('Forget##home_keydel', P.btn, nil, true) then updater.SetKey('') end
+            end
+            tip('Dev and alpha builds come from GoomSuite\'s private repos. Your key stays on this PC (key.txt in the'
+                .. ' app\'s folder) and goes only to GitHub, for those downloads.')
+            if cimgui.CollapsingHeader_TreeNodeFlags('How to get a tester key##home_keyhow', 0) then
+                cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
+                cimgui.TextUnformatted('1. Accept the invite to the GoomSuite organization (GitHub email, or github.com/GoomSuite).\n'
+                    .. '2. Open github.com/settings/personal-access-tokens/new (Fine-grained tokens > Generate new token).\n'
+                    .. '3. Name: GoomSuite app. Resource owner: GoomSuite. Expiration: your pick.\n'
+                    .. '4. Repository access: Only select repositories > goomswap-dev and goomui-dev.\n'
+                    .. '5. Permissions > Repository permissions > Contents: Read-only. Nothing else.\n'
+                    .. '6. Generate token, copy it, paste it here, Save key.\n'
+                    .. 'If GoomSuite asks an owner to approve tokens, it works once approved.')
+                cimgui.PopTextWrapPos()
+            end
+        end
     end
     -- alpha builds (the owner's): hidden unless on, or Ctrl + Alt + A held over Home
     if updater.Alpha() or (ca and love.keyboard.isDown('a')) then
