@@ -1745,8 +1745,8 @@ local function draw_home()
             elseif has then
                 cimgui.TextDisabled('%s', 'Key saved, not tested yet: Test key.')
             end
-            tip('Dev and alpha builds come from GoomSuite\'s private repos. Your key stays on this PC (key.txt in the'
-                .. ' app\'s folder) and goes only to GitHub, for those downloads.')
+            tip('Dev and alpha builds come from GoomSuite\'s private repos. Your key stays on this PC (%APPDATA%\\goomswap-companion\\key.txt;'
+                .. ' Forget deletes it) and goes only to GitHub, for those downloads.')
             if button((homeKeyHow and 'Hide how to get a key' or 'How to get a tester key') .. '##home_keyhow', P.btn, nil, true) then
                 homeKeyHow = not homeKeyHow
             end

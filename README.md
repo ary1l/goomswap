@@ -6,9 +6,9 @@ A LuAshitacast framework for FFXI on **Ashita v4**: one shared engine, a Lua job
 set editor (in game and as a desktop app). You build sets by picking gear you own; the editor writes the Lua, no text
 editor needed.
 
-- **Get gear / Pack:** one command (`/gcswap`, at a Porter Moogle) takes this job's gear off storage slips and into
-  your Wardrobes, tops up your Packer supplies (food, meds) in Inventory, then packs what the job doesn't use back
-  onto slips. Built in, no Packer or Porter needed. `/gcswap stop` stops it ([Items](docs/features.md#items)).
+- **Get gear / Pack:** one command (`/gcswap`, at a Porter Moogle) packs what this job doesn't use onto storage slips,
+  then takes this job's gear off the slips and into your Wardrobes and tops up your Packer supplies (food, meds) in
+  Inventory. Built in, no Packer or Porter needed. `/gcswap stop` stops it ([Items](docs/features.md#items)).
 - **Editor:** every slot shows if you own the piece and where it is; **To fill** lists empty slots; Stats totals the
   set with the stats that matter for it first; drag gear between bags.
 - **Sets by name:** name a set after an action (`Savage Blade`, `Cure IV`, `Burst`) and it is worn. Sets stack slot by

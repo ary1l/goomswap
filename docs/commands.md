@@ -30,7 +30,7 @@
 | `/sir` `/kite` | SIR over midcasts (not `SIRSkip`) / Movement set |
 | `/idleset [refresh\|regen\|regain\|reraise]` | `Idle_<mode>` over `Idle` |
 | `/autogear [regen\|refresh\|dt\|petdt N]` | Auto idle set thresholds |
-| `/lock [slots\|all]` `/unlock [slot]` | Freeze slots |
+| `/lock [slots\|all]` `/unlock [slots\|all]` | Freeze slots |
 | `/hoxne [off\|use]` | Hoxne Ampulla in Ammo |
 
 ### Magic

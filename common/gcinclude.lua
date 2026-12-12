@@ -2752,7 +2752,7 @@ function gcinclude.Help()
         'gear   : /autogear [on|off|regen N|refresh N|dt N|petdt N], /gcbuild [JOB] (the example with your gear, as <JOB>.proposed.lua), /gcimport <file> [JOB] (a GearSwap file\'s sets, the same way), /gcedit [set|last [slot]] (set editor window, Ashita; last: the set your last action used)',
         'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
         'grid   : /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off] (worn gear 4x4: locks, holds, RP)',
-        'porter : /gcswap [gear|pack|stop] (by a porter moogle: this job\'s gear off the slips and into your bags, Packer supplies into Inventory, then the rest onto the slips; //po swap. stop: the escape)',
+        'porter : /gcswap [gear|pack|preview|stop] (by a porter moogle: what this job doesn\'t use onto the slips, then this job\'s gear off the slips and into your bags, Packer supplies into Inventory; //po swap. preview: what it would do. stop: the escape)',
         'moves  : /gcmove [release|cancel] (bag moves from /gcedit: put taken-off pieces back and let their slots swap, or stop moving)',
         'app    : /gcapp [on|off|drop] (the companion app\'s link, on by itself: off for this game session or on again; drop: confirm the app\'s Drop; no word: its state)',
         'on/off : every toggle takes on|off (no arg flips it, but /wsdistance shows); /def off|dt|mdt|aminon',
@@ -3885,7 +3885,7 @@ function gcinclude.InitStep(tries)
     gcauto.Start()
     ashita.events.register('d3d_present', 'gcinclude_tick', gcinclude.Tick)
     gcinclude.FillPacker() -- what Get gear gets on top of the sets
-    -- a job change (not a reload: the same job): Get gear, and for 'swap' Pack after the gear is in (one run, gcmoogle),
+    -- a job change (not a reload: the same job): Get gear, and for 'swap' Pack first, then Get gear (one run, gcmoogle),
     -- as AutoSwapOnJob says (gcinclude.AutoSwapMode); GcLastJob outlives the profile (a global), so the first load
     -- after logging in runs neither
     local job = gcinclude.ActiveJobId
