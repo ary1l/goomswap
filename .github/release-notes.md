@@ -1,23 +1,15 @@
-## GoomSwap 0.98.0.8
+## GoomSwap 0.98.1
 
-**The app is now GoomSuite.exe** (GoomSwap.exe still starts it; settings kept). It opens in a window, never stuck full screen.
+A security and clean-up update. Nothing changes in how GoomSwap swaps gear.
 
-**New**
-- **Report a bug** without a GitHub account: `/gcbug` in game, or the bug at the top right of the app. It keeps the moment you open it; **What gets sent** shows everything first. Crashes are saved and the app offers to send them.
-- **Home & updates:** updates, characters, what's running in each game, look and help in one place. Checks every 15 min to 12 h, optional automatic install, and reload in game only when you choose.
-- **DecentWarp** (opt in on Home): installed in every game folder and kept up to date (now .19).
-- **Tourist pictures** for goomui: a one-time download, opt in on Home.
-- **Hotbars editor:** every bar at once, drag between bars, edit Palette / Sub job / Main job / All jobs layers, share a layout as text or a file, import tHotBar / tCrossBar.
-- **Look:** backdrops (Goomy forest, rain, Meeble cave, Grape daifuku), Picture and Panels strength, more fonts, readable text by default.
-
-**Fixed**
-- Grip spam: a grip the game refuses is tried once, and the refusal shows once.
-- A job change's Get gear no longer runs for the old job after a quick reload.
-- The item list is rebuilt if a job change cut it short.
-- Set editor opens again when the game still runs the GoomSwap from before an update.
-- The app restarts after an update in folders with brackets in the name; moved or deleted game folders are skipped.
-- Hotbars: spells and SP abilities show their own picture; trusts only under Trust.
+**Security**
+- Public updates are checked against the owner's signature before they install.
+- Fixed downloads (LuAshitacast, Tourist pictures) are pinned and checked against known hashes; every download uses Windows' own curl.
+- Hotbar files and tHotBar imports are read as plain data, never run.
+- A shared hotbar layout that runs its own command lines says so before you use it.
+- SECURITY.md now says exactly what goes over the network (bug reports, the daily version check) and where updates come from.
 
 **Changed**
-- Get gear / Pack runs and reads as "Pack, then Get gear".
-- Licence: GPL-3.0.
+- **GoomSwap.exe is gone.** GoomSuite.exe deletes it when it starts. If your app is 0.98.0.7 or older, open `companion\app\GoomSuite.exe` once after this update, and point any shortcut at GoomSuite.exe.
+- Home: **Check for updates now** turns into **Update now** when an update is ready.
+- DecentWarp .20 (opt in on Home): an event skip retries the warp only on the game's own "Event skipped." line, not on a player's chat.
