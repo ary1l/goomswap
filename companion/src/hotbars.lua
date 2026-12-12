@@ -636,7 +636,6 @@ end
 local function job_has(S, ctx) return (S.binds ~= nil) and (S.binds[ctx] ~= nil) and (next(S.binds[ctx]) ~= nil) end
 local function jobs_dir() return (string.match(st.path, '^(.*/)[^/]+/$') or st.path) .. 'hotbar_jobs/' end
 local function job_file(ctx) return jobs_dir() .. (string.gsub(ctx, '[^%w]', '_')) .. '.lua' end
-local function saved_layout(ctx) return parse(read(job_file(ctx))) end
 local function miss_words(miss)
     return (#miss > 0) and (' (no bar here for: ' .. table.concat(miss, ', ') .. ')') or ''
 end

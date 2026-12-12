@@ -210,14 +210,6 @@ function gctheme.Color(name, key, alpha)
     return c and { c[1] / 255, c[2] / 255, c[3] / 255, alpha or 1.0 } or nil
 end
 
--- Repaint colour tables in place (their holders keep the references): { {target, key}, ... }.
-function gctheme.Paint(name, pairs_)
-    for _, p in ipairs(pairs_) do
-        local c = gctheme.Color(name, p[2])
-        if c ~= nil then p[1][1], p[1][2], p[1][3] = c[1], c[2], c[3] end
-    end
-end
-
 -- How far apart two colours look (CIE76 delta E; ImGui floats 0-1). Under ~25 they are hard to tell apart.
 local function lab(c)
     local function lin(v) return (v <= 0.04045) and (v / 12.92) or (((v + 0.055) / 1.055) ^ 2.4) end
@@ -253,16 +245,6 @@ function gctheme.KeepApart(colors, order, own, gap)
         end
         c[1], c[2], c[3] = best[1], best[2], best[3]
         placed[#placed + 1] = c
-    end
-end
-
--- Background tint: a preset colour mixed into a dark base by amount (0-1), in place.
-function gctheme.Tint(target, name, key, base, amount)
-    local c = gctheme.Color(name, key)
-    if c ~= nil then
-        for i = 1, 3 do
-            target[i] = base[i] + (c[i] - base[i]) * amount
-        end
     end
 end
 

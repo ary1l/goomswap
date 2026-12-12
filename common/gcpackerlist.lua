@@ -68,27 +68,6 @@ function M.Count(n, name, stackOf)
     return math.floor(n)
 end
 
--- A Packer table in either form: LAC's list ({ 'Item', { Name = 'Item', Quantity = 12 } }) or GoomSwap's map
--- ({ ['Item'] = 12 }). LAC entries are kept as they are; map counts go through M.Count.
-function M.FromTable(t, stackOf, out)
-    out = out or {}
-    if type(t) ~= 'table' then return out end
-    local names = {}
-    for k, v in pairs(t) do
-        if type(k) == 'number' then
-            if (type(v) == 'string') or (type(v) == 'table') then out[#out + 1] = v end
-        elseif type(k) == 'string' then
-            names[#names + 1] = k
-        end
-    end
-    table.sort(names)
-    for _, name in ipairs(names) do
-        local n = M.Count(t[name], name, stackOf)
-        if n ~= nil then out[#out + 1] = { Name = name, Quantity = n } end
-    end
-    return out
-end
-
 -- Item names in a value: a string, or the values of a table (any depth; keys are left out: RangeAmmo's weapons).
 function M.Names(v, out)
     out = out or {}
