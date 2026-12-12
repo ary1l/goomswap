@@ -1118,7 +1118,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     end
     -- the Modes tab's /wm shortcuts as typed: the new one, and each one's rename box
     local shortcutBox = { name = { '' }, mode = nil, rename = {} }
-    -- Home: what this window is, this file's tools (the Editor menu's, asked of the editor: gcedit toolsAsk), the
+    -- Home: what this window is, this file's tools (asked of the editor: gcedit toolsAsk), Diagnostics, the
     -- editor's spacing, and where each kind of setting is
     local CAT_ABOUT = { Common = 'auto idle sets, TP that keeps weapons, Moonshade, chat lines, lockstyle, macro book',
         ['Idle & defense'] = 'Regen / Refresh / DT gear thresholds, idle weapons, roll 11 set, Hoxne',
@@ -1151,8 +1151,9 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         else
             row('EditorSpacing', 'own')
             row('EditorKeepSize', 'own')
-            imgui.TextColored(palette.dim, "The editor's theme and Diagnostics: its Editor menu (top bar).")
+            imgui.TextColored(palette.dim, "The editor's theme: its Editor menu (top bar).")
         end
+        if ui.drawDiagnostics ~= nil then ui.drawDiagnostics() end
         imgui.Separator()
         imgui.TextColored(palette.blue, 'Where things are')
         local list = {}

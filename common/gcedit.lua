@@ -2727,10 +2727,33 @@ local function body()
                 .. 'Live modes, settings and action history are left out.')
         end
     end
+    -- /gcbuild's notes (its header, a slot's "example: / move it to a wardrobe"), when the file has any: a button
+    -- here (it was in the Editor menu, out of sight). Counted again only when the file's text changes
+    local doc = editorState.document
+    if (doc.model ~= nil) and (doc.notesText ~= doc.model.text) then
+        doc.notesText, doc.notesN = doc.model.text, (setFile.BuildNotes(doc.model.text))
+    end
+    if doc.dropNotes then
+        imgui.SameLine(0, 10)
+        if imgui.SmallButton('Keep /gcbuild notes##gct_n') then doc.dropNotes, doc.revision = nil, doc.revision + 1 end
+        if imgui.IsItemHovered() then set_tip('They go on Save. Click to keep them.') end
+    elseif (doc.notesN or 0) > 0 then
+        imgui.SameLine(0, 10)
+        if imgui.SmallButton('Remove /gcbuild notes (' .. doc.notesN .. ')##gct_n') then
+            doc.dropNotes, doc.revision = true, doc.revision + 1
+            feedback('/gcbuild notes go on Save (' .. doc.notesN .. ').')
+        end
+        if imgui.IsItemHovered() then
+            set_tip("What /gcbuild wrote that day: the header at the top, and notes after slots (\"example: ...\", "
+                .. "\"move it to a wardrobe\", \"your augments differ\"). The slots it left out (-- not owned) "
+                .. 'stay: To fill lists them.')
+        end
+    end
     local d = editorPanels.Density(ctx.spacing())
     local saveLabel = editorState.document.inactive and 'Save file' or 'Save + reload'
-    local need = text_w('GoomSwap settings') + text_w('Editor') + text_w(saveLabel)
-        + 6 * d.padding[1] + 2 * d.spacing[1]
+    local inApp = (GcAppLook ~= nil) -- the companion app: no Editor menu (its look is on the app's Home)
+    local need = text_w('GoomSwap settings') + (inApp and 0 or text_w('Editor')) + text_w(saveLabel)
+        + (inApp and 4 or 6) * d.padding[1] + (inApp and 1 or 2) * d.spacing[1]
     -- the last edit's message (a few seconds) between saved and the buttons, when it has room; else its own line below
     local message = editorState.ui.feedback and editorState.ui.feedback.text
     local messageShown = false
@@ -2757,72 +2780,46 @@ local function body()
     if imgui.IsItemHovered() then
         set_tip('How GoomSwap behaves in game, for every job file that loads it: what an include file\'s settings are '
             .. 'in GearSwap or LuAshitacast (DT gear below HP, Moonshade TP, keys, the bar...). For you on every job, '
-            .. 'on this job, or for everyone.\n\nThe editor\'s own spacing and theme: Editor.')
+            .. 'on this job, or for everyone. Its Home: Backups, Reload file, Rescan bags, Unused gear, Diagnostics.'
+            .. (inApp and '' or '\n\nThe editor\'s own spacing and theme: Editor.'))
     end
-    imgui.SameLine()
     local tools = { backups = false, cleanup = false, rescan = false, reload = false }
-    if imgui.Button('Editor##gcedit_more') then imgui.OpenPopup('##gcedit_tools') end
-    if imgui.IsItemHovered() then
-        set_tip((GcAppLook ~= nil) and 'This file\'s tools: Bags, Backups, Diagnostics. The look: Home > Look.' or
-            'This editor itself: its spacing, theme and Diagnostics. (Unused gear and moves: the Bags tab. '
-            .. 'This file\'s tools, Rescan bags, Backups, and how GoomSwap behaves in game: GoomSwap settings.)')
+    if not inApp then -- in game: the Editor menu (its spacing and theme); the app has them on its Home > Look
+        imgui.SameLine()
+        if imgui.Button('Editor##gcedit_more') then imgui.OpenPopup('##gcedit_tools') end
+        if imgui.IsItemHovered() then
+            set_tip('This editor itself: its spacing and theme. (Unused gear and moves: the Bags tab. This file\'s '
+                .. 'tools, Backups, Rescan bags, Diagnostics, and how GoomSwap behaves in game: GoomSwap settings.)')
+        end
     end
-    if imgui.BeginPopup('##gcedit_tools') then
-        if GcAppLook ~= nil then -- the companion app: its look (font, spacing, size, scale, theme) is on its Home
-            if imgui.Selectable('Font, spacing, size, theme: Home > Look##gct_look', false) then pcall(GcAppLook) end
-        else
-            -- either/or choices as switches, each with what the one on does
-            imgui.PushTextWrapPos(imgui.GetCursorPosX() + 330)
-            imgui.TextColored(palette.dim, 'Spacing')
-            imgui.SameLine(90)
-            local dens = ctx.spacing()
-            local pickD = ctx.W.Switch('gct_dens', {
-                { 'Compact', 'Compact', 'Icon cards: each slot as its icon (its name and stats on hover). More fits.' },
-                { 'Comfortable', 'Comfortable', 'Named cards: each slot names its piece and what is under it.' },
-            }, dens)
-            if (pickD ~= nil) and (GcSpacingPick ~= nil) then -- the companion app keeps its own (in game: nil)
-                GcSpacingPick(pickD)
-            elseif pickD ~= nil then -- GoomSwap settings' EditorSpacing, in char.lua: every job, every session
-                local ok, err = settingsFiles.Write('own', { EditorSpacing = pickD })
-                GcEditSpacing = (not ok) and pickD or nil
-                if not ok then feedback('Spacing for this session only (not saved to char.lua: ' .. tostring(err) .. ').') end
-            end
-            imgui.TextColored(palette.dim, (dens == 'Comfortable') and 'Comfortable: each slot card names its piece.'
-                or 'Compact: icon cards, name and stats on hover. More fits.')
-            imgui.PopTextWrapPos()
-            imgui.Spacing()
-            theme_menu()
+    if (not inApp) and imgui.BeginPopup('##gcedit_tools') then
+        -- either/or choices as switches, each with what the one on does
+        imgui.PushTextWrapPos(imgui.GetCursorPosX() + 330)
+        imgui.TextColored(palette.dim, 'Spacing')
+        imgui.SameLine(90)
+        local dens = ctx.spacing()
+        local pickD = ctx.W.Switch('gct_dens', {
+            { 'Compact', 'Compact', 'Icon cards: each slot as its icon (its name and stats on hover). More fits.' },
+            { 'Comfortable', 'Comfortable', 'Named cards: each slot names its piece and what is under it.' },
+        }, dens)
+        if (pickD ~= nil) and (GcSpacingPick ~= nil) then -- the companion app keeps its own (in game: nil)
+            GcSpacingPick(pickD)
+        elseif pickD ~= nil then -- GoomSwap settings' EditorSpacing, in char.lua: every job, every session
+            local ok, err = settingsFiles.Write('own', { EditorSpacing = pickD })
+            GcEditSpacing = (not ok) and pickD or nil
+            if not ok then feedback('Spacing for this session only (not saved to char.lua: ' .. tostring(err) .. ').') end
         end
+        imgui.TextColored(palette.dim, (dens == 'Comfortable') and 'Comfortable: each slot card names its piece.'
+            or 'Compact: icon cards, name and stats on hover. More fits.')
+        imgui.PopTextWrapPos()
+        imgui.Spacing()
+        theme_menu()
         imgui.Separator()
-        if imgui.Selectable('Bags: unused gear, moves (the Bags tab)##gct_bags', false) then
-            editorState.selection.tab, editorState.ui.bagsC = 'bags', nil
-        end
-        -- Backups, Reload file, Rescan bags: GoomSwap settings' Home (one place)
-        if imgui.Selectable('Backups, Reload file...##gct_home', false) then
-            editorState.ui.settingsOpen, editorState.ui.settingsCat = { true }, 'Home'
-        end
-        if imgui.IsItemHovered() then set_tip("This file's tools: GoomSwap settings, Home.") end
-        -- /gcbuild's notes (its header, a slot's "example: / move it to a wardrobe"): a snapshot that goes stale
-        local doc = editorState.document
-        if (doc.model ~= nil) and (doc.notesText ~= doc.model.text) then
-            doc.notesText, doc.notesN = doc.model.text, (setFile.BuildNotes(doc.model.text))
-        end
-        if doc.dropNotes then
-            if imgui.Selectable('Keep /gcbuild notes (they go on Save)##gct_n', false) then
-                doc.dropNotes, doc.revision = nil, doc.revision + 1
-            end
-        elseif (doc.notesN or 0) > 0 then
-            if imgui.Selectable('Remove /gcbuild notes (' .. doc.notesN .. ')##gct_n', false) then
-                doc.dropNotes, doc.revision = true, doc.revision + 1
-                feedback('/gcbuild notes go on Save (' .. doc.notesN .. ').')
-            end
-            if imgui.IsItemHovered() then
-                set_tip("What /gcbuild wrote that day: the header at the top, and notes after slots (\"example: ...\", "
-                    .. "\"move it to a wardrobe\", \"your augments differ\"). The slots it left out (-- not owned) "
-                    .. 'stay: To fill lists them.')
-            end
-        end
-        imgui.Separator()
+        imgui.TextColored(palette.dim, 'GoomSwap ' .. shown_version())
+        imgui.EndPopup()
+    end
+    -- Diagnostics (the editor's own timings) and the version: on GoomSwap settings' Home, beside this file's tools
+    editorState.ui.drawDiagnostics = editorState.ui.drawDiagnostics or function()
         if editorPanels.Section(imgui, palette, 'Diagnostics##gcedit_diagnostics') then
             if imgui.Button(profiler.enabled and 'Stop sampling' or 'Start fresh sample') then
                 profiler.enabled = not profiler.enabled
@@ -2833,9 +2830,8 @@ local function body()
                 'Set stats build' }) do
                 imgui.TextUnformatted(profiler.Report(name))
             end
+            imgui.TextColored(palette.dim, 'GoomSwap ' .. shown_version())
         end
-        imgui.TextColored(palette.dim, 'GoomSwap ' .. shown_version())
-        imgui.EndPopup()
     end
     -- the settings window's Home page asks for these too (its buttons): done here, where they live
     local asked = editorState.ui.toolsAsk
