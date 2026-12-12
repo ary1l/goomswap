@@ -394,7 +394,8 @@ local function build(kind)
         for id, r in pairs(D.abilities) do
             local nm = name_of(r)
             local ws = id < 0x200
-            if (nm ~= nil) and not seen[nm] and (ws == (kind == 'ws')) and (id <= 0x600) then
+            if (nm ~= nil) and (nm ~= 'Stratagems') -- (SCH's menu group, not an ability)
+                and not seen[nm] and (ws == (kind == 'ws')) and (id <= 0x600) then
                 seen[nm] = true
                 action(kind, r)
                 out[#out].known = (p.abilities or {})[id] == true
