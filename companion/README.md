@@ -27,31 +27,24 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
 - **Set up** (Home, or drop your Ashita folder on the window): checks debuff, puts LuAshitacast, GoomSwap (and
   goomui, if ticked) in, adds the missing `/addon load` lines to the startup script your boot config names (it asks
   first and keeps a copy beside it), and adds a job file from `examples` for each character folder (never over one).
-- **Characters** also shows each game folder's health: GoomSwap or goomui older than the newest, goomui's icons missing.
-- **Update** shows when GoomSwap, [goomui](https://github.com/ary1l/goomui) or LuAshitacast has a newer version
-  (LuAshitacast: the one GoomSwap is tested with, Thorny's own, unchanged; a newer one you have is left alone; replaced
-  files in `luashitacast\luashitacast-backup\<old version>`). One click downloads
-  it from GitHub and puts it in each game folder the app knows: GoomSwap's `common` and `examples` (replaced files
-  kept in `luashitacast\goomswap\backup\<old version>`), goomui where it is installed (`addons\goomui`; replaced
-  files in `config\addons\goomui\backup\<old version>`). Connected games reload both, and the app restarts if it
-  changed. Job files, settings, hotbars and icons already there are not touched. Where goomui has no icons, it puts
-  in goomui's icon set (`goomui_icons.zip` on goomui's `icons-2` pre-release) in `config\addons\goomui\icons`; a
-  set of your own there is left alone.
-- **On top** keeps the window over a windowed/borderless game. Theme, font and **Scale** are in the Editor menu.
+- **Characters** also shows each game folder's health: GoomSwap or goomui behind, goomui's pictures missing.
+- **Updates** (Home): **Check for updates now**, or every 15 minutes to 12 hours; **Install updates automatically**
+  (game reloads wait for **Reload in game now**). **Update now** puts the newest GoomSwap (`common`, `examples`),
+  [goomui](https://github.com/ary1l/goomui) (where installed), its pictures and LuAshitacast (the version GoomSwap is
+  tested with) in each game folder the app knows, keeps the replaced files (in `backup` folders, named
+  in the app's notes), reloads connected games and restarts the app if it changed. Job files, settings and hotbars are not touched.
+  Tick **DecentWarp** to have it put in and kept up to date too.
+- **On top** keeps the window over a windowed / borderless game. Theme, font and **Scale**: Home > Look.
 - **Hotbars** (with [goomui](https://github.com/ary1l/goomui)): that character's goomui bars. Drag a spell, ability,
-  weapon skill, item, macro or GoomSwap mode onto a slot (or click it, then a slot); drag a slot onto another to swap;
-  right-click to clear. **Edits** picks the layer (palette, job, all jobs); a slot's entry in a layer over it is taken
-  out (a move, as goomui does). **Add crossbar** (no crossbar yet) adds goomui's controller crossbar; its controller
-  and buttons are set in game (`/goomui` > Hotbars > Crossbar). goomui picks the change up in game within 2 s
-  (`/goomui hb undo` undoes it); a change made in game meanwhile is merged with it. **Undo** here works only while
-  the file is as the app left it. Click a slot to edit its lines (commands), target, label and key below the grid. Pet slots and shared
-  macros stay in game (`/goomui` > Hotbars). Needs this
-  release's `common\` in game once (its item data gains the hotbar fields).
+  weapon skill, item, macro or GoomSwap mode onto a slot; drag slot to slot to swap; right-click to clear. Click a
+  slot to edit its lines, target, label and key. **Edits** picks the layer (palette, job, all jobs). goomui picks the
+  change up within 2 s (`/goomui hb undo` undoes it); edits made in game meanwhile are merged. Pet slots and shared
+  macros stay in game.
 
 ## Good to know
 
-- Listens on `127.0.0.1:24250` only. The one call out: the update check asks GitHub for GoomSwap's and goomui's newest releases
-  (at start and every 6 hours; off in the **Log**). Nothing about you or your files is sent.
+- Listens on `127.0.0.1:24250` only. It calls out only to GitHub, for updates (what's newest, then the
+  downloads). Nothing about you or your files is sent.
 - Game and app prove they share the link key (`%APPDATA%\goomswap-companion\link.key`, never sent) before anything
   else. Update the app and `common\` together.
 - The game runs only the app's own commands (`/lac reload`, `/lac load`, `/lac pack` (run as Pack), `/gcbuild`, `/gcbar on`,
