@@ -1,0 +1,21 @@
+name: Bug report
+description: Something in GoomSwap or the app doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got. Chat lines or errors help.
+    validations:
+      required: true
+  - type: input
+    id: job
+    attributes:
+      label: Job and set (if it's about gear)
+  - type: textarea
+    id: diag
+    attributes:
+      label: Diagnostics
+      description: In the app, Home > Copy diagnostics, then paste here (names are left out).
+      render: text
