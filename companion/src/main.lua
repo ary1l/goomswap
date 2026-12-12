@@ -748,6 +748,7 @@ local function setup_open()
 end
 
 local rep, report_open -- (the bug report, below: the strip's bug opens it)
+local HOME_GAP = 14 -- the strip: the room after Home (a thin line in it)
 -- the strip: a button per character (a dot: green connected, amber quiet, grey not; its job in the job's colour),
 -- the open file, and at the right: unsaved edits, Characters, the Log, the pin
 local function draw_strip()
@@ -828,7 +829,7 @@ local function draw_strip()
     -- Home leads the right group: the mascot, updates (an update waiting: named on it, glowing), characters
     -- the mascot's face on it, nearly the strip's height (the label starts after it)
     local face = mascot_image(m.face, m.pixel)
-    local fh = strip_h() - 6
+    local fh = strip_h() - 4
     local fw = (face ~= nil) and (face.w * fh / face.h) or 0
     local pre = string.rep(' ', math.ceil((fw + 6) / math.max(1, text_w(' '))))
     local homeLabel = upd and (pre .. 'Home: ' .. string.gsub(string.gsub(upd, '##.*$', ''), '^%s+', '') .. '##home')
@@ -838,6 +839,7 @@ local function draw_strip()
     if unsaved then table.insert(labels, 1, unsaved) end
     local right = 0
     for _, label in ipairs(labels) do right = right + text_w((string.gsub(label, '##.*$', ''))) + 16 + 6 end
+    right = right + HOME_GAP - 6 -- (Home stands apart from the buttons after it)
     local rightX = w - 8 - (right - 6)
     -- the open file (or what the app is doing), cut to the room left
     local text = app.dbState or app.status
@@ -863,12 +865,22 @@ local function draw_strip()
             app.animating = true
             bg, fg, edge = mixc(P.okBg, P.ok, 0.25 * glow), P.ok, P.ok
         end
+        -- a pill (the others are rounded boxes), set apart by a gap and a thin line after it
+        cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_FrameRounding, 99)
         if button(homeLabel, bg, fg) then home_open(not app.showHome) end
+        cimgui.PopStyleVar(1)
         local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
-        dl:AddRect(mn, mx, u32(edge), 4, 0, 1.5)
-        if upd then dl:AddCircleFilled(cimgui.ImVec2_Float(mx.x - 3, mn.y + 3), 4, u32(P.ok), 12) end -- update badge
-        if face ~= nil then -- over the button's edges, in the strip's whole height
-            local fx, fy = mn.x + 3, (mn.y + mx.y - fh) / 2
+        local r = (mx.y - mn.y) / 2
+        dl:AddRect(mn, mx, u32(edge), r, 0, 2)
+        if upd then dl:AddCircleFilled(cimgui.ImVec2_Float(mx.x - r * 0.4, mn.y + 2), 4, u32(P.ok), 12) end -- update badge
+        local lx = mx.x + HOME_GAP / 2
+        dl:AddLine(cimgui.ImVec2_Float(lx, mn.y + 2), cimgui.ImVec2_Float(lx, mx.y - 2), u32(P.dim, 0.5), 1)
+        if face ~= nil then -- over the button's edges, in the strip's whole height; it hops while an update waits,
+            -- and lifts a little under the mouse
+            local t = love.timer.getTime()
+            local hop = upd and (math.abs(math.sin(t * 4)) * 3) or 0
+            if upd then app.animating = true end
+            local fx, fy = mn.x + 2, (mn.y + mx.y - fh) / 2 - hop - 1.5 * (hov[homeLabel] or 0)
             dl:PushClipRect(cimgui.ImVec2_Float(0, 0), cimgui.ImVec2_Float(w, strip_h()), false)
             dl:AddImage(textures.Ref(face.id), cimgui.ImVec2_Float(fx, fy), cimgui.ImVec2_Float(fx + fw, fy + fh),
                 cimgui.ImVec2_Float(0, 0), cimgui.ImVec2_Float(1, 1), 0xFFFFFFFF)
@@ -876,7 +888,7 @@ local function draw_strip()
         end
         tip(upd and (pending_words() .. ': Home shows what it updates, then one click.')
             or ('Home: start here. Updates, Set up, characters, settings.'))
-        cimgui.SameLine()
+        cimgui.SameLine(0, HOME_GAP)
     end
     if app.active ~= nil then -- the set editor: what shows when nothing else covers it
         local on = not (app.showHome or app.showChars or hotbars.IsOpen() or setup.IsOpen())
