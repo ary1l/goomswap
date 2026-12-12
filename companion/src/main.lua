@@ -538,6 +538,7 @@ end
 
 local function tip(t) if cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', t) end end
 local homeKey = nil -- Home's tester key box (char[256])
+local homeKeyHow = false -- its steps shown
 local function log_popup()
     if not cimgui.BeginPopup('##gcapp_log', 0) then return end
     local P = pal()
@@ -1667,7 +1668,10 @@ local function draw_home()
             end
             tip('Dev and alpha builds come from GoomSuite\'s private repos. Your key stays on this PC (key.txt in the'
                 .. ' app\'s folder) and goes only to GitHub, for those downloads.')
-            if cimgui.CollapsingHeader_TreeNodeFlags('How to get a tester key##home_keyhow', 0) then
+            if button((homeKeyHow and 'Hide how to get a key' or 'How to get a tester key') .. '##home_keyhow', P.btn, nil, true) then
+                homeKeyHow = not homeKeyHow
+            end
+            if homeKeyHow then
                 cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
                 cimgui.TextUnformatted('1. Accept the invite to the GoomSuite organization (GitHub email, or github.com/GoomSuite).\n'
                     .. '2. Open github.com/settings/personal-access-tokens/new (Fine-grained tokens > Generate new token).\n'
