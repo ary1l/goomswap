@@ -1224,10 +1224,11 @@ local function badge(text, fg, bg)
     imgui.SameLine(0, 12)
     pill(text, fg, bg)
 end
-local function draw_set_actions(set)
+local function draw_set_actions(set, first)
     if sbutton('More...##set_actions', 'plain') then imgui.OpenPopup('##set_actions_menu') end
     local discarded = false
     if imgui.BeginPopup('##set_actions_menu') then
+        if first ~= nil then first(); imgui.Separator() end
         discarded = set_action_entries(set)
         imgui.EndPopup()
     end
@@ -1576,29 +1577,6 @@ local function draw_set(set)
         editorPanels.SameLineIfFits(imgui, 140)
     end
     local winfo = ctx.weapon_set_info(set)
-    if sbutton('Use worn##gcedit', 'plain') then
-        use_worn(set)
-        feedback('Copied worn ' .. ((winfo ~= nil) and 'weapons' or 'gear') .. ' into ' .. set.name .. ' (unsaved).')
-    end
-    if imgui.IsItemHovered() then
-        set_tip((winfo ~= nil) and 'Put the Main, Sub, Range and Ammo you wear right now into this set: a Weapon_ set '
-            .. 'puts on nothing else (not saved until Save).' or 'Put what you wear right now into this set (not saved until Save).')
-    end
-    editorPanels.SameLineIfFits(imgui, 140)
-    if sbutton('Copy from...##gcedit', 'plain') then
-        editorState.ui.copyFind[1], editorState.ui.pickMode = '', 'copy'
-        editorState.ui.openSetChooser = true
-    end
-    if imgui.IsItemHovered() then
-        set_tip('Fill this set from another (Dt, Idle...), then change only what differs.')
-    end
-    editorPanels.SameLineIfFits(imgui, 140)
-    if sbutton('Compare...##gcedit', 'plain') then
-        editorState.ui.copyFind[1], editorState.ui.pickMode = '', 'compare'
-        editorState.ui.openSetChooser = true
-    end
-    if imgui.IsItemHovered() then set_tip('Outline the slots where this set and another differ.') end
-    editorPanels.SameLineIfFits(imgui, 140)
     if sbutton('Get gear##gcedit_gear', 'plain') then -- as the settings window's Get gear now (gcmoogle.lua)
         local engine = (ctx.settingsFiles ~= nil) and ctx.settingsFiles.Engine() or nil
         if (engine == nil) or (engine.GetGear == nil) then
@@ -1630,40 +1608,62 @@ local function draw_set(set)
             .. 'your Mog House or by a Nomad Moogle.\n\nIt reads the loaded job file: Save first. /gcswap stop '
             .. 'stops it.')
     end
-    -- by themselves after a job change (char.lua: every job of this character): AutoSwapOnJob off / gear / swap
-    if (ctx.settingsFiles ~= nil) and (ctx.W ~= nil) then
-        local F = ctx.settingsFiles
-        local mode = F.Get('AutoSwapOnJob') -- as gcinclude.AutoSwapMode: else a file's old AutoGearOnJob / AutoPackOnJob
-        if (mode ~= 'gear') and (mode ~= 'swap') then
-            mode = (F.Get('AutoPackOnJob') == true) and 'swap' or ((F.Get('AutoGearOnJob') == true) and 'gear' or 'off')
-        end
-        local LABELS = { off = 'On job change: off', gear = 'On job change: gear', swap = 'On job change: swap' }
-        editorPanels.SameLineIfFits(imgui, text_w(LABELS.swap) + 34)
-        local pick = ctx.W.Pick('gcedit_autoswap', LABELS[mode], { { 'off', 'off' }, { 'gear', 'gear: Get gear' },
-            { 'swap', 'swap: Pack, then Get gear' } })
-        if imgui.IsItemHovered() then
-            set_tip('After a job change (not a reload), about 6s in.\n\noff: nothing.\ngear: Get gear.\nswap: by a Porter '
-                .. 'Moogle Pack, then Get gear (/gcswap); away from one, Get gear only.\n\nSaved in char.lua (every '
-                .. 'job). Key: AutoSwapOnJob')
-        end
-        if (pick ~= nil) and (pick ~= mode) then
-            local ok, err = F.Write('own', { AutoSwapOnJob = pick, AutoGearOnJob = F.REMOVE, AutoPackOnJob = F.REMOVE })
-            feedback(ok and ('After a job change: ' .. ((pick == 'off') and 'nothing by itself.'
-                or ((pick == 'gear') and 'Get gear.' or 'Pack, then Get gear by a Porter Moogle.')))
-                or ('Not saved: ' .. tostring(err) .. '.'))
-        end
-    end
     editorPanels.SameLineIfFits(imgui, 140)
     local wmode = (ctx.weapon_set_mode ~= nil) and ctx.weapon_set_mode(set) or nil
-    if wmode ~= nil then -- a /wm mode's set: its _1h and /mset weapon sets, and the layers over Tp_Default...
-        if sbutton('Weapon sets...##gcws_open', 'plain') then editorState.ui.requestWeaponSets = wmode end
+    -- the rest of the set's tools, at the top of More
+    local function more_first()
+        local item = ctx.menu_item
+        if item('Use worn##gcedit') then
+            use_worn(set)
+            feedback('Copied worn ' .. ((winfo ~= nil) and 'weapons' or 'gear') .. ' into ' .. set.name .. ' (unsaved).')
+        end
         if imgui.IsItemHovered() then
+            set_tip((winfo ~= nil) and 'Put the Main, Sub, Range and Ammo you wear right now into this set: a Weapon_ set '
+                .. 'puts on nothing else (not saved until Save).' or 'Put what you wear right now into this set (not saved until Save).')
+        end
+        if item('Copy from...##gcedit') then
+            editorState.ui.copyFind[1], editorState.ui.pickMode = '', 'copy'
+            editorState.ui.openSetChooser = true
+        end
+        if imgui.IsItemHovered() then
+            set_tip('Fill this set from another (Dt, Idle...), then change only what differs.')
+        end
+        if item('Compare...##gcedit') then
+            editorState.ui.copyFind[1], editorState.ui.pickMode = '', 'compare'
+            editorState.ui.openSetChooser = true
+        end
+        if imgui.IsItemHovered() then set_tip('Outline the slots where this set and another differ.') end
+        if (wmode ~= nil) and item('Weapon sets...##gcws_open') then editorState.ui.requestWeaponSets = wmode end
+        if (wmode ~= nil) and imgui.IsItemHovered() then
             set_tip('Every set /wm ' .. wmode .. ' can have (Weapon_' .. wmode .. '_1h, its /mset weapon sets, '
                 .. 'Tp_' .. wmode .. ' over Tp_Default...): tick the missing ones and make them.')
         end
-        editorPanels.SameLineIfFits(imgui, 140)
+        -- by themselves after a job change (char.lua: every job of this character): AutoSwapOnJob off / gear / swap
+        if ctx.settingsFiles ~= nil then
+            local F = ctx.settingsFiles
+            local mode = F.Get('AutoSwapOnJob') -- as gcinclude.AutoSwapMode: else a file's old AutoGearOnJob / AutoPackOnJob
+            if (mode ~= 'gear') and (mode ~= 'swap') then
+                mode = (F.Get('AutoPackOnJob') == true) and 'swap' or ((F.Get('AutoGearOnJob') == true) and 'gear' or 'off')
+            end
+            imgui.Separator()
+            imgui.TextColored(palette.dim, 'On job change')
+            if imgui.IsItemHovered() then
+                set_tip('After a job change (not a reload), about 6s in.\n\noff: nothing.\ngear: Get gear.\nswap: by a Porter '
+                    .. 'Moogle Pack, then Get gear (/gcswap); away from one, Get gear only.\n\nSaved in char.lua (every '
+                    .. 'job). Key: AutoSwapOnJob')
+            end
+            for _, o in ipairs({ { 'off', 'Nothing' }, { 'gear', 'Get gear' }, { 'swap', 'Pack, then Get gear' } }) do
+                if imgui.Selectable(o[2] .. '##gcedit_autoswap_' .. o[1], mode == o[1]) and (o[1] ~= mode) then
+                    local pick = o[1]
+                    local ok, err = F.Write('own', { AutoSwapOnJob = pick, AutoGearOnJob = F.REMOVE, AutoPackOnJob = F.REMOVE })
+                    feedback(ok and ('After a job change: ' .. ((pick == 'off') and 'nothing by itself.'
+                        or ((pick == 'gear') and 'Get gear.' or 'Pack, then Get gear by a Porter Moogle.')))
+                        or ('Not saved: ' .. tostring(err) .. '.'))
+                end
+            end
+        end
     end
-    if draw_set_actions(set) then return end
+    if draw_set_actions(set, more_first) then return end
     if winfo ~= nil then draw_weapon_checks(set, winfo) end
     -- its own button: hover for the tips, a click keeps them open (help() on whatever came before would take over
     -- that one's hover)

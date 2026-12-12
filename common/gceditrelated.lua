@@ -1563,7 +1563,7 @@ local function draw_over(set)
     end
     if o.hoxne then
         imgui.Spacing()
-        imgui.TextColored(palette.dim, 'Hoxne + buff sets: Hoxne_<set>_<buff>, e.g. Hoxne_Tp_Impetus'
+        imgui.TextColored(palette.dim, 'Hoxne + buff sets: hover for how to name them'
             .. ((#o.buffs == 0) and ' (add buffs under Buffs up to list them here)' or ''))
         if imgui.IsItemHovered() then
             set_tip(wrap('Named Hoxne_<set>_<buff>: Hoxne_Tp_Impetus, Hoxne_Ws_Impetus, Hoxne_Idle_Berserk.\n'

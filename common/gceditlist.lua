@@ -365,6 +365,7 @@ local COLOR_KEY = {
     { 'edge', 'Grey: neither full nor missing anything (a partial set, empty, or code).' },
     { 'bad', 'Names gear you do not own (or deleted on Save).' },
     { 'warn', 'Unsaved edits.' },
+    { 'dim', 'A dimmed name: the set is empty.' },
 }
 local function color_key()
     imgui.TextColored(palette.dim, 'Dot colors')
@@ -1176,9 +1177,13 @@ local function draw_sets()
                     dot(-8, col or palette.edge)
                     if (nowSets ~= nil) and (nowSets.by[set.name] ~= nil) then ring(-8, palette.ok) end
                     local gone = editorState.document.deleted[set.name]
-                    if gone then imgui.PushStyleColor(ImGuiCol_Text, palette.bad) end
+                    local gaps = empty_armor(set)
+                    -- an empty set (nothing in it, nothing unsaved): its name dimmed, no tag
+                    local blank = (not gone) and (set.code == nil) and (set.count == 0)
+                        and (editorState.document.edits[set.name] == nil) and (gaps == nil)
+                    if gone or blank then imgui.PushStyleColor(ImGuiCol_Text, gone and palette.bad or palette.dim) end
                     local picked = imgui.Selectable(set.rowLabel, on)
-                    if gone then imgui.PopStyleColor(1) end
+                    if gone or blank then imgui.PopStyleColor(1) end
                     -- how full it is, at a glance: a thin bar along the row's foot (its slots of 16; a Weapon_ set's of
                     -- 4), the focus colour while partly filled, ok once full. Drawn under the row: nothing moves.
                     local full = (string.sub(set.name, 1, 7) == 'Weapon_') and 4 or 16
@@ -1209,6 +1214,7 @@ local function draw_sets()
                         local plain = (ctx.words ~= nil) and ctx.words.Label(set.name) or nil -- what it is for, in words
                         if plain ~= nil then done = plain .. '\n\n' .. done end
                         local tip = ((rc ~= nil) and (rc.tip ~= nil)) and (rc.tip .. '\n\n' .. done) or done
+                        if blank then tip = 'Empty: nothing in it yet.\n\n' .. tip end
                         if ctx.set_peek ~= nil then ctx.set_peek(set, tip) else set_tip(tip) end -- its gear too
                     end
                     drag_set_from(set)
@@ -1216,13 +1222,9 @@ local function draw_sets()
                     if on then left_bar(palette.sel) end
                     if on and scroll and (imgui.SetScrollHereY ~= nil) then imgui.SetScrollHereY(0.5) end
                     -- issues as numbers: (empty slots, not owned), each coloured; hover a number for what it counts
-                    local gaps = empty_armor(set)
                     if set.code ~= nil then
                         imgui.SameLine(0, 10)
                         pill('code', palette.dim, palette.chipBg)
-                    elseif (set.count == 0) and (editorState.document.edits[set.name] == nil) and (gaps == nil) then
-                        imgui.SameLine(0, 10)
-                        pill('empty', palette.dim, palette.chipBg)
                     end
                     local nGap = ((gaps ~= nil) and (#gaps > 0)) and #gaps or nil
                     local no = not_owned(set)
