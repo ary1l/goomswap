@@ -12,6 +12,7 @@
 local ffi = require('ffi')
 local bit = require('bit')
 local fs = require('shim.fs')
+local share = require('hbshare') -- Share with friends: the same file as goomui's modules/hbshare.lua
 
 local HB = {}
 local C, T, K -- cimgui, shim.textures, the app's helpers (main.lua)
@@ -81,6 +82,7 @@ local st = {
     palOf = {}, -- 'ctx|bar id' -> the palette shown and edited on that bar (first: the one the game has on it)
     toJob = ffi.new('char[16]'), palName = ffi.new('char[33]'), ask = nil,
     undo = {}, lists = {}, listKey = nil,
+    share = { pick = 1, msg = nil, P = nil, drop = ffi.new('bool[1]', false), files = nil, filesAt = 0 },
 }
 
 function HB.Init(cimgui, textures, helpers) C, T, K = cimgui, textures, helpers end
@@ -1297,6 +1299,102 @@ function HB.pal_menu(P, b)
     C.EndPopup()
 end
 
+-- == Share with friends (hbshare.lua, the same as goomui's): a text to paste or a .txt in
+-- config\addons\goomui\hotbar_share\ (goomui's Hotbars page > Share with friends reads the same) ==
+local function share_dir() return (string.match(st.path, '^(.*/)[^/]+/$') or st.path) .. 'hotbar_share/' end
+local function share_env()
+    local D, p = db(), player()
+    local n = D.strings['jobs.names_abbr'] or {}
+    return {
+        spell = function(i) return D.spells[i] end,
+        ability = function(i) return D.abilities[i] end,
+        item = function(i) return D.items[i] end,
+        learned = (type(p.spells) == 'table') and function(i) return p.spells[i] == true end or nil,
+        has_ability = (type(p.abilities) == 'table') and function(i) return p.abilities[i] == true end or nil,
+        job_id = function(ab) for id, a in pairs(n) do if a == ab then return tonumber(id) end end return nil end,
+        main = abbr(p.main), sub = abbr(p.sub),
+    }
+end
+local function share_popup_part(P, S, ctx)
+    local sh = st.share
+    C.Separator()
+    C.TextDisabled('%s', 'Share with friends (a text to paste, or a file; goomui\'s Hotbars page reads the same)')
+    local ch = share.choices(S, ctx)
+    if sh.pick > #ch then sh.pick = 1 end
+    local items = {}
+    for i, c in ipairs(ch) do items[i] = { i, c[1] } end
+    local pk = combo('##hbshwhat', ch[sh.pick][1], items, sh.pick, 360)
+    if pk then sh.pick = pk end
+    K.tip('This main job\'s whole layout (every bar), or one bar\'s palette or layer. Actions go by their id, so any'
+        .. ' character reads them; shared macros go with them.')
+    local h = (K.char() or { world = {} }).world.hello or {}
+    local function out(to_file)
+        local Pk, why = share.pack(S, ch[sh.pick][2], h.char and tostring(h.char) or nil)
+        if Pk == nil then K.note('Hotbars: ' .. why, true); return end
+        local text = share.encode(Pk)
+        if not to_file then
+            love.system.setClipboardText(text)
+            K.note(string.format('Hotbars: share copied (%d letters): paste it to a friend.', #text), false)
+            return
+        end
+        if not fs.exists(share_dir()) then fs.create_directory(share_dir()) end
+        local name = share.file_name(Pk, (Pk.by and (Pk.by .. ' ') or '') .. ch[sh.pick][1])
+        local ok = write_text(share_dir() .. name, text .. '\n')
+        sh.files = nil
+        K.note(ok and ('Hotbars: saved hotbar_share/' .. name .. ': send the file; they put it in the same folder.')
+            or ('Hotbars: could not write ' .. share_dir() .. name), not ok)
+    end
+    C.SameLine(0, 6)
+    if K.button('Copy text##hbshc', P.save, nil, true) then out(false) end
+    K.tip('Copies a text (starts ' .. share.TAG .. ') to paste in chat, Discord ...')
+    C.SameLine(0, 6)
+    if K.button('Save file##hbshf', P.btn, nil, true) then out(true) end
+    K.tip('A .txt in config\\addons\\goomui\\hotbar_share\\.')
+    local function look(text)
+        local Pk, why = share.decode(text)
+        sh.P = Pk
+        sh.msg = (Pk == nil) and why or (share.describe(Pk) .. '. ' .. share.report(share.plan(S, Pk, share_env()), false, false))
+    end
+    C.AlignTextToFramePadding()
+    C.TextUnformatted('Import')
+    C.SameLine(0, 6)
+    if K.button('Paste##hbshp', P.btn, nil, true) then look(love.system.getClipboardText() or '') end
+    K.tip('Reads a share text you copied. Shows what it holds first; nothing changes until Import.')
+    local tnow = love.timer.getTime()
+    if (sh.files == nil) or (tnow - (sh.filesAt or 0) > 2) then
+        sh.files, sh.filesAt = (fs.exists(share_dir()) and fs.get_directory(share_dir(), '%.txt$')) or {}, tnow
+        table.sort(sh.files)
+    end
+    for i, f in ipairs(sh.files) do
+        C.SameLine(0, 6)
+        if K.button((string.gsub(f, '%.txt$', '')) .. '##hbshl' .. i, P.btn, nil, true) then look(read(share_dir() .. f)) end
+    end
+    if sh.msg ~= nil then
+        C.PushTextWrapPos(C.GetCursorPosX() + 520)
+        C.TextUnformatted(sh.msg)
+        C.PopTextWrapPos()
+    end
+    if sh.P ~= nil then
+        C.Checkbox('Leave out what this character can\'t use##hbshd', sh.drop)
+        K.tip('Spells not learned or not castable by that job; job abilities the job does not have (checked only while'
+            .. ' the character is on that job in game). Off: they go in greyed.')
+        C.SameLine(0, 12)
+        if K.button('Import##hbshi', P.save, nil, true) then
+            local Pk, drop, msg = sh.P, sh.drop[0], nil
+            edit(function(S2)
+                local R = share.plan(S2, Pk, share_env())
+                local n = share.apply(S2, R, drop)
+                msg = share.describe(Pk) .. ': ' .. share.report(R, drop, true)
+                return n > 0
+            end)
+            sh.P, sh.msg = nil, msg
+            if msg ~= nil then K.note('Hotbars: ' .. msg .. ' Undo puts back what was here.', false) end
+        end
+        C.SameLine(0, 6)
+        if K.button('Cancel##hbshx', P.btn, nil, true) then sh.P, sh.msg = nil, nil end
+    end
+end
+
 -- Copy, save, load: this job's layout to another job, to / from another character, saved layouts
 function HB.copy_popup(P, S)
     if not C.BeginPopup('##hbcopyp', 0) then return end
@@ -1410,6 +1508,7 @@ function HB.copy_popup(P, S)
             tonumber(t.at))) or '') .. '. Replaces ' .. ctx .. '\'s bars that it has.')
     end
     if #saved == 0 then C.TextDisabled('%s', 'None saved yet.') end
+    share_popup_part(P, S, ctx)
     C.EndPopup()
 end
 
@@ -1427,6 +1526,7 @@ function HB.Draw(P)
     if path ~= st.path then -- another character: its own job, bar and palette, not the last one's
         st.path, st.S, st.text, st.undo, st.readAt, st.pick = path, nil, nil, {}, -10, nil
         st.ctx, st.ctxPicked, st.barId, st.pal, st.palFor, st.palOf, st.saved = nil, false, nil, 1, nil, {}, nil
+        st.share.P, st.share.msg, st.share.files = nil, nil, nil
     end
     if path ~= nil then reread(false) end
     if (path ~= nil) and (st.S ~= nil) then fix_spell_ids() end
@@ -1475,7 +1575,7 @@ function HB.Draw(P)
         C.SameLine(0, 16)
         if K.button('Copy, save, load##hbcopy', P.save, nil, true) then C.OpenPopup_Str('##hbcopyp', 0) end
         K.tip('This job\'s layout to another job (another subjob), to or from another character, or saved for any'
-            .. ' character to load (the same saved layouts as goomui\'s Hotbars page > Job layouts).')
+            .. ' character to load (the same saved layouts as goomui\'s Hotbars page > Job layouts); share it with friends.')
         local hasCross = false
         for _, b in ipairs(S.bars) do if b.cross then hasCross = true end end
         if not hasCross then
