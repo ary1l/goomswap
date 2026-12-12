@@ -68,14 +68,14 @@ for sk, spans in pairs({ [1] = '1-15,228,230-231', [2] = '16-31,224,232', [3] = 
         for id = tonumber(a), tonumber(b ~= '' and b or a) do WS_SKILL[id] = sk end
     end
 end
-local LAYERS = { { 'pal', 'Palette' }, { 'sub', 'Sub job' }, { 'job', 'Main job' }, { 'all', 'All jobs' } }
+local LAYERS = { { 'job', 'Main job' }, { 'sub', 'Sub job' }, { 'pal', 'Palette' }, { 'all', 'All jobs' } }
 local FROM = { pal = 'this palette', sub = 'the sub job (every palette)', job = 'the main job (every subjob and palette)',
     all = 'all jobs' }
 
 local st = {
     open = false,
     path = nil, text = nil, S = nil, readAt = -10, err = nil,
-    barId = nil, ctx = nil, pal = 1, layer = 'pal',
+    barId = nil, ctx = nil, pal = 1, layer = 'job', -- Main job by default; palettes are extras
     kind = 'ma', known = ffi.new('bool[1]', true), find = ffi.new('char[64]'),
     sub = {}, -- kind -> the second row's pick (nil: all)
     pick = nil, drag = nil, dragSlot = nil, dragBar = nil,
@@ -1557,7 +1557,7 @@ function HB.Draw(P)
         if pick then st.ctx, st.ctxPicked, st.palFor = pick, pick ~= now, nil end
         C.SameLine(0, 16)
         C.TextUnformatted('Edits')
-        if (st.layer == 'sub') and not has_sub(st.ctx) then st.layer = 'pal' end
+        if (st.layer == 'sub') and not has_sub(st.ctx) then st.layer = 'job' end
         for _, l in ipairs(LAYERS) do
             if (l[1] ~= 'sub') or has_sub(st.ctx) then
                 C.SameLine(0, 6)
