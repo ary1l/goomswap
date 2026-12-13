@@ -176,10 +176,19 @@ local function save(force)
         return say('The save did not go through. Your last file is in shorthand_backups: ' .. (b or '?'), true)
     end
     st.orig = st.text
-    local sent = K.reload(st.root)
-    say('Saved (backup: ' .. (b or 'none, there was no file') .. '). ' .. ((sent > 0)
-        and ('/shh reload sent to ' .. sent .. ' game' .. ((sent == 1) and '' or 's') .. '.')
-        or 'No game in this folder is connected: type /shh reload in game.'))
+    local sent, old = K.reload(st.root)
+    old = old or 0
+    local function games(k) return k .. ' game' .. ((k == 1) and '' or 's') end
+    local after
+    if old > 0 then
+        after = ((sent > 0) and ('/shh reload sent to ' .. games(sent) .. '. ') or '') .. games(old) .. ' run an older'
+            .. ' GoomSwap than this app, which turns it down: Reload GoomSwap there (Home), or type /shh reload in game.'
+    elseif sent > 0 then
+        after = '/shh reload sent to ' .. games(sent) .. '.'
+    else
+        after = 'No game in this folder is connected: type /shh reload in game.'
+    end
+    say('Saved (backup: ' .. (b or 'none, there was no file') .. '). ' .. after, old > 0)
 end
 
 -- the rows the filters let through. Search: every word must be in the action's name, a name, a command or the id,

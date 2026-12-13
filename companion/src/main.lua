@@ -855,7 +855,7 @@ local function draw_strip()
     local themeName = themes and (app.editor.ThemeName ~= nil) and app.editor.ThemeName() or nil
     local themeLabel = IP .. ((type(themeName) == 'string') and (string.upper(string.sub(themeName, 1, 1))
         .. string.sub(themeName, 2)) or 'Theme') .. '##theme' -- the theme in use (Meeble), else Theme
-    local labels = { IP .. 'Characters##chars', logLabel, IP .. 'On top##pin' }
+    local labels = { 'Shorthand##shorthand', IP .. 'Characters##chars', logLabel, IP .. 'On top##pin' }
     if updater.REPORT_URL ~= '' then table.insert(labels, IP .. '##bug') end
     if app.active ~= nil then table.insert(labels, 1, IP .. 'Hotbars##hotbars') end
     if app.active ~= nil then table.insert(labels, 1, IP .. 'Set editor##sets') end
@@ -946,6 +946,11 @@ local function draw_strip()
             .. ' slots (goomui reads the change in game).')
         cimgui.SameLine()
     end
+    if button('Shorthand##shorthand', shorthand.IsOpen() and P.save or P.btn) then -- (no icon: a smaller button)
+        if shorthand.IsOpen() then shorthand.Close() else shorthand_open() end
+    end
+    tip(shorthand.IsOpen() and 'Back to the set editor.' or 'Shorthand\'s file: its names, commands and settings.')
+    cimgui.SameLine()
     if button(IP .. 'Characters##chars', app.showChars and P.save or P.btn) then app.showChars = not app.showChars end
     icon(dl, 'chars', P)
     tip('Every character: its game, its file, what needs doing.')
@@ -2768,15 +2773,28 @@ function love.load(args)
             if c == nil then return nil end
             return { root = install_root((c.world.hello or {}).install), name = (c.world.hello or {}).char }
         end,
-        reload = function(root) -- /shh reload to each connected game in that folder; how many it went to
-            local n = 0
+        reload = function(root) -- /shh reload to each connected game in that folder: how many it went to, and how
+            -- many run a GoomSwap older than this app's (theirs turns /shh reload down: gclink's APP_CMDS)
+            local function older(a, b) -- dotted versions: a before b
+                local x, y = {}, {}
+                for n in string.gmatch(tostring(a), '%d+') do x[#x + 1] = tonumber(n) end
+                for n in string.gmatch(tostring(b), '%d+') do y[#y + 1] = tonumber(n) end
+                for k = 1, math.max(#x, #y) do
+                    if (x[k] or 0) ~= (y[k] or 0) then return (x[k] or 0) < (y[k] or 0) end
+                end
+                return false
+            end
+            local n, old = 0, 0
             for _, key in ipairs(L.order) do
                 local c = L.chars[key]
-                local i = install_root((c.world.hello or {}).install)
-                if c.online and (i ~= nil) and (string.lower(i) == string.lower(root))
-                    and c.Send({ t = 'cmd', text = '/shh reload' }) then n = n + 1 end
+                local hl = c.world.hello or {}
+                local i = install_root(hl.install)
+                if c.online and (i ~= nil) and (string.lower(i) == string.lower(root)) then
+                    if (hl.gs == nil) or older(hl.gs, updater.appVersion) then old = old + 1
+                    elseif c.Send({ t = 'cmd', text = '/shh reload' }) then n = n + 1 end
+                end
             end
-            return n
+            return n, old
         end })
     if testDir ~= nil then
         load_test(testDir)
