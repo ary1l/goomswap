@@ -416,15 +416,15 @@ local function add_entry_box(P)
             ffi.fill(buf.new_id, 8); ffi.fill(buf.new_name, 64); ffi.fill(buf.new_cmd, 256); ffi.fill(buf.find, 64)
         end
     end
-    C.SetNextItemWidth(220)
-    C.InputTextWithHint('##sh_nname', 'a name, like pan', buf.new_name, 64, 0, nil, nil)
+    C.SetNextItemWidth(-60)
+    local ent = C.InputTextWithHint('##sh_nname', 'a name, like pan', buf.new_name, 64, C.ImGuiInputTextFlags_EnterReturnsTrue, nil, nil)
     C.SameLine()
-    if K.button('Add with this name##sh_nadd', P.btn) and (clean('name', sbuf(buf.new_name)) ~= '') then add('name', buf.new_name); return end
-    C.SetNextItemWidth(220)
-    C.InputText('##sh_ncmd', buf.new_cmd, 256, 0, nil, nil)
+    if (K.button('Add##sh_nadd', P.btn) or ent) and (clean('name', sbuf(buf.new_name)) ~= '') then add('name', buf.new_name); return end
+    C.SetNextItemWidth(-60)
+    local entc = C.InputText('##sh_ncmd', buf.new_cmd, 256, C.ImGuiInputTextFlags_EnterReturnsTrue, nil, nil)
     K.tip('What you type to use it, like /castcure. Anything after it is the target. (Thorny\'s processinput.cpp)')
     C.SameLine()
-    if K.button('Add with this command##sh_ncadd', P.btn) and (trim(sbuf(buf.new_cmd)) ~= '') then add('command', buf.new_cmd) end
+    if (K.button('Add##sh_ncadd', P.btn) or entc) and (trim(sbuf(buf.new_cmd)) ~= '') then add('command', buf.new_cmd) end
 end
 
 local function list_box(P, h)
