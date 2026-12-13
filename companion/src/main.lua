@@ -2879,8 +2879,6 @@ local function font_apply(path, size) -- between frames
     love.filesystem.write('font.txt', tostring(fontNow.face) .. '\n' .. fontNow.size)
 end
 GcAppLook = function() home_open(true) end -- the Editor menu's look line: Home, where Look is
--- a strip icon on the editor's last button (GoomSwap settings: the strip's Settings cog, the same menu)
-GcAppIcon = function(kind) icon(cimgui.GetWindowDrawList(), kind, pal()) end
 -- Home > Look's editor lines: font, spacing, size, scale (the Editor menu points here)
 app.look_editor = function(row, named, c1, c2, P)
     row('Editor', 6)
