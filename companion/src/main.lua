@@ -24,6 +24,7 @@ local L = require('link')
 local fs = require('shim.fs')
 local hotbars = require('hotbars') -- goomui's hotbars (the strip's Hotbars button)
 local setup = require('setup') -- a game folder from nothing to working (Home's Set up)
+local shorthand = require('shorthand') -- Shorthand's file: its names, commands and settings (Home's Shorthand)
 local updater = require('update') -- GoomSwap's newest release: the strip's Update button
 local exe = require('exe') -- the app's exe name; deletes the old GoomSwap.exe
 
@@ -767,11 +768,18 @@ local function pending_words()
 end
 local function home_open(on)
     app.showHome = on
-    if on then hotbars.Close(); setup.Close() end
+    if on then hotbars.Close(); setup.Close(); shorthand.Close() end
 end
 local function setup_open()
     app.showHome, app.showChars = false, false
+    shorthand.Close()
     setup.Open()
+end
+local function shorthand_open()
+    app.showHome, app.showChars = false, false
+    hotbars.Close()
+    setup.Close()
+    shorthand.Open()
 end
 
 local rep, report_open -- (the bug report, below: the strip's bug opens it)
@@ -918,11 +926,12 @@ local function draw_strip()
         cimgui.SameLine(0, HOME_GAP)
     end
     if app.active ~= nil then -- the set editor: what shows when nothing else covers it
-        local on = not (app.showHome or app.showChars or hotbars.IsOpen() or setup.IsOpen())
+        local on = not (app.showHome or app.showChars or hotbars.IsOpen() or setup.IsOpen() or shorthand.IsOpen())
         if button(IP .. 'Set editor##sets', on and P.save or P.btn) and not on then
             home_open(false)
             hotbars.Close()
             setup.Close()
+            shorthand.Close()
             app.showChars = false
         end
         icon(dl, 'sets', P)
@@ -1061,7 +1070,9 @@ end
 
 -- no file open (no game yet, or none seen before): Goomy, what the app waits for, and each step as it is done
 local function draw_welcome()
-    if editing() or (hotbars.IsOpen() and (app.active ~= nil)) or app.showHome or setup.IsOpen() then return end
+    if editing() or (hotbars.IsOpen() and (app.active ~= nil)) or app.showHome or setup.IsOpen() or shorthand.IsOpen() then
+        return
+    end
     local x, y, w, h = imgui.FillRect()
     card('##welcome', x + w / 2, y + h / 2, 0.5, 0.5, math.min(560, w - 40), nil, function(P)
         local inner = cimgui.GetContentRegionAvail().x
@@ -2327,6 +2338,9 @@ local function draw_home()
     cimgui.SameLine()
     if button('Set up##home_setup', P.btn, nil, true) then setup_open() end
     tip('A game folder from nothing to working: GoomSwap (and goomui) put in, the load lines, job files.')
+    cimgui.SameLine()
+    if button('Shorthand##home_sh', P.btn, nil, true) then shorthand_open() end
+    tip('View and edit the names and commands of Thorny\'s Shorthand plugin, and its settings.')
     home_look(P, row, labW, nW, fW, m, t)
     -- help: what's needed to look into a problem
     row('Help', 6)
@@ -2745,6 +2759,25 @@ function love.load(args)
     }, app_version())
     setup.Init(cimgui, fs, updater, { note = function(t, bad) E.Note(t, bad) end, button = button, tip = tip,
         v4 = v4, u32 = u32, card = card, card_title = card_title, fill = function() return imgui.FillRect() end })
+    shorthand.Init(cimgui, fs, { note = function(t, bad) E.Note(t, bad) end, button = button, tip = tip, v4 = v4,
+        card = card, card_title = card_title, fill = function() return imgui.FillRect() end,
+        db = function() return app.db end,
+        roots = function() return updater.installs() end,
+        active = function() -- the open character's game folder and name (Shorthand loads <Name>.xml when there is one)
+            local c = app.active
+            if c == nil then return nil end
+            return { root = install_root((c.world.hello or {}).install), name = (c.world.hello or {}).char }
+        end,
+        reload = function(root) -- /shh reload to each connected game in that folder; how many it went to
+            local n = 0
+            for _, key in ipairs(L.order) do
+                local c = L.chars[key]
+                local i = install_root((c.world.hello or {}).install)
+                if c.online and (i ~= nil) and (string.lower(i) == string.lower(root))
+                    and c.Send({ t = 'cmd', text = '/shh reload' }) then n = n + 1 end
+            end
+            return n
+        end })
     if testDir ~= nil then
         load_test(testDir)
         return
@@ -2939,6 +2972,7 @@ function love.draw()
     draw_import_ask()
     draw_home()
     setup.Draw()
+    shorthand.Draw()
     draw_crash()
     draw_report()
     draw_notes()
@@ -2964,6 +2998,7 @@ love.keypressed = function(key)
     if (key == 'escape') and (app.importAsk ~= nil) then app.importAsk = nil; return end
     if (key == 'escape') and app.showChars then app.showChars = false; return end
     if (key == 'escape') and setup.IsOpen() then setup.Close(); return end
+    if (key == 'escape') and shorthand.IsOpen() then shorthand.Close(); return end
     cimgui.love.KeyPressed(key)
 end
 love.keyreleased = function(key) input(); cimgui.love.KeyReleased(key) end
