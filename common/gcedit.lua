@@ -2779,7 +2779,9 @@ local function body()
     local d = editorPanels.Density(ctx.spacing())
     local saveLabel = editorState.document.inactive and 'Save file' or 'Save + reload'
     local inApp = (GcAppLook ~= nil) -- the companion app: no Editor menu (its look is on the app's Home)
-    local need = text_w('GoomSwap settings') + (inApp and 0 or text_w('Editor')) + text_w(saveLabel)
+    -- in the app, GoomSwap settings wears the strip's Settings cog (the same menu): its label leaves the cog's room
+    local cogPad = (GcAppIcon ~= nil) and string.rep(' ', math.max(1, math.ceil(18 / math.max(1, text_w(' '))))) or ''
+    local need = text_w(cogPad .. 'GoomSwap settings') + (inApp and 0 or text_w('Editor')) + text_w(saveLabel)
         + (inApp and 4 or 6) * d.padding[1] + (inApp and 1 or 2) * d.spacing[1]
     -- the last edit's message (a few seconds) between saved and the buttons, when it has room; else its own line below
     local message = editorState.ui.feedback and editorState.ui.feedback.text
@@ -2803,7 +2805,8 @@ local function body()
         imgui.SetCursorPosX(imgui.GetCursorPosX() + avail - need)
     end
     -- the Rules page: the RULES row at the top of the set list
-    if imgui.Button('GoomSwap settings##gcsettings') then editorState.ui.settingsOpen = { true } end
+    if imgui.Button(cogPad .. 'GoomSwap settings##gcsettings') then editorState.ui.settingsOpen = { true } end
+    if GcAppIcon ~= nil then GcAppIcon('gear') end
     if imgui.IsItemHovered() then
         set_tip('How GoomSwap behaves in game, for every job file that loads it: what an include file\'s settings are '
             .. 'in GearSwap or LuAshitacast (DT gear below HP, Moonshade TP, keys, the bar...). For you on every job, '
