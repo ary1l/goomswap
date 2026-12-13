@@ -3745,10 +3745,13 @@ function gcedit.BugUI.render()
         imgui.SameLine(0, fs * 0.4)
         if imgui.Button('Cancel##gcbug_cancel', { -1, fs * 1.9 }) then bugUI.open[1] = false end
         if imgui.IsItemHovered() then set_tip('Close without sending. What you wrote stays for next time.') end
+        if send and not can and not busy then
+            bugUI.said, bugUI.bad = 'Not sent yet: write at least 10 characters about what happened (' .. #text .. ' so far).', true
+        end
         if send and can then
             local err = bug.Send(bugUI.engine, cats[bugUI.cat], text, bugUI.info, function(ok, r)
                 if ok then
-                    bugUI.said, bugUI.bad, bugUI.text[1] = 'Got it, thank you! It is report #' .. r .. ' on GitHub.', false, ''
+                    bugUI.said, bugUI.bad, bugUI.text[1] = 'Got it, thank you! It is report #' .. r .. '.', false, ''
                     bugUI.engine.Say('Bug report sent (#' .. r .. ').')
                 else
                     bugUI.said, bugUI.bad = 'Not sent: ' .. tostring(r) .. '.', true
@@ -3768,7 +3771,7 @@ function gcedit.BugUI.render()
         end
         imgui.PopStyleColor(2)
         if imgui.IsItemHovered() then
-            set_tip('It goes to GoomSuite\'s public bug list on GitHub, without your name or email.')
+            set_tip('It goes to GoomSuite\'s private bug list, without your name or email.')
         end
         if bugUI.show then
             imgui.BeginChild('##gcbug_prev', { 0, fs * 9 }, CHILD_BORDERS)

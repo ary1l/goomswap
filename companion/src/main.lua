@@ -1813,6 +1813,9 @@ local function draw_report()
         cimgui.SameLine(0, 8)
         if button('Cancel##rep_cancel', P.btn, nil, true) then rep.open = false end
         tip('Close without sending (Esc does the same). What you wrote stays for next time.')
+        if send and not can and not rep.sending then
+            rep.said, rep.bad = 'Not sent yet: write at least 10 characters about what happened (' .. #text .. ' so far).', true
+        end
         if send and can then
             rep.sending, rep.said = true, nil
             local c = REPORT_CATS[rep.cat]
@@ -1822,7 +1825,7 @@ local function draw_report()
             updater.Report(body, function(ok, r)
                 rep.sending = false
                 if ok then
-                    rep.said, rep.bad = 'Got it, thank you! It\'s report #' .. r .. ' on GitHub.', false
+                    rep.said, rep.bad = 'Got it, thank you! It\'s report #' .. r .. '.', false
                     ffi.fill(rep.text, 4000)
                     E.Note('Bug report sent (#' .. r .. ').', false, true)
                 else
@@ -1841,7 +1844,7 @@ local function draw_report()
             rep.show = not rep.show
         end
         cimgui.PopStyleColor(2)
-        tip('It goes to GoomSuite\'s public bug list on GitHub, without your name or email.')
+        tip('It goes to GoomSuite\'s private bug list, without your name or email.')
         if rep.show then
             local lh = cimgui.GetTextLineHeightWithSpacing()
             cimgui.BeginChild_Str('##rep_preview', cimgui.ImVec2_Float(iw, lh * 10 + 10), cimgui.ImGuiChildFlags_Borders, 0)
