@@ -150,6 +150,11 @@ local function lab(c)
     local z = f((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883)
     return 116 * y - 16, 500 * (x - y), 200 * (y - z)
 end
+-- How colourful (CIE76 chroma; under ~10 it reads as grey or white)
+function gctheme.Chroma(c)
+    local _, a, b = lab(c)
+    return math.sqrt(a * a + b * b)
+end
 function gctheme.Delta(a, b)
     local l1, a1, b1 = lab(a)
     local l2, a2, b2 = lab(b)

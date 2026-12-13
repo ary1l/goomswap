@@ -164,6 +164,7 @@ end
 local THEMED = { sel = 'mp', ok = 'hp_full', warn = 'hp_25', bad = 'hp_0', rp = 'tp_rdy', aug = 'tp_rdy',
     armor = 'spell',
     save = 'mp', saveHi = 'mp' }
+local MEANING = { ok = true, warn = true, bad = true, rp = true, aug = true, armor = true } -- (state colours)
 -- backgrounds: their accent (as themed, below) mixed into the panel by amount
 local TINTS = { selBg = { 'sel', 0.30 }, okBg = { 'ok', 0.22 }, warnBg = { 'warn', 0.22 }, badBg = { 'bad', 0.22 },
     rpBg = { 'rp', 0.18 } }
@@ -204,7 +205,11 @@ local function apply_theme(name)
     if name ~= nil then
         for key, preset in pairs(THEMED) do
             local c, shade = gctheme.Color(name, preset), SHADE[key] or 1
-            palette[key][1], palette[key][2], palette[key][3] = c[1] * shade, c[2] * shade, c[3] * shade
+            -- a state colour the preset gives as grey or white (Blood Moon's HP full and spells) would lose its
+            -- meaning (ok dots white): those keep GoomSwap's own
+            if (MEANING[key] == nil) or (gctheme.Chroma(c) >= 10) then
+                palette[key][1], palette[key][2], palette[key][3] = c[1] * shade, c[2] * shade, c[3] * shade
+            end
         end
         gctheme.KeepApart(palette, APART, ownPalette, 25)
         local m = gctheme.Color(name, 'mp') -- info text and links: the focus colour, light enough to read
