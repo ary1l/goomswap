@@ -2470,9 +2470,9 @@ function runtime.NewAuto()
     -- 47 cannot cast, 48 cannot be cast on target, 49 unable to cast, 313 out of range.
     local SPELL_REFUSED = { [17] = true, [18] = true, [34] = true, [40] = true, [47] = true, [48] = true,
         [49] = true, [313] = true }
-    -- Gear refusals (39 Dual Wield, 512 / 513 grip): the game's line shown once; the same line again within
-    -- QUIET s of the last is blocked (chat only: GoomSwap still reads it). Quiet that long: shown again.
-    local GEAR_MSG, QUIET, gearSeen = { [39] = true, [512] = true, [513] = true }, 60, {}
+    -- Gear refusals (39 Dual Wield, 340 no Main, 512 / 513 grip): the game's line shown once; the same line again
+    -- within QUIET s of the last is blocked (chat only: GoomSwap still reads it). Quiet that long: shown again.
+    local GEAR_MSG, QUIET, gearSeen = { [39] = true, [340] = true, [512] = true, [513] = true }, 60, {}
     local function refused_packet(data, e)
         if (inc == nil) then return end
         local msg = struct.unpack('H', data, 0x18 + 1)
@@ -2493,6 +2493,11 @@ function runtime.NewAuto()
         -- Resources action_messages)
         if (msg == 512) or (msg == 513) then
             if (inc.OnGripRefused ~= nil) then inc.OnGripRefused() end
+            return
+        end
+        -- 340: "You must equip your main weapon first to use Dual Wield." (Windower Resources action_messages)
+        if (msg == 340) then
+            if (inc.OnMainMissing ~= nil) then inc.OnMainMissing() end
             return
         end
         if (inc.OnSpellRefused == nil) or not SPELL_REFUSED[msg] then return end

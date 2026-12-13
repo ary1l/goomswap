@@ -1877,6 +1877,9 @@ function gcinclude.OnGripRefused()
     if (type(name) ~= 'string') then return end
     gcinclude.GripRefused[string.lower(name)] = { main = wornMainId(), till = os.clock() + 60 }
 end
+-- 0x029 message 340 ("You must equip your main weapon first to use Dual Wield."): a weapon sent to Sub with no Main
+-- on (SubFits drops it first when it can tell). Held the same way: back on once a Main is worn, 60 s at most.
+gcinclude.OnMainMissing = gcinclude.OnGripRefused
 function gcinclude.SubRefusedNow(item)
     local name = (type(item) == 'table') and item.Name or item
     if (type(name) ~= 'string') then return false end
@@ -2307,16 +2310,37 @@ function gcinclude.SubFits(main, sub)
         or (string.lower(mainName) == 'displaced')) then
         return true
     end
-    local mainRes
-    if (type(mainName) == 'string') and not gcinclude.WeaponKeywords:contains(string.lower(mainName))
-        and (gState.Disabled[1] ~= true) and (carriedName(mainName) ~= nil) then
+    local mainRes, away
+    local named = (type(mainName) == 'string') and not gcinclude.WeaponKeywords:contains(string.lower(mainName))
+        and (gState.Disabled[1] ~= true)
+    if named and (carriedName(mainName) ~= nil) then
         mainRes = itemRes(main)
+        gcinclude.MainAwaySaid[string.lower(mainName)] = nil -- back in the equip bags: said again if it leaves
     else -- (a Main not in the equip bags, e.g. on the Porter Moogle, won't go on: the worn one stays)
         mainRes = wornMainRes()
+        away = named and mainName or nil
     end
     local subRes = itemRes(sub)
-    if (mainRes == nil) or (subRes == nil) then return true end
+    if (subRes == nil) then return true end
+    if (mainRes == nil) then
+        -- No Main worn and none going on: the game turns down a weapon in Sub (0x029 message 340, "You must equip
+        -- your main weapon first to use Dual Wield.") each time LAC re-sends it. A shield or grip is left to the game.
+        if (subRes.Skill > 0) and (subRes.ShieldSize == 0) then return false, 'nomain', away end
+        return true
+    end
     return gcinclude.TwoHandSkills:contains(mainRes.Skill) == isGrip(subRes)
+end
+
+-- Said once per Main (until it is back in the equip bags): the set's Main isn't where gear is equipped from, so its
+-- Sub weapon waits.
+gcinclude.MainAwaySaid = {}
+function gcinclude.NoteMainAway(main, sub)
+    if (type(main) ~= 'string') or (type(sub) ~= 'string') then return end
+    local key = string.lower(main)
+    if gcinclude.MainAwaySaid[key] then return end
+    gcinclude.MainAwaySaid[key] = true
+    gcinclude.Say(main .. " isn't in your inventory or wardrobes, so " .. sub
+        .. ' stays off Sub until a main weapon is on.')
 end
 
 -- RangeAmmo = { ['Sparrowhawk +2'] = 'Chrono Arrow' }: with that range weapon on, ammo of another kind (the name's
@@ -2385,10 +2409,15 @@ function gcinclude.WrapBuffer()
             gEquip.GcRawToBuffer(2, { Name = 'ignore' }) -- refused for lack of Dual Wield: not re-sent every packet
             rec('RecWrite', 2, 'ignore', false, false, 'Sub held: no Dual Wield')
         elseif (sub ~= nil) and (gcinclude ~= nil) and (gcinclude.SubFits ~= nil) then
-            local ok, fits = pcall(gcinclude.SubFits, shadow[1], sub)
+            local ok, fits, why, away = pcall(gcinclude.SubFits, shadow[1], sub)
             if ok and (fits == false) then
                 gEquip.GcRawToBuffer(2, { Name = 'ignore' })
-                rec('RecWrite', 2, 'ignore', false, false, 'Sub dropped: does not fit Main')
+                if (why == 'nomain') then
+                    rec('RecWrite', 2, 'ignore', false, false, 'Sub dropped: no Main weapon on')
+                    gcinclude.NoteMainAway(away, sub.Name)
+                else
+                    rec('RecWrite', 2, 'ignore', false, false, 'Sub dropped: does not fit Main')
+                end
             end
             if (gcinclude.SubRefusedNow ~= nil) and not (ok and (fits == false)) then
                 gcinclude.LastSubSent = sub.Name
