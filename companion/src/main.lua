@@ -2334,13 +2334,12 @@ local function home_running(P, labW, row)
             local col = (v == nil) and P.dim or ((due or behind) and P.warn or ((v == newest) and P.ok or P.dim))
             local word = (v == nil) and '?' or (due and 'reload' or (behind and 'update'
                 or ((v == newest) and 'ok' or tostring(v))))
-            local p = cimgui.GetCursorScreenPos()
-            local lh = cimgui.GetTextLineHeight()
-            cimgui.GetWindowDrawList():AddCircleFilled(cimgui.ImVec2_Float(p.x + 4, p.y + lh / 2), 3.5, u32(col), 12)
             cimgui.SetCursorPosX(cimgui.GetCursorPosX() + 14)
             cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((v == nil) and P.dim or ((due or behind) and P.warn or P.text)))
             cimgui.TextUnformatted(word)
             cimgui.PopStyleColor(1)
+            local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax() -- (the dot on the word's middle)
+            cimgui.GetWindowDrawList():AddCircleFilled(cimgui.ImVec2_Float(mn.x - 10, (mn.y + mx.y) / 2), 3.5, u32(col), 12)
             tip((v == nil) and what.unknown
                 or (due and ('Loaded: ' .. v .. (extra or '') .. '. Its folder holds ' .. folder .. ': Reload loads it.')
                 or (behind and ('Loaded: ' .. v .. (extra or '') .. '. Newest: ' .. newest .. ' (Update now, on the update card).')
@@ -2523,7 +2522,18 @@ local function draw_home()
     local fp = cimgui.GetStyle().FramePadding.x
     local longest = math.max(text_w('Bright on a panel'), text_w('Match theme (Shiny Goomy)'), text_w('Grape daifuku'))
     local nW, fW = text_w('Backdrop') + 8, math.max(170, longest + cimgui.GetFrameHeight() + fp * 2 + 6)
-    local colW = math.min(math.max(640, labW + 2 * (nW + fW) + 18 + 8), w - 48)
+    -- a character's button label (a dot's room, its name, its job)
+    local function ch_label(i, c)
+        local job = job_of(c)
+        return string.rep(' ', math.ceil(18 / math.max(1, text_w(' ')))) .. name_of(c)
+            .. ((job ~= nil) and ('  ' .. job) or '') .. '##home_ch' .. i
+    end
+    -- wide enough for every character's button on one line, when the window has the room
+    local charsW = labW
+    for i, key in ipairs(L.order) do
+        charsW = charsW + ((i > 1) and 6 or 0) + text_w((string.gsub(ch_label(i, L.chars[key]), '##.*$', ''))) + 2 * fp
+    end
+    local colW = math.min(math.max(640, labW + 2 * (nW + fW) + 18 + 8, charsW + 4), w - 48)
     local cx = (w - colW) / 2
     local dl = cimgui.GetWindowDrawList()
     local m, top, mh, bx, bw = home_mascot(P, t, x, y, h, cx, colW, dl)
@@ -2562,8 +2572,7 @@ local function draw_home()
         local padX = cimgui.GetStyle().FramePadding.x
         for i, key in ipairs(L.order) do
             local c = L.chars[key]
-            local job = job_of(c)
-            local label = string.rep(' ', math.ceil(18 / math.max(1, text_w(' ')))) .. name_of(c) .. ((job ~= nil) and ('  ' .. job) or '') .. '##home_ch' .. i
+            local label = ch_label(i, c)
             if i > 1 then
                 local bw = text_w((string.gsub(label, '##.*$', ''))) + 2 * padX
                 if cimgui.GetItemRectMax().x + 6 + bw <= rightX then cimgui.SameLine(0, 6) else row('', 4) end
