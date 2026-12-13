@@ -230,6 +230,19 @@ local function apply_theme(name)
             end
         end
     end
+    -- accents that are also text (links, warnings, the app's name): readable on the cards (gctheme.Readable), unless
+    -- that would make two of the set colours (APART) hard to tell apart
+    if name ~= nil then
+        for _, key in ipairs({ 'sel', 'blue', 'section', 'ok', 'warn', 'bad', 'rp', 'aug', 'armor' }) do
+            local c = palette[key]
+            local r = gctheme.Readable(c, palette.cell)
+            local clash = false
+            for _, other in ipairs(APART) do
+                if (other ~= key) and (gctheme.Delta(r, palette[other]) < 25) then clash = true end
+            end
+            if not clash then c[1], c[2], c[3] = r[1], r[2], r[3] end
+        end
+    end
     -- the companion app's Home > Look > Text (bright): the grey text halfway to the text colour, to read over a picture
     ctx.brightApplied = (GcEditLook ~= nil) and (GcEditLook.brightText == true) or false
     if ctx.brightApplied then

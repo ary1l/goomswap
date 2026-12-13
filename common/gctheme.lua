@@ -156,6 +156,28 @@ function gctheme.Delta(a, b)
     return math.sqrt((l1 - l2) ^ 2 + (a1 - a2) ^ 2 + (b1 - b2) ^ 2)
 end
 
+-- How far apart two colours are in brightness (WCAG contrast ratio, 1 to 21; ImGui floats 0-1).
+local function luminance(c)
+    local function lin(v) return (v <= 0.04045) and (v / 12.92) or (((v + 0.055) / 1.055) ^ 2.4) end
+    return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3])
+end
+function gctheme.Contrast(a, b)
+    local la, lb = luminance(a), luminance(b)
+    if la < lb then la, lb = lb, la end
+    return (la + 0.05) / (lb + 0.05)
+end
+-- A preset colour shown as text on bg: under 3:1 (hard to read, as Blood Moon's MP and HP 0) it is lightened toward
+-- white until it reaches 4.5:1; others as they are. goomui's settings window does the same with its accent.
+function gctheme.Readable(c, bg)
+    if gctheme.Contrast(c, bg) >= 3 then return { c[1], c[2], c[3] } end
+    local out = { c[1], c[2], c[3] }
+    for t = 0.05, 1.0001, 0.05 do
+        out = { c[1] + (1 - c[1]) * t, c[2] + (1 - c[2]) * t, c[3] + (1 - c[3]) * t }
+        if gctheme.Contrast(out, bg) >= 4.5 then break end
+    end
+    return out
+end
+
 -- Colours that must stay told apart (a preset may give two meanings the same shade): in order, each keeps its
 -- colour if far enough from the ones before it, else takes the first that is: own[key], then a lighter, then a
 -- darker shade of its colour (none: the farthest). colors[key] changed in place.
