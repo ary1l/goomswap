@@ -837,15 +837,43 @@ function tooltip.Draw(imgui, colors, item, embedded, bodyOnly)
     end
     -- Reserve the width before auto-sizing the tooltip or opening a child.
     imgui.Dummy({ layout.width, 0 })
-    if not bodyOnly then
-        text(item.name, colors.blue)
-        text(table.concat(item.metadata, '  |  '), colors.dim)
-        if item.status then
-            text(item.status, string.find(item.status, 'At current cap', 1,
-                true) and colors.ok or (colors.rp or colors.warn))
+    local left = imgui.GetCursorPosX and imgui.GetCursorPosX() or nil -- (the content's left edge, in the window)
+    local function w(t) return measure(imgui, t, layout.fontSize) end
+    local lineH = imgui.GetTextLineHeight and imgui.GetTextLineHeight() or layout.fontSize
+    -- a word on a tinted, rounded box at the cursor (the cap, a set's name)
+    local function chip(value, color)
+        local x, y = cursor(imgui)
+        if (x ~= nil) and (y ~= nil) and imgui.GetWindowDrawList and imgui.GetColorU32 then
+            imgui.GetWindowDrawList():AddRectFilled({ x, y - 1 }, { x + w(value) + 12, y + lineH + 1 },
+                imgui.GetColorU32({ color[1], color[2], color[3], 0.18 }), 4)
         end
+        if imgui.SetCursorPosX and imgui.GetCursorPosX then imgui.SetCursorPosX(imgui.GetCursorPosX() + 6) end
+        imgui.PushStyleColor(ImGuiCol_Text, color)
+        imgui.TextUnformatted(value)
+        imgui.PopStyleColor()
+    end
+    -- a thin line across the card, just above the cursor (under a group's name)
+    local function rule()
+        local x, y = cursor(imgui)
+        if (x ~= nil) and (y ~= nil) and imgui.GetWindowDrawList and imgui.GetColorU32 then
+            imgui.GetWindowDrawList():AddLine({ x, y - 2 }, { x + layout.width, y - 2 }, imgui.GetColorU32(SEPARATOR), 1)
+        end
+    end
+    if not bodyOnly then
+        -- the name, and at its right the cap (R30/30) or what it still needs
+        local capped = (item.status ~= nil) and (string.find(item.status, 'At current cap', 1, true) ~= nil)
+        local pill = (item.status ~= nil) and (capped and string.gsub(item.status, '^At current cap:%s*', '')
+            or item.status) or nil
+        text(item.name, colors.blue, (pill ~= nil) and math.max(80, layout.width - w(pill) - 30) or nil)
+        if pill ~= nil then
+            imgui.SameLine()
+            if (left ~= nil) and imgui.SetCursorPosX and imgui.GetCursorPosX then
+                imgui.SetCursorPosX(math.max(imgui.GetCursorPosX() + 10, left + layout.width - w(pill) - 12))
+            end
+            chip(pill, capped and colors.ok or (colors.rp or colors.warn))
+        end
+        if #item.metadata > 0 then text(table.concat(item.metadata, '   '), colors.dim) end
         imgui.Spacing()
-        imgui.Separator()
         imgui.Spacing()
     end
     if layout.bounded then imgui.BeginChild('##item_stats_hover', { layout.width, layout.maxBody }, 0) end
@@ -863,40 +891,66 @@ function tooltip.Draw(imgui, colors, item, embedded, bodyOnly)
     -- the stats as a grid (tooltip.Grid: gceditstats ItemGrid), by group, augmented ones marked; else the text
     local grid = (tooltip.Grid ~= nil) and (item.description ~= nil) and tooltip.Grid(item) or nil
     if (grid ~= nil) and (#grid.groups > 0) then
-        local function w(t) return measure(imgui, t, layout.fontSize) end
-        local nameW, valW = 0, 0
-        for _, g in ipairs(grid.groups) do
-            for _, c in ipairs(g.cells) do
-                nameW, valW = math.max(nameW, w(c.name)), math.max(valW, w(c.text .. (c.aug and '*' or '')))
-            end
-        end
-        local colW = nameW + 10 + valW + 22
-        local cols = math.max(1, math.min(3, math.floor((layout.width + 22) / colW)))
-        local x0 = imgui.GetCursorPosX and imgui.GetCursorPosX() or nil
-        for _, g in ipairs(grid.groups) do
-            imgui.PushStyleColor(ImGuiCol_Text, colors.blue)
+        -- each group: its name over a thin line, then its stats in two even columns (name at the left, value at
+        -- the right; one column when a pair would not fit); the attributes run along one line. Augmented values in
+        -- the augment colour.
+        local x0 = left or (imgui.GetCursorPosX and imgui.GetCursorPosX()) or nil
+        local GAP = 22
+        for gi, g in ipairs(grid.groups) do
+            if gi > 1 then imgui.Spacing() end
+            imgui.PushStyleColor(ImGuiCol_Text, colors.dim)
             imgui.TextUnformatted(g.name)
             imgui.PopStyleColor()
-            for i, c in ipairs(g.cells) do
-                local col = (i - 1) % cols
-                if (col > 0) then imgui.SameLine() end
-                if (x0 ~= nil) and imgui.SetCursorPosX then imgui.SetCursorPosX(x0 + col * colW) end
-                imgui.PushStyleColor(ImGuiCol_Text, colors.dim)
-                imgui.TextUnformatted(c.name)
-                imgui.PopStyleColor()
-                imgui.SameLine()
-                local v = c.text .. (c.aug and '*' or '')
-                if (x0 ~= nil) and imgui.SetCursorPosX then imgui.SetCursorPosX(x0 + col * colW + nameW + 10 + valW - w(v)) end
+            rule()
+            local function value(c)
                 imgui.PushStyleColor(ImGuiCol_Text, c.aug and colors.aug or colors.text)
-                imgui.TextUnformatted(v)
+                imgui.TextUnformatted(c.text)
                 imgui.PopStyleColor()
+            end
+            if (g.name == 'Attributes') and (x0 ~= nil) and imgui.SetCursorPosX then
+                local at = 0
+                for i, c in ipairs(g.cells) do
+                    local cw = w(c.name) + 5 + w(c.text)
+                    if (i > 1) and (at + 16 + cw <= layout.width) then
+                        imgui.SameLine(0, 16)
+                        at = at + 16 + cw
+                    else
+                        at = cw
+                    end
+                    imgui.PushStyleColor(ImGuiCol_Text, colors.dim)
+                    imgui.TextUnformatted(c.name)
+                    imgui.PopStyleColor()
+                    imgui.SameLine(0, 5)
+                    value(c)
+                end
+            else
+                local cols = ((x0 ~= nil) and imgui.SetCursorPosX and (layout.width >= 300)) and 2 or 1
+                local colW = (layout.width - GAP * (cols - 1)) / cols
+                for _, c in ipairs(g.cells) do
+                    if w(c.name) + 10 + w(c.text) > colW then cols, colW = 1, layout.width end
+                end
+                for i, c in ipairs(g.cells) do
+                    local col = (i - 1) % cols
+                    if col > 0 then imgui.SameLine() end
+                    local cx = (x0 ~= nil) and (x0 + col * (colW + GAP)) or nil
+                    if (cx ~= nil) and imgui.SetCursorPosX then imgui.SetCursorPosX(cx) end
+                    imgui.PushStyleColor(ImGuiCol_Text, colors.dim)
+                    imgui.TextUnformatted(c.name)
+                    imgui.PopStyleColor()
+                    imgui.SameLine()
+                    if (cx ~= nil) and imgui.SetCursorPosX then imgui.SetCursorPosX(cx + colW - w(c.text)) end
+                    value(c)
+                end
             end
         end
         if #grid.other > 0 then
             imgui.Spacing()
             for _, line in ipairs(grid.other) do text(line, colors.dim) end
         end
-        if grid.aug then text('* ' .. (item.augmentTitle or 'augments'), colors.aug) end
+        if grid.aug then
+            imgui.Spacing()
+            text('In this colour: ' .. string.lower(item.augmentTitle or 'augments'), colors.aug)
+        end
     else
     section('Base stats', layout.base, colors.dim, layout.baseWidth)
     if #item.augments > 0 then
@@ -914,8 +968,35 @@ function tooltip.Draw(imgui, colors, item, embedded, bodyOnly)
     if #item.notes > 0 or item.replacement or item.comparison or layout.bounded then
         imgui.Spacing()
         imgui.Separator()
+        imgui.Spacing()
         for _, note in ipairs(item.notes) do
-            text(note, colors.dim)
+            -- 'In 14 sets: Idle, Dt, ... +8': the count, then each set as a chip (on as many lines as they need)
+            local n, list = string.match(note, '^In (%d+) sets?: (.*)$')
+            if (n ~= nil) and (left ~= nil) and imgui.SetCursorPosX then
+                local more = string.match(list, ' %+(%d+)$')
+                if more ~= nil then list = string.gsub(list, ' %+%d+$', '') end
+                local head = 'In ' .. n .. ((n == '1') and ' set' or ' sets')
+                imgui.PushStyleColor(ImGuiCol_Text, colors.dim)
+                imgui.TextUnformatted(head)
+                imgui.PopStyleColor()
+                local at = w(head)
+                for name in string.gmatch(list, '[^,]+') do
+                    name = string.gsub(string.gsub(name, '^%s+', ''), '%s+$', '')
+                    local cw = w(name) + 12
+                    if at + 8 + cw <= layout.width then imgui.SameLine(0, 8); at = at + 8 + cw else at = cw end
+                    chip(name, colors.text)
+                end
+                if more ~= nil then
+                    local t = '+' .. more .. ' more'
+                    if at + 8 + w(t) <= layout.width then imgui.SameLine(0, 8) end
+                    imgui.PushStyleColor(ImGuiCol_Text, colors.dim)
+                    imgui.TextUnformatted(t)
+                    imgui.PopStyleColor()
+                end
+                imgui.Spacing()
+            else
+                text(note, colors.dim)
+            end
         end
         if item.replacement then text('Replaced by ' .. item.replacement, colors.override or colors.dim) end
         if item.comparison then text(item.comparison, colors.aug) end
