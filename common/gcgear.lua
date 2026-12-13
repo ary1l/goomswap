@@ -14,6 +14,8 @@ local okD3d, d3d8 = pcall(require, 'd3d8')
 if not okD3d then d3d8 = nil end
 
 local inc, disp = nil, nil -- gcinclude, gcdisplay (Bind)
+-- a right-click on a slot: rc.c the slot pressed on, rc.x/rc.y where; rc.said: the last "no set" line (each once)
+local rc = { c = nil, x = nil, y = nil, said = nil }
 
 -- Saved per character in config\addons\luashitacast\goomswap\bar\<Name>_gear.txt as "x,y,on,scale,alpha,bg,lock" (x,y
 -- 'auto' until dragged; lock: 'lock' or 'move', /gcgrid lock). The window starts off and bare (bg off: icons only, as equipmon without its backgrounds); alpha:
@@ -394,13 +396,22 @@ local function grid_body(list, cell, gap, alpha, bare)
         if (t ~= nil) then image(t.id, cell, alpha) else imgui.Dummy(size(cell, cell)) end
         if imgui.IsItemHovered() then
             hovered = c
-            if imgui.IsItemClicked(1) then click = 'edit'
+            if imgui.IsItemClicked(1) then -- acted on at release, if not dragged (the camera)
+                local ok, mp = pcall(imgui.GetMousePos)
+                rc.c, rc.x, rc.y = c, xy(ok and mp or nil)
             elseif imgui.IsItemClicked(0) then
                 click = (key_down('KeyCtrl') and 'lock') or (key_down('KeyAlt') and 'off')
                     or (key_down('KeyShift') and 'pick') or nil
             end
         end
         if (x ~= nil) then marks(dl, c, x, y, cell) end
+    end
+    if (rc.c ~= nil) and not imgui.IsMouseDown(1) then
+        local ok, mp = pcall(imgui.GetMousePos)
+        local mx, my = xy(ok and mp or nil)
+        local still = (mx ~= nil) and (rc.x ~= nil) and (math.abs(mx - rc.x) + math.abs(my - rc.y) < 6)
+        if (hovered == rc.c) and still and (click == nil) then click = 'edit' end
+        rc.c = nil
     end
     return hovered, click
 end
@@ -847,7 +858,22 @@ local function act(c, click)
     if (click == 'edit') then
         local w = source(c)
         local set = (w ~= nil) and editable(w.by) or nil
-        if (set == nil) then inc.Say(c.name .. ': no set recorded for it yet'); return end
+        -- put on by the weapon mode (WearWeaponLayer): its Weapon_ set, when there is one
+        local wm = ((set == nil) and (w ~= nil) and (disp ~= nil) and (disp.GetCycle ~= nil)
+            and string.find(tostring(w.by), 'WeaponLayer', 1, true)) and disp.GetCycle('Weapons') or nil
+        if (wm ~= nil) and (wm ~= 'None') and (inc.FindSet ~= nil) and (inc.FindSet('Weapon_' .. wm) ~= nil) then
+            set = 'Weapon_' .. wm
+        end
+        if (set == nil) then -- said once for this slot and source, not at every click
+            local key = c.name .. '|' .. tostring((w ~= nil) and w.by or '')
+            if (rc.said ~= key) then
+                rc.said = key
+                inc.Say(c.name .. ': no set recorded for it yet' .. ((wm ~= nil)
+                    and (' (the weapon mode ' .. tostring(wm) .. ' and its /mw /subw picks put it on)') or ''))
+            end
+            return
+        end
+        rc.said = nil
         inc.EditorCommand(set, c.name)
     elseif (click == 'lock') then
         local mine = (inc.LockedSlots[c.slot] ~= nil) and (inc.LockedSlots[c.slot].user == true)
