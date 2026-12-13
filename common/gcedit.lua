@@ -164,7 +164,6 @@ end
 local THEMED = { sel = 'mp', ok = 'hp_full', warn = 'hp_25', bad = 'hp_0', rp = 'tp_rdy', aug = 'tp_rdy',
     armor = 'spell',
     save = 'mp', saveHi = 'mp' }
-local MEANING = { ok = true, warn = true, bad = true, rp = true, aug = true, armor = true } -- (state colours)
 -- backgrounds: their accent (as themed, below) mixed into the panel by amount
 local TINTS = { selBg = { 'sel', 0.30 }, okBg = { 'ok', 0.22 }, warnBg = { 'warn', 0.22 }, badBg = { 'bad', 0.22 },
     rpBg = { 'rp', 0.18 } }
@@ -203,6 +202,7 @@ local function apply_theme(name)
         palette[key][1], palette[key][2], palette[key][3] = c[1], c[2], c[3]
     end
     if name ~= nil then
+        local MEANING = { ok = true, warn = true, bad = true, rp = true, aug = true, armor = true } -- (state colours)
         for key, preset in pairs(THEMED) do
             local c, shade = gctheme.Color(name, preset), SHADE[key] or 1
             -- a state colour the preset gives as grey or white (Blood Moon's HP full and spells) would lose its
