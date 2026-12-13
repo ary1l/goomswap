@@ -382,7 +382,20 @@ local function list_box(P, h)
             C.TextUnformatted(t)
         end
     end
-    if #r == 0 then C.TextDisabled('%s', 'Nothing matches. Untick "Only with names or commands" to search every action.') end
+    if #r == 0 then -- the filter that hides them
+        local t
+        if buf.warn[0] then
+            t = (st.pcount == 0) and 'No warnings left. Untick "Only warnings" to see the rest.'
+                or 'Nothing matches. Untick "Only warnings" to see the rest.'
+        elseif trim(sbuf(buf.q)) ~= '' then
+            t = 'Nothing matches the search.' .. (buf.used[0] and ' Untick "Only with names or commands" to search every action.' or '')
+        elseif st.kind ~= 'all' then
+            t = 'None of this type here. Pick All.'
+        else
+            t = buf.used[0] and 'Nothing matches. Untick "Only with names or commands" to see every action.' or 'Nothing here.'
+        end
+        C.TextDisabled('%s', t)
+    end
     if #r > MAX_ROWS then C.TextDisabled('%s', (#r - MAX_ROWS) .. ' more: type more of a name to narrow the list.') end
     C.EndChild()
 end
@@ -509,7 +522,7 @@ function S.Draw()
         C.SameLine(0, 16)
         C.Checkbox('Only with names or commands##sh_used', buf.used)
         K.tip('Untick to list every action in the file, to give one its first name.')
-        if st.pcount > 0 then
+        if (st.pcount > 0) or buf.warn[0] then -- (kept while it is on, so it can be turned off at 0)
             C.SameLine()
             C.Checkbox('Only warnings (' .. st.pcount .. ')##sh_warn', buf.warn)
             K.tip('Names or commands used twice, ids Shorthand turns down, empty values.')
