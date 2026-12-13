@@ -1154,6 +1154,48 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         imgui.PopStyleColor(on and 3 or 2)
         return hit
     end
+    -- Bar & HUD: the worn-gear grid's own options (/gcgrid), saved per character by gcgear, not in a settings file.
+    -- Each click runs the /gcgrid command it stands for (its chat line says what changed).
+    local GRID_ROWS = {
+        { 'Gear grid', 'on', { { 'Shown', 'on', true }, { 'Hidden', 'off', false } } },
+        { 'Position', 'lock', { { 'Locked', 'on', true }, { 'Movable', 'off', false } }, 'locked' },
+        { 'Background', 'bg', { { 'On', 'on', true }, { 'Off', 'off', false } }, 'bg' },
+        { 'Scale', 'scale', { { '0.75x', '0.75', 0.75 }, { '1x', '1', 1 }, { '1.25x', '1.25', 1.25 },
+            { '1.5x', '1.5', 1.5 }, { '2x', '2', 2 } }, 'scale' },
+        { 'Icon opacity', 'alpha', { { '40%', '0.4', 0.4 }, { '60%', '0.6', 0.6 }, { '80%', '0.8', 0.8 },
+            { '100%', '1', 1 } }, 'alpha' },
+    }
+    local function grid_is(have, want)
+        if type(want) == 'number' then return math.abs((tonumber(have) or 0) - want) < 0.001 end
+        return (have == true) == want
+    end
+    local function gear_grid_section()
+        imgui.Spacing()
+        imgui.TextColored(palette.section, 'GEAR GRID (/GCGRID)')
+        local g = gcgear -- loaded in game by gcinclude; not in the companion app
+        if (GcAppLook ~= nil) or (type(g) ~= 'table') or (g.Config == nil) or (g.HandleCommand == nil) then
+            imgui.TextColored(palette.dim, 'In game: /gcgrid on|off, lock, bg, scale 0.5-3, alpha 0.2-1, reset.')
+            return
+        end
+        local cfg = g.Config()
+        for _, r in ipairs(GRID_ROWS) do
+            imgui.Text(r[1])
+            imgui.SameLine(LABEL_W)
+            for i, o in ipairs(r[3]) do
+                if i > 1 then fit_line(pill_w(o[1]) + 4, false) end
+                local word = (r[2] == 'on') and o[2] or r[2]
+                if segment(o[1], grid_is(cfg[r[4] or 'on'], o[3]), 'gcgrid_' .. r[2] .. i) then
+                    g.HandleCommand({ '/gcgrid', word, (r[2] ~= 'on') and o[2] or nil })
+                end
+            end
+        end
+        imgui.Text('')
+        imgui.SameLine(LABEL_W)
+        if W.Button('Reset spot, scale, opacity##gcgrid_reset', 'ghost') then g.HandleCommand({ '/gcgrid', 'reset' }) end
+        if imgui.IsItemHovered() then set_tip('Back to its first spot (the right side), scale 1x and 100% opacity.') end
+        imgui.TextColored(palette.dim, 'On the grid: right-click a slot to open its set; right-click around the icons '
+            .. 'for these same options.')
+    end
     local CAT_W = { 180, 0 }
     -- the window no narrower than the categories, a name's column and a short box: the rest wraps
     function M.MinWidth() return CAT_W[1] + LABEL_W + 230 end
@@ -1894,6 +1936,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                             line(key, target)
                         end
                     end
+                    if c[1] == 'Bar & HUD' then gear_grid_section() end
                 end
             end
         end

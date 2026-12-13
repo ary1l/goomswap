@@ -50,3 +50,4 @@ What you have on, 4x4 like the equipment window, with marks:
 - **Ctrl+click**: lock / unlock. **Alt+click**: take it off. **Shift+click**: pick another piece for the slot.
 - `/gcgrid scale 0.5`–`3`, `/gcgrid alpha 0.2`–`1`, `/gcgrid reset`. Replaces equipmon.
 - `/gcgrid lock [on|off]`: the grid stays put, so clicking a slot can't drag it. `/gcgrid pos x y` still moves it.
+- The same options without typing: **Right-click around the icons** (with its background on), or `/gcedit` Settings > **Bar & HUD** > Gear grid.

@@ -16,6 +16,9 @@ if not okD3d then d3d8 = nil end
 local inc, disp = nil, nil -- gcinclude, gcdisplay (Bind)
 -- a right-click on a slot: rc.c the slot pressed on, rc.x/rc.y where; rc.said: the last "no set" line (each once)
 local rc = { c = nil, x = nil, y = nil, said = nil }
+-- a right-click on the window's own background (not a slot): bg.x/bg.y where it was pressed, bg.was the button last
+-- frame, bg.cmd the /gcgrid words its menu picked (run after the window ends)
+local bg = { x = nil, y = nil, was = false, cmd = nil }
 
 -- Saved per character in config\addons\luashitacast\goomswap\bar\<Name>_gear.txt as "x,y,on,scale,alpha,bg,lock" (x,y
 -- 'auto' until dragged; lock: 'lock' or 'move', /gcgrid lock). The window starts off and bare (bg off: icons only, as equipmon without its backgrounds); alpha:
@@ -381,6 +384,12 @@ local function image(id, cell, alpha)
     imgui.PopStyleVar()
     if not ok then error(why, 0) end
 end
+-- The mouse is still within a few pixels of x, y (where a right button went down): a click, not a camera drag.
+local function still(x, y)
+    local ok, mp = pcall(imgui.GetMousePos)
+    local mx, my = xy(ok and mp or nil)
+    return (mx ~= nil) and (x ~= nil) and (math.abs(mx - x) + math.abs(my - y) < 6)
+end
 -- The 4x4 grid of list (this box's cells, or an alt's) at the cursor; alpha: the icons'; bare: no square behind a
 -- worn slot. Returns the hovered slot's cell and a click on it.
 local function grid_body(list, cell, gap, alpha, bare)
@@ -407,10 +416,7 @@ local function grid_body(list, cell, gap, alpha, bare)
         if (x ~= nil) then marks(dl, c, x, y, cell) end
     end
     if (rc.c ~= nil) and not imgui.IsMouseDown(1) then
-        local ok, mp = pcall(imgui.GetMousePos)
-        local mx, my = xy(ok and mp or nil)
-        local still = (mx ~= nil) and (rc.x ~= nil) and (math.abs(mx - rc.x) + math.abs(my - rc.y) < 6)
-        if (hovered == rc.c) and still and (click == nil) then click = 'edit' end
+        if (hovered == rc.c) and still(rc.x, rc.y) and (click == nil) then click = 'edit' end
         rc.c = nil
     end
     return hovered, click
@@ -890,12 +896,68 @@ local function act(c, click)
         imgui.OpenPopup('##gcgear_pick')
     end
 end
+-- Right-click the grid's background (around the icons, not on one): its /gcgrid options. As a slot's right-click, it
+-- opens on release without a drag, so a camera right-drag that starts over the grid never opens it.
+local MENU_SCALES, MENU_ALPHAS = { 0.75, 1, 1.25, 1.5, 2 }, { 0.4, 0.6, 0.8, 1 }
+local function bg_click(c)
+    local down = imgui.IsMouseDown(1)
+    if down and not bg.was then
+        if (c == nil) and (rc.c == nil) and imgui.IsWindowHovered() then
+            local ok, mp = pcall(imgui.GetMousePos)
+            bg.x, bg.y = xy(ok and mp or nil)
+        end
+    elseif (not down) and (bg.x ~= nil) then
+        if (c == nil) and still(bg.x, bg.y) and imgui.IsWindowHovered() then imgui.OpenPopup('##gcgear_menu') end
+        bg.x, bg.y = nil, nil
+    end
+    bg.was = down
+end
+local function menu_choices(label, list, cur, word, text)
+    imgui.Text(label)
+    for i, v in ipairs(list) do
+        imgui.SameLine(0, 8)
+        local t = text(v)
+        if imgui.Selectable(t .. '##gcgm' .. word .. i, math.abs((cur or 0) - v) < 0.001, 0, size(textw(t), 0)) then
+            bg.cmd = { word, tostring(v) }
+        end
+    end
+end
+local function menu_body()
+    if imgui.Selectable(cfg.locked and 'Unlock position' or 'Lock position') then
+        bg.cmd = { 'lock', cfg.locked and 'off' or 'on' }
+    end
+    menu_choices('Scale', MENU_SCALES, cfg.scale, 'scale', function (v) return tostring(v) .. 'x' end)
+    menu_choices('Icon opacity', MENU_ALPHAS, cfg.alpha, 'alpha', function (v) return tostring(math.floor(v * 100 + 0.5)) .. '%' end)
+    if imgui.Selectable(cfg.bg and 'Background off' or 'Background on') then bg.cmd = { 'bg', cfg.bg and 'off' or 'on' } end
+    if imgui.Selectable('Reset position, scale, opacity') then bg.cmd = { 'reset' } end
+    imgui.Separator()
+    if imgui.Selectable('Hide grid (/gcgrid shows it)') then bg.cmd = { 'off' } end
+end
+local function draw_menu()
+    imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, MENU_PAD)
+    imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, MENU_SPACE)
+    imgui.PushStyleVar(ImGuiStyleVar_PopupRounding, 10)
+    imgui.PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1)
+    imgui.PushStyleColor(ImGuiCol_PopupBg, COL_TIP_BG)
+    imgui.PushStyleColor(ImGuiCol_Border, COL_EDGE)
+    imgui.PushStyleColor(ImGuiCol_Separator, COL_LINE)
+    local ok, why = true, nil
+    if imgui.BeginPopup('##gcgear_menu') then
+        ok, why = pcall(menu_body)
+        imgui.EndPopup()
+    end
+    imgui.PopStyleColor(3)
+    imgui.PopStyleVar(4)
+    if not ok then error(why, 0) end
+end
 local function window_body(cell, gap)
     poll()
     local c, click = grid(cells, cell, gap, cfg.alpha, not cfg.bg)
     if (c ~= nil) then tooltip(details, c) end
     if (c ~= nil) and (click ~= nil) and (inc ~= nil) then act(c, click) end
+    bg_click(c)
     draw_pick()
+    draw_menu()
     local x, y = xy(imgui.GetWindowPos())
     if (x == nil) or (y == nil) then return end
     x, y = math.floor(x + 0.5), math.floor(y + 0.5)
@@ -965,6 +1027,11 @@ local function render()
     imgui.PopStyleColor(2)
     imgui.PopStyleVar(3)
     if not ok then error(why, 0) end
+    if (bg.cmd ~= nil) and (inc ~= nil) then -- the background menu's pick, as the /gcgrid command
+        local a = bg.cmd
+        bg.cmd = nil
+        gcgear.HandleCommand({ '/gcgrid', a[1], a[2] })
+    end
 end
 local function present()
     if not cfg.on then return end
@@ -995,6 +1062,8 @@ function gcgear.Stop()
     ashita.events.unregister('packet_in', 'gcgear_packet')
     textures = {}
 end
+
+function gcgear.Config() return cfg end -- /gcedit Settings reads it; its changes go through HandleCommand
 
 -- /gcgrid [on|off] | pos x y | reset | scale N | alpha N | bg [on|off] | lock [on|off]
 function gcgear.HandleCommand(args)
