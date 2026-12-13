@@ -2769,7 +2769,8 @@ function gcinclude.SkipList(key)
     return out
 end
 
-function gcinclude.Help()
+-- /gchelp's rows: { topic, commands }. The window shows them as a table (common/gchelp.lua); /gchelp chat prints them.
+function gcinclude.HelpRows()
     local skip, thskip = gcinclude.SkipList('SIRSkip'), gcinclude.SkipList('THSkip')
     local lines = T{
         'gcconfig : character settings path; /gcconfig init creates a missing char.lua',
@@ -2804,9 +2805,37 @@ function gcinclude.Help()
         'idle   : /idleset [default|refresh|regen|regain|reraise] (Idle_<mode> over Idle while idle); /mset acc also wears Midshot_Acc (COR RNG PLD)',
         'every box: /mss /<command> (Multisend), one box: /ms sendto <name> /<command>',
     }
-    table.insert(lines, 1, 'GoomSwap ' .. gcinclude.Version .. ': commands below; docs: github.com/ary1l/goomswap')
+    local rows, last = {}, nil
     for _, line in ipairs(lines) do
-        print(chat.header('GoomSwap'):append(chat.message(line)))
+        local topic, text = string.match(line, '^(%S[^:]-)%s*:%s*(.*)$')
+        if (topic == nil) then -- a continued line ('         Win+F10 ...'): onto the row above
+            if (last ~= nil) then last[2] = last[2] .. ' ' .. string.match(line, '^%s*(.-)$') end
+        else
+            last = { topic, text }
+            rows[#rows + 1] = last
+        end
+    end
+    return rows
+end
+
+-- /gchelp: the help window (common/gchelp.lua, loaded on use); again closes it. /gchelp chat: the rows in chat.
+local helpWindow = nil
+function gcinclude.Help(arg)
+    if (string.lower(tostring(arg or '')) ~= 'chat') then
+        if (helpWindow == nil) then
+            local ok, mod = pcall(gFunc.LoadFile, 'common\\gchelp.lua')
+            helpWindow = (ok and (type(mod) == 'table')) and mod or false
+            if not helpWindow then gcinclude.Err('/gchelp: common\\gchelp.lua failed to load: ' .. tostring(mod)) end
+        end
+        if helpWindow then
+            if helpWindow.IsOpen() then helpWindow.Stop() else helpWindow.Open(gcinclude) end
+            return
+        end
+    end
+    print(chat.header('GoomSwap'):append(chat.message('GoomSwap ' .. gcinclude.Version
+        .. ': commands below; docs: github.com/ary1l/goomswap')))
+    for _, r in ipairs(gcinclude.HelpRows()) do
+        print(chat.header('GoomSwap'):append(chat.message(r[1] .. ' : ' .. r[2])))
     end
 end
 
@@ -3628,6 +3657,7 @@ function gcinclude.Unload()
     ashita.events.unregister('d3d_present', 'gcinclude_tick')
     if (gchud ~= nil) then gchud.Stop() end
     if (gcgear ~= nil) then gcgear.Stop() end
+    if helpWindow then helpWindow.Stop() end
     if (gcmove ~= nil) then gcmove.Cancel(); ashita.events.unregister('d3d_present', 'gcmove_pump') end
     if moogleRunner ~= nil then moogleRunner.Cancel() end
     if gcmoogle ~= nil then gcmoogle.Uninstall() end

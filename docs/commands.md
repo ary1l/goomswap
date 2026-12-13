@@ -75,7 +75,8 @@
 | `/gcapp [on\|off\|drop]` | Companion app link ([Companion](../companion/README.md)) |
 | `/gcconfig [init]` | Settings file paths; `init` makes `char.lua` ([Settings](settings.md)) |
 | `/gcperf` | Timings in chat; `/gcperf off` stops |
-| `/gcmessages` `/gchelp` | Chat lines / help |
+| `/gcmessages` | Chat lines |
+| `/gchelp [chat]` | Help window with every command and a search box; again closes it. `chat`: the list in chat |
 | `/gcbug` | Report a bug: say what happened, **Send report to dev**. Sends versions, zone and job, job file name, errors since load (**What gets sent** shows it). No GitHub account or email |
 | `/gckey <key> <cmd>` | Bind a key |
 

@@ -80,7 +80,7 @@ Then fill empty slots (**To fill** tab) and click **Save + reload**.
 
 | Command | Does |
 |---|---|
-| `/gchelp` | List all commands |
+| `/gchelp` | Help window with all commands (`/gchelp chat`: in chat) |
 | `/wm` (F7) | Weapon mode |
 | `/mset` (F9) | Melee mode |
 | `/def` (F10) | DT → MDT → Aminon → off |

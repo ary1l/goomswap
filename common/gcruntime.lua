@@ -543,7 +543,7 @@ do
             elseif args[1] == 'gce' then
                 gcinclude.EnchantCommand(args)
             elseif args[1] == 'gchelp' then
-                gcinclude.Help()
+                gcinclude.Help(args[2]) -- /gchelp: the window; /gchelp chat: the list in chat
             elseif args[1] == 'gckey' then
                 gcinclude.KeyCommand(args)
             elseif args[1] == 'aminon' then
