@@ -391,16 +391,23 @@ local function add_entry_box(P)
     local why = check({ kind = kind, id = id })
     if why ~= nil then coloured(P, P.warn, why); return end
     C.TextUnformatted(what(kind, id) or '(name unknown until a game sends its resources)')
-    C.SetNextItemWidth(160)
-    C.InputTextWithHint('##sh_nname', 'its first name', buf.new_name, 64, 0, nil, nil)
-    C.SameLine()
-    if K.button('Add##sh_nadd', P.btn) and (trim(sbuf(buf.new_name)) ~= '') then
-        if apply(X.add_entry(st.text, st.m, kind, id, what(kind, id), 'name', trim(sbuf(buf.new_name)))) then
-            st.sel = kind .. ':' .. id
-            ffi.fill(buf.new_id, 8)
-            ffi.fill(buf.new_name, 64)
+    local key = kind .. ':' .. id
+    if st.new_for ~= key then setbuf(buf.new_cmd, 256, default_cmd({ kind = kind, id = id })); st.new_for = key end
+    local function add(tag, b)
+        if apply(X.add_entry(st.text, st.m, kind, id, what(kind, id), tag, trim(sbuf(b)))) then
+            st.sel, st.new_for = key, nil
+            ffi.fill(buf.new_id, 8); ffi.fill(buf.new_name, 64); ffi.fill(buf.new_cmd, 256); ffi.fill(buf.find, 64)
         end
     end
+    C.SetNextItemWidth(220)
+    C.InputTextWithHint('##sh_nname', 'a name, like pan', buf.new_name, 64, 0, nil, nil)
+    C.SameLine()
+    if K.button('Add with this name##sh_nadd', P.btn) and (trim(sbuf(buf.new_name)) ~= '') then add('name', buf.new_name); return end
+    C.SetNextItemWidth(220)
+    C.InputText('##sh_ncmd', buf.new_cmd, 256, 0, nil, nil)
+    K.tip('What you type to use it: a command replaces the whole typed command. (Thorny\'s Xml Layout doc)')
+    C.SameLine()
+    if K.button('Add with this command##sh_ncadd', P.btn) and (trim(sbuf(buf.new_cmd)) ~= '') then add('command', buf.new_cmd) end
 end
 
 local function list_box(P, h)
@@ -456,6 +463,7 @@ function S.Init(cimgui, fsShim, helpers)
     buf.add_name, buf.add_cmd = ffi.new('char[256]'), ffi.new('char[256]')
     buf.new_id, buf.new_name = ffi.new('char[8]'), ffi.new('char[64]')
     buf.find = ffi.new('char[64]')
+    buf.new_cmd = ffi.new('char[256]')
 end
 function S.IsOpen() return open end
 function S.Close() open = false end
