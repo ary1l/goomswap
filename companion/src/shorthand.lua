@@ -354,9 +354,9 @@ local function editor(P, en)
     C.Spacing()
     C.TextUnformatted('Commands')
     C.SameLine()
-    C.TextDisabled('%s', 'you type the whole command, like ' .. ((en.cmds[1] ~= nil) and en.cmds[1].v or '/amp'))
-    K.tip('A command replaces the whole typed command. With /castcure as Cure II\'s command, /castcure Name casts'
-        .. ' Cure II on Name.\nIt is what you type, not what is sent. (Thorny\'s Xml Layout doc)')
+    C.TextDisabled('%s', 'you type it at the start of the line, like ' .. ((en.cmds[1] ~= nil) and en.cmds[1].v or '/castcure'))
+    K.tip('What you type to use it. Shorthand checks the start of the line (case does not matter) and the rest is the'
+        .. ' target:\nwith /castcure as Cure II\'s command, /castcure Name casts Cure II on Name. (Thorny\'s processinput.cpp)')
     for i = 1, #en.cmds do if value_row(en.cmds, i, 'shc_' .. st.sel .. '_' .. i, 'command') then return end end
     if st.cmd_for ~= st.sel then -- the game's syntax, unless the entry has it already
         local d = default_cmd(en)
@@ -422,7 +422,7 @@ local function add_entry_box(P)
     if K.button('Add with this name##sh_nadd', P.btn) and (clean('name', sbuf(buf.new_name)) ~= '') then add('name', buf.new_name); return end
     C.SetNextItemWidth(220)
     C.InputText('##sh_ncmd', buf.new_cmd, 256, 0, nil, nil)
-    K.tip('The whole command you type, like /amp: it replaces the whole typed command. (Thorny\'s Xml Layout doc)')
+    K.tip('What you type to use it, like /castcure. Anything after it is the target. (Thorny\'s processinput.cpp)')
     C.SameLine()
     if K.button('Add with this command##sh_ncadd', P.btn) and (trim(sbuf(buf.new_cmd)) ~= '') then add('command', buf.new_cmd) end
 end
