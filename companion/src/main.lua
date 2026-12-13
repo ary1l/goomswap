@@ -2194,6 +2194,10 @@ local function home_updates(P, bx, bw)
     elseif nOn > 0 then -- goomui and GoomSwap, in every connected game (not LuAshitacast: Running has its own)
         cimgui.SameLine(0, 10)
         local wait = reload_wait(nil)
+        if (wait == nil) and (busy or go) then
+            wait = busy and 'An update is being installed: wait for it to finish.'
+                or 'Update now first: it installs the new files and reloads the games itself.'
+        end
         if reload_button('Reload goomui + GoomSwap##home_rall', P.btn, nil, true, wait) then reload_everywhere() end
         if wait == nil then
             tip('Reloads goomui and GoomSwap (your job file) in every connected game, one after the other, a few'
