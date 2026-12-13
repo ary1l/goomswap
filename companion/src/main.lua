@@ -1820,8 +1820,12 @@ local function update_panel(P, w)
         cimgui.PopStyleColor(1)
         cimgui.PopTextWrapPos()
     end
-    -- the notes
-    for i, it in ipairs(app.pending) do
+    -- the notes: behind a button (the card stays short; the versions above say what changes)
+    cimgui.Spacing()
+    if button((homeUi.updNotes and 'Hide what\'s new' or 'What\'s new') .. '##upd_notes', P.btn, nil, true) then
+        homeUi.updNotes = not homeUi.updNotes
+    end
+    for i, it in ipairs(homeUi.updNotes and app.pending or {}) do
         cimgui.Spacing()
         if it.src.pinned then -- (LuAshitacast: no notes here; its page)
             if it.page and button(it.src.name .. ' ' .. it.version .. ' on GitHub##notes_page' .. i, P.btn, nil, true) then
@@ -1894,7 +1898,7 @@ local function home_mascot(P, t, x, y, h, cx, colW, dl)
     cimgui.PopTextWrapPos()
     -- its name and the version, under the bubble
     cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(bx + 4, by + bh + 10))
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.sel))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.text))
     cimgui.TextUnformatted('GoomSuite ' .. tostring(updater.appVersion or ''))
     cimgui.PopStyleColor(1)
     cimgui.SameLine(0, 10)
@@ -2159,9 +2163,9 @@ local function home_running(P, labW, row)
         local LAC = '/addon reload luashitacast'
         local nameW = 0
         for _, c in ipairs(on) do nameW = math.max(nameW, text_w(name_of(c))) end
-        local gsW = math.max(text_w('GoomSwap'), text_w('0.98.0.77.777'))
-        local guW = math.max(text_w('goomui'), text_w('0.98.0.77.777 (00:00)'))
-        local lacW = math.max(text_w('LuAshitacast'), text_w('2.77.77'))
+        local gsW = math.max(text_w('GoomSwap'), text_w('newest 0.98.0.7777'))
+        local guW = math.max(text_w('goomui'), text_w('0.98.0.7777 (00:00)'), text_w('newest 0.98.0.7777'))
+        local lacW = math.max(text_w('LuAshitacast'), text_w('newest 2.77.77'))
         local cGs = labW + nameW + 14
         local cGu = cGs + gsW + 18
         local cLac = cGu + guW + 18
@@ -2331,6 +2335,42 @@ local function home_look(P, row, labW, nW, fW, m, t)
     end
     if app.look_editor ~= nil then app.look_editor(row, named, c1, c2, P) end
 end
+-- Just updated: what's new, in a box of its own at Home's bottom right (it takes no room from Home's column);
+-- Close (or a click on the mascot) puts it away until the next update
+local function draw_whats_new(P, x, y, w, h)
+    if not app.justUpdated then return end
+    local to = app.justUpdated.to
+    local l = updater.latest.goomswap
+    local page = (l ~= nil) and (l.version == to) and l.page or nil
+    local lines = notes_of('goomswap', to)
+    if (page == nil) and not (lines and (#lines > 0)) then return end
+    local tw = math.min(460, w - 40)
+    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(x + w - 20, y + h - 20), cimgui.ImGuiCond_Always, cimgui.ImVec2_Float(1, 1))
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowRounding, 10)
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowBorderSize, 1)
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(P.panel))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.ok))
+    if cimgui.Begin('##whatsnew', nil, flags(cimgui.ImGuiWindowFlags_NoDecoration,
+        cimgui.ImGuiWindowFlags_AlwaysAutoResize, cimgui.ImGuiWindowFlags_NoFocusOnAppearing,
+        cimgui.ImGuiWindowFlags_NoMove, cimgui.ImGuiWindowFlags_NoSavedSettings)) then
+        cimgui.Dummy(cimgui.ImVec2_Float(tw - 28, 0)) -- (its width)
+        cimgui.AlignTextToFramePadding()
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
+        cimgui.TextUnformatted('Updated to ' .. to)
+        cimgui.PopStyleColor(1)
+        local cw = text_w('Close') + 2 * cimgui.GetStyle().FramePadding.x
+        cimgui.SameLine(tw - 14 - cw, 0)
+        if button('Close##whatsnew_x', P.btn, nil, false) then app.justUpdated = nil end
+        tip('Puts this away (until the next update). The notes are also on the release page on GitHub.')
+        cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + tw - 28)
+        release_notes(P, 'goomswap', to, page, to, 'ju', tw - 28)
+        cimgui.PopTextWrapPos()
+    end
+    cimgui.End()
+    cimgui.PopStyleColor(2)
+    cimgui.PopStyleVar(3)
+end
 local function draw_home()
     if not app.showHome then return end
     local P, t = pal(), love.timer.getTime()
@@ -2342,6 +2382,7 @@ local function draw_home()
     cimgui.Begin('##home', nil, flags(cimgui.ImGuiWindowFlags_NoTitleBar, cimgui.ImGuiWindowFlags_NoResize,
         cimgui.ImGuiWindowFlags_NoCollapse, cimgui.ImGuiWindowFlags_NoMove,
         cimgui.ImGuiWindowFlags_NoBackground, cimgui.ImGuiWindowFlags_NoBringToFrontOnFocus))
+    local y0 = y
     y = y - cimgui.GetScrollY() -- (everything below is placed from y: it moves with the scroll)
     -- the rows' columns, from the font: a dim label, then two columns of a name and its field (a field as wide as its
     -- longest choice, Bright on a panel, plus the arrow), and the column as wide as they need (at least 640)
@@ -2361,24 +2402,7 @@ local function draw_home()
     if app.pending then
         update_panel(P, colW)
         cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
-    elseif app.justUpdated then -- what's new, on a card like the update's (none when there is nothing to say)
-        local l = updater.latest.goomswap
-        local page = (l ~= nil) and (l.version == app.justUpdated.to) and l.page or nil
-        local lines = notes_of('goomswap', app.justUpdated.to)
-        if (page ~= nil) or (lines and #lines > 0) then
-            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, panel_a()))
-            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
-            cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
-            cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
-            cimgui.BeginChild_Str('##jucard', cimgui.ImVec2_Float(colW, 0),
-                bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
-            cimgui.PopStyleVar(2)
-            cimgui.PopStyleColor(2)
-            release_notes(P, 'goomswap', app.justUpdated.to, page, app.justUpdated.to, 'ju', colW - 28)
-            cimgui.EndChild()
-            cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
-        end
-    end
+    end -- (just updated: what's new is a box of its own at the bottom right, with Close: draw_whats_new)
     -- rows: a dim label in its own column, then that row's buttons (Characters, Open, Look, Updates, Help)
     local onPanel = (home.text == 'panel')
     if onPanel then -- (Home > Look > Text: on a panel, as the update card)
@@ -2462,6 +2486,7 @@ local function draw_home()
     cimgui.Dummy(cimgui.ImVec2_Float(1, 24)) -- (room under the last row when it scrolls)
     cimgui.End()
     cimgui.PopStyleVar(1)
+    draw_whats_new(P, x, y0, w, h)
 end
 
 -- the notes on screen, top centre under the strip, newest first, each fading out at its end
