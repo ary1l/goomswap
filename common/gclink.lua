@@ -680,6 +680,10 @@ local function handle(m)
             inc.Pack() -- an older app's Pack: GoomSwap packs itself now (no Porter addon)
         else
             AshitaCore:GetChatManager():QueueCommand(-1, m.text)
+            if m.text == '/shh reload' then -- (Shorthand says nothing when its reload works, only its errors)
+                local say = (inc ~= nil) and inc.Say or print
+                say('Companion: /shh reload sent (the app saved Shorthand\'s file). Shorthand prints only errors.')
+            end
         end
     elseif m.t == 'resources' then
         if state.db == nil then db_start(m.fresh == true) end
