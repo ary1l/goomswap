@@ -1927,7 +1927,7 @@ local function home_updates(P, bx, bw)
     local chk = button(busy and (((updater.state == 'downloading') and 'Downloading' or 'Installing') .. '...##home_chk')
         or (go and 'Update now##home_chk')
         or ((updater.state == 'checking') and 'Checking for updates...##home_chk')
-        or 'Check for updates now##home_chk', go and P.ok or P.save, nil, true)
+        or 'Check for updates now##home_chk', go and P.okBg or P.save, go and P.ok or nil, true) -- (ok: a text colour)
     cimgui.PopStyleVar(1)
     if chk and not busy then if go then updater.ReleaseHeld(); updater.Update() else check_and_reload() end end
     if go then
