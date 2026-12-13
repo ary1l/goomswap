@@ -527,8 +527,10 @@ end
 local function pump_reloads(c, t)
     if (c.rq == nil) or (#c.rq == 0) or not c.online or (t < (c.rqAt or 0)) then return end
     local cmd = table.remove(c.rq, 1)
-    if cmd == '/lac reload' then reload_in_game(c)
-    elseif not c.Send({ t = 'cmd', text = cmd }) then table.insert(c.rq, 1, cmd) return end
+    if not c.Send({ t = 'cmd', text = cmd }) then table.insert(c.rq, 1, cmd) return end
+    if cmd == '/lac reload' then c.stale, c.reloading = false, true end
+    -- (in the Log only: Home's line says how many games are reloading, not one note each)
+    E.Note(name_of(c) .. ': ' .. cmd .. ' sent.', false, nil, true)
     c.rqAt = t + RELOAD_GAP
 end
 -- a game's reloads still going out (queued, or the last one under RELOAD_GAP ago): its buttons wait
@@ -1899,7 +1901,7 @@ local function home_mascot(P, t, x, y, h, cx, colW, dl)
     -- its name and the version, under the bubble
     cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(bx + 4, by + bh + 10))
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.text))
-    cimgui.TextUnformatted('GoomSuite ' .. tostring(updater.appVersion or ''))
+    cimgui.TextUnformatted('GoomSuite') -- (its version: on the updates card)
     cimgui.PopStyleColor(1)
     cimgui.SameLine(0, 10)
     cimgui.TextDisabled('%s', 'with ' .. m.name)
@@ -1999,10 +2001,19 @@ local function home_builds(P, bw)
 end
 -- Home, beside the mascot: the update buttons and settings. Returns the bottom of the group.
 local function home_updates(P, bx, bw)
-    -- updates, beside the mascot under its name: a big Check button first (what most come here for), then how it
-    -- checks by itself, then dev builds
-    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(bx + 4, cimgui.GetCursorScreenPos().y + 6))
+    -- updates, beside the mascot under its name, on a card: Update now (or Check), Reload goomui + GoomSwap, when it
+    -- last checked and its Settings, what is reloading; the settings and the tester settings open under them
+    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(bx, cimgui.GetCursorScreenPos().y + 6))
     cimgui.BeginGroup()
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, panel_a()))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4((app.pending ~= nil) and P.ok or P.edge))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
+    cimgui.BeginChild_Str('##home_updcard', cimgui.ImVec2_Float(bw, 0),
+        bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
+    cimgui.PopStyleVar(2)
+    cimgui.PopStyleColor(2)
+    bw = bw - 28 -- (inside the card's padding)
     local fpad = cimgui.GetStyle().FramePadding
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_FramePadding, cimgui.ImVec2_Float(fpad.x * 2 + 6, fpad.y * 2 + 3))
     -- an update found: the same button installs it
@@ -2035,12 +2046,21 @@ local function home_updates(P, bx, bw)
                 .. ' seconds apart. LuAshitacast is not reloaded (Running, below, has its own button).')
         end
     end
+    -- the app's version and the last check, with Settings at the line's right
+    local setW = text_w('Hide settings') + 2 * cimgui.GetStyle().FramePadding.x
+    local x0 = cimgui.GetCursorPosX()
+    cimgui.AlignTextToFramePadding()
+    cimgui.TextDisabled('%s', 'GoomSuite ' .. tostring(updater.appVersion or '?')
+        .. (updater.checkedAt and (' - last checked ' .. os.date('%H:%M', updater.checkedAt)) or ''))
+    cimgui.SameLine(x0 + bw - setW, 0)
+    if button((homeUi.updSettings and 'Hide settings' or 'Settings') .. '##home_updset', P.btn, P.text) then
+        homeUi.updSettings = not homeUi.updSettings
+    end
+    tip('How the app checks for updates, version info, DecentWarp and Tourist pictures.')
     if updater.err and (updater.state ~= 'failed') then
         cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
         cimgui.TextDisabled('%s', 'Last check: ' .. updater.err)
         cimgui.PopTextWrapPos()
-    elseif updater.checkedAt then
-        cimgui.TextDisabled('%s', 'Last checked ' .. os.date('%H:%M', updater.checkedAt))
     end
     local lock = updater.ReloadLock()
     if (nBusy > 0) or (lock > 0) then
@@ -2050,11 +2070,13 @@ local function home_updates(P, bx, bw)
         cimgui.PopStyleColor(1)
         app.animating = true -- (keeps drawing until it is done)
     end
-    if not home_fold(P, 'update settings', 'updSettings') then
+    if not homeUi.updSettings then
         home_builds(P, bw)
+        cimgui.EndChild()
         cimgui.EndGroup()
         return cimgui.GetItemRectMax().y
     end
+    cimgui.Separator()
     local box = ffi.new('bool[1]', updater.Auto())
     if cimgui.Checkbox('Check every##home_upd', box) then updater.SetAuto(box[0]) end
     tip('At start and then every so often, while the app is open. Off: only when you press Check for updates now.')
@@ -2148,6 +2170,7 @@ local function home_updates(P, bx, bw)
     end
     -- dev builds: hidden unless on, or Ctrl + Alt + D held over Home
     home_builds(P, bw)
+    cimgui.EndChild()
     cimgui.EndGroup()
     local updBottom = cimgui.GetItemRectMax().y
     return updBottom
@@ -2171,7 +2194,7 @@ local function home_running(P, labW, row)
         local cLac = cGu + guW + 18
         local cRel = cLac + lacW + 18
         -- the heads: the addon's name over its column
-        row('Running', 6)
+        row('In game', 6)
         for _, h in ipairs({ { cGs, 'GoomSwap' }, { cGu, 'goomui' }, { cLac, 'LuAshitacast' } }) do
             cimgui.SameLine(h[1], 0)
             cimgui.TextDisabled('%s', h[2])
@@ -2460,9 +2483,13 @@ local function draw_home()
     cimgui.SameLine()
     if button('Shorthand##home_sh', P.btn, nil, true) then shorthand_open() end
     tip('View and edit the names and commands of Thorny\'s Shorthand plugin, and its settings.')
-    home_look(P, row, labW, nW, fW, m, t)
-    -- help: what's needed to look into a problem
-    row('Help', 6)
+    -- Look (mascot, backdrop, theme, text) opens under this row; Help's two buttons sit beside it
+    row('More', 6)
+    if button((homeUi.look and 'Hide look' or 'Look') .. '##home_lookbtn', homeUi.look and P.save or P.btn, nil, true) then
+        homeUi.look = not homeUi.look
+    end
+    tip('The mascot, the backdrop picture, the theme and the text.')
+    cimgui.SameLine(0, 8)
     if button('Copy diagnostics##home_diag', P.btn, nil, true) then
         love.system.setClipboardText(diagnostics())
         E.Note('Diagnostics copied: paste them where you ask for help.')
@@ -2477,6 +2504,7 @@ local function draw_home()
         tip('Something wrong? Keeps this moment and asks what happened. No GitHub account or email needed.\n'
             .. 'The bug at the top right does the same from anywhere.')
     end
+    if homeUi.look then home_look(P, row, labW, nW, fW, m, t) end
     if onPanel then
         cimgui.PopTextWrapPos()
         cimgui.EndChild()
