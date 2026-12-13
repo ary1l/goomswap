@@ -3211,7 +3211,7 @@ function love.draw()
     draw_banner()
     local bars = hotbars.IsOpen() and (app.active ~= nil)
     local ok, err = true, nil
-    if app.showHome then -- (Home covers the editor: drawn below, over the rest)
+    if app.showHome or shorthand.IsOpen() then -- (Home and Shorthand show instead of the editor: drawn below)
     elseif bars then ok, err = pcall(hotbars.Draw, P)
     else
         local own = (app.editor ~= nil) and (app.editor.Palette ~= nil) and app.editor.Palette() or nil
