@@ -294,14 +294,22 @@ local function choice_row(P, items, cur, id)
     return picked
 end
 
+-- a name as typed: leading slashes dropped (//amp -> amp). Shorthand compares letters and digits only (RelaxedMatch),
+-- so they never mattered; without them the file shows what a name is.
+local function clean(tag, v)
+    v = trim(v)
+    if tag == 'name' then v = trim((string.gsub(v, '^/+', ''))) end
+    return v
+end
+
 -- one editable value: committed when you leave the box; Remove. true: the text changed (stop drawing this frame)
-local function value_row(list, i, id)
+local function value_row(list, i, id, tag)
     local b = st.bufs[id]
     if b == nil then b = ffi.new('char[256]'); setbuf(b, 256, list[i].v); st.bufs[id] = b end
     C.SetNextItemWidth(260)
     C.InputText('##' .. id, b, 256, 0, nil, nil)
     if C.IsItemDeactivatedAfterEdit() then
-        local v = trim(sbuf(b))
+        local v = clean(tag, sbuf(b))
         if v == '' then setbuf(b, 256, list[i].v)
         elseif v ~= list[i].v then apply(X.set_value(st.text, list[i].el, v)); return true end
     end
@@ -321,8 +329,8 @@ local function add_row(P, en, tag, b, label, id)
     C.SetNextItemWidth(260)
     local enter = C.InputText('##' .. id, b, 256, C.ImGuiInputTextFlags_EnterReturnsTrue, nil, nil)
     C.SameLine()
-    if (K.button(label .. '##' .. id .. '_b', P.btn) or enter) and (trim(sbuf(b)) ~= '') then
-        if apply(X.add_child(st.text, en.el, tag, trim(sbuf(b)))) then ffi.fill(b, 256) end
+    if (K.button(label .. '##' .. id .. '_b', P.btn) or enter) and (clean(tag, sbuf(b)) ~= '') then
+        if apply(X.add_child(st.text, en.el, tag, clean(tag, sbuf(b)))) then ffi.fill(b, 256) end
     end
 end
 
@@ -333,19 +341,28 @@ local function editor(P, en)
     C.TextDisabled('%s', KIND_LABEL[en.kind] .. ' ' .. (en.idstr or '?'))
     for _, p in ipairs(st.prob[en] or {}) do coloured(P, P.warn, p) end
     C.Spacing()
+    local ex = (en.names[1] ~= nil) and en.names[1].v or 'amp'
     C.TextUnformatted('Names')
+    C.SameLine()
+    C.TextDisabled('%s', 'you type //' .. ex .. ' or ' .. (PREFIX[en.kind] or '/ma') .. ' ' .. ex)
     K.tip('Extra names for this action. With heal as Cure II\'s name: //heal Name or /ma heal Name.\n'
         .. 'Case, spaces and punctuation do not matter. (Thorny\'s Xml Layout doc)\n'
         .. 'The action\'s own name always works too, so removing it here does not stop it: //panacea still finds'
         .. ' Panacea. (Shorthand reads every name from the game first: its Structs.h)')
-    for i = 1, #en.names do if value_row(en.names, i, 'shn_' .. st.sel .. '_' .. i) then return end end
+    for i = 1, #en.names do if value_row(en.names, i, 'shn_' .. st.sel .. '_' .. i, 'name') then return end end
     add_row(P, en, 'name', buf.add_name, 'Add name', 'sh_addn')
     C.Spacing()
     C.TextUnformatted('Commands')
+    C.SameLine()
+    C.TextDisabled('%s', 'you type the whole command, like ' .. ((en.cmds[1] ~= nil) and en.cmds[1].v or '/amp'))
     K.tip('A command replaces the whole typed command. With /castcure as Cure II\'s command, /castcure Name casts'
         .. ' Cure II on Name.\nIt is what you type, not what is sent. (Thorny\'s Xml Layout doc)')
-    for i = 1, #en.cmds do if value_row(en.cmds, i, 'shc_' .. st.sel .. '_' .. i) then return end end
-    if st.cmd_for ~= st.sel then setbuf(buf.add_cmd, 256, default_cmd(en)); st.cmd_for = st.sel end
+    for i = 1, #en.cmds do if value_row(en.cmds, i, 'shc_' .. st.sel .. '_' .. i, 'command') then return end end
+    if st.cmd_for ~= st.sel then -- the game's syntax, unless the entry has it already
+        local d = default_cmd(en)
+        for _, c in ipairs(en.cmds) do if string.lower(c.v) == string.lower(d) then d = '' end end
+        setbuf(buf.add_cmd, 256, d); st.cmd_for = st.sel
+    end
     add_row(P, en, 'command', buf.add_cmd, 'Add command', 'sh_addc')
 end
 
@@ -394,7 +411,7 @@ local function add_entry_box(P)
     local key = kind .. ':' .. id
     if st.new_for ~= key then setbuf(buf.new_cmd, 256, default_cmd({ kind = kind, id = id })); st.new_for = key end
     local function add(tag, b)
-        if apply(X.add_entry(st.text, st.m, kind, id, what(kind, id), tag, trim(sbuf(b)))) then
+        if apply(X.add_entry(st.text, st.m, kind, id, what(kind, id), tag, clean(tag, sbuf(b)))) then
             st.sel, st.new_for = key, nil
             ffi.fill(buf.new_id, 8); ffi.fill(buf.new_name, 64); ffi.fill(buf.new_cmd, 256); ffi.fill(buf.find, 64)
         end
@@ -402,10 +419,10 @@ local function add_entry_box(P)
     C.SetNextItemWidth(220)
     C.InputTextWithHint('##sh_nname', 'a name, like pan', buf.new_name, 64, 0, nil, nil)
     C.SameLine()
-    if K.button('Add with this name##sh_nadd', P.btn) and (trim(sbuf(buf.new_name)) ~= '') then add('name', buf.new_name); return end
+    if K.button('Add with this name##sh_nadd', P.btn) and (clean('name', sbuf(buf.new_name)) ~= '') then add('name', buf.new_name); return end
     C.SetNextItemWidth(220)
     C.InputText('##sh_ncmd', buf.new_cmd, 256, 0, nil, nil)
-    K.tip('What you type to use it: a command replaces the whole typed command. (Thorny\'s Xml Layout doc)')
+    K.tip('The whole command you type, like /amp: it replaces the whole typed command. (Thorny\'s Xml Layout doc)')
     C.SameLine()
     if K.button('Add with this command##sh_ncadd', P.btn) and (trim(sbuf(buf.new_cmd)) ~= '') then add('command', buf.new_cmd) end
 end
@@ -601,6 +618,14 @@ function S.Draw()
         C.EndChild()
         C.SameLine()
         C.BeginChild_Str('##sh_right', V(0, lh), 0, 0)
+        if dirty() then -- Save right by the edit
+            coloured(P, P.warn, 'Not saved yet')
+            if K.button('Save##sh_save2', P.save) then save(false) end
+            K.tip('Saves the file (backed up first), then sends /shh reload so Shorthand uses it at once.')
+            C.SameLine()
+            if confirm(P, 'Undo all changes', 'sh_revert2') then apply(st.orig); st.conflict = false; st.msg = nil end
+            C.Separator()
+        end
         local en = selected()
         if en ~= nil then editor(P, en) else C.TextDisabled('%s', 'Pick one on the left to edit its names and commands.') end
         C.Spacing()
