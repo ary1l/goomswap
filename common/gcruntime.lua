@@ -568,7 +568,11 @@ do
             elseif args[1] == 'gcbug' then -- the bug report window (common/gcedit.lua's, GoomSuite's report relay)
                 gcinclude.BugCommand()
             elseif args[1] == 'gcswap' then
-                gcinclude.SwapCommand(args[2])
+                gcinclude.SwapCommand(args[2], args[3])
+            elseif args[1] == 'gcgear' then -- Get gear (the gear grid is /gcgrid)
+                gcinclude.GearCommand(args[2])
+            elseif args[1] == 'gcpack' then
+                gcinclude.PackCommand(args[2])
             elseif args[1] == 'gcmove' then
                 if gcmove == nil then
                     gcinclude.Err('Bag moves are not loaded.')
@@ -582,7 +586,7 @@ do
                         and ('; kept off: ' .. table.concat(kept, ', ') .. ' (/gcmove release)') or '')
                         .. '. Move gear from /gcedit (a slot\'s menu, More..., Unused gear).')
                 end
-            elseif args[1] == 'gcgear' then
+            elseif args[1] == 'gcgrid' then
                 if gcgear ~= nil then
                     gcgear.HandleCommand(args)
                 else

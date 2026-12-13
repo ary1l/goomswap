@@ -1592,7 +1592,7 @@ local function draw_set(set)
         end
     end
     if imgui.IsItemHovered() then
-        set_tip('/gcswap gear: this job file\'s gear, its Packer list and the items GoomSwap '
+        set_tip('/gcgear: this job file\'s gear, its Packer list and the items GoomSwap '
             .. 'wears, from your other bags into your GearBags (gear) and Inventory (supplies, up to their counts). '
             .. 'Gear there this job does not use moves to your PutAwayBags only when there is no room.\n\nBy a Porter '
             .. 'Moogle, pieces you own nowhere come off your storage slips first.\n\nGear only, plus the Packer '
@@ -1609,7 +1609,7 @@ local function draw_set(set)
         end
     end
     if imgui.IsItemHovered() then
-        set_tip('/gcswap pack, by a Porter Moogle: gear this job file does not use that one of your storage slips can '
+        set_tip('/gcpack, by a Porter Moogle: gear this job file does not use that one of your storage slips can '
             .. 'hold goes into Inventory with its slip, then onto the slip. The safe and locker are only reached in '
             .. 'your Mog House or by a Nomad Moogle.\n\nIt reads the loaded job file: Save first. /gcswap stop '
             .. 'stops it.')
@@ -1656,7 +1656,7 @@ local function draw_set(set)
             if imgui.IsItemHovered() then
                 set_tip('After a job change (not a reload), about 6s in.\n\noff: nothing.\ngear: Get gear.\nswap: by a Porter '
                     .. 'Moogle Pack, then Get gear (/gcswap); away from one, Get gear only.\n\nSaved in char.lua (every '
-                    .. 'job). Key: AutoSwapOnJob')
+                    .. 'job). Key: AutoSwapOnJob. In chat: /gcswap auto [on|off|gear].')
             end
             for _, o in ipairs({ { 'off', 'Nothing' }, { 'gear', 'Get gear' }, { 'swap', 'Pack, then Get gear' } }) do
                 if imgui.Selectable(o[2] .. '##gcedit_autoswap_' .. o[1], mode == o[1]) and (o[1] ~= mode) then

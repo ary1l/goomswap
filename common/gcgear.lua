@@ -1,4 +1,4 @@
--- /gcgear: the gear you have on, 4x4 in the game's equipment-window order (as atom0s' equipmon): icons, the ammo
+-- /gcgrid: the gear you have on, 4x4 in the game's equipment-window order (as atom0s' equipmon): icons, the ammo
 -- count, a red X on a slot the game has encumbered. A padlock (bottom left) says what keeps it: red your /lock, purple
 -- Aminon, Hoxne, /proc, an item use (/gce) or a hold (/capacity...); an amber dot (bottom right): the TP hold (weapon
 -- commands still swap); a pink corner: it still needs RP; '!' (top left): a swap that didn't go on. No borders: some
@@ -16,7 +16,7 @@ if not okD3d then d3d8 = nil end
 local inc, disp = nil, nil -- gcinclude, gcdisplay (Bind)
 
 -- Saved per character in config\addons\luashitacast\goomswap\bar\<Name>_gear.txt as "x,y,on,scale,alpha,bg,lock" (x,y
--- 'auto' until dragged; lock: 'lock' or 'move', /gcgear lock). The window starts off and bare (bg off: icons only, as equipmon without its backgrounds); alpha:
+-- 'auto' until dragged; lock: 'lock' or 'move', /gcgrid lock). The window starts off and bare (bg off: icons only, as equipmon without its backgrounds); alpha:
 -- the icons' opacity (the marks stay solid).
 local cfg = { on = false, x = nil, y = nil, scale = 1, alpha = 1, bg = false, locked = false }
 local placed, savedX, savedY = false, nil, nil -- the window put where cfg says (again after pos, reset or scale)
@@ -917,7 +917,7 @@ function gcgear.Stop()
     textures = {}
 end
 
--- /gcgear [on|off] | pos x y | reset | scale N | alpha N | bg [on|off] | lock [on|off]
+-- /gcgrid [on|off] | pos x y | reset | scale N | alpha N | bg [on|off] | lock [on|off]
 function gcgear.HandleCommand(args)
     local arg = (args[2] ~= nil) and string.lower(args[2]) or nil
     if (arg == 'pos') and (tonumber(args[3]) ~= nil) and (tonumber(args[4]) ~= nil) then
@@ -932,7 +932,7 @@ function gcgear.HandleCommand(args)
     elseif (arg == 'alpha') then -- the icons' opacity, 0.2-1 (equipmon's Opacity)
         local n = tonumber(args[3])
         if (n == nil) then
-            inc.Say('Gear grid icon alpha: ' .. tostring(cfg.alpha) .. ' (/gcgear alpha 0.2-1)')
+            inc.Say('Gear grid icon alpha: ' .. tostring(cfg.alpha) .. ' (/gcgrid alpha 0.2-1)')
             return
         end
         cfg.alpha = math.max(0.2, math.min(1, n))
@@ -944,22 +944,22 @@ function gcgear.HandleCommand(args)
         if (v == 'on') then cfg.bg = true
         elseif (v == 'off') then cfg.bg = false
         elseif (v == nil) then cfg.bg = not cfg.bg
-        else inc.Err('usage: /gcgear bg [on|off]'); return end
+        else inc.Err('usage: /gcgrid bg [on|off]'); return end
         save_cfg()
         inc.Say('Gear grid background: ' .. (cfg.bg and 'On' or 'Off'))
         return
-    elseif (arg == 'lock') then -- the window stays put: a click on a slot can't drag it (/gcgear pos still moves it)
+    elseif (arg == 'lock') then -- the window stays put: a click on a slot can't drag it (/gcgrid pos still moves it)
         local v = (args[3] ~= nil) and string.lower(args[3]) or nil
         if (v == 'on') then cfg.locked = true
         elseif (v == 'off') then cfg.locked = false
         elseif (v == nil) then cfg.locked = not cfg.locked
-        else inc.Err('usage: /gcgear lock [on|off]'); return end
+        else inc.Err('usage: /gcgrid lock [on|off]'); return end
         save_cfg()
         inc.Say('Gear grid position: ' .. (cfg.locked and 'Locked' or 'Unlocked (drag to move)'))
         return
     elseif (arg == 'scale') then
         local n = tonumber(args[3])
-        if (n == nil) then inc.Say('Gear grid scale: ' .. tostring(cfg.scale) .. ' (/gcgear scale 0.5-3)'); return end
+        if (n == nil) then inc.Say('Gear grid scale: ' .. tostring(cfg.scale) .. ' (/gcgrid scale 0.5-3)'); return end
         cfg.scale = math.max(0.5, math.min(3, n))
         if (cfg.x == nil) then placed = false end -- not dragged: kept off the right edge at the new size
         save_cfg()
@@ -969,7 +969,7 @@ function gcgear.HandleCommand(args)
     elseif (arg == 'off') then cfg.on = false
     elseif (arg == nil) then cfg.on = not cfg.on
     else
-        inc.Err('usage: /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off]')
+        inc.Err('usage: /gcgrid [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off]')
         return
     end
     save_cfg()

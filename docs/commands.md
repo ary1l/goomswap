@@ -52,10 +52,11 @@
 | `/capacity` `/jubilee` `/dynamisrp` | Hold cape / ring / Dynamis neck |
 | `/abyproc` | Head, hands, legs, feet bare (Abyssea procs) |
 | `/gcswap` | Windower's `//po swap`, by a Porter Moogle: pack, unpack, gear ([Items](features.md#items)) |
-| `/gcswap gear` | Get gear: this job's gear into the Wardrobes, Packer supplies into Inventory (slips first by a moogle) |
-| `/gcswap pack` | Unused gear onto storage slips (by a Porter Moogle); `PackExclude` items stay |
+| `/gcgear` | Get gear: this job's gear into the Wardrobes, Packer supplies into Inventory (slips first by a moogle) |
+| `/gcpack` | Unused gear onto storage slips (by a Porter Moogle); `PackExclude` items stay |
 | `/gcswap preview` | What `/gcswap` would do: onto slips, off slips, into your bags; moves nothing |
 | `/gcswap stop` | Escape: stop the run, drop queued bag moves, leave the moogle's menu |
+| `/gcswap auto [on\|off\|gear]` | After a job change, this character: Pack then Get gear (on), Get gear only, or nothing. No word flips it |
 | `/gcmove [release\|cancel]` | Bag moves started in the editor's **Bags** tab |
 
 ### Editor and display
@@ -69,9 +70,9 @@
 | `/checksets [all]` | Bad names, empty sets, gear not owned or in the wrong bag |
 | `/gcbar` `/gchud` | Status bar / boxes under it ([Bar](bar.md)) |
 | `/gcbar scale <0.5-3>` `/gcbar keys [on\|off]` | Bar size / keys on pills |
-| `/gcgear [on\|off]` | Worn-gear grid ([Gear grid](bar.md#gear-grid-gcgear)) |
-| `/gcgear scale` `alpha` `bg` `reset` | Its size, opacity, panel, spot |
-| `/gcgear lock [on\|off]` | Keep the grid from moving when clicked |
+| `/gcgrid [on\|off]` | Worn-gear grid ([Gear grid](bar.md#gear-grid-gcgrid)) |
+| `/gcgrid scale` `alpha` `bg` `reset` | Its size, opacity, panel, spot |
+| `/gcgrid lock [on\|off]` | Keep the grid from moving when clicked |
 | `/gcapp [on\|off\|drop]` | Companion app link ([Companion](../companion/README.md)) |
 | `/gcconfig [init]` | Settings file paths; `init` makes `char.lua` ([Settings](settings.md)) |
 | `/gcperf` | Timings in chat; `/gcperf off` stops |

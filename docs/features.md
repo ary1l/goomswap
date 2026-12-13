@@ -28,17 +28,20 @@ Twilight Cloak), Honor March (Marsyas), Aria of Passion (Loughnashade). List: `g
 
 ## Items
 
-- **Get gear** (`/gcswap gear`, editor button): every set's gear plus the Packer lists. Gear goes from your other
+- **Get gear** (`/gcgear`, editor button): every set's gear plus the Packer lists. Gear goes from your other
   bags into the first of `GearBags` with room (default Wardrobe 1-8, then Inventory). Gear there that this job doesn't
   use moves out to `PutAwayBags` (default Satchel, Sack, Case, Safe, Safe 2; Locker and Storage can be added), but only when room is
   needed. No other bag is ever used. Both are set in `/gcedit` Settings, Items & Packer; drag to reorder. Supplies in this job's Packer list (food, Remedies, Silent Oil...; per character, per
   job: the job file's `profile.Packer`) come into Inventory as whole stacks until it holds the count. By a Porter Moogle, pieces you own nowhere come off your storage slips first.
-- **Pack** (`/gcswap pack`, by a Porter Moogle): gear this job doesn't use goes onto your storage slips.
+- **Pack** (`/gcpack`, by a Porter Moogle): gear this job doesn't use goes onto your storage slips.
   `PackExclude` (in `char.lua`, or `goomswap-shared.lua` for every character) lists items Pack never stores: `/gcedit` Settings, Items & Packer,
   or right-click an item in the Bags tab, Never pack. `/gcswap preview` lists what `/gcswap` would do, in its
   order (onto slips, off slips, into your bags), moving nothing.
 - `/gcswap`: both, like Windower's `//po swap`. `/gcswap stop` is the escape: it ends the run, drops queued bag
   moves and backs out of the moogle's menu.
+- `/gcswap auto` flips this character's swap after a job change on (Pack, then Get gear) or off; `/gcswap auto gear`
+  sets Get gear only. Saved in `char.lua` (`AutoSwapOnJob`), the same as the editor's On job change.
+- Older names still work: `/gcswap gear` is `/gcgear`, `/gcswap pack` is `/gcpack`.
 - Built in: no Packer plugin or Porter addon. Never touched: worn, bazaar and linkshell items. Non-gear only moves
   into Inventory as a listed supply. Stacks are never split or merged.
 - Inventory full: you're told at the start. Anything that didn't fit is listed at the end.

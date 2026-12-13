@@ -130,19 +130,19 @@ else
     gcmoogle = nil
     gcinclude.Err('Get gear / Pack disabled: gcmoogle.lua failed to load: ' .. tostring(moogleModule))
 end
-local gearOk, gearModule = pcall(gFunc.LoadFile, 'common\\gcgear.lua') -- /gcgear, the worn-gear grid
+local gearOk, gearModule = pcall(gFunc.LoadFile, 'common\\gcgear.lua') -- /gcgrid, the worn-gear grid
 if (gearOk == true) and (type(gearModule) == 'table') then
     gcgear = gearModule
 else
     gcgear = nil
-    gcinclude.Err('Gear grid disabled: gcgear.lua failed to load: ' .. tostring(gearModule))
+    gcinclude.Err('Gear grid (/gcgrid) disabled: gcgear.lua failed to load: ' .. tostring(gearModule))
 end
 
 gcinclude.AliasList = T{'gcmessages','wsdistance','dt','mdt','th','kite','mset','wsset','nukeset','burst','weapon',
     'death','sir','tankset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','gchud','lock','unlock',
     'hoxne','gchelp','gckey','def','gce','checksets','gcperf','smartswap','autogear','gcbar','forcestring','songlock',
     'siphon','warpring','mea','holla','dem','capacity','jubilee','abyproc','dw','dynamisrp','gcbuild','gcimport','gcedit',
-    'gcconfig','idleset','gcgear','gcmove','gcapp','gcswap','gcbug'}
+    'gcconfig','idleset','gcgear','gcgrid','gcpack','gcmove','gcapp','gcswap','gcbug'}
 GoomSwapCommands = {} -- the /gc... ones, for the fallback listener above
 for _, v in ipairs(gcinclude.AliasList) do
     if (string.sub(v, 1, 2) == 'gc') then GoomSwapCommands['/' .. v] = true end
@@ -1574,25 +1574,49 @@ function gcinclude.GetGear(thenPack)
 end
 -- /gcswap (Windower PorterPacker's //po swap): by a Porter Moogle, what this job does not use onto the slips first
 -- (room for what comes next), then this job's pieces off its slips, into your bags: Pack then Get gear, as the job
--- change's swap does. /gcswap gear or
--- pack: one of them; /gcswap stop: stop a run.
-function gcinclude.SwapCommand(word)
+-- change's swap does. /gcswap preview: what it would do; /gcswap stop: stop a run; /gcswap auto: the job change's
+-- swap for this character. /gcswap gear and /gcswap pack (/gcgear and /gcpack now) still work.
+function gcinclude.SwapCommand(word, arg)
     word = string.lower(tostring(word or ''))
     if word == 'gear' then return gcinclude.GetGear() end
     if word == 'pack' then return gcinclude.Pack() end
     if word == 'preview' then return gcinclude.PackPreview() end
+    if word == 'auto' then return gcinclude.AutoSwapCommand(arg) end
     if (word == 'stop') or (word == 'cancel') or (word == 'reset') then -- the escape: works with nothing running too
         local did = (moogleRunner ~= nil) and moogleRunner.Reset() or {}
         if (#did == 0) and (gcmove ~= nil) and gcmove.Busy() then gcmove.Cancel(); did[1] = 'bag moves dropped' end
-        gcinclude.Say('/gcswap stop: ' .. ((#did > 0) and table.concat(did, ', ') or 'nothing was running') .. '.')
+        gcinclude.Say('Stop: ' .. ((#did > 0) and table.concat(did, ', ') or 'nothing was running') .. '.')
         return true
     end
-    if word ~= '' then gcinclude.Err('/gcswap [gear|pack|preview|stop]'); return false end
+    if word ~= '' then gcinclude.Err('/gcswap [preview|stop|auto [on|off|gear]]'); return false end
     if (gcmoogle == nil) or not gcmoogle.PorterNear() then
-        gcinclude.Err('/gcswap: stand by a Porter Moogle. /gcswap gear: Get gear alone.')
+        gcinclude.Err('/gcswap: stand by a Porter Moogle. /gcgear: Get gear alone.')
         return false
     end
     return gcinclude.GetGear(true)
+end
+-- /gcgear: Get gear (this job's gear into your Wardrobes, Packer supplies into Inventory; off the slips first by a
+-- Porter Moogle). /gcgear stop: stop a run. The gear grid's words (it was /gcgear before /gcgrid) get a pointer.
+function gcinclude.GearCommand(word)
+    word = string.lower(tostring(word or ''))
+    if word == '' then return gcinclude.GetGear() end
+    if (word == 'stop') or (word == 'cancel') then return gcinclude.SwapCommand('stop') end
+    local grid = { on = true, off = true, pos = true, scale = true, alpha = true, bg = true, lock = true, reset = true }
+    if grid[word] then
+        gcinclude.Err('The gear grid is /gcgrid now: /gcgrid ' .. word .. '. /gcgear is Get gear.')
+    else
+        gcinclude.Err('/gcgear [stop] (Get gear). The gear grid: /gcgrid.')
+    end
+    return false
+end
+-- /gcpack: Pack, by a Porter Moogle. /gcpack preview: what /gcswap would do; /gcpack stop: stop a run.
+function gcinclude.PackCommand(word)
+    word = string.lower(tostring(word or ''))
+    if word == '' then return gcinclude.Pack() end
+    if word == 'preview' then return gcinclude.PackPreview() end
+    if (word == 'stop') or (word == 'cancel') then return gcinclude.SwapCommand('stop') end
+    gcinclude.Err('/gcpack [preview|stop]')
+    return false
 end
 -- After a job change: 'off', 'gear' (Get gear) or 'swap' (Pack, then Get gear, by a Porter Moogle). AutoSwapOnJob,
 -- else a file's old AutoGearOnJob / AutoPackOnJob (pack on: 'swap', pack first; gear alone: 'gear'). Writing
@@ -2498,6 +2522,25 @@ local function key_files()
     keyFiles.Reset() -- char.lua as it is now (the editor may have written it)
     return keyFiles
 end
+-- /gcswap auto [on|off|gear]: what this character does by itself after a job change (AutoSwapOnJob in char.lua,
+-- every job, as the editor's On job change writes it). No word: off <-> on (Pack, then Get gear by a Porter
+-- Moogle); gear: Get gear only. In use at once; a job file's own AutoSwapOnJob still wins on its load.
+function gcinclude.AutoSwapCommand(word)
+    word = string.lower(tostring(word or ''))
+    local pick
+    if word == '' then pick = (gcinclude.AutoSwapMode() == 'off') and 'swap' or 'off'
+    elseif (word == 'on') or (word == 'swap') then pick = 'swap'
+    elseif (word == 'off') or (word == 'gear') then pick = word
+    else gcinclude.Err('/gcswap auto [on|off|gear]'); return false end
+    local okF, files = pcall(key_files)
+    if not okF then gcinclude.Err('/gcswap auto: the settings writer failed to load: ' .. tostring(files)); return false end
+    local ok, err = files.Write('own', { AutoSwapOnJob = pick, AutoGearOnJob = files.REMOVE, AutoPackOnJob = files.REMOVE })
+    if not ok then gcinclude.Err('/gcswap auto: not saved: ' .. tostring(err)); return false end
+    gcinclude.Say('Swap on job change (this character): ' .. ((pick == 'off') and 'off'
+        or ((pick == 'gear') and 'on, Get gear only' or 'on, Pack then Get gear by a Porter Moogle (Get gear away from one)'))
+        .. '. /gcswap auto flips it.')
+    return true
+end
 function gcinclude.SetKey(cmd, oldKey, newKey)
     key_files()
     local oldId, newId = (oldKey ~= nil) and gcinclude.KeyId(oldKey) or nil, (newKey ~= nil) and gcinclude.KeyId(newKey) or nil
@@ -2793,8 +2836,10 @@ function gcinclude.HelpRows()
         'gear   : /autogear [on|off|regen N|refresh N|dt N|petdt N], /gcbuild [JOB] (the example with your gear, as <JOB>.proposed.lua), /gcimport <file> [JOB] (a GearSwap file\'s sets, the same way), /gcedit [set|last [slot]] (set editor window, Ashita; last: the set your last action used)',
         'bugs   : /gcbug (something wrong? keeps this moment, you tell me what happened; no GitHub account or email)',
         'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
-        'grid   : /gcgear [on|off|pos x y|reset|scale N|alpha N|bg on|off] (worn gear 4x4: locks, holds, RP)',
-        'porter : /gcswap [gear|pack|preview|stop] (by a porter moogle: what this job doesn\'t use onto the slips, then this job\'s gear off the slips and into your bags, Packer supplies into Inventory; //po swap. preview: what it would do. stop: the escape)',
+        'grid   : /gcgrid [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off] (worn gear 4x4: locks, holds, RP)',
+        'getgear: /gcgear [stop] (Get gear: this job\'s gear into your Wardrobes, Packer supplies into Inventory; off the slips first by a porter moogle)',
+        'pack   : /gcpack [preview|stop] (by a porter moogle: gear this job doesn\'t use onto your storage slips)',
+        'porter : /gcswap [preview|stop] (by a porter moogle: /gcpack then /gcgear; //po swap. preview: what it would do. stop: the escape), /gcswap auto [on|off|gear] (this character, after a job change: no word flips it)',
         'moves  : /gcmove [release|cancel] (bag moves from /gcedit: put taken-off pieces back and let their slots swap, or stop moving)',
         'app    : /gcapp [on|off|drop] (the companion app\'s link, on by itself: off for this game session or on again; drop: confirm the app\'s Drop; no word: its state)',
         'on/off : every toggle takes on|off (no arg flips it, but /wsdistance shows); /def off|dt|mdt|aminon',
@@ -3747,7 +3792,7 @@ end
 
 -- /gcedit last [slot]: the editor on the set your last action used, its Result tab on that use: the set named after
 -- the action (Leaden Salute), else the last set it wore. With a slot (ear2): the set that last put that slot on, as
--- /gcgear's right-click. From gcaction's records (GcRecords, GcWornBy); idle/engaged only when nothing else was.
+-- /gcgrid's right-click. From gcaction's records (GcRecords, GcWornBy); idle/engaged only when nothing else was.
 gcinclude.EditorLastSlots = { main = 1, sub = 2, range = 3, ammo = 4, head = 5, body = 6, hands = 7, legs = 8,
     feet = 9, neck = 10, waist = 11, ear1 = 12, ear2 = 13, ring1 = 14, ring2 = 15, back = 16 } -- LAC's slot numbers
 local LAST_NAME = { 'Main', 'Sub', 'Range', 'Ammo', 'Head', 'Body', 'Hands', 'Legs', 'Feet', 'Neck', 'Waist', 'Ear1',

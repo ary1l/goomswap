@@ -1659,7 +1659,7 @@ ctx.draw_packer_menu = function(B)
             if ctx.packer_count(job, r.name) ~= nil then pick('Take out of Packer', nil) end
         end
     end
-    -- Pack (/gcswap pack): this character's PackExclude, saved at once in char.lua (any job)
+    -- Pack (/gcpack): this character's PackExclude, saved at once in char.lua (any job)
     imgui.Separator()
     local cur = settingsFiles.Get('PackExclude')
     local list, at = {}, nil
@@ -1678,7 +1678,7 @@ ctx.draw_packer_menu = function(B)
         imgui.CloseCurrentPopup()
     end
     if imgui.IsItemHovered() then
-        set_tip('/gcswap pack never stores this on a slip. Saved in char.lua (PackExclude), so this character only. '
+        set_tip('/gcpack never stores this on a slip. Saved in char.lua (PackExclude), so this character only. '
             .. 'All of the list: Settings, Items & Packer.')
     end
     imgui.EndPopup()
@@ -1857,7 +1857,7 @@ ctx.draw_all_bags = function()
             imgui.OpenPopup('##gcb_packer')
         end
         if (editorState.ui.bagDrag == nil) and imgui.IsItemHovered() then
-            set_tip('Right-click: how many Packer keeps (Get gear), or Never pack (/gcswap pack).')
+            set_tip('Right-click: how many Packer keeps (Get gear), or Never pack (/gcpack).')
         end
     end
     ctx.draw_packer_menu(B)
@@ -3645,7 +3645,7 @@ function gcedit.Request(kind) -- the bar's '+ new mode...' / '+ add...' (gcinclu
     end
 end
 
-function gcedit.Show(setName, slot) -- slot: select it too (the /gcgear right-click)
+function gcedit.Show(setName, slot) -- slot: select it too (the /gcgrid right-click)
     if (not editorState.open) or (setName == nil) then return end
     local hit = editorState.document.model.byLower[string.lower(setName)]
     if hit == nil then

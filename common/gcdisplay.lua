@@ -1019,7 +1019,7 @@ local function alt_row(L, drop, i)
     -- first half of the letters in the main job's colour, the rest the sub's, outlined the same
     job_box(string.sub(short, 1, half), job_col(mj), nil, string.sub(short, half + 1), job_col(sj or mj))
     put(tostring(r.Job or ''), COL_KEY, 13)
-    if (gear ~= nil) and (x0 ~= nil) and (y0 ~= nil) then -- its name and job hovered: that box's gear (/gcgear)
+    if (gear ~= nil) and (x0 ~= nil) and (y0 ~= nil) then -- its name and job hovered: that box's gear (/gcgrid)
         local x1, y1 = xy(imgui.GetItemRectMax())
         if (x1 ~= nil) and (y1 ~= nil) and imgui.IsWindowHovered() and imgui.IsMouseHoveringRect(va(x0, y0), vb(x1, y1))
             then gear.AltTip(r.Name, r.Job) end
@@ -1718,7 +1718,7 @@ local function ui_hidden()
     if (AshitaCore:GetMemoryManager():GetParty():GetMemberTargetIndex(0) == 0) then return true end -- zoning
     return (AshitaCore:GetGuiManager():GetVisible() == false)
 end
-function gcdisplay.UiHidden() -- for /gcgear's window: hidden when the bar is
+function gcdisplay.UiHidden() -- for /gcgrid's window: hidden when the bar is
     local ok, hidden = pcall(ui_hidden)
     return ok and (hidden == true)
 end

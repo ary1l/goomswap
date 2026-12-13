@@ -788,7 +788,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         end
         if imgui.EndDisabled ~= nil and not ready then imgui.EndDisabled() end
         if imgui.IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled or 0) then
-            set_tip(ready and ('Get gear (/gcswap gear): every set\'s gear, this list and the items '
+            set_tip(ready and ('Get gear (/gcgear): every set\'s gear, this list and the items '
                 .. 'GoomSwap wears. Gear goes into your GearBags (Wardrobes, then Inventory); supplies (food, Remedies...) into Inventory until it '
                 .. 'holds the count, whole stacks. By a Porter Moogle, pieces you own nowhere come off your storage '
                 .. 'slips first.' .. ((how == 'staged') and ' Save first: the list here '
