@@ -1754,6 +1754,20 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             set_tip('What an include file\'s settings are in GearSwap or LuAshitacast. The editor\'s own spacing and '
                 .. 'theme: Editor, in its top bar.')
         end
+        -- edits waiting (here or in the sets): the editor's Save + reload, here too, in the save colour of any theme,
+        -- so the way to save is in this window and not only behind it
+        local waiting = tonumber(ui.unsaved) or 0
+        if waiting > 0 then
+            imgui.SameLine(0, 16)
+            imgui.TextColored(palette.warn, (waiting == 1) and '1 unsaved edit' or (waiting .. ' unsaved edits'))
+            imgui.SameLine()
+            local label = editorState.document.inactive and 'Save file' or 'Save + reload'
+            if W.Button(label .. '##set_save', 'primary', true, ui.saving == true) then ui.openSave = true end
+            if imgui.IsItemHovered() then
+                set_tip('Shows what changes first, then writes ' .. job_name() .. ' and reloads it in game (the same as '
+                    .. 'Save + reload at the editor\'s top right). Ctrl+S in the app.')
+            end
+        end
         -- Applies to: one switch, the names in it
         -- the same words as the colour tags below (where_label): a change for "all jobs" shows as "all jobs"
         imgui.TextColored(palette.dim, 'Change for')

@@ -3423,6 +3423,7 @@ local function render()
     imgui.End()
     -- the Settings window: its own, in the editor's colours (still pushed)
     if ok and editorState.open and (editorState.ui.settingsOpen ~= nil) and editorState.ui.settingsOpen[1] then
+        editorState.ui.unsaved = dirty_count() -- (its Save + reload, at its top while edits wait)
         settingsPanel = settingsPanel or gFunc.LoadFile('common\\gceditsettingsui.lua')(imgui, palette, set_tip,
             settingsFiles, editorGroups, setFile, editorState, feedback, shown_version())
         if imgui.SetNextWindowSize ~= nil then
