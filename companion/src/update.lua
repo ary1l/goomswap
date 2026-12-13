@@ -457,6 +457,7 @@ function U.TestKey()
 end
 
 -- == the waiting reloads (kept across a restart) ==
+local lockTill = 0 -- os.time(): the app's own reloads after an update are under way; Home's reload buttons wait
 local function save_later()
     local out = {}
     for _, l in ipairs(later) do
@@ -476,11 +477,23 @@ local function load_later()
                 held = (held == 'held') or nil }
             for k in string.gmatch(done or '', '[^,]+') do l.done[k] = true end
             later[#later + 1] = l
+            if not l.held then lockTill = os.time() + 30 end -- (the app started again after its update: its reloads)
         end
     end
 end
 -- cmd to every game at root: now (after = 0), or once its link says it loaded at or after `after`
+-- (one per folder and command: the same reload asked again before any game got it joins the one waiting, so a
+-- folder with six characters' games is not sent it six times)
 local function reload_later(root, cmd, after)
+    lockTill = math.max(lockTill, os.time() + 30)
+    for _, l in ipairs(later) do
+        if (string.lower(l.root) == string.lower(root)) and (l.cmd == cmd) and (next(l.done) == nil) then
+            l.after, l.till = math.max(l.after, after), os.time() + LATER_FOR
+            l.held = (l.held and holding) or nil
+            save_later()
+            return
+        end
+    end
     later[#later + 1] = { root = root, cmd = cmd, after = after, till = os.time() + LATER_FOR, done = {},
         held = holding or nil }
     save_later()
@@ -494,6 +507,7 @@ local function run_later()
             if c.online and not l.done[c.key] and ((tonumber(c.loadedAt) or 0) >= l.after) then
                 if c.send(l.cmd) then
                     l.done[c.key], changed = true, true
+                    lockTill = math.max(lockTill, os.time() + 10)
                     H.note(tostring(c.name or c.key) .. ': ' .. l.cmd .. ' sent.', false, true)
                 end
             end
@@ -561,9 +575,17 @@ end
 -- cmd to every game at root once it has loaded at or after `after` (os.time()): Check for updates' goomui reload
 -- after its /lac reload
 function U.ReloadLater(root, cmd, after) reload_later(root, cmd, after) end
+-- seconds left while the app's own reloads (after an update, or Check for updates) are going out: Home's reload
+-- buttons wait that long. 0: none. Held reloads (an automatic install's) do not lock: they wait for the player.
+function U.ReloadLock()
+    local waiting = false
+    for _, l in ipairs(later) do if not l.held then waiting = true end end
+    if not waiting and (lockTill > os.time() + 10) then lockTill = os.time() + 10 end
+    return math.max(0, lockTill - os.time())
+end
 function U.ReleaseHeld()
     for _, l in ipairs(later) do
-        if l.held then l.held, l.till = nil, os.time() + LATER_FOR end
+        if l.held then l.held, l.till = nil, os.time() + LATER_FOR; lockTill = math.max(lockTill, os.time() + 30) end
     end
     save_later()
     run_later()
@@ -1159,7 +1181,9 @@ local function install(items, auto)
         H.note('Updated automatically. In game, when it suits you: Home > Updates > Reload in game now (or /lac reload'
             .. ' and /addon reload goomui).', false)
     end
-    run_later()
+    -- (the app starting again: the new one sends them, once its games are back; sent from here they could be lost
+    -- in a queue that closes with this app)
+    if restartDir == nil then run_later() end
     if restartDir ~= nil then
         H.note('The app is updated: it starts again.', false)
         if not restart(restartDir) then H.note('Start GoomSuite.exe again to use the new app.', true) end

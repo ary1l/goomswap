@@ -512,11 +512,35 @@ local function reload_in_game(c) -- its job file, again (its files changed since
         E.Note(name_of(c) .. ': reloading its job file...', false)
     end
 end
+-- Reloads to a game go one at a time, RELOAD_GAP seconds apart, and one already waiting is not queued again:
+-- Ashita turns down a reload of an addon that is still reloading ("Addon is not currently in a valid state to be
+-- reloaded"), so a burst of them only fills its chat. A /lac reload drops the link until the game's GoomSwap is
+-- back: what is queued after it waits for that.
+local RELOAD_GAP = 4
+local function queue_reload(c, cmd) -- false: no game to send it to
+    if not c.online then return false end
+    c.rq = c.rq or {}
+    for _, q in ipairs(c.rq) do if q == cmd then return true end end
+    c.rq[#c.rq + 1] = cmd
+    return true
+end
+local function pump_reloads(c, t)
+    if (c.rq == nil) or (#c.rq == 0) or not c.online or (t < (c.rqAt or 0)) then return end
+    local cmd = table.remove(c.rq, 1)
+    if cmd == '/lac reload' then reload_in_game(c)
+    elseif not c.Send({ t = 'cmd', text = cmd }) then table.insert(c.rq, 1, cmd) return end
+    c.rqAt = t + RELOAD_GAP
+end
+-- a game's reloads still going out (queued, or the last one under RELOAD_GAP ago): its buttons wait
+local function reload_busy(c)
+    return ((c.rq ~= nil) and (#c.rq > 0)) or (love.timer.getTime() < (c.rqAt or 0))
+end
 -- Check for updates: first the reloads waiting (an automatic install's), then each connected game whose GoomSwap or
 -- goomui folder holds another version than it loaded (Home > Running's amber boxes): /lac reload, /addon reload goomui
 -- (after its /lac reload, when both are due)
 local function check_and_reload()
     if updater.Held() > 0 then updater.ReleaseHeld() end
+    local later = {} -- the folders whose goomui reload already waits for their GoomSwap's
     for _, key in ipairs(L.order) do
         local c = L.chars[key]
         if c.online then
@@ -525,17 +549,41 @@ local function check_and_reload()
             local h = health(root) or {}
             local function due(v, folder) return (v ~= nil) and (folder ~= nil) and (folder ~= '?') and (v ~= folder) end
             local gs = due(hl.gs, h.gs)
-            if gs then reload_in_game(c) end
+            if gs then queue_reload(c, '/lac reload') end
             local r = goomui_running(c)
             if due(r and r.v, h.gu) then
-                if gs and (root ~= nil) then updater.ReloadLater(root, '/addon reload goomui', os.time())
-                elseif c.Send({ t = 'cmd', text = '/addon reload goomui' }) then
+                -- (after its /lac reload: once its GoomSwap is back. One wait per folder: it goes to each of its games)
+                if gs and (root ~= nil) then
+                    if not later[root] then later[root] = true; updater.ReloadLater(root, '/addon reload goomui', os.time()) end
+                elseif queue_reload(c, '/addon reload goomui') then
                     E.Note(name_of(c) .. ': /addon reload goomui sent.', false, nil, true)
                 end
             end
         end
     end
     updater.Check()
+end
+-- Home's Reload goomui + GoomSwap: goomui first (where it runs), then /lac reload (that one drops the link until the
+-- game's GoomSwap is back), each through the game's reload queue. LuAshitacast is not reloaded.
+local function reload_game(c)
+    if not c.online then return false end
+    local r = goomui_running(c)
+    if (r ~= nil) and (r.v ~= nil) then queue_reload(c, '/addon reload goomui') end
+    return queue_reload(c, '/lac reload')
+end
+local function reload_everywhere()
+    local n = 0
+    for _, key in ipairs(L.order) do if reload_game(L.chars[key]) then n = n + 1 end end
+    E.Note('goomui and GoomSwap reload in ' .. n .. ((n == 1) and ' game' or ' games') .. ', one after the other.', false)
+end
+-- games still reloading (queued or under RELOAD_GAP ago), and games connected
+local function reloading_count()
+    local n, of = 0, 0
+    for _, key in ipairs(L.order) do
+        local c = L.chars[key]
+        if c.online then of = of + 1; if reload_busy(c) then n = n + 1 end end
+    end
+    return n, of
 end
 local function next_character(step)
     local n = #L.order
@@ -622,6 +670,29 @@ local function button(label, col, textCol, full) -- full: a full-size button (a 
     cimgui.PopStyleColor((textCol ~= nil) and 4 or 3)
     hov[label] = ease_to(hov[label] or 0, cimgui.IsItemHovered(0) and 1 or 0, 18)
     return hit
+end
+
+-- a reload button: dimmed and inert while reloads are going out (why: its tip then)
+local function reload_button(label, col, textCol, full, wait)
+    if (wait ~= nil) and (wait ~= false) then
+        local P = pal()
+        button(label, P.btn, P.dim, full)
+        tip(type(wait) == 'string' and wait or 'Reloads are going out: wait a moment.')
+        return false
+    end
+    return button(label, col, textCol, full)
+end
+-- why Home's reload buttons wait now (nil: they don't): the app's own reloads after an update, or c's reloads
+local function reload_wait(c)
+    local lock = updater.ReloadLock()
+    if lock > 0 then return 'The app is reloading the games after the update (about ' .. lock .. ' s more).' end
+    if (c ~= nil) and reload_busy(c) then return name_of(c) .. ' is reloading: wait a moment.' end
+    if c == nil then
+        for _, key in ipairs(L.order) do
+            if reload_busy(L.chars[key]) then return 'A game is reloading: wait a moment.' end
+        end
+    end
+    return nil
 end
 
 -- A strip icon, drawn in the room the label's leading spaces leave (no icon font, no files): 14 px.
@@ -843,7 +914,7 @@ local function draw_strip()
     local a = app.active
     if (a ~= nil) and a.online and a.stale then
         cimgui.SameLine(0, 12)
-        if button('Reload in game##stale', P.warnBg, P.warn) then reload_in_game(a) end
+        if reload_button('Reload in game##stale', P.warnBg, P.warn, false, reload_wait(a)) then queue_reload(a, '/lac reload') end
         tip('Its files changed since the game loaded them (saved here while it was away, or by hand). Reload so the'
             .. ' game uses them.')
     end
@@ -1227,7 +1298,7 @@ local function draw_chars()
                 end
                 if c.online and c.stale then
                     cimgui.SameLine()
-                    if button('Reload in game##chrl' .. i, P.warnBg, P.warn) then reload_in_game(c) end
+                    if reload_button('Reload in game##chrl' .. i, P.warnBg, P.warn, false, reload_wait(c)) then queue_reload(c, '/lac reload') end
                 end
                 if upd and app.pending then
                     cimgui.SameLine()
@@ -1834,16 +1905,25 @@ end
 -- Home: a small coloured heading over a group of settings
 local function home_group(P, title)
     cimgui.Spacing()
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.sel))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.text))
     cimgui.TextUnformatted(title)
     cimgui.PopStyleColor(1)
+end
+-- a closed group under the update button: one small button shows or hides it (closed at each start)
+local function home_fold(P, title, key, force)
+    cimgui.Spacing()
+    local open = (homeUi[key] == true) or force
+    if button((open and 'Hide ' or 'Show ') .. title .. '##home_fold_' .. key, P.btn, P.text) then
+        homeUi[key] = not open
+    end
+    return open
 end
 local function home_builds(P, bw)
     local io = cimgui.GetIO()
     local ca = io.KeyCtrl and io.KeyAlt and not io.KeyShift
-    if updater.Dev() or updater.Alpha() or (ca and (love.keyboard.isDown('d') or love.keyboard.isDown('a'))) then
-        home_group(P, 'Testers')
-    end
+    local held = ca and (love.keyboard.isDown('d') or love.keyboard.isDown('a'))
+    if not (updater.Dev() or updater.Alpha() or held) then return end
+    if not home_fold(P, 'tester settings', 'testers', held) then return end
     if updater.Dev() or (ca and love.keyboard.isDown('d')) then
         local dbox = ffi.new('bool[1]', updater.Dev())
         if cimgui.Checkbox('Dev builds (test versions, may break)##home_dev', dbox) then updater.SetDev(dbox[0]) end
@@ -1936,11 +2016,20 @@ local function home_updates(P, bx, bw)
         tip('Asks GitHub now for the newest GoomSwap and goomui, and reloads in game what changed since a game loaded'
             .. ' it. Once a day it also sends your versions, if Send version info is on.')
     end
+    local nBusy, nOn = reloading_count()
     if updater.Held() > 0 then -- an automatic install: its game reloads wait for you
         cimgui.SameLine(0, 10)
         if button('Reload in game now##home_held', P.ok, P.bg, true) then updater.ReleaseHeld() end
         tip('An automatic update was installed; the games still run the old one. This sends /lac reload and'
-            .. ' /addon reload goomui to them (a second or two of reloading: not in the middle of a fight).')
+            .. ' /addon reload goomui to them, one game at a time (a second or two of reloading: not mid-fight).')
+    elseif nOn > 0 then -- goomui and GoomSwap, in every connected game (not LuAshitacast: Running has its own)
+        cimgui.SameLine(0, 10)
+        local wait = reload_wait(nil)
+        if reload_button('Reload goomui + GoomSwap##home_rall', P.btn, nil, true, wait) then reload_everywhere() end
+        if wait == nil then
+            tip('Reloads goomui and GoomSwap (your job file) in every connected game, one after the other, a few'
+                .. ' seconds apart. LuAshitacast is not reloaded (Running, below, has its own button).')
+        end
     end
     if updater.err and (updater.state ~= 'failed') then
         cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
@@ -1949,7 +2038,19 @@ local function home_updates(P, bx, bw)
     elseif updater.checkedAt then
         cimgui.TextDisabled('%s', 'Last checked ' .. os.date('%H:%M', updater.checkedAt))
     end
-    home_group(P, 'Updates')
+    local lock = updater.ReloadLock()
+    if (nBusy > 0) or (lock > 0) then
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.warn))
+        cimgui.TextUnformatted((nBusy > 0) and string.format('Reloading in game: %d of %d games...', nBusy, nOn)
+            or 'Reloading in game after the update...')
+        cimgui.PopStyleColor(1)
+        app.animating = true -- (keeps drawing until it is done)
+    end
+    if not home_fold(P, 'update settings', 'updSettings') then
+        home_builds(P, bw)
+        cimgui.EndGroup()
+        return cimgui.GetItemRectMax().y
+    end
     local box = ffi.new('bool[1]', updater.Auto())
     if cimgui.Checkbox('Check every##home_upd', box) then updater.SetAuto(box[0]) end
     tip('At start and then every so often, while the app is open. Off: only when you press Check for updates now.')
@@ -2050,47 +2151,27 @@ end
 -- Home > Running: what each connected game runs now
 local function home_running(P, labW, row)
     -- what each connected game runs now, a column per addon (GoomSwap, goomui, LuAshitacast): its version, warn
-    -- coloured when its folder holds another one (a reload is due), and its reload, on one box or (the column's
-    -- head) all of them
+    -- coloured when its folder holds another one (a reload is due); then the game's own Reload (goomui and GoomSwap,
+    -- one after the other). LuAshitacast's reload is a button of its own under the games (it is rarely needed).
     local on = {}
     for _, key in ipairs(L.order) do if L.chars[key].online then on[#on + 1] = L.chars[key] end end
     if #on > 0 then
-        local GS, GU, LAC = '/lac reload', '/addon reload goomui', '/addon reload luashitacast'
-        local function send_all(cmd, what)
-            local n = 0
-            for _, c in ipairs(on) do
-                if cmd == GS then reload_in_game(c); n = n + 1
-                elseif c.Send({ t = 'cmd', text = cmd }) then n = n + 1 end
-            end
-            E.Note(what .. ' reload sent to ' .. n .. ((n == 1) and ' game.' or ' games.'), false)
-        end
-        local padX = cimgui.GetStyle().FramePadding.x
-        local function bw(label) return text_w(label) + 2 * padX end
-        local rel = bw('Reload')
+        local LAC = '/addon reload luashitacast'
         local nameW = 0
         for _, c in ipairs(on) do nameW = math.max(nameW, text_w(name_of(c))) end
-        local all = bw('Reload all')
-        local gsW = math.max(text_w('GoomSwap') + 8 + all, text_w('0.98.0.77.777') + 8 + rel)
-        local guW = math.max(text_w('goomui') + 8 + all, text_w('0.98.0.77.777 (00:00)') + 8 + rel)
+        local gsW = math.max(text_w('GoomSwap'), text_w('0.98.0.77.777'))
+        local guW = math.max(text_w('goomui'), text_w('0.98.0.77.777 (00:00)'))
+        local lacW = math.max(text_w('LuAshitacast'), text_w('2.77.77'))
         local cGs = labW + nameW + 14
-        local cGu = cGs + gsW + 14
-        local cLac = cGu + guW + 14
-        -- the heads: the addon's name, its Reload all at the column's right (over each game's Reload)
-        local function head(x, w, name, id, cmd, what, text)
-            cimgui.SameLine(x, 0)
-            cimgui.TextDisabled('%s', name)
-            cimgui.SameLine(x + w - all, 0)
-            if button('Reload all##' .. id, P.btn) then send_all(cmd, what) end
-            tip(text)
-        end
+        local cGu = cGs + gsW + 18
+        local cLac = cGu + guW + 18
+        local cRel = cLac + lacW + 18
+        -- the heads: the addon's name over its column
         row('Running', 6)
-        head(cGs, gsW, 'GoomSwap', 'home_rgsa', GS, 'GoomSwap', 'Sends /lac reload to every connected game: its job file and GoomSwap, again.')
-        head(cGu, guW, 'goomui', 'home_rall', GU, 'goomui',
-            'Sends /addon reload goomui to every connected game (a second or two of reloading: not mid-fight).')
-        local lacW = math.max(text_w('LuAshitacast') + 8 + all, text_w('2.77.77') + 8 + rel)
-        head(cLac, lacW, 'LuAshitacast', 'home_rlaca', LAC, 'LuAshitacast',
-            'Sends /addon reload luashitacast to every connected game: LuAshitacast and every file it loads, from'
-            .. ' nothing (what a GoomSwap update to its link needs).')
+        for _, h in ipairs({ { cGs, 'GoomSwap' }, { cGu, 'goomui' }, { cLac, 'LuAshitacast' } }) do
+            cimgui.SameLine(h[1], 0)
+            cimgui.TextDisabled('%s', h[2])
+        end
         -- the newest of each (from the last check; this app's own GoomSwap until one): a box on it is green
         local lgs, lgu = updater.latest.goomswap, updater.latest.goomui
         local nGs = (lgs ~= nil) and lgs.version or updater.appVersion
@@ -2122,32 +2203,41 @@ local function home_running(P, labW, row)
             local hl = c.world.hello or {}
             local h = health(install_root(hl.install)) or {}
             cimgui.TextUnformatted(name_of(c))
-            -- GoomSwap
             cimgui.SameLine(cGs, 0)
             local gsOld = ver(hl.gs, h.gs, nGs, nil, { ok = 'GoomSwap as loaded in this game.',
                 unknown = 'Not known yet: this game\'s GoomSwap says its version from this build on (LuAshitacast: reload).' })
-            if gsOld then -- its Reload only when its folder holds another one (Reload all, over the column, does every game)
-                cimgui.SameLine(cGs + gsW - rel, 0)
-                if button('Reload##home_rgs' .. i, P.warnBg, P.warn) then reload_in_game(c) end
-                tip('/lac reload on ' .. name_of(c) .. '.')
-            end
-            -- goomui
             cimgui.SameLine(cGu, 0)
             local r = goomui_running(c)
             local guOld = ver(r and r.v, h.gu, nGu, (r and r.loaded) and (' (' .. os.date('%H:%M', r.loaded) .. ')') or nil,
                 { ok = 'goomui as loaded in this game (in brackets: when it loaded).',
                 unknown = 'Not known: goomui not loaded there, or older than this build (it says its version from then on).' })
-            if guOld then
-                cimgui.SameLine(cGu + guW - rel, 0)
-                if button('Reload##home_rg' .. i, P.warnBg, P.warn) then
-                    if c.Send({ t = 'cmd', text = GU }) then E.Note(name_of(c) .. ': goomui reload sent.', false) end
-                end
-                tip('/addon reload goomui on ' .. name_of(c) .. '.')
-            end
             -- LuAshitacast: its folder's version (the game does not say which it loaded)
             cimgui.SameLine(cLac, 0)
             ver(h.lac, nil, nLac, nil, { ok = 'LuAshitacast in this game\'s folder.', unknown = 'Not found in its folder.' })
-            -- (no Reload per game: the game does not say which one it loaded, so never shown as behind; Reload all is over the column)
+            -- its Reload: amber when its folder holds a goomui or GoomSwap it has not loaded yet
+            cimgui.SameLine(cRel, 0)
+            local wait = reload_wait(c)
+            local due = gsOld or guOld
+            if reload_button('Reload##home_rl' .. i, due and P.warnBg or P.btn, due and P.warn or nil, false, wait) then
+                reload_game(c)
+                E.Note(name_of(c) .. ': goomui and GoomSwap reload, one after the other.', false)
+            end
+            if wait == nil then
+                tip('Reloads goomui (where it runs) and then GoomSwap (/lac reload: your job file) on ' .. name_of(c)
+                    .. ', a few seconds apart.' .. (due and ' Its folder holds a version it has not loaded yet.' or ''))
+            end
+        end
+        -- LuAshitacast: every game's, from nothing (rarely needed: a GoomSwap update to its link)
+        row('', 6)
+        local wait = reload_wait(nil)
+        if reload_button('Reload LuAshitacast in every game##home_rlaca', P.btn, nil, false, wait) then
+            local n = 0
+            for _, c in ipairs(on) do if queue_reload(c, LAC) then n = n + 1 end end
+            E.Note('LuAshitacast reload sent to ' .. n .. ((n == 1) and ' game.' or ' games.'), false)
+        end
+        if wait == nil then
+            tip('Sends /addon reload luashitacast to every connected game: LuAshitacast and every file it loads, from'
+                .. ' nothing (what a GoomSwap update to its link needs). Not part of Reload goomui + GoomSwap.')
         end
     end
 end
@@ -2747,10 +2837,7 @@ function love.load(args)
                 local i = install_root(h.install)
                 if (i ~= nil) and (string.lower(i) == string.lower(root)) then
                     out[#out + 1] = { key = key, name = name_of(c), online = c.online, loadedAt = h.loadedAt,
-                        send = function(text)
-                            if text == '/lac reload' then reload_in_game(c) return c.online end
-                            return c.Send({ t = 'cmd', text = text })
-                        end }
+                        send = function(text) return queue_reload(c, text) end }
                 end
             end
             return out
@@ -2862,6 +2949,7 @@ function love.update(dt)
                 c.staleAt, c.stale = t, stale(c) -- its files against when the game loaded them, every 2 s
             end
             follow(c)
+            pump_reloads(c, t)
             if c.online and (c.dbChecked == false) and (app.db ~= nil) and (app.dbLoad == nil) then
                 c.dbChecked = true
                 local old = (app.dbVersion or 1) < DB_V -- an older layout: no log names, no hotbar fields
