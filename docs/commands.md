@@ -48,7 +48,7 @@
 | Command | Does |
 |---|---|
 | `/gce <item>` `/gce cancel` | Equip enchanted item, wait, use, free the slot |
-| `/warpring` `/mea` `/holla` `/dem` `/ontic` `/shard` | Warp/dim rings, exit items |
+| `/warpring` `/mea` `/holla` `/dem` | Warp/dim rings |
 | `/capacity` `/jubilee` `/dynamisrp` | Hold cape / ring / Dynamis neck |
 | `/abyproc` | Head, hands, legs, feet bare (Abyssea procs) |
 | `/gcswap` | Windower's `//po swap`, by a Porter Moogle: pack, unpack, gear ([Items](features.md#items)) |

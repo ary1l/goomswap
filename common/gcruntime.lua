@@ -606,9 +606,6 @@ do
                 status = gcdisplay.GetToggle('TH')
             elseif gcinclude.TeleRings[args[1]] ~= nil then
                 gcinclude.UseTeleRing(gcinclude.TeleRings[args[1]])
-            elseif gcinclude.ExitItems[args[1]] ~= nil then
-                AshitaCore:GetChatManager()
-                    :QueueCommand(-1, '/item "' .. gcinclude.ExitItems[args[1]] .. '" <me>')
             elseif args[1] == 'dw' then
                 gcinclude.DualWieldCommand(args)
             elseif gcinclude.CarriedKeys:contains(args[1]) then

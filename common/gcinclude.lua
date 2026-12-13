@@ -143,11 +143,6 @@ gcinclude.AliasList = T{'gcmessages','wsdistance','dt','mdt','th','kite','mset',
     'hoxne','gchelp','gckey','def','gce','checksets','gcperf','smartswap','autogear','gcbar','forcestring','songlock',
     'siphon','warpring','mea','holla','dem','capacity','jubilee','abyproc','dw','dynamisrp','gcbuild','gcimport','gcedit',
     'gcconfig','idleset','gcgear','gcmove','gcapp','gcswap','gcbug'}
--- Exit/use-on-self items: key = /command, value = exact /item name. Add a line, /lac reload.
-gcinclude.ExitItems = { ontic = 'ontic extremity', shard = 'v. con. shard', }
-for k in pairs(gcinclude.ExitItems) do
-    if not gcinclude.AliasList:contains(k) then table.insert(gcinclude.AliasList, k) end
-end
 GoomSwapCommands = {} -- the /gc... ones, for the fallback listener above
 for _, v in ipairs(gcinclude.AliasList) do
     if (string.sub(v, 1, 2) == 'gc') then GoomSwapCommands['/' .. v] = true end
