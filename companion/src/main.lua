@@ -854,13 +854,13 @@ local function home_open(on)
     app.showHome = on
     if on then hotbars.Close(); shorthand.Close(); close_overlays('log') end
 end
-local function setup_open()
-    app.showHome = false
+local function setup_open() -- (over what is open, Home too: closed, that shows again)
     close_overlays('setup')
     shorthand.Close()
     setup.Open()
 end
 local function shorthand_open()
+    app.backHome = app.showHome -- (opened from Home: closing it goes back there, not to the set editor)
     app.showHome = false
     close_overlays('log')
     hotbars.Close()
@@ -1013,6 +1013,7 @@ local function draw_strip()
     if app.active ~= nil then -- the set editor: what shows when nothing else covers it
         local on = not (app.showHome or app.showChars or hotbars.IsOpen() or setup.IsOpen() or shorthand.IsOpen())
         if button(IP .. 'Set editor##sets', on and P.save or P.btn) and not on then
+            app.backHome = false
             home_open(false)
             hotbars.Close()
             shorthand.Close()
@@ -1022,19 +1023,20 @@ local function draw_strip()
         tip('The set editor: this character\'s gear sets.')
         cimgui.SameLine()
         if button(IP .. 'Hotbars##hotbars', hotbars.IsOpen() and P.save or P.btn) then
+            if not hotbars.IsOpen() then app.backHome = app.showHome end
             app.showHome = false
             close_overlays('log')
             hotbars.Toggle()
         end
         icon(dl, 'bars', P)
-        tip(hotbars.IsOpen() and 'Back to the set editor.' or 'goomui\'s hotbars for this character: drag actions onto'
+        tip(hotbars.IsOpen() and (app.backHome and 'Back to Home.' or 'Back to the set editor.') or 'goomui\'s hotbars for this character: drag actions onto'
             .. ' slots (goomui reads the change in game).')
         cimgui.SameLine()
     end
     if button('Shorthand##shorthand', shorthand.IsOpen() and P.save or P.btn) then -- (no icon: a smaller button)
         if shorthand.IsOpen() then shorthand.Close() else shorthand_open() end
     end
-    tip(shorthand.IsOpen() and 'Back to the set editor.' or 'Shorthand\'s file: its names, commands and settings.')
+    tip(shorthand.IsOpen() and (app.backHome and 'Back to Home.' or 'Back to the set editor.') or 'Shorthand\'s file: its names, commands and settings.')
     cimgui.SameLine()
     if button(IP .. 'Characters##chars', app.showChars and P.save or P.btn) then chars_open(not app.showChars) end
     icon(dl, 'chars', P)
@@ -2573,7 +2575,7 @@ local function draw_home()
     if button('Set editor##home_ed', P.save, nil, true) then home_open(false) end
     if app.active ~= nil then
         cimgui.SameLine()
-        if button('Hotbars##home_hb', P.btn, nil, true) then home_open(false); hotbars.Toggle() end
+        if button('Hotbars##home_hb', P.btn, nil, true) then home_open(false); hotbars.Toggle(); app.backHome = true end
     end
     cimgui.SameLine()
     if button('Characters##home_chars', P.btn, nil, true) then chars_open(true) end
@@ -3206,6 +3208,11 @@ function love.draw()
     -- Home > Look > Text: the dim text as bright as the rest (where a window doesn't set its own)
     local bright = (home.text ~= 'dim')
     if bright then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_TextDisabled, v4(P.text, 0.85)) end
+    -- Shorthand or Hotbars opened from Home, now closed (its X, Esc, its button): back to Home
+    if app.backHome and not (shorthand.IsOpen() or hotbars.IsOpen()) then
+        app.backHome = false
+        if not app.showHome then home_open(true) end
+    end
     draw_strip()
     draw_stitch()
     draw_banner()
