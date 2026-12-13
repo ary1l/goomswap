@@ -883,6 +883,15 @@ local function shorthand_open()
     shorthand.Open()
 end
 
+-- The set editor: what shows when nothing else covers it (Home, Hotbars, Shorthand and the windows over them closed)
+local function sets_open()
+    app.backHome = false
+    home_open(false)
+    hotbars.Close()
+    shorthand.Close()
+    close_overlays('log')
+end
+
 -- GoomSwap settings (the editor's own window), from the strip or Home: over the set editor, the rest closed
 local function settings_open()
     if (app.editor == nil) or (app.editor.OpenSettings == nil) then return end
@@ -1015,9 +1024,10 @@ local function draw_strip()
         local name = (text_w(full) > nameMax) and fit(full, nameMax) or full
         -- room for the dot before the name, and for the job after it (drawn over in its colour)
         local jobRoom = (job ~= nil) and string.rep(' ', math.ceil(text_w(' ' .. job) / space)) or ''
-        if button(IP .. name .. jobRoom .. '##ch' .. i, c.online and (on and P.save or P.okBg) or P.btn)
-            and not on then
-            switch_to(c)
+        -- a click opens that character's set editor from any page (Home, Updates, Hotbars...), in one click
+        if button(IP .. name .. jobRoom .. '##ch' .. i, c.online and (on and P.save or P.okBg) or P.btn) then
+            if not on then switch_to(c) end
+            if app.active == c then sets_open() end -- (not switched: unsaved edits or still reading; it said why)
         end
         local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
         dl:AddCircleFilled(cimgui.ImVec2_Float(mn.x + 11, (mn.y + mx.y) / 2), 3.5,
@@ -1066,13 +1076,7 @@ local function draw_strip()
     end
     if app.active ~= nil then -- the set editor: what shows when nothing else covers it
         local on = not (app.showHome or app.showChars or hotbars.IsOpen() or setup.IsOpen() or shorthand.IsOpen())
-        if button(IP .. 'Set editor##sets', on and P.save or P.btn) and not on then
-            app.backHome = false
-            home_open(false)
-            hotbars.Close()
-            shorthand.Close()
-            close_overlays('log')
-        end
+        if button(IP .. 'Set editor##sets', on and P.save or P.btn) and not on then sets_open() end
         icon(dl, 'sets', P)
         tip('The set editor: this character\'s gear sets.')
         cimgui.SameLine()
@@ -1454,7 +1458,7 @@ local function draw_chars()
                     cimgui.TextDisabled('open')
                 elseif button('Open##chopen' .. i, P.save) then
                     switch_to(c)
-                    if app.active == c then app.showChars = false end
+                    if app.active == c then sets_open() end -- (Characters, and Home under it, close: its set editor)
                 end
                 if c.online and c.stale then
                     cimgui.SameLine()
@@ -2645,7 +2649,7 @@ local function draw_home()
             end
             if button(label, (app.active == c) and P.save or P.btn, nil, true) then
                 switch_to(c)
-                home_open(false)
+                if app.active == c then sets_open() end -- (not switched: Home stays, the Log says why)
             end
             local mn, mx2 = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
             dl:AddCircleFilled(cimgui.ImVec2_Float(mn.x + 12, (mn.y + mx2.y) / 2), 3.5,
