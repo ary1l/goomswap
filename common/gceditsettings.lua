@@ -227,6 +227,42 @@ return {
         return S.Get(key)
     end
 
+    -- == Packer: three lists. 'shared' (goomswap-shared.lua) and 'own' (char.lua): a top-level Packer, saved at once
+    -- and in use at once; 'job': the job file's profile.Packer, staged for its Save. ==
+    -- A list (either form) and whether it can be changed here (a job file's written as code can't).
+    function S.PackerOf(target)
+        if target == 'job' then
+            if S.JobFile() == nil then return nil, false end
+            local v, how = S.Job('profile.Packer')
+            return v, (how == 'none') or (how == 'file') or (how == 'staged')
+        end
+        return layer(target).Packer, true
+    end
+    -- The three lists as Get gear will read them (the job's staged list included), for gcpackerlist.Resolve.
+    function S.PackerLayers()
+        local job = nil
+        if S.JobFile() ~= nil then job = (S.Job('profile.Packer')) end
+        return { shared = layer('shared').Packer, own = layer('own').Packer, job = job }
+    end
+    -- list (LAC's list form; empty: taken out) into target. true, or false and why.
+    function S.SetPacker(target, list)
+        local empty = (type(list) ~= 'table') or (next(list) == nil)
+        if target == 'job' then
+            S.StageJob('profile.Packer', empty and S.REMOVE or list)
+            return true
+        end
+        local ok, err = S.WriteTop(target, 'Packer', empty and S.REMOVE or list)
+        if not ok then return false, err end
+        local e = o.engine() -- in use at once: the engine's copy of that file, then its Packer built again
+        if type(e) == 'table' then
+            local k = (target == 'own') and 'CharConfig' or 'SharedConfig'
+            if type(e[k]) ~= 'table' then e[k] = { settings = {} } end
+            e[k].Packer = (not empty) and list or nil
+            if e.FillPacker ~= nil then pcall(e.FillPacker, true) end
+        end
+        return true
+    end
+
     -- == Heading prefs: one layout, from this character's char.lua when it has any, else the shared file. ==
     local PREF_KEYS = { 'EditorGroups', 'EditorHidden', 'EditorSort', 'EditorOrder' }
     function S.HeadingSource()

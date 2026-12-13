@@ -699,6 +699,7 @@ local function handle(m)
     elseif m.t == 'pack' and (inc ~= nil) and (inc.Pack ~= nil) then
         inc.Pack()
     elseif m.t == 'fillpacker' and (inc ~= nil) and (inc.FillPacker ~= nil) then
+        if (m.files == true) and (inc.ReadPackerFiles ~= nil) then inc.ReadPackerFiles() end -- the app saved a Packer list
         inc.FillPacker(m.again == true)
     elseif m.t == 'drop' and (gcmove ~= nil) and (gcmove.Drop ~= nil) and (type(m.pieces) == 'table') then
         -- the app's Drop (asked and confirmed there): Inventory only, each found again here by slot, id and extra data

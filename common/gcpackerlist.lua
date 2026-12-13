@@ -79,6 +79,72 @@ function M.Names(v, out)
     return out
 end
 
+-- == Three lists, one Packer: goomswap-shared.lua's (everyone), char.lua's (this character, every job) and the job
+-- file's profile.Packer (this character, this job). An item's count comes from the most specific list that names it;
+-- a count of 0 there means "not here" (the item is left out). Augmented entries are kept as they are, from each. ==
+-- A list (either form) as { [lname] = { name, n } } (n: a number, 'all' or 0) and its augmented entries.
+local function plain_of(list, stackOf)
+    local plain, raw = {}, {}
+    local function put(name, n)
+        if (type(name) ~= 'string') or (name == '') or KEYWORDS[string.lower(name)] then return end
+        if (n == 'stack') or (n == true) then n = (stackOf ~= nil) and stackOf(name) or 1 end
+        if n ~= 'all' then
+            n = tonumber(n)
+            if n == nil then return end
+            n = math.max(0, math.floor(n))
+        end
+        local ln = string.lower(name)
+        local had = plain[ln] -- the same item twice in one list: the larger count (LAC's IntegrateItems)
+        if (had ~= nil) and ((had.n == 'all') or ((n ~= 'all') and (had.n >= n))) then return end
+        plain[ln] = { name = name, n = n }
+    end
+    for k, v in pairs((type(list) == 'table') and list or {}) do
+        if type(k) == 'string' then
+            put(k, v)
+        elseif type(v) == 'string' then
+            put(v, 1)
+        elseif (type(v) == 'table') and (type(v.Name) == 'string') then
+            local extra = false
+            for f in pairs(v) do if (f ~= 'Name') and (f ~= 'Quantity') then extra = true end end
+            if extra then raw[#raw + 1] = v else put(v.Name, (v.Quantity == nil) and 1 or v.Quantity) end
+        end
+    end
+    return plain, raw
+end
+M.PlainOf = plain_of
+M.SCOPES = { 'shared', 'own', 'job' } -- least to most specific
+-- layers: { shared = list, own = list, job = list }. Each item: { name, n, from, under = { [scope] = n } }, by lname.
+function M.Resolve(layers, stackOf)
+    local out = {}
+    for _, scope in ipairs(M.SCOPES) do
+        local plain = plain_of(layers[scope], stackOf)
+        for ln, e in pairs(plain) do
+            local cur = out[ln]
+            local under = (cur ~= nil) and cur.under or {}
+            under[scope] = e.n
+            out[ln] = { name = e.name, n = e.n, from = scope, under = under }
+        end
+    end
+    return out
+end
+-- The list Get gear uses (LAC's list form): every item whose count isn't 0, and each list's augmented entries.
+function M.Merged(layers, stackOf)
+    local out, names, all = {}, {}, M.Resolve(layers, stackOf)
+    for ln, e in pairs(all) do
+        if e.n ~= 0 then names[#names + 1] = ln end
+    end
+    table.sort(names)
+    for _, ln in ipairs(names) do
+        local e = all[ln]
+        out[#out + 1] = (e.n == 1) and e.name or { Name = e.name, Quantity = e.n }
+    end
+    for _, scope in ipairs(M.SCOPES) do
+        local _, raw = plain_of(layers[scope], stackOf)
+        for _, v in ipairs(raw) do out[#out + 1] = v end
+    end
+    return out
+end
+
 -- o: { file = profile.Packer, sets = profile.Sets, engineSets = gcinclude.sets,
 --      items = { names }, stackOf(name) -> n, owns(name) -> bool }
 -- The whole list: the file's own entries first, as they are.

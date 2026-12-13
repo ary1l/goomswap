@@ -252,10 +252,10 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             .. 'fetches on every job.',
         PackerPutAway = 'No longer read: the Bellhop packer is gone. Get gear moves unused gear out of the Wardrobes '
             .. 'only when it needs the room.',
-        AutoGearOnJob = 'Replaced by Gear on job change (AutoSwapOnJob: gear). Still read while that is off; setting it '
-            .. 'clears this.',
-        AutoPackOnJob = 'Replaced by Gear on job change (AutoSwapOnJob: swap). Still read while that is off; setting it '
-            .. 'clears this.',
+        AutoGearOnJob = 'Replaced by Gear on job change (AutoSwapOnJob: gear). Still read while that is off. Move to Gear '
+            .. 'on job change sets it from these and takes them out.',
+        AutoPackOnJob = 'Replaced by Gear on job change (AutoSwapOnJob: swap). Still read while that is off. Move to Gear '
+            .. 'on job change sets it from these and takes them out.',
     }
     local function is_list(v)
         if type(v) ~= 'table' then return v == nil end
@@ -329,8 +329,9 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             local names = (key == 'GearBags') and { 'Wardrobe', 'Wardrobe 2', 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe 5',
                 'Wardrobe 6', 'Wardrobe 7', 'Wardrobe 8', 'Inventory' }
                 or { 'Satchel', 'Sack', 'Case', 'Safe', 'Safe 2', 'Locker', 'Storage' }
-            return W.List(id, v, { pickOnly = true, choices = function() return names end, choicesLabel = 'add a bag...',
-                empty = '(none: Get gear moves nothing here)' })
+            return W.List(id, v, { pickOnly = true, ordered = true, choices = function() return names end,
+                choicesLabel = 'add a bag...', empty = '(none: Get gear moves nothing here)',
+                note = 'In this order: Get gear uses the first one with room. Drag a name to move it.' })
         end
         if (kind == 'list') and (SLOT_BIT[key] ~= nil) then -- /mw /subw /rw /ammoset: owned items for the slot
             local function owned() return owned_for(SLOT_BIT[key]) end
@@ -373,13 +374,79 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         local e = (files.Engine ~= nil) and files.Engine() or nil
         return ((type(e) == 'table') and (e.StackOf ~= nil)) and e.StackOf(name) or 1
     end
-    local function packer_form(v) -- char.lua's map, else LAC's list
-        if type(v) ~= 'table' then return 'map' end
-        for k in pairs(v) do
-            if type(k) == 'number' then return 'list' end
+    -- Item names for the Packer's find box: every named item in the game, read a slice per frame the first time (all
+    -- 65535 ids at once hitches the game, as gceditbags' index does), then kept. An id typed is looked up at once.
+    local itemIdx = { nextId = 1, rows = {}, seen = {}, done = false }
+    local function index_items()
+        if itemIdx.done then return true end
+        local res = AshitaCore:GetResourceManager()
+        local last = math.min(itemIdx.nextId + 1999, 65534)
+        for id = itemIdx.nextId, last do
+            local r = res:GetItemById(id)
+            local name = (r ~= nil) and (r.Name ~= nil) and r.Name[1] or nil
+            if (type(name) == 'string') and string.match(name, '%a') and not itemIdx.seen[string.lower(name)] then
+                itemIdx.seen[string.lower(name)] = true
+                itemIdx.rows[#itemIdx.rows + 1] = { id = id, name = name, lname = string.lower(name), stack = r.StackSize or 1 }
+            end
         end
-        return 'map'
+        itemIdx.nextId = last + 1
+        itemIdx.done = itemIdx.nextId > 65534
+        return itemIdx.done
     end
+    local function find_items(text) -- up to 10 { id, name, stack }, whether more matched; nil, why while reading
+        local id = tonumber(text)
+        if id ~= nil then
+            local r = AshitaCore:GetResourceManager():GetItemById(math.floor(id))
+            local name = (r ~= nil) and (r.Name ~= nil) and r.Name[1] or nil
+            if (type(name) ~= 'string') or (name == '') then return {}, false end
+            return { { id = math.floor(id), name = name, stack = r.StackSize or 1 } }, false
+        end
+        if #text < 2 then return {}, false end
+        if not index_items() then
+            return nil, 'Reading the game\'s item names... ' .. math.floor(itemIdx.nextId * 100 / 65534) .. '%'
+        end
+        local q, first, rest = string.lower(text), {}, {}
+        for _, e in ipairs(itemIdx.rows) do
+            local at = string.find(e.lname, q, 1, true)
+            if at == 1 then first[#first + 1] = e elseif at ~= nil then rest[#rest + 1] = e end
+        end
+        local out = {}
+        for _, list in ipairs({ first, rest }) do
+            for _, e in ipairs(list) do
+                if #out >= 10 then return out, true end
+                out[#out + 1] = e
+            end
+        end
+        return out, false
+    end
+    -- How many of an item you have: in Inventory, and in every other bag (Temporary aside). Read once a second.
+    local haveScan = { at = -10, by = {} }
+    local function have(name)
+        local now = os.clock()
+        if now - haveScan.at > 1 then
+            local inv, res, by = AshitaCore:GetMemoryManager():GetInventory(), AshitaCore:GetResourceManager(), {}
+            for bag = 0, 16 do
+                if bag ~= 3 then
+                    for i = 1, (inv:GetContainerCountMax(bag) or 0) do
+                        local it = inv:GetContainerItem(bag, i)
+                        if (it ~= nil) and (it.Id ~= 0) and (it.Id ~= 65535) and ((it.Count or 0) > 0) then
+                            local r = res:GetItemById(it.Id)
+                            local ln = (r ~= nil) and (r.Name ~= nil) and r.Name[1] and string.lower(r.Name[1]) or nil
+                            if ln ~= nil then
+                                by[ln] = by[ln] or { 0, 0 }
+                                local k = (bag == 0) and 1 or 2
+                                by[ln][k] = by[ln][k] + it.Count
+                            end
+                        end
+                    end
+                end
+            end
+            haveScan.at, haveScan.by = now, by
+        end
+        local e = haveScan.by[string.lower(name)]
+        return (e ~= nil) and e[1] or 0, (e ~= nil) and e[2] or 0
+    end
+    local packerList = gFunc.LoadFile('common\\gcpackerlist.lua')
 
     local function job_name() return files.JobFile() or 'the job file' end
     -- who and what each target is: this character's name, and the job file's job (WHM.lua: WHM)
@@ -631,9 +698,24 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         local which = target -- the job file is no settings layer (`(target == 'job') and nil or target` was 'job')
         if target == 'job' then which = nil end
         local here = (which ~= nil) and files.Layer(which)[key]
-        imgui.TextColored(palette.warn, key)
-        if imgui.IsItemHovered() then set_tip(RETIRED[key]) end
+        imgui.TextColored(palette.warn, nice(key))
+        if imgui.IsItemHovered() then set_tip(RETIRED[key] .. '\n\nKey: ' .. key) end
         imgui.SameLine(LABEL_W)
+        if (key == 'AutoGearOnJob') or (key == 'AutoPackOnJob') then -- moved over as Gear on job change would read them
+            if here == nil then imgui.TextColored(palette.dim, 'not used'); return end
+            local L = files.Layer(which)
+            -- as gcinclude.AutoSwapMode reads them: gear / swap there wins, else the old two
+            local mode = ((L.AutoSwapOnJob == 'gear') or (L.AutoSwapOnJob == 'swap')) and L.AutoSwapOnJob
+                or ((L.AutoPackOnJob == true) and 'swap' or ((L.AutoGearOnJob == true) and 'gear' or 'off'))
+            imgui.TextColored(palette.dim, tostring(here) .. ' in ' .. target_name(which) .. ' (Gear on job change: ' .. mode .. ')')
+            fit_line(170)
+            if W.Button('Move to Gear on job change##retired_mv_' .. key, 'accent') then save(which, 'AutoSwapOnJob', mode) end
+            if imgui.IsItemHovered() then
+                set_tip('Sets Gear on job change to ' .. mode .. ' in ' .. target_name(which)
+                    .. ' and takes both old settings out of it: nothing changes in game.')
+            end
+            return
+        end
         imgui.TextColored(palette.dim, (here ~= nil) and ('set in ' .. target_name(which) .. ', not used') or 'not used')
         if here == nil then return end
         if (key == 'PackerItems') and (type(here) == 'table') then
@@ -641,17 +723,13 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             if imgui.SmallButton('Move to Packer##retired_' .. key) then
                 local packer = files.Top(which, 'Packer')
                 local merged = {}
-                for k, x in pairs(packer or {}) do merged[k] = x end
-                for name, n in pairs(here) do
-                    if type(name) == 'string' then
-                        if packer_form(merged) == 'list' then
-                            merged[#merged + 1] = { Name = name, Quantity = n }
-                        elseif merged[name] == nil then
-                            merged[name] = n
-                        end
-                    end
+                for k, x in pairs(packer or {}) do -- as a list (either form read)
+                    if type(k) == 'string' then merged[#merged + 1] = { Name = k, Quantity = x } else merged[#merged + 1] = x end
                 end
-                local ok, err = files.WriteTop(which, 'Packer', merged)
+                for name, n in pairs(here) do
+                    if type(name) == 'string' then merged[#merged + 1] = { Name = name, Quantity = n } end
+                end
+                local ok, err = files.SetPacker(which, merged)
                 if ok then ok, err = files.Write(which, { [key] = files.REMOVE }) end
                 feedback(ok and ('PackerItems moved into Packer in ' .. target_name(which) .. '.')
                     or ('Not moved: ' .. tostring(err) .. '.'))
@@ -763,15 +841,25 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         end
     end
 
-    -- The job file's own Packer list (profile.Packer, LAC's): rows of items and counts, staged for Save; and Get gear.
-    local function packer_job_row(entry)
-        local name = entry[1]
-        local v, how = files.Job(name)
-        imgui.TextUnformatted('Packer (' .. job_abbr() .. ')')
-        if imgui.IsItemHovered() then set_tip(entry[2] .. '\n\nKey: profile.Packer') end
+    -- Packer, for the list Change for picks: everyone's (goomswap-shared.lua), this character's on every job
+    -- (char.lua; both saved at once) or this job's (the job file's profile.Packer, written by Save). Then what Get gear
+    -- keeps for this character on this job, the three lists together (the most specific one wins an item).
+    local SCOPE_WORDS = { shared = 'every character', own = 'this character, every job', job = 'this character, this job' }
+    local function packer_row(target)
+        local v, editable = files.PackerOf(target)
+        local _, how = files.Job('profile.Packer')
+        local staged = (target == 'job') and (how == 'staged')
+        imgui.TextUnformatted('Packer')
+        if imgui.IsItemHovered() then
+            set_tip('Supplies (food, Remedies...) Get gear keeps in Inventory, whole stacks from your other bags, and gear '
+                .. 'it fetches with your sets. Three lists: everyone, all jobs (this character), this job; for an item, '
+                .. 'the most specific list that names it wins, and "none here" leaves it out.\n\nKeys: Packer (goomswap-shared.lua, '
+                .. 'char.lua), profile.Packer (the job file).')
+        end
         imgui.SameLine(LABEL_W)
-        W.Pill((how == 'staged') and 'unsaved' or ((v ~= nil) and where_label('job') or 'default'),
-                tag_colors((how == 'staged') and 'staged' or ((v ~= nil) and 'job' or 'default')))
+        W.Pill(staged and 'unsaved' or where_label(target), tag_colors(staged and 'staged' or target))
+        imgui.SameLine()
+        imgui.TextColored(palette.dim, SCOPE_WORDS[target] or '')
         local engine = ((files.Engine ~= nil) and files.Engine()) or gcinclude -- the gcinclude the editor runs with
         local ready, why = false
         if engine == nil then
@@ -781,32 +869,57 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         else
             ready, why = engine.PackerReady()
         end
-        imgui.SameLine()
+        fit_line(110)
         if imgui.BeginDisabled ~= nil and not ready then imgui.BeginDisabled() end
         if imgui.SmallButton('Get gear now##packer_get') and ready then
-            if engine.GetGear() then feedback('Get gear: fetching your sets\' gear and this list (/gcswap stop to stop).') end
+            if engine.GetGear() then feedback('Get gear: fetching your sets\' gear and the Packer list (/gcswap stop to stop).') end
         end
         if imgui.EndDisabled ~= nil and not ready then imgui.EndDisabled() end
         if imgui.IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled or 0) then
-            set_tip(ready and ('Get gear (/gcgear): every set\'s gear, this list and the items '
-                .. 'GoomSwap wears. Gear goes into your GearBags (Wardrobes, then Inventory); supplies (food, Remedies...) into Inventory until it '
-                .. 'holds the count, whole stacks. By a Porter Moogle, pieces you own nowhere come off your storage '
-                .. 'slips first.' .. ((how == 'staged') and ' Save first: the list here '
-                .. 'is not saved yet.' or '')) or ('Get gear now needs ' .. tostring(why) .. '.'))
+            set_tip(ready and ('Get gear (/gcgear): every set\'s gear, the Packer list and the items '
+                .. 'GoomSwap wears. Gear goes into your gear bags; supplies into Inventory until it holds the count, '
+                .. 'whole stacks. By a Porter Moogle, pieces you own nowhere come off your storage slips first.'
+                .. (staged and ' Save first: this job\'s list is not saved yet.' or '')) or ('Get gear now needs ' .. tostring(why) .. '.'))
         end
-        imgui.SameLine()
-        imgui.TextColored(palette.dim, '(always ' .. char_name() .. ' on ' .. job_abbr() .. ': Change for does not apply)')
-        if (how == 'code') or string.match(how or '', '^set in') then
-            imgui.TextColored(palette.dim, '(' .. how .. ' in the file: edit it there)')
+        if (target == 'job') and (files.JobFile() == nil) then
+            imgui.TextColored(palette.dim, '(open a job file for this job\'s list)')
             return
         end
+        if not editable then
+            imgui.TextColored(palette.dim, '(' .. tostring(how) .. ' in ' .. job_name() .. ': edit it there)')
+            return
+        end
+        -- the wider lists' count for an item, beside its row here
+        local layers = files.PackerLayers()
+        local wider = {}
+        for _, sc in ipairs(packerList.SCOPES) do
+            if sc == target then break end
+            wider[sc] = layers[sc]
+        end
+        local under = packerList.Resolve(wider, stack_of)
         imgui.Indent(24)
-        local nv = W.Packer('w_job_packer', v, 'list', { known = item_known, stackOf = stack_of })
+        local nv = W.Packer('w_packer_' .. target, v, 'list', { known = item_known, stackOf = stack_of, find = find_items,
+            have = have, none = (target ~= 'shared'), under = function(name)
+                local e = under[string.lower(name)]
+                if e == nil then return nil end
+                return e.n, where_label(e.from)
+            end })
         imgui.Unindent(24)
-        if nv ~= nil then files.StageJob(name, nv) end
+        if nv ~= nil then
+            local ok, err = files.SetPacker(target, nv)
+            if not ok then feedback('Packer not saved: ' .. tostring(err) .. '.')
+            elseif target == 'job' then feedback('Packer for ' .. job_abbr() .. ': written to ' .. job_name() .. ' by Save.')
+            else feedback('Packer saved in ' .. target_name(target) .. ', in use now.') end
+        end
+        if staged then
+            imgui.TextColored(palette.warn, 'This job\'s list is not saved yet.')
+            imgui.SameLine()
+            if W.Button('Save now##packer_save', 'primary') then editorState.ui.openSave = true end
+            if imgui.IsItemHovered() then set_tip('Saves ' .. job_name() .. ' (its review first): Get gear uses it from then on.') end
+        end
         -- the Bellhop list this file still has: offered into this one
         local old, oldHow = files.Job('Packer')
-        if (old ~= nil) and (oldHow == 'file' or oldHow == 'staged') then
+        if (target == 'job') and (old ~= nil) and (oldHow == 'file' or oldHow == 'staged') then
             imgui.TextColored(palette.warn, 'gcinclude.Packer (the Bellhop list) is no longer read.')
             imgui.SameLine()
             if imgui.SmallButton('Move into Packer##packer_move') then
@@ -818,11 +931,37 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                         merged[#merged + 1] = (n == 1) and item or { Name = item, Quantity = n }
                     end
                 end
-                files.StageJob(name, merged)
+                files.StageJob('profile.Packer', merged)
                 files.StageJob('Packer', files.REMOVE)
                 feedback('gcinclude.Packer moved into Packer: written by Save.')
             end
             if imgui.IsItemHovered() then set_tip('Its items join this list (a stack as its size) and its line goes, on Save.') end
+        end
+        -- what Get gear keeps, the three lists together
+        local all = packerList.Resolve(layers, stack_of)
+        local names = {}
+        for ln, e in pairs(all) do if e.n ~= 0 then names[#names + 1] = ln end end
+        table.sort(names)
+        imgui.Spacing()
+        imgui.TextColored(palette.section, 'GET GEAR KEEPS')
+        imgui.SameLine()
+        imgui.TextColored(palette.dim, '(' .. char_name() .. ' on ' .. job_abbr() .. ', all three lists)')
+        if #names == 0 then imgui.TextColored(palette.dim, '  (nothing yet)') end
+        local x0 = imgui.GetCursorPosX()
+        for _, ln in ipairs(names) do
+            local e = all[ln]
+            local n = (e.n == 'all') and 'all' or tostring(e.n)
+            local inv, other = have(e.name)
+            imgui.SetCursorPosX(x0 + 24)
+            imgui.TextUnformatted(e.name)
+            imgui.SameLine(x0 + 24 + 200)
+            imgui.TextUnformatted(n)
+            imgui.SameLine(x0 + 24 + 250)
+            W.Pill(where_label(e.from), tag_colors(e.from))
+            imgui.SameLine(x0 + 24 + 340)
+            local short = (type(e.n) == 'number') and (inv < e.n)
+            imgui.TextColored(short and palette.warn or palette.dim, inv .. ' in Inventory'
+                .. (short and ((other > 0) and ', Get gear brings more' or ', none elsewhere') or ''))
         end
     end
 
@@ -830,7 +969,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local function job_row(entry)
         local ui = editorState.ui
         local name, desc, example, unset, readonly = entry[1], entry[2], entry[3], entry[4], entry[5]
-        if name == 'profile.Packer' then return packer_job_row(entry) end
+        if name == 'profile.Packer' then return packer_row('job') end
         local v, how = files.Job(name)
         local shown = v -- the value the control starts from: the job file's, else the engine's own list (BluMag...)
         local newModes = (name == 'MeleeModes') and (editorState.document or {}).newModes or nil
@@ -997,11 +1136,10 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             imgui.Spacing()
         end
     end
-    -- One line of the list: a setting by its key, or Packer (always this job's: per character, per job).
+    -- One line of the list: a setting by its key, or Packer (the list Change for picks).
     local function line(key, target)
-        if key == 'Packer' then -- per character, per job: the job file's list, whatever Change for says
-            local e = (files.JobFile() ~= nil) and job_entry('profile.Packer') or nil
-            if e ~= nil then packer_job_row(e) else imgui.TextColored(palette.dim, 'Packer: open a job file (it is kept per job).') end
+        if key == 'Packer' then -- the list Change for picks (everyone, all jobs, this job)
+            packer_row(target)
         else
             row(key, target)
         end
@@ -1727,12 +1865,19 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                         if imgui.PopTextWrapPos ~= nil then imgui.PopTextWrapPos() end
                     end
                     imgui.Separator()
-                    for _, key in ipairs(c[2]) do
-                        if (key == 'Packer') or known[key] then line(key, target) end
-                    end
-                    if c[1] == 'Items & Packer' then -- settings no longer read, when a file still sets one
-                        for _, key in ipairs({ 'PackerItems', 'PackerPutAway', 'AutoGearOnJob', 'AutoPackOnJob' }) do
-                            if known[key] then line(key, target) end
+                    for i, key in ipairs(c[2]) do
+                        local head = string.match(key, '^#(.+)$')
+                        if head ~= nil then -- a heading inside the page
+                            if i > 1 then imgui.Spacing() end
+                            imgui.TextColored(palette.section, string.upper(head))
+                            if (head == 'Get gear & Pack') and (c[1] == 'Items & Packer') then
+                                -- settings no longer read, when a file still sets one: by what replaced them
+                                for _, old in ipairs({ 'AutoGearOnJob', 'AutoPackOnJob', 'PackerItems', 'PackerPutAway' }) do
+                                    if known[old] then line(old, target) end
+                                end
+                            end
+                        elseif (key == 'Packer') or known[key] then
+                            line(key, target)
                         end
                     end
                 end

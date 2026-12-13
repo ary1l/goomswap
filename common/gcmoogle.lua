@@ -6,7 +6,7 @@
 --     Safe 2 by default, in order) only when there is no room. Nothing goes to a bag not in those lists.
 --   Pack: by a Porter Moogle, the gear this job does not use that one of your slips can hold goes onto that slip.
 -- Gear only, with one exception: an item with no equip slot (its resource Slots is 0) is never traded or stored, and
--- moves only as a supply: one named in the job file's profile.Packer (per character, per job)
+-- moves only as a supply: one named in a Packer list (everyone's, this character's or this job's: gcpackerlist.Merged)
 -- comes into Inventory, whole stacks from your other bags, until Inventory holds the count asked (food, Remedies,
 -- Silent Oil...). Nothing is ever moved out of Inventory that isn't gear. Stacks are never split or merged (a stack,
 -- ammo or a supply, moves whole). Never touched either: an item whose Flags is not 0 (worn 5, linkshell
@@ -119,7 +119,7 @@ local function integrate(base, orders)
         if not found then base[#base + 1] = o end
     end
 end
--- sets: profile.Sets; packer: profile.Packer (gcinclude.FillPacker's: the job file's and GoomSwap's own;
+-- sets: profile.Sets; packer: profile.Packer (gcinclude.FillPacker's: the three Packer lists and GoomSwap's own;
 -- its orders are .supply: a non-gear one is kept in Inventory). Each set counts its own copies (two of a ring:
 -- 2); across sets the larger count wins.
 function M.Orders(sets, packer)
@@ -370,14 +370,21 @@ function M.New(g, orders)
                         elseif (c.flags == 0) and g.available(c.bag) then stacks[#stacks + 1] = c end
                     end
                 end
+                local had, got, name = have, 0, nil
                 for _, c in ipairs(stacks) do
                     if (o.qty ~= -1) and (have >= o.qty) then break end
                     if free[0] > 0 then
                         moves[#moves + 1] = { c, 0 }
                         free[0], free[c.bag], have = free[0] - 1, free[c.bag] + 1, have + c.count
+                        got, name = got + c.count, name or g.nameOf(c.id)
                     else
                         run.short = (run.short or 0) + 1
                     end
+                end
+                if got > 0 then -- said when the run starts: what Inventory held, so a count that looks wrong can be seen
+                    run.supplies = run.supplies or {}
+                    run.supplies[#run.supplies + 1] = string.format('%s %d (Inventory had %d, keeps %s)', tostring(name),
+                        got, had, (o.qty == -1) and 'all' or tostring(o.qty))
                 end
             end
         end
@@ -504,6 +511,8 @@ function M.New(g, orders)
     local function tick_fill(now)
         if run.st == 'start' then
             local moves = fill_plan()
+            if run.supplies ~= nil then g.say(run.label .. ': supplies to Inventory: ' .. table.concat(run.supplies, ', ') .. '.') end
+            run.supplies = nil
             run.moved = (run.moved or 0) + queue_moves(moves)
             run.st, run.at = 'moving', now
         elseif run.st == 'moving' then

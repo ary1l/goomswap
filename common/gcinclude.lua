@@ -1490,8 +1490,8 @@ function gcinclude.NoteSet(set)
 end
 
 -- LuAshitacast's Packer list (profile.Packer): with every set's gear, what Get gear fetches (gcmoogle.lua). Filled once per
--- load, in memory: sets inside sets (Buffs), GoomSwap's own sets and the items its commands and
--- layers wear, the ones you own (gcpackerlist.lua). The job file itself is never written here.
+-- load, in memory: the shared file's and char.lua's Packer lists, sets inside sets (Buffs), GoomSwap's own sets and the
+-- items its commands and layers wear, the ones you own (gcpackerlist.lua). The job file itself is never written here.
 local PACKER_BAGS = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 } -- every container (gceditbags BAGS)
 function gcinclude.PackerItems()
     local s, j = gcinclude.settings, gcinclude
@@ -1504,6 +1504,36 @@ end
 function gcinclude.StackOf(name)
     local r = AshitaCore:GetResourceManager():GetItemByName(name, 0)
     return (r ~= nil) and (r.StackSize or 1) or 1
+end
+-- The three Packer lists as loaded: { shared = goomswap-shared.lua's, own = char.lua's, job = the job file's }.
+function gcinclude.PackerLayers()
+    local function top(t) return (type(t) == 'table') and (type(t.Packer) == 'table') and t.Packer or nil end
+    local job = nil
+    if gProfile ~= nil then
+        if gProfile.GcPackerFilled == true then job = gcinclude.FilePacker else job = gProfile.Packer end
+    end
+    return { shared = top(gcinclude.SharedConfig), own = top(gcinclude.CharConfig), job = job }
+end
+-- The Packer lists of char.lua and goomswap-shared.lua read again from disk, as data (no code run): the app's
+-- Settings wrote one. Only Packer is taken; everything else waits for the next load.
+function gcinclude.ReadPackerFiles()
+    for _, layer in ipairs({ { 'CharConfig', gcinclude.CharConfigPath }, { 'SharedConfig', gcinclude.SharedConfigPath } }) do
+        local path = (layer[2] ~= nil) and layer[2]() or nil
+        local f = (path ~= nil) and io.open(path, 'rb') or nil
+        if f ~= nil then
+            local text = f:read('*a')
+            f:close()
+            local chunk = (loadstring or load)(text or '')
+            if chunk ~= nil then
+                if setfenv ~= nil then setfenv(chunk, { T = function(t) return t end }) end
+                local ok, t = pcall(chunk)
+                if ok and (type(t) == 'table') then
+                    if type(gcinclude[layer[1]]) ~= 'table' then gcinclude[layer[1]] = { settings = {} } end
+                    gcinclude[layer[1]].Packer = (type(t.Packer) == 'table') and t.Packer or nil
+                end
+            end
+        end
+    end
 end
 function gcinclude.FillPacker(again) -- again: rebuild (Get gear: what you own now)
     if gProfile == nil then return end
@@ -1529,8 +1559,10 @@ function gcinclude.FillPacker(again) -- again: rebuild (Get gear: what you own n
         return owned[string.lower(name)] == true
     end
     gcinclude.FilePacker = gProfile.Packer -- as the job file has it
-    -- Packer is per character, per job: the job file's profile.Packer only (char.lua's is not read)
-    gProfile.Packer = gcpackerlist.Build({ file = gProfile.Packer, sets = gProfile.Sets,
+    -- Three lists: goomswap-shared.lua's Packer (everyone), char.lua's (this character, every job), the job file's
+    -- (this job); an item's count comes from the most specific one that names it (gcpackerlist.Merged)
+    gProfile.Packer = gcpackerlist.Build({ file = gcpackerlist.Merged(gcinclude.PackerLayers(), gcinclude.StackOf),
+        sets = gProfile.Sets,
         engineSets = gcinclude.sets, items = gcinclude.PackerItems(), stackOf = gcinclude.StackOf, owns = owns })
     gProfile.GcPackerFilled = true
 end

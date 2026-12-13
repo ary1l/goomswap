@@ -31,8 +31,13 @@ Twilight Cloak), Honor March (Marsyas), Aria of Passion (Loughnashade). List: `g
 - **Get gear** (`/gcgear`, editor button): every set's gear plus the Packer lists. Gear goes from your other
   bags into the first of `GearBags` with room (default Wardrobe 1-8, then Inventory). Gear there that this job doesn't
   use moves out to `PutAwayBags` (default Satchel, Sack, Case, Safe, Safe 2; Locker and Storage can be added), but only when room is
-  needed. No other bag is ever used. Both are set in `/gcedit` Settings, Items & Packer; drag to reorder. Supplies in this job's Packer list (food, Remedies, Silent Oil...; per character, per
-  job: the job file's `profile.Packer`) come into Inventory as whole stacks until it holds the count. By a Porter Moogle, pieces you own nowhere come off your storage slips first.
+  needed. No other bag is ever used. Both are set in `/gcedit` Settings, Items & Packer; drag to reorder. Supplies in
+  the Packer lists (food, Remedies, Silent Oil...) come into Inventory as whole stacks until it holds the count; what
+  Inventory already holds counts first. By a Porter Moogle, pieces you own nowhere come off your storage slips first.
+- **Packer lists**, in `/gcedit` Settings, Items & Packer (Change for picks which): everyone (`Packer` in
+  `goomswap-shared.lua`), this character on every job (`Packer` in `char.lua`), this job (the job file's
+  `profile.Packer`, written by Save). For an item, the most specific list wins; "none here" leaves it out of one job.
+  Add items by name or id; each row shows what you have.
 - **Pack** (`/gcpack`, by a Porter Moogle): gear this job doesn't use goes onto your storage slips.
   `PackExclude` (in `char.lua`, or `goomswap-shared.lua` for every character) lists items Pack never stores: `/gcedit` Settings, Items & Packer,
   or right-click an item in the Bags tab, Never pack. `/gcswap preview` lists what `/gcswap` would do, in its

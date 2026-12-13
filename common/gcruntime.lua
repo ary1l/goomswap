@@ -1843,7 +1843,9 @@ return {
         -- Keybinds = { { 'F7', 'wm' }, { 'F9', 'mset' } },
     },
 
-    -- Supplies (food, meds) are kept per job: each job file's profile.Packer (/gcedit Settings, Items & Packer).
+    -- Packer: supplies (food, meds) Get gear keeps in Inventory, for every job of this character; a job file's
+    -- profile.Packer wins for its job (/gcedit Settings, Items & Packer).
+    -- Packer = { { Name = 'Grape Daifuku', Quantity = 12 } },
 
     -- Optional common fallback sets (not your job's gear table).
     -- sets = {
@@ -1878,6 +1880,7 @@ return {
         if type(values) ~= 'table' then return nil, 'must return a table' end
         if values.settings ~= nil and type(values.settings) ~= 'table' then return nil, 'settings must be a table' end
         if values.sets ~= nil and type(values.sets) ~= 'table' then return nil, 'sets must be a table' end
+        if values.Packer ~= nil and type(values.Packer) ~= 'table' then return nil, 'Packer must be a table' end
         local personal = values.settings or {}
         for _, name in ipairs({ 'HUDOwners', 'Keybinds' }) do
             if personal[name] ~= nil and personal[name] ~= false and type(personal[name]) ~= 'table' then
@@ -1897,7 +1900,7 @@ return {
     function config.Apply(engine, values)
         local ok, err = config.Check(values)
         if not ok then return nil, err end
-        -- (a top-level Packer here is not read: Packer is per character, per job, in each job file)
+        -- (a top-level Packer is read by gcinclude.PackerLayers, from engine.SharedConfig / engine.CharConfig)
         for key, value in pairs(values.settings or {}) do
             local d = engine.settings[key] -- a T{} default: a plain { ... } gets its methods (HoldExempt:contains)
             if (type(value) == 'table') and (type(d) == 'table') and (getmetatable(value) == nil) then

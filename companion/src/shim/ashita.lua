@@ -244,7 +244,8 @@ function E.NewEngine(char) -- char: the link's record of that character (its wor
         PackerReady = function() return true end, -- Get gear / Pack are GoomSwap's own (gcmoogle.lua): nothing to load
         GetGear = function() return E.Send({ t = 'getgear' }) end,
         Pack = function() return E.Send({ t = 'pack' }) end, -- the game's gcinclude.Pack (by a porter moogle)
-        FillPacker = function(again) E.Send({ t = 'fillpacker', again = again == true }) end,
+        -- again: rebuilt; the game first reads the Packer lists of char.lua and goomswap-shared.lua again (one may be new)
+        FillPacker = function(again) E.Send({ t = 'fillpacker', again = again == true, files = again == true }) end,
         StackOf = function(name)
             local r = resources.GetItemByName(nil, name, 0)
             return (r ~= nil) and (r.StackSize or 1) or 1

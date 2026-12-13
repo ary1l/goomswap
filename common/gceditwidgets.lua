@@ -244,10 +244,17 @@ return function(imgui, palette, set_tip)
         local released = (held ~= nil) and (imgui.IsMouseDown ~= nil) and not imgui.IsMouseDown(0)
         for i, v in ipairs(list or {}) do
             local text = (opts.label ~= nil) and opts.label(v) or tostring(v)
-            flow_next(f, width(text .. '  x') + 8)
-            if button(text .. '  x##' .. id .. '_' .. i, (held == i) and 'accent' or 'danger') and (held == nil) then
-                table.remove(out, i)
-                changed = true
+            if opts.ordered then -- one a row, numbered: the name drags, its x takes it out
+                imgui.TextColored(palette.dim, ((i < 10) and ' ' or '') .. i .. '.')
+                imgui.SameLine(0, 6)
+                button(text .. '##' .. id .. '_' .. i, (held == i) and 'accent' or 'plain', true, false,
+                    { math.max(120, width(text) + 20), 0 })
+            else
+                flow_next(f, width(text .. '  x') + 8)
+                if button(text .. '  x##' .. id .. '_' .. i, (held == i) and 'accent' or 'danger') and (held == nil) then
+                    table.remove(out, i)
+                    changed = true
+                end
             end
             if (held == nil) and (#list > 1) and (imgui.IsItemActive ~= nil) and (imgui.IsMouseDragging ~= nil)
                 and imgui.IsItemActive() and imgui.IsMouseDragging(0) then
@@ -261,19 +268,28 @@ return function(imgui, palette, set_tip)
             if (held ~= nil) and (held ~= i) and mouse_over_item() then set_tip('Drop: ' .. tostring(list[held])
                 .. ' goes here.') end
             if (held == nil) and imgui.IsItemHovered() then
-                set_tip(((opts.tip ~= nil) and (opts.tip(v) .. '\n') or '') .. 'Click to remove it.'
-                    .. ((#list > 1) and '\nDrag it onto another to move it there (or right-click: earlier, later).'
+                set_tip(((opts.tip ~= nil) and (opts.tip(v) .. '\n') or '') .. (opts.ordered and '' or 'Click to remove it.')
+                    .. ((#list > 1) and ((opts.ordered and '' or '\n') .. 'Drag it onto another to move it there (or right-click: earlier, later).')
                     or ''))
             end
             if imgui.IsItemClicked(1) and (#list > 1) then
                 listMove[id] = i
                 imgui.OpenPopup('##move_' .. id)
             end
+            if opts.ordered then
+                imgui.SameLine()
+                if button('x##' .. id .. '_x' .. i, 'danger') and (held == nil) then
+                    table.remove(out, i)
+                    changed = true
+                end
+                if imgui.IsItemHovered() then set_tip('Take ' .. text .. ' out.') end
+            end
         end
         if released then listDrag[id] = nil end
         local moved = W.MoveMenu('##move_' .. id, out, listMove[id])
         if moved ~= nil then out, changed = moved, true end
         if #(list or {}) == 0 then imgui.TextColored(palette.dim, opts.empty or '(none yet)') end
+        if (opts.note ~= nil) and (#(list or {}) > 0) then imgui.TextColored(palette.dim, opts.note) end
         if opts.pickOnly and (opts.choices ~= nil) then -- only these values: a dropdown adds one, no text box
             local have, left = {}, {}
             for _, v in ipairs(out) do have[string.lower(tostring(v))] = true end
@@ -462,7 +478,8 @@ return function(imgui, palette, set_tip)
 
     -- == Packer: name -> count. 'map' form (char.lua: { ['Item'] = 'stack' }) or LAC's 'list' form (profile.Packer:
     -- { 'Item', { Name = 'Item', Quantity = 12 } }, where a stack is written as its size: LAC takes a number or 'all').
-    -- Rows read either form; an entry with augments (a LAC table with more than Name and Quantity) is kept as it is. ==
+    -- Rows read either form; an entry with augments (a LAC table with more than Name and Quantity) is kept as it is.
+    -- A count of 0 is "not here": a wider list's item left out of this one (gcpackerlist.Resolve). ==
     local function packer_rows(value)
         local rows = {}
         for k, v in pairs(value or {}) do
@@ -475,7 +492,7 @@ return function(imgui, palette, set_tip)
                 for f in pairs(v) do
                     if (f ~= 'Name') and (f ~= 'Quantity') then extra = true end
                 end
-                rows[#rows + 1] = { name = v.Name, n = v.Quantity or 1, raw = extra and v or nil }
+                rows[#rows + 1] = { name = v.Name, n = (v.Quantity == nil) and 1 or v.Quantity, raw = extra and v or nil }
             end
         end
         table.sort(rows, function(a, b) return string.lower(a.name) < string.lower(b.name) end)
@@ -498,20 +515,46 @@ return function(imgui, palette, set_tip)
         end
         return out
     end
-    local function count_label(n)
-        if n == 'stack' or n == true then return 'stack' end
-        if n == 'all' then return 'all' end
+    local function count_label(n, stack)
+        if n == 'stack' or n == true then return 'a stack' .. (((stack or 1) > 1) and (' (' .. stack .. ')') or '') end
+        if n == 'all' then return 'all you have' end
+        if n == 0 then return 'none here' end
+        if (type(n) == 'number') and ((stack or 1) > 1) and (n == stack) then return n .. ' (a stack)' end
         return tostring(n)
     end
-    -- form: 'map' or 'list'. opts: suggest(text) -> item names, stackOf(name) -> its stack size.
+    local function count_options(stack, none)
+        local o = {}
+        if (stack or 1) > 1 then o[#o + 1] = { stack, 'a stack (' .. stack .. ')' } end
+        o[#o + 1] = { 1, '1' }
+        o[#o + 1] = { 'all', 'all you have' }
+        o[#o + 1] = { 'count', 'a count...' }
+        if none then o[#o + 1] = { 0, 'none here' } end
+        return o
+    end
+    -- form: 'map' or 'list'. opts: known(name) -> the game's spelling or nil; stackOf(name) -> its stack size;
+    -- find(text) -> up to 10 { id, name, stack } and whether more matched (nil, why: still reading names);
+    -- have(name) -> Inventory count, count in your other bags; none: 'none here' (0) is offered;
+    -- under(name) -> a wider list's count and its label, shown beside the row.
     function W.Packer(id, value, form, opts)
         opts = opts or {}
         local rows, changed = packer_rows(value), false
+        local nameW, countW = 140, 130
+        for _, r in ipairs(rows) do nameW = math.max(nameW, width(r.name .. ((r.raw ~= nil) and ' (augmented)' or '')) + 16) end
+        local x0 = (imgui.GetCursorPosX ~= nil) and imgui.GetCursorPosX() or nil
+        local function at(x)
+            imgui.SameLine()
+            if (x0 ~= nil) and (imgui.SetCursorPosX ~= nil) then imgui.SetCursorPosX(x0 + x) end
+        end
+        if #rows > 0 then
+            imgui.TextColored(palette.dim, 'Item')
+            at(nameW); imgui.TextColored(palette.dim, 'Keep in Inventory')
+            if opts.have ~= nil then at(nameW + countW + 30); imgui.TextColored(palette.dim, 'You have') end
+        end
         for i, r in ipairs(rows) do
+            local stack = (opts.stackOf ~= nil) and opts.stackOf(r.name) or 1
             imgui.TextUnformatted(r.name .. ((r.raw ~= nil) and ' (augmented)' or ''))
-            imgui.SameLine(opts.at or 200)
-            local options = { { 'stack', 'a stack' }, { 'all', 'all you have' }, { 1, '1' }, { 'count', 'a count...' } }
-            local pick = W.Pick(id .. '_n' .. i, count_label(r.n), options, 110)
+            at(nameW)
+            local pick = W.Pick(id .. '_n' .. i, count_label(r.n, stack), count_options(stack, opts.none), countW)
             if pick == 'count' then
                 boxes[id .. '_c' .. i] = { a = { (type(r.n) == 'number') and tostring(r.n) or '' } }
             elseif pick ~= nil then
@@ -520,46 +563,102 @@ return function(imgui, palette, set_tip)
             local cb = boxes[id .. '_c' .. i]
             if cb ~= nil then
                 imgui.SameLine()
-                imgui.PushItemWidth(60)
+                imgui.PushItemWidth(50)
                 imgui.InputText('##' .. id .. '_cn' .. i, cb.a, 8)
                 imgui.PopItemWidth()
                 imgui.SameLine()
                 local n = tonumber(trim(cb.a[1]))
-                if button('Set##' .. id .. '_cs' .. i, 'accent') and (n ~= nil) and (n > 0) then
+                if button('Set##' .. id .. '_cs' .. i, 'accent') and (n ~= nil) and (n >= 0) then
                     r.n, changed = math.floor(n), true
                     boxes[id .. '_c' .. i] = nil
+                end
+            else
+                if opts.have ~= nil then
+                    local inv, other = opts.have(r.name)
+                    at(nameW + countW + 30)
+                    local want = (r.n == 'stack' or r.n == true) and stack or r.n
+                    local short = (type(want) == 'number') and (inv < want)
+                    imgui.TextColored(short and palette.warn or palette.dim, inv .. ' in Inventory, ' .. other .. ' elsewhere')
+                    if imgui.IsItemHovered() then
+                        set_tip((r.n == 0) and 'Left out here: Get gear does not keep it.'
+                            or (short and ('Get gear brings whole stacks from your other bags until Inventory holds '
+                            .. want .. ' (' .. ((other > 0) and 'it can' or 'none elsewhere') .. ').')
+                            or 'Inventory holds enough: Get gear moves none.'))
+                    end
+                end
+            end
+            if opts.under ~= nil then
+                local n, label = opts.under(r.name)
+                if n ~= nil then
+                    imgui.SameLine()
+                    imgui.TextColored(palette.dim, '(' .. label .. ': ' .. count_label(n, stack) .. ')')
                 end
             end
             imgui.SameLine()
             if button('x##' .. id .. '_x' .. i, 'danger') then
                 r.gone, changed = true, true
             end
-            if imgui.IsItemHovered() then set_tip('Take ' .. r.name .. ' out of the list.') end
+            if imgui.IsItemHovered() then set_tip('Take ' .. r.name .. ' out of this list.') end
         end
         if #rows == 0 then imgui.TextColored(palette.dim, '(none yet)') end
+        -- Add: find an item by its name or id (the game's own names), pick one, its count, + Add
         local b = box(id)
+        b.n = b.n or { '' }
         imgui.PushItemWidth(220)
-        imgui.InputTextWithHint('##' .. id .. '_new', 'item name, as the game shows it', b.a, 96)
+        imgui.InputTextWithHint('##' .. id .. '_new', 'find an item: name or id', b.a, 96)
         imgui.PopItemWidth()
-        imgui.SameLine()
-        local name = trim(b.a[1])
-        if button('+ Add##' .. id, 'accent') and (name ~= '') then
-            local dup = false
+        if imgui.IsItemHovered() then
+            set_tip('Type part of its name (grape dai) or its id (FFXIAH\'s item number), then pick it below.')
+        end
+        local text = trim(b.a[1])
+        local function add(name)
             for _, r in ipairs(rows) do
-                if string.lower(r.name) == string.lower(name) then dup = true end
+                if string.lower(r.name) == string.lower(name) then b.err = name .. ' is in this list already.'; return end
             end
             local real = (opts.known == nil) and name or opts.known(name) -- the game's spelling, nil: no such item
-            if real == nil then
-                b.err = 'No item is named ' .. name .. '.'
-            elseif not dup then
-                rows[#rows + 1] = { name = real, n = (form == 'map') and 'stack' or 1 }
-                b.a[1], b.err, changed = '', nil, true
-            else
-                b.a[1], b.err = '', nil
-            end
+            if real == nil then b.err = 'No item is named ' .. name .. '.'; return end
+            local stack = (opts.stackOf ~= nil) and opts.stackOf(real) or 1
+            local typed, n = tonumber(trim(b.n[1])), nil
+            if typed ~= nil then n = math.max(0, math.floor(typed))
+            elseif form == 'map' then n = 'stack'
+            else n = stack end
+            rows[#rows + 1] = { name = real, n = n }
+            b.a[1], b.n[1], b.err, b.sel, changed = '', '', nil, nil, true
         end
+        if b.sel ~= nil then
+            imgui.SameLine()
+            imgui.PushItemWidth(50)
+            imgui.InputTextWithHint('##' .. id .. '_newn', tostring(b.sel.stack), b.n, 8)
+            imgui.PopItemWidth()
+            if imgui.IsItemHovered() then set_tip('How many to keep in Inventory (empty: a stack, ' .. b.sel.stack .. ').') end
+            imgui.SameLine()
+            if button('+ Add ' .. b.sel.name .. '##' .. id, 'accent') then add(b.sel.name) end
+        end
+        if (text ~= '') and (opts.find ~= nil) and ((b.sel == nil) or (string.lower(b.sel.name) ~= string.lower(text))) then
+            local hits, more = opts.find(text)
+            if hits == nil then
+                imgui.TextColored(palette.dim, tostring(more or 'Reading item names...'))
+            elseif #hits == 0 then
+                imgui.TextColored(palette.dim, 'No item has that name or id.')
+            else
+                for i, h in ipairs(hits) do
+                    local label = h.name .. '  #' .. h.id .. (((h.stack or 1) > 1) and ('  stack ' .. h.stack) or '')
+                    if opts.have ~= nil then
+                        local inv, other = opts.have(h.name)
+                        if inv + other > 0 then label = label .. '  (you have ' .. (inv + other) .. ')' end
+                    end
+                    if imgui.Selectable(label .. '##' .. id .. '_hit' .. i) then
+                        b.sel, b.a[1], b.n[1], b.err = { name = h.name, stack = h.stack or 1 }, h.name, '', nil
+                    end
+                end
+                if more then imgui.TextColored(palette.dim, 'More match: type more of the name.') end
+            end
+        elseif (text ~= '') and (opts.find == nil) then
+            imgui.SameLine()
+            if button('+ Add##' .. id, 'accent') then add(text) end
+        end
+        if (b.sel ~= nil) and (string.lower(b.sel.name) ~= string.lower(text)) then b.sel = nil end
         if b.err ~= nil then imgui.TextColored(palette.warn, b.err) end
-        suggestions(id, b, opts.suggest)
         if not changed then return nil end
         local keep = {}
         for _, r in ipairs(rows) do
