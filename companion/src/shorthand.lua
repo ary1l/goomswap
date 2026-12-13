@@ -87,6 +87,34 @@ end
 local function display(en) return what(en.kind, en.id) or en.label or ('id ' .. (en.idstr or '?')) end
 local function key_of(en) return en.kind .. ':' .. (en.idstr or '') end
 
+-- Find by name: the game's own names of each kind, as Shorthand reads them (its Structs.h: abilities 512..1511 less
+-- 512, weaponskills 0..511, spells 0..2047, items that are usable or enchanted), from the link's resources
+local found, found_db = {}, nil
+local function index(kind)
+    local db = K.db()
+    if db == nil then return nil end
+    if found_db ~= db then found, found_db = {}, db end
+    if found[kind] ~= nil then return found[kind] end
+    local list = {}
+    local function add(id, r)
+        local nm = r and r.Name and r.Name[1]
+        if (type(nm) == 'string') and (#nm > 1) then list[#list + 1] = { id = id, n = nm } end
+    end
+    if kind == 'item' then
+        for id, r in pairs(db.items) do
+            if (id >= 0) and (id <= 65534) and (bit.band(tonumber(r.Flags) or 0, 0x0600) ~= 0) then add(id, r) end
+        end
+    elseif kind == 'ability' then
+        for id = 512, 1511 do add(id - 512, db.abilities[id]) end
+    elseif kind == 'weaponskill' then
+        for id = 0, 511 do add(id, db.abilities[id]) end
+    elseif kind == 'spell' then
+        for id = 0, 2047 do add(id, db.spells[id]) end
+    end
+    found[kind] = list
+    return list
+end
+
 local function apply(text)
     local m, err = X.model(text)
     if m == nil then say('That change was not made: ' .. err, true); return false end
@@ -325,11 +353,31 @@ local function add_entry_box(P)
     C.TextDisabled('%s', 'Add one that is not in the file:')
     local pick = choice_row(P, { { 'item', 'Item' }, { 'ability', 'Ability' }, { 'spell', 'Spell' },
         { 'weaponskill', 'Weaponskill' } }, st.new_kind or 'item', 'sh_nk')
-    if pick ~= nil then st.new_kind = pick end
+    if pick ~= nil then st.new_kind = pick; ffi.fill(buf.find, 64) end
+    C.SetNextItemWidth(220)
+    C.InputTextWithHint('##sh_find', 'Find: its name, like mog amp', buf.find, 64, 0, nil, nil)
+    K.tip('Searches the game\'s own names of this type (the ones Shorthand takes). Pick one to fill in its id.')
+    local q = trim(sbuf(buf.find))
+    if q ~= '' then
+        local list = index(st.new_kind or 'item')
+        if list == nil then
+            C.TextDisabled('%s', 'Names come once a game has connected and sent its resources: type the id instead.')
+        else
+            local hits, n = X.search(list, q, 12)
+            for i, e in ipairs(hits) do
+                local inside = st.m.by[(st.new_kind or 'item') .. ':' .. e.id] ~= nil
+                if C.Selectable_Bool(e.n .. '  (' .. e.id .. ')' .. (inside and '  in the file' or '') .. '##sh_fd' .. i,
+                    tostring(e.id) == sbuf(buf.new_id), 0, V(0, 0)) then
+                    setbuf(buf.new_id, 8, tostring(e.id))
+                end
+            end
+            if n == 0 then C.TextDisabled('%s', 'No ' .. (st.new_kind or 'item') .. ' has that name.') end
+            if n > #hits then C.TextDisabled('%s', (n - #hits) .. ' more: type more of the name.') end
+        end
+    end
     C.SetNextItemWidth(90)
     C.InputTextWithHint('##sh_nid', 'id', buf.new_id, 8, C.ImGuiInputTextFlags_CharsDecimal, nil, nil)
-    K.tip('Item ids are on FFXIAH (the number in the item\'s address). /shh export writes settings-empty.xml with'
-        .. ' every ability, spell and weaponskill id. (Thorny)')
+    K.tip('Or type the id: Find fills it in. Item ids are also on FFXIAH (the number in the item\'s address).')
     local kind, id = st.new_kind or 'item', tonumber(sbuf(buf.new_id))
     if id == nil then return end
     C.SameLine()
@@ -407,6 +455,7 @@ function S.Init(cimgui, fsShim, helpers)
     buf.warn = ffi.new('bool[1]', false)
     buf.add_name, buf.add_cmd = ffi.new('char[256]'), ffi.new('char[256]')
     buf.new_id, buf.new_name = ffi.new('char[8]'), ffi.new('char[64]')
+    buf.find = ffi.new('char[64]')
 end
 function S.IsOpen() return open end
 function S.Close() open = false end
