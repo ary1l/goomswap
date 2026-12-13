@@ -299,7 +299,9 @@ local function editor(P, en)
     C.Spacing()
     C.TextUnformatted('Names')
     K.tip('Extra names for this action. With heal as Cure II\'s name: //heal Name or /ma heal Name.\n'
-        .. 'Case, spaces and punctuation do not matter. (Thorny\'s Xml Layout doc)')
+        .. 'Case, spaces and punctuation do not matter. (Thorny\'s Xml Layout doc)\n'
+        .. 'The action\'s own name always works too, so removing it here does not stop it: //panacea still finds'
+        .. ' Panacea. (Shorthand reads every name from the game first: its Structs.h)')
     for i = 1, #en.names do if value_row(en.names, i, 'shn_' .. st.sel .. '_' .. i) then return end end
     add_row(P, en, 'name', buf.add_name, 'Add name', 'sh_addn')
     C.Spacing()
