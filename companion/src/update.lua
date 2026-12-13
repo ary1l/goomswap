@@ -268,7 +268,8 @@ if cfg ~= '' then -- the private dev repos: curl with the tester key's headers (
     code, err = curl(string.format('curl %s --max-time 300 -K "%s" -o "%s" "%s"', soft and '-sSL' or '-fsSL', cfg, out, url))
     ok = (code == 0)
     if (not ok) and (err == nil) then
-        err = (code == 22) and 'GitHub refused the tester key, or it can\'t read GoomSuite\'s dev builds'
+        err = (code == 22) and ('GitHub said no: the build was likely just replaced by a newer one (Check for updates '
+            .. 'now, then Update now), or the tester key can\'t read GoomSuite\'s dev builds')
             or ('curl exit ' .. tostring(code))
     end
     love.thread.getChannel(ch):push({ ok = ok, err = err })
@@ -604,10 +605,17 @@ function U.AutoInstall() return autoInstall end
 function U.SetAutoInstall(on) autoInstall = on; save_auto() end
 
 -- == the check: each source's newest release ==
+local retry = nil -- a Dev / Alpha download that failed: { auto }, to update again once the check after it is done
 local function checked() -- every source answered: install on its own if asked to (the timed check only)
     U.state = 'idle'
     U.checkedAt = os.time()
     ping_due()
+    if retry ~= nil then -- (the build found before was replaced: this check found the new one; one more try)
+        local again = retry
+        retry, autoRun = nil, false
+        if (U.Pending() ~= nil) and (H.busy() == nil) then U.Update(again.auto, true) end
+        return
+    end
     local run = autoRun
     autoRun = false
     if run and autoInstall and (U.Pending() ~= nil) and (H.busy() == nil) then
@@ -1192,7 +1200,8 @@ local function install(items, auto)
     end
 end
 
-function U.Update(auto)
+-- again: the one retry after a failed Dev / Alpha download (see below)
+function U.Update(auto, again)
     local items = U.Pending()
     if (items == nil) or (job ~= nil) or (#queue > 0) then return end
     local why = H.busy()
@@ -1214,6 +1223,19 @@ function U.Update(auto)
             left = left - 1
             if left > 0 then return end
             if failed then
+                -- a Dev / Alpha build is replaced on each push (its old zip deleted): one the check found before the
+                -- push is gone. Check again and try once more with the new one, before saying it failed
+                local devItem = false
+                for _, item in ipairs(items) do
+                    local l = U.latest[item.src.key]
+                    if l and l.dev then devItem = true end
+                end
+                if devItem and not again then
+                    retry = { auto = auto }
+                    U.state, U.err = 'idle', nil
+                    U.Check()
+                    return
+                end
                 U.state, U.err = 'failed', failed
                 return
             end
