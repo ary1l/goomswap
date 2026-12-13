@@ -610,7 +610,7 @@ local function draw_cell(set, slot, compact)
     -- (the old Slot tips button, per card: its colour, then what a click does)
     local hint = (changed and 'Amber: an unsaved change.\n' or '')
         .. ((rp and rp.unfinished) and 'Violet: its RP is not finished.\n' or '')
-        .. 'Click: pick gear on the right. Right-click: inspect, undo or clear.'
+        .. 'Click to pick, right-click for more.'
     if fbHover then -- the 'if' pill's own hover is up: not the card's over it
     elseif imgui.IsItemHovered() and (gh ~= nil) then
         set_tip(
