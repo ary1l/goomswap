@@ -3645,6 +3645,12 @@ function gcedit.Request(kind) -- the bar's '+ new mode...' / '+ add...' (gcinclu
     end
 end
 
+function gcedit.OpenSettings() -- the companion app's strip and Home: GoomSwap settings, over the editor
+    if not editorState.open then return false end
+    editorState.ui.settingsOpen = { true }
+    return true
+end
+
 function gcedit.Show(setName, slot) -- slot: select it too (the /gcgrid right-click)
     if (not editorState.open) or (setName == nil) then return end
     local hit = editorState.document.model.byLower[string.lower(setName)]
