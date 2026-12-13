@@ -281,6 +281,14 @@ local function value_row(list, i, id)
     if C.SmallButton('Remove##' .. id .. '_rm') then apply(X.remove(st.text, list[i].el)); return true end
     return false
 end
+-- a new command starts as the game's own syntax for the action: /ma "Flurry II", /ja, /ws, /item (edit it to taste)
+local PREFIX = { spell = '/ma', ability = '/ja', weaponskill = '/ws', item = '/item' }
+local function default_cmd(en)
+    local n = what(en.kind, en.id) or en.label
+    if (n == nil) or (PREFIX[en.kind] == nil) then return '' end
+    return PREFIX[en.kind] .. ' "' .. n .. '"'
+end
+
 local function add_row(P, en, tag, b, label, id)
     C.SetNextItemWidth(260)
     local enter = C.InputText('##' .. id, b, 256, C.ImGuiInputTextFlags_EnterReturnsTrue, nil, nil)
@@ -309,6 +317,7 @@ local function editor(P, en)
     K.tip('A command replaces the whole typed command. With /castcure as Cure II\'s command, /castcure Name casts'
         .. ' Cure II on Name.\nIt is what you type, not what is sent. (Thorny\'s Xml Layout doc)')
     for i = 1, #en.cmds do if value_row(en.cmds, i, 'shc_' .. st.sel .. '_' .. i) then return end end
+    if st.cmd_for ~= st.sel then setbuf(buf.add_cmd, 256, default_cmd(en)); st.cmd_for = st.sel end
     add_row(P, en, 'command', buf.add_cmd, 'Add command', 'sh_addc')
 end
 
