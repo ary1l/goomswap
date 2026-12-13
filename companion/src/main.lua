@@ -639,33 +639,6 @@ local homeKey = nil -- Home's tester key box (char[256])
 local homePingName = nil -- Home's name for the version list (char[32])
 local homeKeyHow = false -- its steps shown
 local homeUi = { keyEdit = false, notesAll = {} } -- the key box open to change a saved key; notes shown whole
-local function log_popup()
-    if not cimgui.BeginPopup('##gcapp_log', 0) then return end
-    local P = pal()
-    cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + 460)
-    if #notes.list == 0 then cimgui.TextDisabled('Nothing yet.') end
-    for _, n in ipairs(notes.list) do
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(n.bad and P.bad or P.text))
-        cimgui.TextUnformatted(os.date('%H:%M', n.at) .. '  ' .. n.text)
-        cimgui.PopStyleColor(1)
-    end
-    cimgui.PopTextWrapPos()
-    if (#notes.list > 0) and cimgui.SmallButton('Clear##gcapp_log') then
-        notes.list, notes.shown = {}, {}
-        cimgui.CloseCurrentPopup()
-    end
-    cimgui.Separator()
-    local box = ffi.new('bool[1]', updater.Auto())
-    if cimgui.Checkbox('Check for updates automatically##gcapp_upd', box) then updater.SetAuto(box[0]) end
-    tip('At start and every ' .. updater.EveryWords(updater.Every()) .. ' (Home > Updates): asks GitHub for the newest GoomSwap and goomui (nothing about you is sent).')
-    cimgui.SameLine()
-    if cimgui.SmallButton('Check for updates now##gcapp_updnow') then check_and_reload() end
-    local st = (updater.state == 'checking') and 'Checking...' or (updater.err and ('Last check: ' .. updater.err))
-        or (updater.latest.goomswap and ('Newest: ' .. updater.latest.goomswap.version .. ', this app: '
-            .. tostring(updater.appVersion)))
-    if st then cimgui.TextDisabled('%s', st) end
-    cimgui.EndPopup()
-end
 
 -- == Motion: short eases (a button's hover colour, a card fading in, a note sliding up). While one runs, the app
 -- draws at full speed (love.update skips its idle rate). ==
@@ -859,23 +832,42 @@ local function pending_words()
     for _, it in ipairs(app.pending or {}) do out[#out + 1] = it.src.name .. ' ' .. it.version end
     return table.concat(out, ' and ')
 end
+local rep, report_open -- (the bug report, below: the strip's bug opens it)
+-- One window over the app at a time: Characters, Set up and the report are centred over the app dimmed, and opening
+-- one closes the others and the Log; the Log is a panel at the right that the rest narrows for (imgui.FillRect).
+-- Home, the set editor, Hotbars and Shorthand are what is under them: opening one closes the windows over it.
+local function close_overlays(keep)
+    if keep ~= 'chars' then app.showChars = false end
+    if keep ~= 'setup' then setup.Close() end
+    if (keep ~= 'report') and (rep ~= nil) then rep.open = false end
+    if keep ~= 'log' then app.showLog = false end
+end
+local function chars_open(on)
+    if on then close_overlays('chars') end
+    app.showChars = on
+end
+local function log_open(on)
+    if on then close_overlays('log'); notes.unseen = 0 end
+    app.showLog = on
+end
 local function home_open(on)
     app.showHome = on
-    if on then hotbars.Close(); setup.Close(); shorthand.Close() end
+    if on then hotbars.Close(); shorthand.Close(); close_overlays('log') end
 end
 local function setup_open()
-    app.showHome, app.showChars = false, false
+    app.showHome = false
+    close_overlays('setup')
     shorthand.Close()
     setup.Open()
 end
 local function shorthand_open()
-    app.showHome, app.showChars = false, false
+    app.showHome = false
+    close_overlays('log')
     hotbars.Close()
     setup.Close()
     shorthand.Open()
 end
 
-local rep, report_open -- (the bug report, below: the strip's bug opens it)
 local HOME_GAP = 14 -- the strip: the room after Home (a thin line in it)
 -- the strip: a button per character (a dot: green connected, amber quiet, grey not; its job in the job's colour),
 -- the open file, and at the right: unsaved edits, Characters, the Log, the pin
@@ -1023,15 +1015,15 @@ local function draw_strip()
         if button(IP .. 'Set editor##sets', on and P.save or P.btn) and not on then
             home_open(false)
             hotbars.Close()
-            setup.Close()
             shorthand.Close()
-            app.showChars = false
+            close_overlays('log')
         end
         icon(dl, 'sets', P)
         tip('The set editor: this character\'s gear sets.')
         cimgui.SameLine()
         if button(IP .. 'Hotbars##hotbars', hotbars.IsOpen() and P.save or P.btn) then
             app.showHome = false
+            close_overlays('log')
             hotbars.Toggle()
         end
         icon(dl, 'bars', P)
@@ -1044,17 +1036,13 @@ local function draw_strip()
     end
     tip(shorthand.IsOpen() and 'Back to the set editor.' or 'Shorthand\'s file: its names, commands and settings.')
     cimgui.SameLine()
-    if button(IP .. 'Characters##chars', app.showChars and P.save or P.btn) then app.showChars = not app.showChars end
+    if button(IP .. 'Characters##chars', app.showChars and P.save or P.btn) then chars_open(not app.showChars) end
     icon(dl, 'chars', P)
     tip('Every character: its game, its file, what needs doing.')
     cimgui.SameLine()
-    if button(logLabel, P.btn, (notes.unseen > 0) and P.bad or nil) then
-        notes.unseen = 0
-        cimgui.OpenPopup_Str('##gcapp_log', 0)
-    end
+    if button(logLabel, app.showLog and P.save or P.btn, (notes.unseen > 0) and P.bad or nil) then log_open(not app.showLog) end
     icon(dl, 'log', P)
-    tip('What the app said lately.')
-    log_popup()
+    tip(app.showLog and 'Close the Log.' or 'What the app said lately (a panel at the right).')
     cimgui.SameLine()
     if updater.REPORT_URL ~= '' then -- the bug: something wrong? collect the data and say what happened
         if button(IP .. '##bug', rep.open and P.save or P.btn) then report_open() end
@@ -1125,6 +1113,48 @@ end
 -- colour); at (x, y) by pivot (px, py), w wide, as tall as it needs. body(P) draws it; an error there is told once and
 -- the card still ends (its Begin, End and colours always paired).
 local CARD_PAD = 22
+local focusCard = false -- (dim_behind: the next card comes to the front, over its dimmed backdrop)
+-- an X at the right of the window's top line (true when clicked): lit under the mouse
+local function close_x(P, id)
+    local sz = cimgui.GetFrameHeight()
+    cimgui.SameLine(cimgui.GetWindowWidth() - cimgui.GetStyle().WindowPadding.x - sz, 0)
+    local clicked = cimgui.InvisibleButton('##x_' .. id, cimgui.ImVec2_Float(sz, sz), 0)
+    local hot = cimgui.IsItemHovered(0)
+    local mn = cimgui.GetItemRectMin()
+    local dl = cimgui.GetWindowDrawList()
+    if hot then
+        dl:AddRectFilled(mn, cimgui.ImVec2_Float(mn.x + sz, mn.y + sz), u32(P.btn), 6, 0)
+        cimgui.SetTooltip('%s', 'Close (Esc)')
+    end
+    local m, col = sz * 0.3, u32(hot and P.text or P.dim)
+    dl:AddLine(cimgui.ImVec2_Float(mn.x + m, mn.y + m), cimgui.ImVec2_Float(mn.x + sz - m, mn.y + sz - m), col, 2)
+    dl:AddLine(cimgui.ImVec2_Float(mn.x + sz - m, mn.y + m), cimgui.ImVec2_Float(mn.x + m, mn.y + sz - m), col, 2)
+    return clicked
+end
+-- the app under the strip dimmed behind Characters, Set up or the report; a click there closes it (close). Shown
+-- anew, it and then its card come to the front, so nothing else stacks over them while it is open.
+local dimLast = {}
+local function dim_behind(id, close)
+    local x, y, w, h = imgui.FillRect()
+    local fresh = dimLast[id] ~= (app.frame or 0) - 1
+    dimLast[id] = app.frame or 0
+    if fresh then cimgui.SetNextWindowFocus(); focusCard = true end
+    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(x, y), cimgui.ImGuiCond_Always, cimgui.ImVec2_Float(0, 0))
+    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, h), cimgui.ImGuiCond_Always)
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(0, 0))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowRounding, 0)
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowBorderSize, 0)
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, cimgui.ImVec4_Float(0, 0, 0, 0.45))
+    if cimgui.Begin('##dim_' .. id, nil, flags(cimgui.ImGuiWindowFlags_NoDecoration, cimgui.ImGuiWindowFlags_NoMove,
+        cimgui.ImGuiWindowFlags_NoNav)) then
+        if cimgui.InvisibleButton('##dimhit_' .. id, cimgui.ImVec2_Float(math.max(1, w), math.max(1, h)), 0) then
+            close()
+        end
+    end
+    cimgui.End()
+    cimgui.PopStyleColor(1)
+    cimgui.PopStyleVar(3)
+end
 local cardErr, cardSeen = {}, {} -- cardSeen: id -> { at = when it showed, frame = the last frame it was drawn }
 local function card(id, x, y, px, py, w, edge, body)
     local P, t = pal(), love.timer.getTime()
@@ -1144,6 +1174,7 @@ local function card(id, x, y, px, py, w, edge, body)
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(P.panel))
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(edge or P.edge))
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.text))
+    if focusCard then cimgui.SetNextWindowFocus(); focusCard = false end
     if cimgui.Begin(id, nil, flags(cimgui.ImGuiWindowFlags_NoDecoration, cimgui.ImGuiWindowFlags_NoMove,
         cimgui.ImGuiWindowFlags_NoNav)) then
         local ok, err = pcall(body, P)
@@ -1162,8 +1193,54 @@ local function card_title(P, title, closeId)
     cimgui.TextUnformatted(title)
     cimgui.PopStyleColor(1)
     if closeId == nil then return false end
-    cimgui.SameLine(cimgui.GetWindowWidth() - CARD_PAD - text_w('Close') - 16, 0)
-    return button('Close##' .. closeId, P.btn)
+    return close_x(P, closeId)
+end
+
+-- the Log: a panel at the right, under the strip (the rest narrows for it: imgui.FillRect); newest first
+local function log_w(w) return math.floor(math.min(520, math.max(320, w * 0.34))) end
+local function draw_log()
+    if not app.showLog then return end
+    local P = pal()
+    local W, H = love.graphics.getDimensions()
+    local top, lw = top_h(), log_w(W)
+    notes.unseen = 0
+    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(W - lw, top), cimgui.ImGuiCond_Always, cimgui.ImVec2_Float(0, 0))
+    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(lw, H - top), cimgui.ImGuiCond_Always)
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(16, 14))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowRounding, 0)
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(P.panel))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.text))
+    if cimgui.Begin('##gcapp_logpanel', nil, flags(cimgui.ImGuiWindowFlags_NoDecoration, cimgui.ImGuiWindowFlags_NoMove,
+        cimgui.ImGuiWindowFlags_NoNav)) then
+        if card_title(P, 'Log', 'log') then app.showLog = false end
+        cimgui.Spacing()
+        local foot = cimgui.GetFrameHeightWithSpacing() + 4
+        cimgui.BeginChild_Str('##log_list', cimgui.ImVec2_Float(0, -foot), 0, 0)
+        cimgui.PushTextWrapPos(0)
+        if #notes.list == 0 then cimgui.TextDisabled('Nothing yet.') end
+        for _, n in ipairs(notes.list) do
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(n.bad and P.bad or P.text))
+            cimgui.TextUnformatted(os.date('%H:%M', n.at) .. '  ' .. n.text)
+            cimgui.PopStyleColor(1)
+        end
+        cimgui.PopTextWrapPos()
+        cimgui.EndChild()
+        if (#notes.list > 0) and button('Clear##gcapp_log', P.btn) then notes.list, notes.shown = {}, {} end
+        cimgui.SameLine()
+        if (#notes.list > 0) and button('Copy##gcapp_logcopy', P.btn) then
+            local out = {}
+            for k = #notes.list, 1, -1 do -- (oldest first, as it happened)
+                local n = notes.list[k]
+                out[#out + 1] = os.date('%H:%M:%S', n.at) .. '  ' .. (n.bad and 'ERR ' or '') .. n.text
+            end
+            love.system.setClipboardText(table.concat(out, '\n'))
+            E.Note('The Log is copied.', false)
+        end
+    end
+    cimgui.End()
+    cimgui.PopStyleColor(3)
+    cimgui.PopStyleVar(2)
 end
 
 -- no file open (no game yet, or none seen before): Goomy, what the app waits for, and each step as it is done
@@ -1253,6 +1330,7 @@ end
 -- Characters: each one's game, data, file and what needs doing, a click from opening it
 local function draw_chars()
     if not app.showChars then return end
+    dim_behind('chars', function() app.showChars = false end)
     local x, y, w = imgui.FillRect()
     card('##characters', x + w / 2, y + 40, 0.5, 0, math.min(860, w - 40), nil, function(P)
         if card_title(P, 'Characters (' .. #L.order .. ')', 'chars') then app.showChars = false end
@@ -1570,6 +1648,7 @@ local function json_str(v) -- a JSON string (quotes, backslashes and control cha
 end
 report_open = function()
     rep.info, rep.at, rep.crash = diagnostics(), os.date('%H:%M:%S'), nil -- (the moment it's pressed, not when it's sent)
+    close_overlays('report')
     rep.open, rep.said, rep.bad, rep.focus = true, nil, false, true
 end
 -- crash files the addons save (goomui: config/addons/goomui/crash, GoomSwap: .../luashitacast/goomswap/crash; each
@@ -1640,6 +1719,7 @@ end
 local function draw_report()
     if not rep.open then return end
     if rep.text == nil then rep.text = ffi.new('char[4000]') end
+    dim_behind('report', function() rep.open = false end)
     local x, y, w = imgui.FillRect()
     if rep.focus then cimgui.SetNextWindowFocus(); rep.focus = false end
     card('##report', x + w / 2, y + 40, 0.5, 0, math.min(520, w - 40), nil, function(P)
@@ -2496,7 +2576,7 @@ local function draw_home()
         if button('Hotbars##home_hb', P.btn, nil, true) then home_open(false); hotbars.Toggle() end
     end
     cimgui.SameLine()
-    if button('Characters##home_chars', P.btn, nil, true) then home_open(false); app.showChars = true end
+    if button('Characters##home_chars', P.btn, nil, true) then chars_open(true) end
     cimgui.SameLine()
     if button('Set up##home_setup', P.btn, nil, true) then setup_open() end
     tip('A game folder from nothing to working: GoomSwap (and goomui) put in, the load lines, job files.')
@@ -2852,7 +2932,7 @@ function love.load(args)
     imgui.FillRect = function()
         local w, h = love.graphics.getDimensions()
         local top = top_h()
-        return 0, top, w, h - top
+        return 0, top, w - (app.showLog and log_w(w) or 0), h - top
     end
     local saved = love.filesystem.read('font.txt') or ''
     local face, size = string.match(saved, '^([^\n]*)\n(%d+)')
@@ -3150,6 +3230,8 @@ function love.draw()
     draw_chars()
     draw_import_ask()
     draw_home()
+    draw_log()
+    if setup.IsOpen() then dim_behind('setup', setup.Close) end
     setup.Draw()
     shorthand.Draw()
     draw_crash()
@@ -3178,6 +3260,7 @@ love.keypressed = function(key)
     if (key == 'escape') and app.showChars then app.showChars = false; return end
     if (key == 'escape') and setup.IsOpen() then setup.Close(); return end
     if (key == 'escape') and shorthand.IsOpen() then shorthand.Close(); return end
+    if (key == 'escape') and app.showLog then app.showLog = false; return end
     cimgui.love.KeyPressed(key)
 end
 love.keyreleased = function(key) input(); cimgui.love.KeyReleased(key) end
