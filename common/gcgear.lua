@@ -540,6 +540,32 @@ function gcgear.AltTip(name, job) -- gcdisplay: a dropped line's name/job hovere
     end
 end
 
+-- goomui's Move windows snaps this window with its own (its snap.lua; Ashita's ImGui has no call that reads another
+-- addon's window, so the two trade files in hud\): the rect goes to <Name>.grid, "x\ty\tw\th\tstamp\tmoved" (os.time();
+-- moved: when you last moved it yourself, a drag or /gcgrid pos / reset, which detaches it there), while it is drawn,
+-- on a move and every second. goomui's place for it (dragged in Move windows, or attached to the edge of one of its
+-- windows) comes back in <Name>.gridpos, "x\ty\tstamp", read every 0.25s and taken once when fresh (as /gcgrid pos).
+local gl = { next = 0, beat = 0, line = nil, moved = 0, drag = false, posAt = 0, pos = nil }
+local function me_name()
+    local n = AshitaCore:GetMemoryManager():GetParty():GetMemberName(0)
+    if (type(n) == 'string') and (n ~= '') then return n end
+    return nil
+end
+function gl.rect(x, y, w, h)
+    local now = os.clock()
+    local line = string.format('%d\t%d\t%d\t%d', x, y, w, h)
+    if ((line == gl.line) or (now < gl.next)) and (now < gl.beat) then return end
+    local name = me_name()
+    if (name == nil) then return end
+    local d = hud_dir()
+    if not ashita.fs.exists(d) then ashita.fs.create_directory(d) end
+    local f = io.open(d .. name .. '.grid', 'w')
+    if (f == nil) then return end
+    f:write(line .. '\t' .. tostring(os.time()) .. '\t' .. tostring(gl.moved))
+    f:close()
+    gl.line, gl.next, gl.beat = line, now + 0.1, now + 1
+end
+
 -- Per-character file.
 local function path()
     local p = gData.GetPlayer()
@@ -845,17 +871,44 @@ local function window_body(cell, gap)
     if (c ~= nil) and (click ~= nil) and (inc ~= nil) then act(c, click) end
     draw_pick()
     local x, y = xy(imgui.GetWindowPos())
-    if (x ~= nil) and (y ~= nil) and not imgui.IsMouseDown(0) then
-        x, y = math.floor(x + 0.5), math.floor(y + 0.5)
+    if (x == nil) or (y == nil) then return end
+    x, y = math.floor(x + 0.5), math.floor(y + 0.5)
+    if not imgui.IsMouseDown(0) then
         if (x ~= savedX) or (y ~= savedY) then
             savedX, savedY, cfg.x, cfg.y = x, y, x, y
+            if gl.drag then gl.moved = os.time() end
             save_cfg()
         end
+        gl.drag = false
+    elseif (x ~= savedX) or (y ~= savedY) then
+        gl.drag = true
     end
+    local w, h = xy(imgui.GetWindowSize())
+    if (w ~= nil) and (h ~= nil) then gl.rect(x, y, math.floor(w + 0.5), math.floor(h + 0.5)) end
+end
+function gl.take()
+    local now = os.clock()
+    if (now < gl.posAt) or gl.drag then return end
+    gl.posAt = now + 0.25
+    local name = me_name()
+    if (name == nil) then return end
+    local f = io.open(hud_dir() .. name .. '.gridpos', 'r')
+    if (f == nil) then return end
+    local line = f:read('*l') or ''
+    f:close()
+    if (line == gl.pos) then return end
+    gl.pos = line
+    local x, y, t = string.match(line, '^(%-?%d+)\t(%-?%d+)\t(%d+)')
+    x, y, t = tonumber(x), tonumber(y), tonumber(t)
+    if (x == nil) or (y == nil) or (t == nil) or ((os.time() - t) > 5) then return end
+    if (x == savedX) and (y == savedY) then return end
+    cfg.x, cfg.y, placed = x, y, false
+    save_cfg()
 end
 local function render()
     if (disp ~= nil) and (disp.UiHidden ~= nil) and disp.UiHidden() then return end
     local cell, gap = sizes(cfg.scale)
+    gl.take()
     if not placed then
         local x, y = cfg.x, cfg.y
         if (x == nil) or (y == nil) then -- not dragged yet: the right side, a little below the middle
@@ -922,10 +975,12 @@ function gcgear.HandleCommand(args)
     local arg = (args[2] ~= nil) and string.lower(args[2]) or nil
     if (arg == 'pos') and (tonumber(args[3]) ~= nil) and (tonumber(args[4]) ~= nil) then
         cfg.x, cfg.y, placed = math.floor(tonumber(args[3])), math.floor(tonumber(args[4])), false
+        gl.moved = os.time()
         save_cfg()
         return
     elseif (arg == 'reset') then -- back to the first spot and size
         cfg.x, cfg.y, cfg.scale, cfg.alpha, placed = nil, nil, 1, 1, false
+        gl.moved = os.time()
         save_cfg()
         inc.Say('Gear grid: first spot, scale 1, alpha 1')
         return
