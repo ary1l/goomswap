@@ -575,6 +575,7 @@ end
 -- cmd to every game at root once it has loaded at or after `after` (os.time()): Check for updates' goomui reload
 -- after its /lac reload
 function U.ReloadLater(root, cmd, after) reload_later(root, cmd, after) end
+U.installedAt = 0 -- os.time() of the last install
 -- seconds left while the app's own reloads (after an update, or Check for updates) are going out: Home's reload
 -- buttons wait that long. 0: none. Held reloads (an automatic install's) do not lock: they wait for the player.
 function U.ReloadLock()
@@ -1170,6 +1171,7 @@ end
 
 local function install(items, auto)
     for _, item in ipairs(items) do check(item) end
+    U.installedAt = os.time() -- (a reload sent before this did not load these files: main's pump sends it again)
     holding = auto == true
     local sentLac, restartDir = {}, nil
     for _, item in ipairs(items) do -- (GoomSwap first: SOURCES' order)

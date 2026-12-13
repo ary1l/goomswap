@@ -347,6 +347,7 @@ end
 
 -- == the link ==
 L.On.hello = function(c)
+    c.hellos = (c.hellos or 0) + 1 -- (a new hello: its GoomSwap loaded again, so a /lac reload sent before it is done)
     if c.eng == nil then c.eng = E.NewEngine(c) end
     if (app.db == nil) and (app.dbLoad == nil) then c.Send({ t = 'resources' }) end
 end
@@ -524,10 +525,29 @@ local function queue_reload(c, cmd) -- false: no game to send it to
     c.rq[#c.rq + 1] = cmd
     return true
 end
+-- the same reload sent to this game a moment ago, and the game has not done it yet (no new hello for /lac reload,
+-- goomui's running file not newer for goomui's), with no install since: a second one would only be turned down
+local function reload_pending(c, cmd)
+    local s = c.sentRl and c.sentRl[cmd]
+    local now = os.time()
+    if (s == nil) or (now - s.at > 30) or (s.at < (updater.installedAt or 0)) then return false end
+    if cmd == '/lac reload' then return (c.hellos or 0) == s.hellos end
+    if cmd == '/addon reload goomui' then
+        local r = goomui_running(c)
+        return not ((r ~= nil) and (r.loaded ~= nil) and (r.loaded >= s.at))
+    end
+    return now - s.at < 10
+end
 local function pump_reloads(c, t)
     if (c.rq == nil) or (#c.rq == 0) or not c.online or (t < (c.rqAt or 0)) then return end
     local cmd = table.remove(c.rq, 1)
+    if reload_pending(c, cmd) then
+        E.Note(name_of(c) .. ': ' .. cmd .. ' not sent again (the one just sent is still under way).', false, nil, true)
+        return
+    end
     if not c.Send({ t = 'cmd', text = cmd }) then table.insert(c.rq, 1, cmd) return end
+    c.sentRl = c.sentRl or {}
+    c.sentRl[cmd] = { at = os.time(), hellos = c.hellos or 0 }
     if cmd == '/lac reload' then c.stale, c.reloading = false, true end
     -- (in the Log only: Home's line says how many games are reloading, not one note each)
     E.Note(name_of(c) .. ': ' .. cmd .. ' sent.', false, nil, true)
