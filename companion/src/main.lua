@@ -374,6 +374,15 @@ L.On.icons = function(_, ids, bad)
     if bad ~= nil then E.Note('Item icons: ' .. tostring(bad), true) end
 end
 L.On.report = function(c, text, bad)
+    -- a game whose loaded GoomSwap is older than this app turns down the app's newer reloads (its link's list of
+    -- commands): said for any game, with what to type there, since the app can't send that reload itself
+    local cmd = type(text) == 'string' and string.match(text, 'not a command the app may run here: (/[%w ]+)$')
+    if cmd ~= nil then
+        E.Note(name_of(c) .. ' runs an older GoomSwap that turned down ' .. cmd .. '. In that game, type '
+            .. '/addon reload luashitacast once (it loads the GoomSwap in its folder)'
+            .. ((cmd ~= '/addon reload luashitacast') and (', then ' .. cmd) or '') .. '.', true)
+        return
+    end
     if c == app.active then
         E.Note(text, bad)
         if gcmove.OnChange ~= nil then pcall(gcmove.OnChange) end -- the editor reads the bags again
@@ -2409,7 +2418,8 @@ local function home_running(P, labW, row)
             cimgui.TextUnformatted(name_of(c))
             cimgui.SameLine(cGs, 0)
             local gsOld = ver(hl.gs, h.gs, nGs, nil, { ok = 'GoomSwap as loaded in this game:',
-                unknown = 'Not known yet: this game\'s GoomSwap says its version from this build on (LuAshitacast: reload).' })
+                unknown = 'This game runs an older GoomSwap that doesn\'t say its version (and turns down some of this app\'s'
+                    .. ' reloads). In that game, type /addon reload luashitacast once: it loads the GoomSwap in its folder.' })
             cimgui.SameLine(cGu, 0)
             local r = goomui_running(c)
             local guOld = ver(r and r.v, h.gu, nGu, (r and r.loaded) and (', loaded at ' .. os.date('%H:%M', r.loaded)) or nil,
