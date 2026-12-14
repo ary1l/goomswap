@@ -384,11 +384,18 @@ local function image(id, cell, alpha)
     imgui.PopStyleVar()
     if not ok then error(why, 0) end
 end
+-- The mouse position as two numbers, or nil. GetMousePos returns two numbers on some Ashita builds and a table on
+-- others, so every value pcall returns goes to xy (taking only the first dropped y and crashed the grid, issue #29).
+local function mouse()
+    local ok, a, b = pcall(imgui.GetMousePos)
+    if not ok then return nil, nil end
+    return xy(a, b)
+end
 -- The mouse is still within a few pixels of x, y (where a right button went down): a click, not a camera drag.
 local function still(x, y)
-    local ok, mp = pcall(imgui.GetMousePos)
-    local mx, my = xy(ok and mp or nil)
-    return (mx ~= nil) and (x ~= nil) and (math.abs(mx - x) + math.abs(my - y) < 6)
+    local mx, my = mouse()
+    if (mx == nil) or (my == nil) or (x == nil) or (y == nil) then return false end
+    return (math.abs(mx - x) + math.abs(my - y)) < 6
 end
 -- The 4x4 grid of list (this box's cells, or an alt's) at the cursor; alpha: the icons'; bare: no square behind a
 -- worn slot. Returns the hovered slot's cell and a click on it.
@@ -406,8 +413,7 @@ local function grid_body(list, cell, gap, alpha, bare)
         if imgui.IsItemHovered() then
             hovered = c
             if imgui.IsItemClicked(1) then -- acted on at release, if not dragged (the camera)
-                local ok, mp = pcall(imgui.GetMousePos)
-                rc.c, rc.x, rc.y = c, xy(ok and mp or nil)
+                rc.c, rc.x, rc.y = c, mouse()
             elseif imgui.IsItemClicked(0) then
                 click = (key_down('KeyCtrl') and 'lock') or (key_down('KeyAlt') and 'off')
                     or (key_down('KeyShift') and 'pick') or nil
@@ -903,8 +909,7 @@ local function bg_click(c)
     local down = imgui.IsMouseDown(1)
     if down and not bg.was then
         if (c == nil) and (rc.c == nil) and imgui.IsWindowHovered() then
-            local ok, mp = pcall(imgui.GetMousePos)
-            bg.x, bg.y = xy(ok and mp or nil)
+            bg.x, bg.y = mouse()
         end
     elseif (not down) and (bg.x ~= nil) then
         if (c == nil) and still(bg.x, bg.y) and imgui.IsWindowHovered() then imgui.OpenPopup('##gcgear_menu') end
