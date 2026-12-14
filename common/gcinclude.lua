@@ -2337,7 +2337,7 @@ gcinclude.MainAwaySaid = {}
 function gcinclude.NoteMainAway(main, sub)
     if (type(main) ~= 'string') or (type(sub) ~= 'string') then return end
     local key = string.lower(main)
-    if gcinclude.MainAwaySaid[key] then return end
+    if gcinclude.MainAwaySaid[key] or gcinclude.Zoning() then return end
     gcinclude.MainAwaySaid[key] = true
     gcinclude.Say(main .. " isn't in your inventory or wardrobes, so " .. sub
         .. ' stays off Sub until a main weapon is on.')
@@ -2766,8 +2766,9 @@ function gcinclude.SetFor(name, v)
 end
 
 -- Zoning: from the server's reply to the zone line (0x000B, XiPackets GP_SERV_COMMAND_LOGOUT; LogoutState 4 =
--- cancelled) until 3s after zone-in (0x000A), or while Ashita's player says so. Nothing is sent by itself
--- meanwhile: the buff list reads empty then, and an /item sent mid-zone took the Shorthand plugin down.
+-- cancelled) until 6s after zone-in (0x000A), or while Ashita's player says so. Nothing is sent by itself
+-- meanwhile: the buff list reads empty then, and an /item sent mid-zone took the Shorthand plugin down. 6s (was 3s):
+-- the inventory can still be loading 3s in, and its checks then said a carried weapon wasn't there.
 gcinclude.ZoneOutAt, gcinclude.ZoneInAt = nil, -1e9
 function gcinclude.OnZoneOut(state)
     gcinclude.ZoneOutAt = (state ~= 4) and os.clock() or nil
@@ -2775,7 +2776,7 @@ end
 function gcinclude.Zoning()
     local now = os.clock()
     if (gcinclude.ZoneOutAt ~= nil) and (now - gcinclude.ZoneOutAt < 60) then return true end
-    if (now < gcinclude.ZoneInAt + 3) then return true end
+    if (now < gcinclude.ZoneInAt + 6) then return true end
     local p = AshitaCore:GetMemoryManager():GetPlayer()
     return (p ~= nil) and (p:GetIsZoning() ~= 0)
 end
