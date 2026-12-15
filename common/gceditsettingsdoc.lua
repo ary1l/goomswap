@@ -113,6 +113,7 @@ local job = {
     { 'WeaponItemMap', "A pick's name for one exact item, like an augment path (/mw rostama).", "{ RostamA = { Name = 'Rostam', AugPath = 'A' } }" },
     { 'AlwaysDualWield', 'Counts as able to dual wield whatever the support job (BLU: from its spells), so Weapon_<Mode>_1h is not used.', nil, 'false' },
     { 'MeleeModes', 'The /mset modes, Default first. + /mset mode (MELEE heading, Related tab) adds one too; a mode with no Tp_ set of its own wears Tp_Default.', "{ 'Default', 'SubtleBlow', 'Acc', 'Hybrid' }", "{ 'Default', 'SubtleBlow', 'Acc' }" },
+    { 'RangedModes', "The /rset modes (ranged), Default added first. Each wears Preshot_<mode> / Midshot_<mode> on shots, then <each shot set worn>_<mode> (Midshot_<wm>_Acc), never Main/Sub/Range/Ammo (/wm keeps them). With a list, /mset acc no longer changes shot gear. None: no /rset, no ra pill.", "{ 'Acc', 'Crit' }", "none" },
     { 'NukeModes', "The /nukeset modes (RDM BLM SCH GEO WHM DRK).", "{ 'Power', 'Macc', 'OccultAcumen' }", "{ 'Power', 'Macc' } (DRK: { 'Power', 'OccultAcumen' })" },
     { 'profile.Packer', "LuAshitacast's own Packer list for this job: what Get gear fetches with every set's gear (supplies: kept in Inventory up to the count) and the items GoomSwap wears. This job's list: it wins over char.lua's (every job) and goomswap-shared.lua's (everyone) for an item it names; 0 leaves one out. A count, a stack (saved as its size) or all.", "{ 'Echo Drops', { Name = 'Trump Card', Quantity = 99 } }" },
     { 'SIRSkip', 'Spells /sir leaves alone on this job, on top of the SIRSkip setting.', "{ 'Phalanx' }" },
@@ -195,7 +196,7 @@ local names = {
     -- the job file's own
     WeaponModes = '/wm modes', DefaultWeapons = 'Weapons on load', WeaponRoles = '/wm shortcuts',
     MainModes = '/mw picks', SubModes = '/subw picks', RangeModes = '/rw picks', AmmoModes = '/ammoset picks', WeaponItemMap = 'Pick names for exact items',
-    AlwaysDualWield = 'Always dual wield', MeleeModes = '/mset modes', NukeModes = '/nukeset modes',
+    AlwaysDualWield = 'Always dual wield', MeleeModes = '/mset modes', RangedModes = '/rset modes', NukeModes = '/nukeset modes',
     ['profile.Packer'] = 'Packer', CureObi = 'Obi on cures', SafeAmmo = 'Ammo when a shot is stopped',
     RangeAmmo = 'Ammo per range weapon', CORmsg = 'Lucky / unlucky roll messages',
 }

@@ -319,30 +319,32 @@ function panels.DefaultRect(which, width, height)
     return { x, y }, { math.max(1, w), math.max(1, h) }
 end
 
--- Fixed pane widths, no dragging: the set list about 34 characters wide (by the font), the middle four slot cards wide,
--- the right pane the rest; a narrow window gives the middle three, then two cards before the right pane goes under 380.
+-- Fixed pane widths, no dragging: the set list about 34 characters wide (by the font), the middle always four slot
+-- cards wide (the game's 4x4 equipment grid: Main Sub Range Ammo / Head Neck Ear1 Ear2 / Body Hands Ring1 Ring2 /
+-- Back Waist Legs Feet), the right pane the rest. A narrow window: the set list, then the right pane give way, then
+-- the cards narrow; the grid never drops to three or two columns.
 function panels.Layout(width, charW, spacing, card)
     local gap = 4
     spacing = spacing or 8
     local CARD = card or 176 -- a slot card's width: the spacing's (Compact's icon cards are narrower)
     local left = clamp(math.floor((charW or 7) * 34), 230, 300)
     local function middle_for(cols) return cols * CARD + (cols - 1) * spacing + 30 end
-    -- the companion app (GcEditLook.keep4): always four cards wide; the set list, then the right pane give way, and
-    -- need is the least width that holds them (the app keeps its window that wide). In game nil: as below.
+    -- the companion app (GcEditLook.keep4): need is the least width that holds four full cards (the app keeps its
+    -- window that wide). In game nil: a window narrower than that narrows the cards instead.
     if (GcEditLook ~= nil) and GcEditLook.keep4 then
         if (width - left - middle_for(4) - 2 * gap) < 340 then left = 230 end
         return { left = left, middle = middle_for(4), gap = gap, need = 230 + middle_for(4) + 2 * gap + 340 }
     end
-    local cols = 4
-    while (cols > 2) and ((width - left - middle_for(cols) - 2 * gap) < 380) do cols = cols - 1 end
-    if (width - left - middle_for(cols) - 2 * gap) < 300 then left = 200 end
-    return { left = left, middle = middle_for(cols), gap = gap }
+    if (width - left - middle_for(4) - 2 * gap) < 340 then left = 200 end
+    local least = 4 * math.floor(CARD * 0.6) + 3 * spacing + 30 -- four cards at 60% width
+    local middle = math.max(least, math.min(middle_for(4), width - left - 2 * gap - 300))
+    return { left = left, middle = middle, gap = gap }
 end
 
+-- Always four columns (the 16-slot grid), each card the width's quarter.
 function panels.Grid(width, spacing, card)
     spacing = spacing or 8
-    local least = math.floor((card or 176) * 0.82) -- a card narrows this far before a column goes
-    local columns = clamp(math.floor((width + spacing) / (least + spacing)), 1, 4)
+    local columns = 4
     return columns, math.max(40, math.floor((width - spacing * (columns - 1)) / columns))
 end
 
