@@ -22,7 +22,7 @@
 | `/magset [default\|<mode>]` | Magic mode, any job. Only on a job file with `gcinclude.MagicModes = { 'OA', 'Power', 'Acc' }` (OnLoad; any names, `Default` added first). Every spell's midcast wears `Midcast_<mode>`, then `<each midcast set worn>_<mode>` (`Nuke_OA`, `['Elemental Magic_Acc']`, `Cure_Acc`), after the job file and job rules; `_Self` / `_Burst` / `_Dt` go over them (`Nuke_OA_Burst`). Precast (fast cast) is left alone. Weapons in a mode set are worn; `gcinclude.MagicModesKeepWeapons = true` leaves Main/Sub/Range/Ammo out. With a list, `/mset` no longer changes spell sets. Bar pill `mag`, key Ctrl+F11 |
 | `/th` | `TH` until tagged (THF main: always) |
 | `/wsdistance [yalms\|on\|off]` | Cancel a WS out of reach; no word: state and target's distance |
-| `/trueshot [on\|off]` | Auto True Shot (off by default): Midshot_TrueShot in the weapon's sweet spot; no word: weapon, kind, window, target's distance (untested) |
+| `/trueshot [on\|off]` | Auto True Shot (on by default, `/trueshot off` opts out): Midshot_TrueShot in the weapon's sweet spot; no word: weapon, kind, window, target's distance (untested) |
 | `/tankset` `/proc` | PLD/RUN tank set / `Proc` set only (any job) |
 
 ### Defense and idle

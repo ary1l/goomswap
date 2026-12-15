@@ -1961,7 +1961,7 @@ function gcinclude.WearRangedMode(phase, worn)
     end
 end
 
--- Auto True Shot (opt-in: settings.AutoTrueShot, /trueshot on|off, off by default; untested in game 12-15). On a
+-- Auto True Shot (settings.AutoTrueShot, on by default, /trueshot off to opt out; untested in game 12-15). On a
 -- ranged attack's Midshot, in the weapon's sweet spot, Midshot_TrueShot goes on over the shot's gear (and the /rset
 -- mode's), Main/Sub/Range/Ammo left out; no such set, nothing changes. Distance is center to center (as LAC's
 -- target.Distance and /wsdistance), the window lies past both hitboxes: LandSandBoat ranged_utilities.lua
@@ -2020,16 +2020,19 @@ function gcinclude.TrueShotCheck(target)
     return (d >= lo) and (d <= hi), w, d, lo, hi, me, mob
 end
 function gcinclude.WearTrueShot(phase)
-    if (phase ~= 'Midshot') or (gcinclude.settings.AutoTrueShot ~= true) then return end
+    if (phase ~= 'Midshot') or (gcinclude.settings.AutoTrueShot == false) then return end
     local set = gcinclude.FindSet('Midshot_TrueShot')
     if (type(set) ~= 'table') then return end
-    if gcinclude.TrueShotCheck(gData.GetActionTarget()) then gFunc.EquipSet(rangedGear(set, 'Midshot_TrueShot')) end
+    -- weapon kind or distance not read (or anything failing): the shot keeps its gear as before
+    local ok, inside = pcall(gcinclude.TrueShotCheck, gData.GetActionTarget())
+    if ok and inside then gFunc.EquipSet(rangedGear(set, 'Midshot_TrueShot')) end
 end
 -- /trueshot with no word: on/off, the weapon's kind and window, the target's distance (nothing changes)
 function gcinclude.TrueShotStatus()
     local t = gData.GetTarget()
-    local inside, w, d, lo, hi, me, mob = gcinclude.TrueShotCheck(t)
-    local line = 'Auto True Shot ' .. ((gcinclude.settings.AutoTrueShot == true) and 'on' or 'off')
+    local okc, inside, w, d, lo, hi, me, mob = pcall(gcinclude.TrueShotCheck, t)
+    if not okc then gcinclude.Say('Auto True Shot: could not read the weapon or target (' .. tostring(inside) .. ')') return end
+    local line = 'Auto True Shot ' .. ((gcinclude.settings.AutoTrueShot ~= false) and 'on' or 'off')
     if (w == nil) then
         line = line .. '; no bow, gun, crossbow or throwing weapon worn'
     else

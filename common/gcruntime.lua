@@ -33,7 +33,7 @@ do
             -- /trueshot on: on a shot in the weapon's sweet spot, Midshot_TrueShot over the shot's gear (gcinclude
             -- WearTrueShot); /trueshot alone shows the weapon's kind and window. TrueShotWeapons names a weapon's kind
             -- when the game data doesn't: { ['Gandiva'] = 'longbow' } (longbow shortbow crossbow gun cannon throwing)
-            AutoTrueShot = false,
+            AutoTrueShot = true, -- on by default (aryl 12-15); does nothing without a Midshot_TrueShot set
             TrueShotWeapons = {},
             RegenGearHPP = 60, -- Idle_Regen below this HPP, out of combat only, 0 = never
             RefreshGearMPP = 60, -- Idle_Refresh below this MPP, out of combat only, 0 = never

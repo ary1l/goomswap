@@ -15,7 +15,8 @@ local settings = {
     AutoTrueShot = { "On a ranged attack in your weapon's True Shot sweet spot, Midshot_TrueShot goes on over the shot's "
         .. 'gear (never Main/Sub/Range/Ammo). Sweet spot past both bodies, center to center: gun 3-4.1, shortbow '
         .. '4-6.3, crossbow 5-8.4, longbow 6-9.4, throwing 0-1.3 yalms; a big mob moves it out. /trueshot shows your '
-        .. 'weapon, its kind and the target\'s distance. Untested.' },
+        .. 'weapon, its kind and the target\'s distance; /trueshot off turns it off. No Midshot_TrueShot set, or a '
+        .. 'weapon kind not known: nothing changes. Untested.' },
     TrueShotWeapons = { 'A weapon\'s kind when the game data doesn\'t give it (or a window of your own, in yalms past '
         .. 'both bodies): longbow, shortbow, crossbow, gun, cannon or throwing.', "{ ['Gandiva'] = 'longbow' }" },
     RegenGearHPP = { 'Idle_Regen below this HP %, out of combat only. 0 = never.', '60' },
