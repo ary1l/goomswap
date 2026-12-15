@@ -152,9 +152,14 @@ local SOURCES = {
         archive = 'https://github.com/ary1l/goomui/archive/refs/tags/%s.zip',
         page = '^https://github%.com/ary1l/goomui/releases/tag/',
         present = function(root) return has_goomui(root) end,
-        -- (meebui's version, else the goomui it replaces: a newer MeebUI is put in beside it, in addons\meebui\)
-        installed = function(root) return addon_version(read(root .. 'addons/meebui/meebui.lua'))
-            or addon_version(read(root .. 'addons/goomui/goomui.lua')) end },
+        -- (meebui's version, else the goomui it replaces: a newer MeebUI is put in beside it, in addons\meebui\. The app
+        -- from before MeebUI puts MeebUI's files in addons\goomui\ (with its goomui.lua, only for that app): none
+        -- then, so MeebUI is put in its own folder.)
+        installed = function(root)
+            local v = addon_version(read(root .. 'addons/meebui/meebui.lua'))
+            if (v ~= nil) or fs.exists(root .. 'addons/goomui/meebui.lua') then return v end
+            return addon_version(read(root .. 'addons/goomui/goomui.lua'))
+        end },
     -- MeebUI's pictures (minimap art, Sheol floors, icons: about 70 MB), kept apart from its code on MeebUI's 'assets'
     -- branch so an update of the code is a small download; pinned to that branch's commit, every file checked against
     -- the digest (a new set: the commit, the digest and this version raised, its assets/version.txt the same). Put in addons\meebui\assets\ where MeebUI is.
