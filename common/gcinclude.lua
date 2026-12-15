@@ -60,40 +60,76 @@ function gcinclude.Queue(cmd) AshitaCore:GetChatManager():QueueCommand(-1, cmd) 
 GoomSwapActive, GoomSwapReady = true, false
 -- MeebSwap's own data in one folder, luashitacast\meebswap\ (bar, hud, icons, cache; the app's update backups:
 -- backup). MeebSwap was GoomSwap (to 0.99.1): its folder luashitacast\goomswap\ is copied into meebswap\ once
--- (backup and cache left out; over files already there; then
--- meebswap\carried_over2.txt says it's done; the old folder stays, for going back), and goomswap-shared.lua into
--- meebswap-shared.lua when that isn't there. Folders from before that (luashitacast\gcbar, hud, goomswap-icons, -cache,
--- -backup) are moved in once, here, before anything reads them; one that is in use or already has a new home stays.
+-- (backup and cache left out; over files already there, each one it replaces kept first in
+-- meebswap\backup\carryover-<date>\; then meebswap\carried_over3.txt says it's done; the old folder stays), and
+-- goomswap-shared.lua into meebswap-shared.lua when that isn't there. Folders from before that (luashitacast\gcbar,
+-- hud, goomswap-icons, -cache, -backup) are moved in once, here, before anything reads them; one that is in use or
+-- already has a new home stays.
+-- (carried_over.txt and carried_over2.txt, the first two tries, listed folders with get_directory(path) alone, which
+-- gives subfolders but not files when no mask is given (XIUI lists character folders that way; VanaCore's Addons.dll
+-- stand-in: "Folders always; files unless mask and subfolders are both nil"; MeebSwap's own file lists all pass
+-- '.*'), so the files in bar\, hud\, icons\ never came over. Now each folder is listed both ways. Runs once even
+-- after the first two.)
 do
     local lac = AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\'
-    local function copy_tree(from, to, depth, skip)
+    local function dir_names(path) -- a folder's files and subfolders (names), each once
+        local out, seen = {}, {}
+        for _, mask in ipairs({ false, '.*' }) do
+            local ok, list
+            if mask then ok, list = pcall(ashita.fs.get_directory, path, mask)
+            else ok, list = pcall(ashita.fs.get_directory, path) end
+            for _, n in ipairs((ok and (type(list) == 'table')) and list or {}) do
+                if (n ~= '.') and (n ~= '..') and not seen[n] then seen[n] = true; out[#out + 1] = n end
+            end
+        end
+        return out
+    end
+    local bak = lac .. 'meebswap\\backup\\carryover-' .. os.date('%Y%m%d-%H%M%S') .. '\\'
+    local kept = 0
+    local function copy_tree(from, to, rel, depth, skip)
         if depth > 12 then return 0 end
         pcall(ashita.fs.create_directory, to)
         local n = 0
-        for _, name in ipairs(ashita.fs.get_directory(from) or {}) do
-            if (name ~= '.') and (name ~= '..') and not (skip and skip[name]) then
+        for _, name in ipairs(dir_names(from)) do
+            if not (skip and skip[name]) then
                 local f = io.open(from .. name, 'rb')
                 if f then -- a file (a folder doesn't open)
                     local data = f:read('*a')
                     f:close()
-                    local o = data and io.open(to .. name, 'wb') -- (over what is there: carried_over2 below)
+                    local cur = data and io.open(to .. name, 'rb') -- MeebSwap's own file there: kept first
+                    if cur then
+                        local body = cur:read('*a')
+                        cur:close()
+                        if body and (body ~= data) then
+                            local p = bak
+                            pcall(ashita.fs.create_directory, lac .. 'meebswap\\backup')
+                            pcall(ashita.fs.create_directory, p)
+                            for part in string.gmatch(rel, '[^\\]+') do p = p .. part .. '\\'; pcall(ashita.fs.create_directory, p) end
+                            local b = io.open(p .. name, 'wb')
+                            if b then b:write(body); b:close(); kept = kept + 1 end
+                        end
+                    end
+                    local o = data and io.open(to .. name, 'wb')
                     if o then o:write(data); o:close(); n = n + 1 end
                 else
-                    n = n + copy_tree(from .. name .. '\\', to .. name .. '\\', depth + 1)
+                    n = n + copy_tree(from .. name .. '\\', to .. name .. '\\', rel .. name .. '\\', depth + 1)
                 end
             end
         end
         return n
     end
-    -- (carried_over2: the first carry-over kept files already there, aryl 12-15; this one copies over them, once,
-    -- even after it)
-    if ashita.fs.exists(lac .. 'goomswap') and not ashita.fs.exists(lac .. 'meebswap\\carried_over2.txt') then
-        local ok, n = pcall(copy_tree, lac .. 'goomswap\\', lac .. 'meebswap\\', 0, { backup = true, cache = true, crash = true,
-            ['carried_over.txt'] = true, ['carried_over2.txt'] = true })
-        local m = io.open(lac .. 'meebswap\\carried_over2.txt', 'w')
-        if m then m:write('GoomSwap data copied here from luashitacast\\goomswap\\ ', os.date('%Y-%m-%d %H:%M'), '\n'); m:close() end
-        print(string.format('[MeebSwap] GoomSwap data carried over: %s file(s) from luashitacast\\goomswap\\ (the old folder is kept).',
-            ok and tostring(n) or ('error: ' .. tostring(n))))
+    if ashita.fs.exists(lac .. 'goomswap') and not ashita.fs.exists(lac .. 'meebswap\\carried_over3.txt') then
+        local ok, n = pcall(copy_tree, lac .. 'goomswap\\', lac .. 'meebswap\\', '', 0, { backup = true, cache = true,
+            crash = true, ['carried_over.txt'] = true, ['carried_over2.txt'] = true, ['carried_over3.txt'] = true })
+        local m = io.open(lac .. 'meebswap\\carried_over3.txt', 'w')
+        if m then
+            m:write('GoomSwap data copied here from luashitacast\\goomswap\\ ', os.date('%Y-%m-%d %H:%M'), ': ',
+                ok and tostring(n) or ('error: ' .. tostring(n)), '\n')
+            m:close()
+        end
+        print(string.format('[MeebSwap] GoomSwap data carried over: %s file(s) from luashitacast\\goomswap\\ (the old folder is kept).%s',
+            ok and tostring(n) or ('error: ' .. tostring(n)), (kept > 0) and string.format(' The %d MeebSwap file(s) they'
+            .. ' replaced are in meebswap\\backup\\%s.', kept, string.match(bak, '(carryover%-[%d%-]+)\\$') or '') or ''))
     end
     if ashita.fs.exists(lac .. 'goomswap-shared.lua') and not ashita.fs.exists(lac .. 'meebswap-shared.lua') then
         local f = io.open(lac .. 'goomswap-shared.lua', 'rb')
