@@ -786,15 +786,14 @@ local MASCOTS = {
     { key = 'meeble', name = 'Meeble', file = 'meeble_sit.png', face = 'meeble.png', h = 163 },
     { key = 'daifuku', name = 'Daifuku', file = 'daifuku_body.png', face = 'daifuku.png', h = 150 },
 }
--- Home's Backdrop pick: behind every page, faint (bg_*.jpg beside main.lua; build.sh puts them in the app)
+-- Home's Backdrop pick: behind every page, faint (bg_*.jpg beside main.lua; build.sh puts them in the app). Goomy
+-- meadow and Goomy rain were taken out 12-15 (aryl): a saved pick of either shows Goomy forest.
 local BACKDROPS = {
     { key = 'plain', name = 'Plain' },
-    { key = 'meadow', name = 'Goomy meadow', file = 'bg_meadow.jpg' },
     { key = 'apple', name = 'Goomy apple', file = 'bg_apple.jpg' },
     { key = 'meeble', name = 'Meeble cave', file = 'bg_meeble.jpg' },
     { key = 'grape', name = 'Grape daifuku', file = 'bg_grape.jpg' },
     { key = 'forest', name = 'Goomy forest', file = 'bg_forest.jpg' },
-    { key = 'rain', name = 'Goomy rain', file = 'bg_rain.jpg' },
 }
 local BACKDROP_BY = {}
 for _, b in ipairs(BACKDROPS) do BACKDROP_BY[b.key] = b end
@@ -3052,6 +3051,7 @@ function love.load(args)
     for _, tm in ipairs(TEXT_MODES) do if tm[1] == textM then home.text = textM end end -- ('normal': the old default)
     home.picA = math.max(0, math.min(1, tonumber(picA) or home.picA))
     home.panA = math.max(0.3, math.min(1, tonumber(panA) or home.panA))
+    if (bgPick == 'meadow') or (bgPick == 'rain') then bgPick = 'forest' end
     home.bg = (bgPick ~= nil) and (bgPick ~= 'plain') and BACKDROP_BY[bgPick] and bgPick or nil
     local now, last = app_version(), string.match(love.filesystem.read('last_version.txt') or '', '^([%w%.%-]+)')
     if (now ~= nil) and (last ~= nil) and (last ~= now) then -- just updated: Home says so, once
