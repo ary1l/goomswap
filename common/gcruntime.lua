@@ -2557,6 +2557,9 @@ function runtime.NewAuto()
                 and (inc.OnZoneOut ~= nil) then pcall(function() inc.OnZoneOut(struct.unpack('L', e.data,
                 0x04 + 1)) end) end
             if (e.id == 0x000A) and (inc ~= nil) and (inc.OnZone ~= nil) then pcall(inc.OnZone) end
+            -- the bags loading (State: 1 = all loaded)
+            if (e.id == 0x001D) and (inc ~= nil) and (inc.OnItemsState ~= nil) then
+                pcall(function() inc.OnItemsState(struct.unpack('B', e.data, 0x04 + 1)) end) end
             if (e.id == 0x000A) then
                 predicted = {}; gcauto.RollReset(); gcauto.ClearTags(); lastCombat = -1e9; monsterCache = {}; mbres = {}
                 swingSeen = {}

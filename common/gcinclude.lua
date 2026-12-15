@@ -2869,8 +2869,13 @@ end
 -- Zoning: from the server's reply to the zone line (0x000B, XiPackets GP_SERV_COMMAND_LOGOUT; LogoutState 4 =
 -- cancelled) until 6s after zone-in (0x000A), or while Ashita's player says so. Nothing is sent by itself
 -- meanwhile: the buff list reads empty then, and an /item sent mid-zone took the Shorthand plugin down. 6s (was 3s):
--- the inventory can still be loading 3s in, and its checks then said a carried weapon wasn't there.
-gcinclude.ZoneOutAt, gcinclude.ZoneInAt = nil, -1e9
+-- the inventory can still be loading 3s in, and its checks then said a carried weapon wasn't there. Also until the
+-- server says every bag has loaded (0x001D, XiPackets GP_SERV_COMMAND_ITEM_SAME, State 1 = all containers loaded),
+-- at most 30s after zone-in: laggy zones (Odyssey) load the bags later than 6s.
+gcinclude.ZoneOutAt, gcinclude.ZoneInAt, gcinclude.ItemsReady = nil, -1e9, true
+function gcinclude.OnItemsState(state)
+    if state == 1 then gcinclude.ItemsReady = true end
+end
 function gcinclude.OnZoneOut(state)
     gcinclude.ZoneOutAt = (state ~= 4) and os.clock() or nil
 end
@@ -2878,6 +2883,7 @@ function gcinclude.Zoning()
     local now = os.clock()
     if (gcinclude.ZoneOutAt ~= nil) and (now - gcinclude.ZoneOutAt < 60) then return true end
     if (now < gcinclude.ZoneInAt + 6) then return true end
+    if (not gcinclude.ItemsReady) and (now < gcinclude.ZoneInAt + 30) then return true end
     local p = AshitaCore:GetMemoryManager():GetPlayer()
     return (p ~= nil) and (p:GetIsZoning() ~= 0)
 end
@@ -2885,7 +2891,7 @@ end
 -- Zoning: item uses stop (zoning drops an enchantment anyway: BG-Wiki Hoxne Ampulla), slots are given back,
 -- and /hoxne goes back to Off, so nothing is used on arrival.
 function gcinclude.OnZone()
-    gcinclude.ZoneOutAt, gcinclude.ZoneInAt = nil, os.clock()
+    gcinclude.ZoneOutAt, gcinclude.ZoneInAt, gcinclude.ItemsReady = nil, os.clock(), false
     gcinclude.HoxneGoneSince = nil
     for index, _ in pairs(gcinclude.Enchants) do gcinclude.ReleaseEnchant(index) end
     gcinclude.HoxneRetryAt = 0
