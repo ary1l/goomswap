@@ -119,36 +119,36 @@ function actionModel.New(context)
         return (kind ~= nil) and (main .. ' (' .. kind .. ')') or main
     end
 
-    -- A layer with no set name is named by the function that put it on: GoomSwap's own each have a plain name and
+    -- A layer with no set name is named by the function that put it on: MeebSwap's own each have a plain name and
     -- where to change what they do (checked against the gcinclude / gcruntime code that does it); anything else is
     -- code in the job file.
     local STEP = {
-        WearWeaponLayer = { 'Weapon mode', '/wm (bar: right-click your weapon pill); GoomSwap settings, Modes' },
-        BuildWeaponLayer = { 'Weapon mode', '/wm (bar: right-click your weapon pill); GoomSwap settings, Modes' },
-        CheckWeapons = { 'Weapon mode', '/wm (bar: right-click your weapon pill); GoomSwap settings, Modes' },
+        WearWeaponLayer = { 'Weapon mode', '/wm (bar: right-click your weapon pill); MeebSwap settings, Modes' },
+        BuildWeaponLayer = { 'Weapon mode', '/wm (bar: right-click your weapon pill); MeebSwap settings, Modes' },
+        CheckWeapons = { 'Weapon mode', '/wm (bar: right-click your weapon pill); MeebSwap settings, Modes' },
         ruleEquip = { 'Rule', 'RULES (top of the set list)' },
-        ApplyElementGear = { 'Element bonus', 'GoomSwap settings, Casting: Obi, Orpheus and element gear' },
+        ApplyElementGear = { 'Element bonus', 'MeebSwap settings, Casting: Obi, Orpheus and element gear' },
         EquipIdle = { 'Idle gear', 'the IDLE sets; /idleset' },
         EquipMode = { 'Combat mode', 'the MELEE and WEAPON SKILLS sets; /mset, /wsset' },
-        CheckMoonshade = { 'Moonshade ear', 'GoomSwap settings, Weapon skills: Moonshade below TP, Moonshade ear' },
+        CheckMoonshade = { 'Moonshade ear', 'MeebSwap settings, Weapon skills: Moonshade below TP, Moonshade ear' },
         CheckIncapacitated = { 'Incapacitated', 'the Incapacitated set' },
         CheckTH = { 'TH gear', '/th; the TH set' },
-        CheckXIRoll = { 'Roll of 11', 'the XIRoll set (else GoomSwap settings, Idle & defense: Set at a roll of 11)' },
+        CheckXIRoll = { 'Roll of 11', 'the XIRoll set (else MeebSwap settings, Idle & defense: Set at a roll of 11)' },
         CheckLockingRings = { 'Ring in use', nil },
         CheckHoxne = { 'Hoxne Ampulla', '/hoxne' },
         CheckSpellItem = { 'Item the spell needs', nil },
-        StripWeaponSwaps = { 'SmartSwap', 'GoomSwap settings, Weapons: SmartSwap, Never swap weapons for' },
+        StripWeaponSwaps = { 'SmartSwap', 'MeebSwap settings, Weapons: SmartSwap, Never swap weapons for' },
         CheckCommonDebuffs = { 'Status effect', 'the Sleeping and Doomed sets' },
         CheckMDT = { 'MDT / Aminon', '/mdt, /aminon; the mdt and Aminon sets' },
         CheckSIR = { 'SIR', '/sir; the SIR set' },
-        CheckReceived = { 'Spell coming at you', "GoomSwap settings, Casting: Sets for spells on their way to you" },
+        CheckReceived = { 'Spell coming at you', "MeebSwap settings, Casting: Sets for spells on their way to you" },
         CheckBuffSets = { 'Buff gear', 'the Buffs tables (Buffs, Buffs_Tp, Buffs_Ws...)' },
         CheckAbsorb = { 'Absorb', 'the Absorb and Absorb_TP sets' },
         CheckLightBonus = { 'Light bonus', 'the LightBonus set' },
         SetTownGear = { 'Town gear', 'the Town set' },
         WearChildren = { 'Child set', 'the set whose name ends _Dt, _Burst, _Self, _Others...' },
         EquipSATA = { 'SA / TA', 'the <WS>_SA, _TA, _SATA sets' },
-        wear = { 'Auto gear', 'GoomSwap settings, Idle & defense: Regen / Refresh / DT gear below' },
+        wear = { 'Auto gear', 'MeebSwap settings, Idle & defense: Regen / Refresh / DT gear below' },
         checkDefault = { 'Proc mode', '/proc; the Proc set' },
         wearHoxneCombos = { 'Hoxne', '/hoxne; the Hoxne sets' },
         CheckHoxneWs = { 'Hoxne', '/hoxne; the Hoxne sets' },
@@ -166,7 +166,7 @@ function actionModel.New(context)
     local function source_where(by)
         local engine = string.match(by, '^gcinclude%.sets%.(.+)$')
         if engine ~= nil then
-            return "GoomSwap's own " .. engine .. ' set: make a set named ' .. engine .. ' to use yours'
+            return "MeebSwap's own " .. engine .. ' set: make a set named ' .. engine .. ' to use yours'
         end
         if string.match(by, '^Fallback: ') then return "the slot's Fallback (right-click the slot)" end
         local fn = string.match(by, '^(.+)%(%)$')
@@ -810,13 +810,13 @@ function actionModel.New(context)
     end
 
     -- == "Used for": when a set goes on. ==
-    -- What GoomSwap wears by itself, by the set's name (gcinclude CheckDefault / CheckWeapons, the midcast checks):
+    -- What MeebSwap wears by itself, by the set's name (gcinclude CheckDefault / CheckWeapons, the midcast checks):
     -- { short label, sentence }.
     local ENGINE_WHEN = {
-        town = { 'in a town', 'In a town (gcinclude.Towns), whatever you are doing: GoomSwap puts it on over your sets.' },
-        mdt = { '/def MDT', 'While /def is on MDT: GoomSwap puts it on over your sets (for /def Aminon too, when '
+        town = { 'in a town', 'In a town (gcinclude.Towns), whatever you are doing: MeebSwap puts it on over your sets.' },
+        mdt = { '/def MDT', 'While /def is on MDT: MeebSwap puts it on over your sets (for /def Aminon too, when '
             .. 'Aminon is missing or empty).' },
-        aminon = { '/def Aminon', 'While /def is on Aminon: GoomSwap puts it on over your sets (mdt in its place when '
+        aminon = { '/def Aminon', 'While /def is on Aminon: MeebSwap puts it on over your sets (mdt in its place when '
             .. 'it is missing or empty).' },
         sir = { 'spells, /sir on', 'Spells while /sir is on, as they go off (midcast), over your midcast sets; not the '
             .. 'spells in SIRSkip.' },
@@ -828,21 +828,21 @@ function actionModel.New(context)
             .. 'mode go on (to hit a mob without killing it).' },
         incapacitated = { 'slept, petrified, stunned or terrorized', 'While slept, petrified, stunned or terrorized: '
             .. 'your /def set (mdt or Aminon, else Dt) without its weapons, then this one, over everything.' },
-        sleeping = { 'asleep', "While asleep, over everything (GoomSwap's own Sleeping set when this one is empty)." },
-        doomed = { 'doomed (Doom, Bane)', "While doomed (Doom or Bane), over everything (GoomSwap's own Doomed set "
+        sleeping = { 'asleep', "While asleep, over everything (MeebSwap's own Sleeping set when this one is empty)." },
+        doomed = { 'doomed (Doom, Bane)', "While doomed (Doom or Bane), over everything (MeebSwap's own Doomed set "
             .. 'when this one is empty).' },
         lightbonus = { 'Healing Magic', 'Healing Magic spells as they go off (midcast), over your midcast sets.' },
     }
-    -- What GoomSwap also wears by itself below a threshold (SetRegenRefreshGear), over your sets: { short, sentence }.
+    -- What MeebSwap also wears by itself below a threshold (SetRegenRefreshGear), over your sets: { short, sentence }.
     local AUTO_WHEN = {
-        dt = { 'below DTGearHPP% HP', 'GoomSwap also puts it on by itself below DTGearHPP% HP (GoomSwap settings; 0: never), '
+        dt = { 'below DTGearHPP% HP', 'MeebSwap also puts it on by itself below DTGearHPP% HP (MeebSwap settings; 0: never), '
             .. 'whatever you are doing.' },
-        idle_regen = { 'below RegenGearHPP% HP', 'GoomSwap also puts it on by itself below RegenGearHPP% HP '
-            .. '(GoomSwap settings; 0: never), out of combat and without /dt.' },
-        idle_refresh = { 'below RefreshGearMPP% MP', 'GoomSwap also puts it on by itself below RefreshGearMPP% MP '
-            .. '(GoomSwap settings; 0: never), out of combat and without /dt.' },
-        pet_dt = { 'pet below PetDTGearHPP% HP', "GoomSwap puts it on by itself while your pet is below "
-            .. 'PetDTGearHPP% HP (GoomSwap settings; 0: never).' },
+        idle_regen = { 'below RegenGearHPP% HP', 'MeebSwap also puts it on by itself below RegenGearHPP% HP '
+            .. '(MeebSwap settings; 0: never), out of combat and without /dt.' },
+        idle_refresh = { 'below RefreshGearMPP% MP', 'MeebSwap also puts it on by itself below RefreshGearMPP% MP '
+            .. '(MeebSwap settings; 0: never), out of combat and without /dt.' },
+        pet_dt = { 'pet below PetDTGearHPP% HP', "MeebSwap puts it on by itself while your pet is below "
+            .. 'PetDTGearHPP% HP (MeebSwap settings; 0: never).' },
     }
     local STATUS_WORD = { engaged = true, idle = true, resting = true } -- the job analysis' status words
     local EVENT_HANDLER = { Default = 'HandleDefault', Precast = 'HandlePrecast', Midcast = 'HandleMidcast',
@@ -961,7 +961,7 @@ function actionModel.New(context)
             .. 'seconds), over your sets.', what .. ' coming at you'
     end
 
-    -- The sentence for "Used for", and its short label (nil: the sentence's first part). GoomSwap's own triggers
+    -- The sentence for "Used for", and its short label (nil: the sentence's first part). MeebSwap's own triggers
     -- first, then the action the set's name is for, then where the job file's code wears it. Nothing: the marker
     -- 'No built-in trigger' (the editor says whether the job file names it).
     -- A set inside Buffs / Buffs_Tp / Buffs_Idle / Buffs_Ws / Buffs_Precast / Buffs_Midcast: worn while its buff is up
@@ -972,7 +972,7 @@ function actionModel.New(context)
     local function when_description(set)
         local holder = (set.parentName ~= nil) and BUFF_HOLDER[string.lower(set.parentName)] or nil
         if (holder ~= nil) and (set.key ~= nil) then
-            return 'While ' .. set.key .. ' is up, ' .. holder[1] .. ': GoomSwap puts it on over your sets (name it as '
+            return 'While ' .. set.key .. ' is up, ' .. holder[1] .. ': MeebSwap puts it on over your sets (name it as '
                 .. 'the buff list shows it).', set.key .. ' up' .. holder[2]
         end
         -- an ability group (DNC's ['Step']): the job file's HandleAbility wears it by name on each of them
@@ -1037,7 +1037,7 @@ function actionModel.New(context)
         table.sort(uses, function(x, y) return x.line < y.line end)
         local jtext, jshort
         if #uses > 0 then jtext, jshort = uses_text(uses) end
-        if text == nil then -- nothing by its name: the job file's code, and GoomSwap's threshold
+        if text == nil then -- nothing by its name: the job file's code, and MeebSwap's threshold
             if jtext ~= nil then text, short = jtext, jshort end
             if auto ~= nil then
                 text = (text ~= nil) and (text .. ' ' .. auto[2]) or auto[2]
@@ -1541,7 +1541,7 @@ function actionModel.New(context)
             return made
         end
         -- a Hoxne base (CheckHoxneSets / CheckHoxneWs): itself and its /mset ('bases'), or its buff combos ('combos':
-        -- the file's own, the buffs typed, and extra: each buff set the file has), which GoomSwap puts on after the
+        -- the file's own, the buffs typed, and extra: each buff set the file has), which MeebSwap puts on after the
         -- plain buff sets (CheckHoxneCombos / CheckHoxneWsCombos); both when part is nil (a Hoxne set's own list)
         local function hoxne(bases, dtKids, part, extra)
             local keep = worn

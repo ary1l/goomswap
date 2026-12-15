@@ -24,7 +24,7 @@ drive that box.
 - **Pills:** outlined and tinted = set or on; dashed grey = default or off; a small dot = not what it loaded with. Each shows its key (`/gcbar keys off`).
 - **Hide** pills you don't use: `BarHide = { 'harp', 'lock', 'proc' }` (the default; `{}` shows all), or right-click a
   pill, **hide from bar**. Commands and keys still work.
-- **Colours** follow goomui's preset when installed; `Theme = 'ocean'` or `/gcbar theme <name>` to pick one.
+- **Colours** follow MeebUI's preset when installed; `Theme = 'ocean'` or `/gcbar theme <name>` to pick one.
 - Hover a box's name in the drop for its gear.
 
 | Part | Shows |

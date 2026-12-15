@@ -1266,7 +1266,7 @@ local function draw_weapon_checks(set, w)
             S.StageJob('WeaponModes', list)
             feedback('/wm ' .. w.mode .. ' added (written on Save).')
         end
-        if imgui.IsItemHovered() then set_tip('Add ' .. w.mode .. ' to /wm modes (GoomSwap settings, this job options).') end
+        if imgui.IsItemHovered() then set_tip('Add ' .. w.mode .. ' to /wm modes (MeebSwap settings, this job options).') end
     elseif w.kind == 'unlisted' then
         imgui.TextColored(palette.warn, 'Never worn: not a /wm mode, nor one\'s own _1h or /mset set.')
     end
@@ -1412,15 +1412,15 @@ local function draw_set(set)
     if when ~= nil then
         if (ruleUse ~= nil) and string.find(when, 'No built-in trigger', 1, true) then
             short, when = ruleUse.short, ruleUse.text
-        elseif string.find(when, 'No built-in trigger', 1, true) then -- GoomSwap never wears it by its name
+        elseif string.find(when, 'No built-in trigger', 1, true) then -- MeebSwap never wears it by its name
             if set.new or not ctx.actions.NamedInCode(set) then
                 short = 'nothing yet (never worn)'
-                when = 'GoomSwap never puts this set on by itself, and nothing in your job file names it, so it is never '
+                when = 'MeebSwap never puts this set on by itself, and nothing in your job file names it, so it is never '
                     .. 'worn. Name it in a Handle function (gFunc.EquipSet(sets.' .. set.name .. '), ByName(\'' .. set.name
                     .. '\')), or delete it (the Unused filter lists sets like this).'
             else
                 short = 'your job file\'s code'
-                when = 'GoomSwap never puts this set on by itself: your job file\'s code does, wherever it names it (or '
+                when = 'MeebSwap never puts this set on by itself: your job file\'s code does, wherever it names it (or '
                     .. 'builds its name). Look for it in the Handle functions.'
             end
         end
@@ -1586,13 +1586,13 @@ local function draw_set(set)
     if sbutton('Get gear##gcedit_gear', 'plain') then -- as the settings window's Get gear now (gcmoogle.lua)
         local engine = (ctx.settingsFiles ~= nil) and ctx.settingsFiles.Engine() or nil
         if (engine == nil) or (engine.GetGear == nil) then
-            feedback('Get gear needs a GoomSwap job file loaded (/lac load).')
+            feedback('Get gear needs a MeebSwap job file loaded (/lac load).')
         elseif engine.GetGear() then
             feedback('Get gear: fetching your sets\' gear and the Packer lists\' supplies (/gcswap stop to stop).')
         end
     end
     if imgui.IsItemHovered() then
-        set_tip('/gcgear: this job file\'s gear, its Packer list and the items GoomSwap '
+        set_tip('/gcgear: this job file\'s gear, its Packer list and the items MeebSwap '
             .. 'wears, from your other bags into your GearBags (gear) and Inventory (supplies, up to their counts). '
             .. 'Gear there this job does not use moves to your PutAwayBags only when there is no room.\n\nBy a Porter '
             .. 'Moogle, pieces you own nowhere come off your storage slips first.\n\nGear only, plus the Packer '
@@ -1603,7 +1603,7 @@ local function draw_set(set)
     if sbutton('Pack##gcedit_pack', 'plain') then
         local engine = (ctx.settingsFiles ~= nil) and ctx.settingsFiles.Engine() or nil
         if (engine == nil) or (engine.Pack == nil) then
-            feedback('Pack needs a GoomSwap job file loaded (/lac load).')
+            feedback('Pack needs a MeebSwap job file loaded (/lac load).')
         elseif engine.Pack() then
             feedback('Pack: storing the gear this job file does not use on your slips (/gcswap stop to stop).')
         end

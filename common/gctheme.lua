@@ -1,7 +1,7 @@
--- Colour presets shared with goomui: the same names, order and colours (goomui modules/theme.lua; only the keys used
+-- Colour presets shared with MeebUI: the same names, order and colours (MeebUI modules/theme.lua; only the keys used
 -- here). onyx, meeble and daifuku also have their own backgrounds (base) and pictures (art), here only.
--- GoomSwap follows the preset goomui saved for this character (config/addons/goomui/<Name>_<id>/bar.lua, `theme`);
--- settings.Theme names one instead ('goomswap' = GoomSwap's own colours). Neither: GoomSwap's own colours.
+-- MeebSwap follows the preset MeebUI saved for this character (config/addons/meebui/<Name>_<id>/bar.lua, `theme`);
+-- settings.Theme names one instead ('meebswap' = MeebSwap's own colours). Neither: MeebSwap's own colours.
 -- Meanings stay fixed: job and weapon-class colours never change; mode, toggle and state colours take the
 -- preset's shade for the same meaning (MP blue, HP green, TP...).
 local gctheme = {}
@@ -74,8 +74,8 @@ gctheme.PRESETS = {
         mp = { 63, 127, 232 }, tp = { 106, 99, 214 }, tp_rdy = { 150, 140, 255 }, tp_max = { 255, 208, 64 },
         spell = { 89, 158, 255 }, item = { 184, 117, 255 }, hit = { 0, 0, 237 }, crit = { 119, 119, 237 },
         ws = { 184, 117, 255 }, heal = { 102, 255, 7 }, counter = { 237, 0, 0 }, r3 = { 60, 220, 120 } },
-    -- GoomSwap's own (not goomui's): Adoulin's Meebles. Plum backgrounds of its own (base, when backgrounds take the
-    -- theme's colour), a Meeble in Goomy's places (art: beside gcedit.lua) and its belt's stitching under the
+    -- MeebSwap's own (not MeebUI's): Adoulin's Meebles. Plum backgrounds of its own (base, when backgrounds take the
+    -- theme's colour), a Meeble in the mascot's places (art: beside gcedit.lua) and its belt's stitching under the
     -- companion app's strip
     meeble = { hp_full = { 141, 209, 140 }, hp_50 = { 232, 196, 110 }, hp_25 = { 229, 165, 75 }, hp_0 = { 226, 92, 98 },
         mp = { 232, 135, 159 }, tp = { 190, 120, 160 }, tp_rdy = { 224, 160, 200 }, tp_max = { 240, 200, 120 },
@@ -87,8 +87,8 @@ gctheme.PRESETS = {
             dim = { 170, 146, 152 } },
         art = { icon = 'meeble.png', body = 'meeble_sit.png', bodySize = { 150, 163 },
             stitch = { band = { 74, 45, 36 }, mark = { 201, 154, 106 } } } },
-    -- GoomSwap's own too: Grape Daifuku +1 (item 6344). Grape-skin backgrounds of its own (base), the daifuku in
-    -- Goomy's places (art: drawn from the game's icon, beside gcedit.lua) and stitching in grape colours under the
+    -- MeebSwap's own too: Grape Daifuku +1 (item 6344). Grape-skin backgrounds of its own (base), the daifuku in
+    -- the mascot's places (art: drawn from the game's icon, beside gcedit.lua) and stitching in grape colours under the
     -- companion app's strip
     daifuku = { hp_full = { 146, 204, 120 }, hp_50 = { 232, 196, 110 }, hp_25 = { 230, 160, 90 },
         hp_0 = { 228, 96, 112 }, mp = { 190, 152, 220 }, tp = { 150, 110, 180 }, tp_rdy = { 222, 186, 240 },
@@ -103,7 +103,7 @@ gctheme.PRESETS = {
             stitch = { band = { 58, 38, 74 }, mark = { 214, 190, 232 } } } },
 }
 
--- Presets taken out: a saved old name takes the closest kept one (goomui's theme.RENAMED the same).
+-- Presets taken out: a saved old name takes the closest kept one (MeebUI's theme.RENAMED the same).
 gctheme.RENAMED = {
     ember = 'sunset', synth = 'dracula', aurora = 'ocean', frost = 'nord', sakura = 'dusk', citrus = 'vivid',
     candy = 'dusk', toxic = 'dracula', matrix = 'moss', obsidian = 'onyx', duality = 'abyss', vaporwave = 'galaxy',
@@ -113,7 +113,7 @@ local function known(name)
     return (gctheme.PRESETS[name] ~= nil) and name or nil
 end
 
--- Which preset: the setting, else goomui's saved one (its default 'vivid' when bar.lua names none), else nil.
+-- Which preset: the setting, else MeebUI's saved one (its default 'vivid' when bar.lua names none), else nil.
 function gctheme.Resolve(setting, goomuiText)
     if type(setting) == 'string' then return known(string.lower(setting)) end
     if type(goomuiText) ~= 'string' then return nil end
@@ -121,10 +121,10 @@ function gctheme.Resolve(setting, goomuiText)
     return known(string.lower(name or 'vivid'))
 end
 
--- goomui's bar.lua for this character, as text (never run); nil off Ashita or without goomui.
+-- MeebUI's bar.lua for this character, as text (never run); nil off Ashita or without MeebUI.
 function gctheme.GoomuiText()
     if (gState == nil) or (gState.PlayerName == nil) or (gState.PlayerId == nil) then return nil end
-    local path = string.format('%sconfig\\addons\\goomui\\%s_%u\\bar.lua', AshitaCore:GetInstallPath(),
+    local path = string.format('%sconfig\\addons\\meebui\\%s_%u\\bar.lua', AshitaCore:GetInstallPath(),
         gState.PlayerName, gState.PlayerId)
     local f = io.open(path, 'r')
     if f == nil then return nil end
@@ -172,7 +172,7 @@ function gctheme.Contrast(a, b)
     return (la + 0.05) / (lb + 0.05)
 end
 -- A preset colour shown as text on bg: under 3:1 (hard to read, as Blood Moon's MP and HP 0) it is lightened toward
--- white until it reaches 4.5:1; others as they are. goomui's settings window does the same with its accent.
+-- white until it reaches 4.5:1; others as they are. MeebUI's settings window does the same with its accent.
 function gctheme.Readable(c, bg)
     if gctheme.Contrast(c, bg) >= 3 then return { c[1], c[2], c[3] } end
     local out = { c[1], c[2], c[3] }

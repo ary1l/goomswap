@@ -1,11 +1,11 @@
--- Shorthand: view and edit the settings file of Thorny's Shorthand plugin, outside the game (goomui has the same page
--- in game: Settings > Shorthand). Shorthand itself is not part of GoomSuite; this only edits its file.
+-- Shorthand: view and edit the settings file of Thorny's Shorthand plugin, outside the game (MeebUI has the same page
+-- in game: Settings > Shorthand). Shorthand itself is not part of MeebSuite; this only edits its file.
 --   file ...... config\Shorthand\*.xml of a game folder. Picked first: the one Shorthand loads for the open character,
 --               <Character>.xml when it exists, else default.xml (ThornyFFXI/shorthand common/Settings.h).
---   format .... shxml.lua (a copy of goomui's): edits change only the lines they touch.
+--   format .... shxml.lua (a copy of MeebUI's): edits change only the lines they touch.
 --   names ..... the game's resources from the link's cache (app.db), looked up as Shorthand does (fileio.cpp): ability
 --               id + 0x200 and weaponskill id in the abilities, spells by index, items by id (usable or enchanted).
---   save ...... the file on disk first goes to config\addons\goomui\shorthand_backups\ (newest 20 kept), then the new
+--   save ...... the file on disk first goes to config\addons\meebui\shorthand_backups\ (newest 20 kept), then the new
 --               text is written and read back, then /shh reload to each connected game in that folder (gclink's
 --               APP_CMDS). A file changed on disk since it was read is not overwritten without asking.
 local ffi = require('ffi')
@@ -164,8 +164,8 @@ local function load(root, file)
 end
 
 local function backup(disk)
-    local d = st.root .. 'config/addons/goomui/shorthand_backups/'
-    fs.create_directory(st.root .. 'config/addons/goomui/')
+    local d = st.root .. 'config/addons/meebui/shorthand_backups/'
+    fs.create_directory(st.root .. 'config/addons/meebui/')
     fs.create_directory(d)
     local base = string.gsub(st.file, '%.[xX][mM][lL]$', '')
     local stamp = os.date('%Y%m%d-%H%M%S')
@@ -194,7 +194,7 @@ local function save(force)
     local b = nil
     if disk ~= nil then
         b = backup(disk)
-        if b == nil then return say('Not saved: the backup could not be written to config\\addons\\goomui\\shorthand_backups.', true) end
+        if b == nil then return say('Not saved: the backup could not be written to config\\addons\\meebui\\shorthand_backups.', true) end
     end
     local f = io.open(st.path, 'wb')
     if f == nil then return say('Not saved: ' .. st.file .. ' could not be opened for writing.', true) end
@@ -210,7 +210,7 @@ local function save(force)
     local after
     if old > 0 then
         after = ((sent > 0) and ('/shh reload sent to ' .. games(sent) .. '. ') or '') .. games(old) .. ' run an older'
-            .. ' GoomSwap than this app, which turns it down: Reload GoomSwap there (Home), or type /shh reload in game.'
+            .. ' MeebSwap than this app, which turns it down: Reload MeebSwap there (Home), or type /shh reload in game.'
     elseif sent > 0 then
         after = '/shh reload sent to ' .. games(sent) .. '.'
     else
@@ -551,7 +551,7 @@ function S.Draw()
         -- save, undo, messages
         if dirty() then
             if K.button('Save##sh_save', P.save) then save(false) end
-            K.tip('Backs up the file to config\\addons\\goomui\\shorthand_backups (newest 20 kept), saves it, then'
+            K.tip('Backs up the file to config\\addons\\meebui\\shorthand_backups (newest 20 kept), saves it, then'
                 .. ' sends /shh reload to the connected games in this folder.')
             C.SameLine()
             if confirm(P, 'Undo all changes', 'sh_revert') then apply(st.orig); st.conflict = false; st.msg = nil end

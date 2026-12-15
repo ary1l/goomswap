@@ -1,6 +1,6 @@
 -- Gear nothing names: shared by /gcedit's Bags tab (ctx.cleanup_scan) and the companion link (gclink.lua).
 -- A piece is named when its name is a string in one of the texts ('Name', "Name", 'Chasseur\'s'), so code naming it
--- counts, or is in the extra names (unsaved edits, GoomSwap's own sets). Read only: moves nothing.
+-- counts, or is in the extra names (unsaved edits, MeebSwap's own sets). Read only: moves nothing.
 local unused = {}
 
 -- texts: the files' contents; names: more names that count (any case). Returns is_named(lowercase name).
@@ -22,7 +22,7 @@ function unused.Namer(texts, names)
     end
 end
 
--- The piece names in GoomSwap's own sets (gcinclude.sets: { Slot = 'Name' or { Name = ... } }).
+-- The piece names in MeebSwap's own sets (gcinclude.sets: { Slot = 'Name' or { Name = ... } }).
 function unused.SetNames(sets)
     local out = {}
     for _, set in pairs(sets or {}) do

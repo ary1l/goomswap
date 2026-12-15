@@ -83,7 +83,7 @@ return function(o)
         if off then imgui.BeginDisabled() end
         if imgui.SmallButton('The example##newjob_example') and not exists then
             local text = read(example)
-            if text == nil then feedback('No luashitacast\\examples\\' .. pick .. '.lua: copy GoomSwap\'s examples there.')
+            if text == nil then feedback('No luashitacast\\examples\\' .. pick .. '.lua: copy MeebSwap\'s examples there.')
             else write_new(pick, text, 'the example as it is') end
         end
         if imgui.IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled or 0) then

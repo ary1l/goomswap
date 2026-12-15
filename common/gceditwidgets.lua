@@ -672,7 +672,7 @@ return function(imgui, palette, set_tip)
     local KEYS = {}
     for i = 1, 12 do KEYS[#KEYS + 1] = 'F' .. i end
     for c in string.gmatch('ABCDEFGHIJKLMNOPQRSTUVWXYZ', '.') do KEYS[#KEYS + 1] = c end
-    for i = 0, 9 do KEYS[#KEYS + 1] = tostring(i) end -- the keys GoomSwap's own binds use; others: /gckey
+    for i = 0, 9 do KEYS[#KEYS + 1] = tostring(i) end -- the keys MeebSwap's own binds use; others: /gckey
     W.KEYS = KEYS
     function W.KeyText(key) -- '^!F1' -> 'Ctrl+Alt+F1'
         local mods, rest = string.match(key or '', '^([%^!%+@#]*)(.*)$')
@@ -731,7 +731,7 @@ return function(imgui, palette, set_tip)
         imgui.InputTextWithHint('##' .. id .. '_cmd', 'wm, or /ma "Cure IV" <stpc>', b.a, 128)
         imgui.PopItemWidth()
         if imgui.IsItemHovered() then
-            set_tip('A GoomSwap command without the slash (wm, mset acc) or any chat command (/ja "Provoke" <t>).')
+            set_tip('A MeebSwap command without the slash (wm, mset acc) or any chat command (/ja "Provoke" <t>).')
         end
         imgui.SameLine()
         local cmd = trim(b.a[1])

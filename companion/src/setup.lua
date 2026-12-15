@@ -1,7 +1,7 @@
 -- Setup: a game folder from nothing to working, a step at a time. The Ashita folder (dropped on the window, or its
--- path pasted); LuAshitacast and debuff there; GoomSwap's files (and goomui, if wanted) put in by the updater; the
+-- path pasted); LuAshitacast and debuff there; MeebSwap's files (and MeebUI, if wanted) put in by the updater; the
 -- startup script's /addon load lines (asked first, the script copied first); a job file for each character from
--- GoomSwap's examples (never over one that is there).
+-- MeebSwap's examples (never over one that is there).
 -- Ashita v4's layout (AshitaXI/Ashita-v4beta): addons\, config\, scripts\default.txt; config\boot\*.ini's
 -- [ashita.boot] script = <name in scripts\>. LuAshitacast (ThornyFFXI) loads config\addons\luashitacast\
 -- <Name>_<Id>\<JOB>.lua (its state.lua, AutoLoadProfile).
@@ -107,7 +107,7 @@ end
 -- the /addon load lines a script lacks, of those this folder wants
 local function wanted_addons(root)
     local list = { 'luashitacast', 'debuff' }
-    if U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') then list[#list + 1] = 'goomui' end
+    if U.Wanted('goomui', root) or fs.exists(root .. 'addons/meebui/meebui.lua') then list[#list + 1] = 'meebui' end
     if U.SRC.decentwarp.present(root) then list[#list + 1] = 'decentwarp' end
     return list
 end
@@ -126,17 +126,27 @@ local function add_lines(root, name, lines)
     local path = root .. 'scripts/' .. name
     local text = read(path)
     if text == nil then return say('Could not read scripts\\' .. name, true) end
-    local backup = path .. '.goomswap-' .. os.date('%Y%m%d-%H%M%S')
+    local backup = path .. '.meebswap-' .. os.date('%Y%m%d-%H%M%S')
     if not write(backup, text) then return say('Could not copy scripts\\' .. name .. ' first: nothing changed.', true) end
     local nl = string.find(text, '\r\n', 1, true) and '\r\n' or '\n'
-    local add = ((text ~= '') and not string.find(text, '\n$') and nl or '') .. nl .. '# GoomSwap (added by GoomSuite.exe)' .. nl
+    local add = ((text ~= '') and not string.find(text, '\n$') and nl or '') .. nl .. '# MeebSwap (added by GoomSuite.exe)' .. nl
         .. table.concat(lines, nl) .. nl
+    -- MeebUI was goomui: with /addon load meebui added, the old /addon load goomui line is turned off (a comment)
+    for _, l in ipairs(lines) do
+        if l == '/addon load meebui' then
+            text = string.gsub(text, '([^\n]*)', function(line)
+                if string.match(string.lower(line), '^%s*/addon%s+load%s+goomui%s*\r?$') then
+                    return '# (MeebUI now, below) ' .. line
+                end
+            end)
+        end
+    end
     if not write(path, text .. add) then return say('Could not write scripts\\' .. name, true) end
     say(string.format('scripts\\%s: %d line%s added (the old one: %s).', name, #lines, (#lines == 1) and '' or 's',
         string.match(backup, '[^/]+$')))
 end
 
--- == characters: <Name>_<Id> folders under config\addons\* (LuAshitacast's, goomui's, any addon's settings) ==
+-- == characters: <Name>_<Id> folders under config\addons\* (LuAshitacast's, MeebUI's, any addon's settings) ==
 local JOBS = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN',
     'BLU', 'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN' }
 local charCache = { root = nil, at = -10, list = {} }
@@ -168,7 +178,7 @@ local function add_job(root, folder, job)
     local to = dir .. job .. '.lua'
     if fs.exists(to) then return say(folder .. ' already has ' .. job .. '.lua: left as it is.', true) end
     local data = read(from)
-    if data == nil then return say('No examples\\' .. job .. '.lua yet: install GoomSwap first.', true) end
+    if data == nil then return say('No examples\\' .. job .. '.lua yet: install MeebSwap first.', true) end
     if not fs.exists(dir) then fs.create_directory(dir) end
     if not write(to, data) then return say('Could not write ' .. shown(to), true) end
     charCache.at = -10
@@ -212,27 +222,27 @@ local function draw_root(P, root)
     end
     local debuff = fs.exists(root .. 'addons/debuff/debuff.lua')
     step(P, debuff, 'debuff addon (comes with Ashita)')
-    if not debuff then detail('Not in addons\\debuff: GoomSwap needs it to cancel Sneak, Stoneskin and the like.') end
-    -- GoomSwap's files and goomui, by the updater
+    if not debuff then detail('Not in addons\\debuff: MeebSwap needs it to cancel Sneak, Stoneskin and the like.') end
+    -- MeebSwap's files and MeebUI, by the updater
     local gs = U.SRC.goomswap.installed(root)
     local newest = U.latest.goomswap and U.latest.goomswap.version
     local gsOk = (gs ~= nil) and ((newest == nil) or not U.Newer(newest, gs))
-    step(P, gsOk, 'GoomSwap files' .. (gs and (' (' .. gs .. ')') or ''))
-    local gu = fs.exists(root .. 'addons/goomui/goomui.lua') and (U.SRC.goomui.installed(root) or '?') or nil
+    step(P, gsOk, 'MeebSwap files' .. (gs and (' (' .. gs .. ')') or ''))
+    local gu = fs.exists(root .. 'addons/meebui/meebui.lua') and (U.SRC.goomui.installed(root) or '?') or nil
     local box = ffi.new('bool[1]', (gu ~= nil) or U.Wanted('goomui', root))
     C.SetCursorPosX(C.GetCursorPosX() + 28)
     if gu ~= nil then
-        C.TextDisabled('%s', 'goomui ' .. gu .. ' is here too.')
-    elseif C.Checkbox('Also goomui (hotbars, party lists; the app edits its bars)##su_gu', box) then
+        C.TextDisabled('%s', 'MeebUI ' .. gu .. ' is here too.')
+    elseif C.Checkbox('Also MeebUI (hotbars, party lists; the app edits its bars)##su_gu', box) then
         U.Want('goomui', root, box[0])
     end
-    -- goomui's icons: goomui's set put in by the update where it has none; a set of one's own is left alone
+    -- MeebUI's icons: MeebUI's set put in by the update where it has none; a set of one's own is left alone
     local icons = ((gu ~= nil) or box[0]) and U.SRC.icons.installed(root) or nil
     if (gu ~= nil) or box[0] then
-        step(P, icons ~= nil, 'goomui icons' .. (((icons ~= nil) and (icons ~= 'own')) and (' (set ' .. icons .. ')')
+        step(P, icons ~= nil, 'MeebUI icons' .. (((icons ~= nil) and (icons ~= 'own')) and (' (set ' .. icons .. ')')
             or ((icons == 'own') and ' (your own)' or '')))
         if icons == nil then
-            detail('None in config\\addons\\goomui\\icons: Install now puts goomui\'s icon set in (abilities,'
+            detail('None in config\\addons\\meebui\\icons: Install now puts MeebUI\'s icon set in (abilities,'
                 .. ' spells, weapon skills). A set of your own there is left alone.')
         end
     end
@@ -248,8 +258,8 @@ local function draw_root(P, root)
         if here then
             detail('Puts in common\\ and examples\\ (config\\addons\\luashitacast)' .. ((not lac)
                 and ', LuAshitacast (addons\\luashitacast)' or '') .. (((gu == nil) and box[0])
-                and ' and goomui (addons\\goomui)' or '') .. ((((gu ~= nil) or box[0]) and (icons == nil))
-                and ', goomui\'s icons' or '') .. ' from GitHub. Job files and settings are not touched.')
+                and ' and MeebUI (addons\\meebui)' or '') .. ((((gu ~= nil) or box[0]) and (icons == nil))
+                and ', MeebUI\'s icons' or '') .. ' from GitHub. Job files and settings are not touched.')
             indent_buttons()
             if K.button('Install now##su_inst', P.save) then U.Update() end
         end
@@ -386,7 +396,7 @@ function S.Draw()
         draw_root(P, st.root)
         C.Spacing()
         C.PushTextWrapPos(0)
-        C.TextDisabled('%s', 'Then in game: /lac load (or change job). GoomSuite finds the game by itself.')
+        C.TextDisabled('%s', 'Then in game: /lac load (or change job). MeebSuite finds the game by itself.')
         C.PopTextWrapPos()
     end)
 end

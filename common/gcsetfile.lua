@@ -596,7 +596,7 @@ local function modes_splice(s, base, adds, out)
     return true
 end
 
--- The /mset modes: the file's gcinclude.MeleeModes list, else GoomSwap's own (gcinclude.SetVariables), then extra.
+-- The /mset modes: the file's gcinclude.MeleeModes list, else MeebSwap's own (gcinclude.SetVariables), then extra.
 local function melee_modes_of(s, extra)
     local out = {}
     local list = string.match(s or '', '\n%s*gcinclude%.MeleeModes%s*=%s*T?(%b{})')

@@ -1,11 +1,11 @@
--- /gcedit: the settings files. This character's char.lua, and goomswap-shared.lua that every character uses under
+-- /gcedit: the settings files. This character's char.lua, and meebswap-shared.lua that every character uses under
 -- its own (the engine reads the defaults, then the shared file, then char.lua; job files after). Both are
 -- `return { settings = {...} }`: a change rewrites only its key, after a backup (once per editor session), and only
 -- when the file still loads. Heading prefs and folded headings ride on it. No drawing.
 return function(o) -- o: { engine() -> gcinclude, setFile, groups (gceditgroups), readFile(path), state() -> editorState }
     local S = {}
     local F, G = o.setFile, o.groups
-    local SHARED_TEMPLATE = [[-- goomswap-shared.lua: GoomSwap settings for every character on this PC.
+    local SHARED_TEMPLATE = [[-- meebswap-shared.lua: MeebSwap settings for every character on this PC.
 -- A character's char.lua wins over these, and a job file over both. /gcedit's Settings writes here.
 return {
     settings = {
@@ -227,7 +227,7 @@ return {
         return S.Get(key)
     end
 
-    -- == Packer: three lists. 'shared' (goomswap-shared.lua) and 'own' (char.lua): a top-level Packer, saved at once
+    -- == Packer: three lists. 'shared' (meebswap-shared.lua) and 'own' (char.lua): a top-level Packer, saved at once
     -- and in use at once; 'job': the job file's profile.Packer, staged for its Save. ==
     -- A list (either form) and whether it can be changed here (a job file's written as code can't).
     function S.PackerOf(target)

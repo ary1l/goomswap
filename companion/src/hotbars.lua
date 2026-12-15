@@ -1,38 +1,38 @@
--- goomui's hotbars in the app: the open character's bars (goomui's file, config\addons\goomui\<Name>_<id>\hotbar.lua)
+-- MeebUI's hotbars in the app: the open character's bars (MeebUI's file, config\addons\meebui\<Name>_<id>\hotbar.lua)
 -- and a library of what it knows (its game's data, as the set editor reads it). Drag an action onto a slot (or click
 -- one, then a slot); drag a slot onto another to swap them; right-click a slot to clear it. Every change reads the
--- file again first, changes it and writes it whole, in goomui's own format (goomui's modules/hotbar.lua ser); goomui
+-- file again first, changes it and writes it whole, in MeebUI's own format (MeebUI's modules/hotbar.lua ser); meebui
 -- reads a changed file again within 2 s (and binds its keys again). Click a slot: its lines, target, label and key are
--- edited below the grid, as goomui's slot panel. Pet layers and shared macros stay goomui's (/goomui > Hotbars).
--- Kept as goomui has them (modules/hotbar.lua, modules/hbui.lua): the slots' layers (palette > job > all jobs), the
+-- edited below the grid, as MeebUI's slot panel. Pet layers and shared macros stay MeebUI's (/meebui > Hotbars).
+-- Kept as MeebUI has them (modules/hotbar.lua, modules/hbui.lua): the slots' layers (palette > job > all jobs), the
 -- job key (WAR, or WAR/SAM with per-subjob layouts), a slot's entry ({ kind, id, name, lines }), the default target
 -- (<t> when the action's Targets has a bit of 0xFC, else <me>; weapon skills too), the id ranges (weapon skills
 -- 1-0x1FF, job abilities 0x200-0x600) and icon names (spells\<Index>.png, weaponskills\<Id>.png,
--- abilities\<Id - 0x200>.png or 1hr.png for recast timer 0 / 254) from config\addons\goomui\icons.
+-- abilities\<Id - 0x200>.png or 1hr.png for recast timer 0 / 254) from config\addons\meebui\icons.
 local ffi = require('ffi')
 local bit = require('bit')
 local fs = require('shim.fs')
-local share = require('hbshare') -- Share with friends: the same file as goomui's modules/hbshare.lua
+local share = require('hbshare') -- Share with friends: the same file as MeebUI's modules/hbshare.lua
 
 local HB = {}
 local C, T, K -- cimgui, shim.textures, the app's helpers (main.lua)
 
-local HEAD = '-- goomui hotbars (written by goomui; edit in game: /goomui > Hotbars)\nreturn '
-local CARRIED = { 0, 3, 8, 10, 11, 12, 13, 14, 15, 16 } -- inventory, temporary, wardrobes 1-8 (goomui's library)
+local HEAD = '-- MeebUI hotbars (written by MeebUI; edit in game: /meebui > Hotbars)\nreturn '
+local CARRIED = { 0, 3, 8, 10, 11, 12, 13, 14, 15, 16 } -- inventory, temporary, wardrobes 1-8 (MeebUI's library)
 local CMD = { ma = '/ma', ja = '/ja', ws = '/ws', item = '/item' }
 local VERB = { ['/ja'] = 'ja', ['/jobability'] = 'ja', ['/pet'] = 'ja', ['/ma'] = 'ma', ['/magic'] = 'ma',
     ['/ninjutsu'] = 'ma', ['/song'] = 'ma', ['/ws'] = 'ws', ['/weaponskill'] = 'ws', ['/item'] = 'item' }
 local KEYSHOW = { ['^'] = 'C', ['!'] = 'A', ['+'] = 'S', ['@'] = 'W', ['#'] = 'M' }
 local PREFIX = { '', '^', '!', '+', '@' }
 local COLKEY = { '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=' }
-local SET_NAMES = { 'L2', 'R2', 'L2 > R2', 'R2 > L2', 'L2 x2', 'R2 x2' } -- goomui's modules/pad.lua
--- crossbar buttons, slot order (goomui modules/hotbar.lua: dpad up, right, down, left, face top, right, bottom, left);
--- face names per controller as goomui's pad.lua maps them by default
+local SET_NAMES = { 'L2', 'R2', 'L2 > R2', 'R2 > L2', 'L2 x2', 'R2 x2' } -- MeebUI's modules/pad.lua
+-- crossbar buttons, slot order (MeebUI modules/hotbar.lua: dpad up, right, down, left, face top, right, bottom, left);
+-- face names per controller as MeebUI's pad.lua maps them by default
 local DPAD = { 'Up', 'Right', 'Down', 'Left' }
 local FACE = { xbox = { 'Y', 'B', 'A', 'X' }, dualsense = { 'Tri', 'Cir', 'Crs', 'Sq' },
     switchpro = { 'X', 'A', 'B', 'Y' }, stadia = { 'Y', 'B', 'A', 'X' } }
-local XY = { { 1, 0 }, { 2, 1 }, { 1, 2 }, { 0, 1 } } -- up, right, down, left in the diamond (goomui's own)
--- GoomSwap's mode commands, as goomui's slots know them (goomui modules/hotbar.lua GS): word, mode, name, short
+local XY = { { 1, 0 }, { 2, 1 }, { 1, 2 }, { 0, 1 } } -- up, right, down, left in the diamond (MeebUI's own)
+-- MeebSwap's mode commands, as MeebUI's slots know them (MeebUI modules/hotbar.lua GS): word, mode, name, short
 local GS = {
     { 'wm', 'Weapons', 'Weapon mode', 'Weapon' }, { 'mset', 'MeleeSet', 'Melee mode', 'Melee' },
     { 'wsset', 'WsSet', 'WS mode', 'WS' }, { 'idleset', 'IdleSet', 'Idle mode', 'Idle' },
@@ -48,7 +48,7 @@ local GS = {
     { 'songlock', 'SongLock', 'Song lock', 'Lock' },
 }
 local KINDS = { { 'ma', 'Spells' }, { 'ja', 'Abilities' }, { 'ws', 'Weapon skills' }, { 'item', 'Items' },
-    { 'macro', 'Macros' }, { 'gs', 'GoomSwap' } }
+    { 'macro', 'Macros' }, { 'gs', 'MeebSwap' } }
 -- the library's second row: spells by their skill (the resource's Skill; 0 = trusts), weapon skills by weapon
 local SUBS = {
     ma = { { 33, 'Healing' }, { 34, 'Enhancing' }, { 35, 'Enfeebling' }, { 36, 'Elemental' }, { 37, 'Dark' },
@@ -94,7 +94,7 @@ function HB.Close() st.open = false end
 local function file_of(c)
     local h = (c ~= nil) and c.world.hello or {}
     if (h.install == nil) or (h.char == nil) or (tonumber(h.id) or 0) == 0 then return nil end
-    return string.format('%sconfig/addons/goomui/%s_%d/', (string.gsub(h.install, '\\', '/')), h.char, tonumber(h.id))
+    return string.format('%sconfig/addons/meebui/%s_%d/', (string.gsub(h.install, '\\', '/')), h.char, tonumber(h.id))
 end
 local function read(path)
     local f = io.open(path, 'r')
@@ -115,7 +115,7 @@ local function parse(text)
     local ok, t = pcall(fn)
     return (ok and (type(t) == 'table') and (type(t.bars) == 'table')) and t or nil
 end
--- goomui's ser (modules/hotbar.lua): the same text for the same table
+-- MeebUI's ser (modules/hotbar.lua): the same text for the same table
 local function ser(v, ind, out)
     local t = type(v)
     if t == 'table' then
@@ -142,7 +142,7 @@ local function ser(v, ind, out)
         out[#out + 1] = 'nil'
     end
 end
--- written beside it, then put in its place (goomui never reads half a file: it waits for one that reads whole)
+-- written beside it, then put in its place (MeebUI never reads half a file: it waits for one that reads whole)
 local function write_text(path, text)
     local tmp = path .. '.app'
     local f = io.open(tmp, 'w')
@@ -173,7 +173,7 @@ local function edit(fn)
     local text = read(path)
     local S = parse(text)
     if S == nil then
-        K.note('goomui\'s hotbar file did not read: nothing changed.', true)
+        K.note('MeebUI\'s hotbar file did not read: nothing changed.', true)
         return
     end
     if fn(S) == false then return end
@@ -183,7 +183,7 @@ local function edit(fn)
     local now = table.concat(out)
     if now == text then return end
     if not write_text(path, now) then
-        K.note('goomui\'s hotbar file could not be written.', true)
+        K.note('MeebUI\'s hotbar file could not be written.', true)
         return
     end
     st.undo[#st.undo + 1] = { before = text, after = now }
@@ -196,14 +196,14 @@ local function undo()
     if (u == nil) or (parse(u.before) == nil) then return end
     if read(st.path .. 'hotbar.lua') ~= u.after then
         st.undo = {}
-        K.note('The bars changed in game since: undo there (/goomui hb undo).', true)
+        K.note('The bars changed in game since: undo there (/meebui hb undo).', true)
         return
     end
     table.remove(st.undo)
     if write_text(st.path .. 'hotbar.lua', u.before) then st.S, st.text = parse(u.before), u.before end
 end
 
--- == goomui's layers (modules/hotbar.lua job_store, all_store, slot_raw, resolve) ==
+-- == MeebUI's layers (modules/hotbar.lua job_store, all_store, slot_raw, resolve) ==
 local function deep_copy(t)
     if type(t) ~= 'table' then return t end
     local o = {}
@@ -298,7 +298,7 @@ local function line_action(l)
     if (kind == 'ja') and (res.Id < 0x200) then kind = 'ws' end
     return kind, res
 end
-local function meta(bd) -- kind, resource (a command: its last action line, as goomui)
+local function meta(bd) -- kind, resource (a command: its last action line, as MeebUI)
     local D = db()
     if bd.kind == 'ma' then return 'ma', D.spells[bd.id or -1] end
     if (bd.kind == 'ja') or (bd.kind == 'ws') then return bd.kind, D.abilities[bd.id or -1] end
@@ -311,7 +311,7 @@ local function meta(bd) -- kind, resource (a command: its last action line, as g
     return 'cmd', nil
 end
 local function name_of(r) return r and r.Name and r.Name[1] or nil end
--- a picture from goomui's icons: { id, w, h } and its art's part (96 px pack icons: above their label strip)
+-- a picture from MeebUI's icons: { id, w, h } and its art's part (96 px pack icons: above their label strip)
 local function png(rel)
     local dir = st.path and string.gsub(st.path, '[^/]+/$', '') .. 'icons/' or nil
     if dir == nil then return nil end
@@ -361,7 +361,7 @@ local function ctx_now(S)
     local sub = abbr(p.sub)
     return sub and (main .. '/' .. sub) or main
 end
--- a spell its jobs cast now: main job (level, or job points: taken as had), else sub job (goomui's spell_jobs,
+-- a spell its jobs cast now: main job (level, or job points: taken as had), else sub job (MeebUI's spell_jobs,
 -- without the buffs: SCH's addendum spells show)
 local function spell_on_job(r)
     local lr, p = r.LevelRequired, player()
@@ -392,7 +392,7 @@ end
 
 -- the library: kind -> { { name, low, entry, kind, res, known } }, made again when the character or its data change
 -- Job ability menu groups: each opens a list in the game's menu, not an ability to use (its own abilities are
--- listed). Same list as goomui's Bind window (modules/hbui.lua); Windower resources job_abilities.lua. Ready
+-- listed). Same list as MeebUI's Bind window (modules/hbui.lua); Windower resources job_abilities.lua. Ready
 -- (BST, 251) is left in there too: whether using it alone does anything is not checked yet.
 local MENU_GROUP = { Stratagems = true, ['Phantom Roll'] = true, ['Quick Draw'] = true, Sambas = true, Waltzes = true,
     Jigs = true, Steps = true, ['Flourishes I'] = true, ['Flourishes II'] = true, ['Flourishes III'] = true,
@@ -491,8 +491,8 @@ local function tip_entry(name, lines, extra)
     C.EndTooltip()
 end
 
-local PRI = { pal = 4, sub = 3, job = 2, all = 1 } -- which layer wins (goomui's slot_raw order; pets are goomui's)
--- a slot's entry in a layer over the edited one would hide it: that one is taken out, a move (goomui hbui U.put)
+local PRI = { pal = 4, sub = 3, job = 2, all = 1 } -- which layer wins (MeebUI's slot_raw order; pets are MeebUI's)
+-- a slot's entry in a layer over the edited one would hide it: that one is taken out, a move (MeebUI hbui U.put)
 local function assign(b, n, entry)
     edit(function(S)
         for _, x in ipairs(S.bars) do
@@ -536,7 +536,7 @@ local function swap(b, from, to) -- two slots of the chosen layer (what each sho
     end)
 end
 
--- the palette shown on bar b for the job picked (goomui's js.pal at first; picked on its card after that)
+-- the palette shown on bar b for the job picked (MeebUI's js.pal at first; picked on its card after that)
 local function pal_for(b)
     local key = main_of(st.ctx) .. '|' .. tostring(b.id)
     local p = st.palOf[key]
@@ -565,14 +565,14 @@ local function swap2(fb, from, tb, to)
     end)
 end
 
--- == copies: a job's layout to another job, to / from another character, saved layouts (goomui's hotbar_jobs\:
+-- == copies: a job's layout to another job, to / from another character, saved layouts (MeebUI's hotbar_jobs\:
 -- the same files as its Hotbars page > Job layouts, so either side loads what the other saved) ==
 local function walk_macros(t, fn)
     if type(t) ~= 'table' then return end
     if t.macro ~= nil then fn(t) end
     for _, v in pairs(t) do if type(v) == 'table' then walk_macros(v, fn) end end
 end
--- a job's bars, their names and the shared macros they use (goomui's job_save)
+-- a job's bars, their names and the shared macros they use (MeebUI's job_save)
 local function job_pack(S, ctx)
     local out = { ctx = ctx, bars = {}, names = {}, macros = {} }
     local function take(t) walk_macros(t, function(v)
@@ -587,7 +587,7 @@ local function job_pack(S, ctx)
             out.names[id] = b.name
             take(js)
         end
-        for k, bs in pairs(S.binds or {}) do -- its sub job layers (goomui's job_save: subs[SUB])
+        for k, bs in pairs(S.binds or {}) do -- its sub job layers (MeebUI's job_save: subs[SUB])
             local sub = (type(k) == 'string') and string.match(k, '^' .. ctx .. '/(.+)$')
             if (sub ~= nil) and (type(bs) == 'table') and (bs[id] ~= nil) then
                 out.subs = out.subs or {}
@@ -600,7 +600,7 @@ local function job_pack(S, ctx)
     end
     return out
 end
--- into S's job ctx (goomui's job_load): bars by id, else by name; another file's macros as new ones here
+-- into S's job ctx (MeebUI's job_load): bars by id, else by name; another file's macros as new ones here
 local function job_unpack(S, t, ctx, sameFile)
     local remap = {}
     if not sameFile then
@@ -658,7 +658,7 @@ local function edit_other(path, fn)
     return true
 end
 
--- a crossbar as goomui's Hotbars page adds one (modules/hotbar.lua new_cross: the same fields and defaults)
+-- a crossbar as MeebUI's Hotbars page adds one (modules/hotbar.lua new_cross: the same fields and defaults)
 local function add_cross()
     edit(function(S)
         for _, b in ipairs(S.bars) do if b.cross then return false end end
@@ -673,7 +673,7 @@ local function add_cross()
     end)
 end
 
--- slot n's key: its own (keys['n'], '' = none), else the bar's default rows when keyrows is on (goomui slot_key)
+-- slot n's key: its own (keys['n'], '' = none), else the bar's default rows when keyrows is on (MeebUI slot_key)
 local function default_key(b, n)
     if b.cross or not b.keyrows then return '' end
     local r, c = math.floor((n - 1) / b.cols) + 1, (n - 1) % b.cols + 1
@@ -686,10 +686,10 @@ local function slot_key(b, n)
     if k ~= nil then return k end
     return default_key(b, n)
 end
--- == Thorny's tHotBar / tCrossBar import (as goomui's modules/hbimport.lua) ==
+-- == Thorny's tHotBar / tCrossBar import (as MeebUI's modules/hbimport.lua) ==
 -- Their bindings: config/addons/<addon>/<Name>_<id>/bindings/globals.lua (all jobs) and <JOB>.lua = { Default (the
 -- job), Palettes = { { Name, Bindings } } }, written as 'return T{ ... }'. A binding is keyed by its hotkey ('1', '^1':
--- goomui's key syntax) or, tCrossBar, '<combo>:<button>' (LT RT LTRT RTLT LT2 RT2 = the crossbar's rows, buttons 1-8
+-- MeebUI's key syntax) or, tCrossBar, '<combo>:<button>' (LT RT LTRT RTLT LT2 RT2 = the crossbar's rows, buttons 1-8
 -- its columns). Fields: ActionType (Ability / Weaponskill / Item: Id; Spell / Trust: Id = the spell's Index;
 -- Command), Macro lines, Label, Image.
 local TB_KIND = { Ability = 'ja', Weaponskill = 'ws', Spell = 'ma', Trust = 'ma', Item = 'item', Command = 'cmd' }
@@ -702,7 +702,7 @@ local function tb_read(path)
     local ok, t = pcall(fn)
     return (ok and (type(t) == 'table')) and t or nil
 end
-local function tb_default_icon(e, img) -- tHotBar's own picture for the action: dropped, goomui picks its own
+local function tb_default_icon(e, img) -- tHotBar's own picture for the action: dropped, MeebUI picks its own
     if e.kind == 'ja' then return (img == string.format('abilities/%d.png', e.id - 0x200)) or (img == 'abilities/1hr.png') end
     if e.kind == 'ma' then return img == string.format('spells/%d.png', e.id) end
     if e.kind == 'ws' then return img == string.format('weaponskills/%d.png', e.id) end
@@ -734,12 +734,12 @@ local function tb_entry(v)
     end
     return e
 end
--- which: 'thotbar' | 'tcrossbar'. Their slots replace goomui's in the same place (one undo step). A job's layout
+-- which: 'thotbar' | 'tcrossbar'. Their slots replace MeebUI's in the same place (one undo step). A job's layout
 -- goes to that job and to each of its main/sub layouts made so far (Layouts per subjob: those are shown).
 local function import_thorny(which)
     local cross = (which == 'tcrossbar')
     local addon = cross and 'tCrossBar' or 'tHotBar'
-    local dir = string.gsub(st.path, 'config/addons/goomui/', 'config/addons/' .. addon .. '/', 1) .. 'bindings/'
+    local dir = string.gsub(st.path, 'config/addons/meebui/', 'config/addons/' .. addon .. '/', 1) .. 'bindings/'
     local msg
     edit(function(S)
         local where = {}
@@ -816,7 +816,7 @@ local function import_thorny(which)
             return false
         end
         msg = string.format('%s: %d slot(s) imported (%s)%s.%s', addon, set, table.concat(files, ', '),
-            (miss > 0) and string.format(', %d left out (no goomui slot on that key)', miss) or '',
+            (miss > 0) and string.format(', %d left out (no MeebUI slot on that key)', miss) or '',
             (set > 0) and ' Undo puts back what they replaced.' or '')
         return set > 0
     end)
@@ -833,16 +833,16 @@ local function key_label(b, n, k)
     return out .. string.upper(k)
 end
 
--- == the picked slot: lines, target, label and key, as goomui's own slot panel (modules/hbui.lua draw_slot_panel) ==
-local TARGETS = { '<t>', '<st>', '<me>', '<stpc>', '<stnpc>', '<bt>', '<stal>' } -- goomui hbui TARGETS
-local MODS = { { '^', 'Ctrl' }, { '!', 'Alt' }, { '+', 'Shift' }, { '@', 'Win' } } -- goomui's capture order
-local KEYS = {} -- only key names goomui (1-0 - =) and GoomSwap (F1-F12) already bind with
+-- == the picked slot: lines, target, label and key, as MeebUI's own slot panel (modules/hbui.lua draw_slot_panel) ==
+local TARGETS = { '<t>', '<st>', '<me>', '<stpc>', '<stnpc>', '<bt>', '<stal>' } -- MeebUI hbui TARGETS
+local MODS = { { '^', 'Ctrl' }, { '!', 'Alt' }, { '+', 'Shift' }, { '@', 'Win' } } -- MeebUI's capture order
+local KEYS = {} -- only key names MeebUI (1-0 - =) and MeebSwap (F1-F12) already bind with
 for _, k in ipairs(COLKEY) do KEYS[#KEYS + 1] = k end
 for i = 1, 12 do KEYS[#KEYS + 1] = 'F' .. i end
 local GS_KEYS = { F7 = 'wm', ['+F7'] = 'wm default', F9 = 'mset', ['^F9'] = 'tankset', ['!F9'] = 'wsset',
     F10 = 'def', ['!F10'] = 'kite', ['@F10'] = 'hoxne', ['+F11'] = 'nukeset', ['!F11'] = 'burst',
     ['+F12'] = 'idleset', ['!F12'] = 'def off',
-    ['^!@F12'] = 'lac reload' } -- GoomSwap's default Keybinds (common/gcruntime.lua; ^@!F12 there, in this order here)
+    ['^!@F12'] = 'lac reload' } -- MeebSwap's default Keybinds (common/gcruntime.lua; ^@!F12 there, in this order here)
 local ed = nil -- the picked slot: { at, barId, n, where, lines, label, orig, kind, id, name, icon, macro }
 
 local function ed_load(b, n)
@@ -860,7 +860,7 @@ local function ed_load(b, n)
     end
 end
 
--- what Save puts in (goomui hbui ed_entry): changed lines make it a command, named after its last action line
+-- what Save puts in (MeebUI hbui ed_entry): changed lines make it a command, named after its last action line
 local function ed_entry()
     local text, lines = ffi.string(ed.lines), {}
     for l in string.gmatch(text, '[^\r\n]+') do if string.match(l, '%S') then lines[#lines + 1] = l end end
@@ -890,7 +890,7 @@ local function set_key(b, n, k)
     end)
 end
 
--- another slot goomui binds the same key on (it binds the first it meets: bars in order, slots in order)
+-- another slot MeebUI binds the same key on (it binds the first it meets: bars in order, slots in order)
 local function key_clash(b, n, k)
     if k == '' then return nil end
     for _, x in ipairs(st.S.bars) do
@@ -962,13 +962,13 @@ local function draw_slot(P, dl, b, n, hint)
     -- drag a slot (its own layer's) onto another: they swap
     if mine and C.BeginDragDropSource(0) then
         st.dragSlot, st.dragBar = n, b
-        C.SetDragDropPayload('GOOMUI_SLOT', nil, 0, 0)
+        C.SetDragDropPayload('MEEBUI_SLOT', nil, 0, 0)
         C.TextUnformatted('Move ' .. tostring((bd or {}).name or ('slot ' .. n)))
         C.EndDragDropSource()
     end
     if C.BeginDragDropTarget() then
-        if (C.AcceptDragDropPayload('GOOMUI_ENTRY', 0) ~= nil) and (st.drag ~= nil) then assign(b, n, st.drag.entry) end
-        if (C.AcceptDragDropPayload('GOOMUI_SLOT', 0) ~= nil) and (st.dragSlot ~= nil) and (st.dragBar ~= nil)
+        if (C.AcceptDragDropPayload('MEEBUI_ENTRY', 0) ~= nil) and (st.drag ~= nil) then assign(b, n, st.drag.entry) end
+        if (C.AcceptDragDropPayload('MEEBUI_SLOT', 0) ~= nil) and (st.dragSlot ~= nil) and (st.dragBar ~= nil)
             and ((st.dragSlot ~= n) or (st.dragBar.id ~= b.id)) then
             swap2(st.dragBar, st.dragSlot, b, n)
         end
@@ -990,7 +990,7 @@ local function draw_slot(P, dl, b, n, hint)
     end
 end
 
--- Spells this app put in before 0.98.0.8 carry the spell's old recast id (ISpell.Id), not its index: goomui then shows
+-- Spells this app put in before 0.98.0.8 carry the spell's old recast id (ISpell.Id), not its index: MeebUI then shows
 -- another spell's picture. Once per character, each such entry gets the index of the spell its name names.
 local function fix_spell_ids()
     local D = K.db()
@@ -1032,7 +1032,7 @@ local function combo(id, preview, items, cur, width)
     return pick
 end
 
--- a crossbar as goomui draws it: each trigger set a dpad diamond and a face diamond; L2 sets left, R2 sets right
+-- a crossbar as MeebUI draws it: each trigger set a dpad diamond and a face diamond; L2 sets left, R2 sets right
 local function draw_cross(P, dl, b)
     local face = FACE[b.device or 'xbox'] or FACE.xbox
     -- as big as the panel's width allows (the two sets side by side are 12 slots + 120 wide)
@@ -1079,7 +1079,7 @@ local function draw_editor(P, b)
         local m = (st.S.macros or {})[tostring(ed.macro)]
         C.TextUnformatted(m and ('Shared macro: ' .. tostring(m.name)) or 'This macro was deleted.')
         for _, l in ipairs((m and m.lines) or {}) do C.TextDisabled('  %s', l) end
-        C.TextDisabled('%s', 'Shared macros are edited in game: /goomui > Hotbars.')
+        C.TextDisabled('%s', 'Shared macros are edited in game: /meebui > Hotbars.')
     else
         row('Lines')
         C.InputTextMultiline('##hbe_lines', ed.lines, 4096, V(-1, C.GetTextLineHeight() * 4 + 8), 0, nil, nil)
@@ -1088,7 +1088,7 @@ local function draw_editor(P, b)
         for i, t in ipairs(TARGETS) do
             if i > 1 then C.SameLine(0, 4) end
             if K.button(t .. '##hbe_t', P.btn) then
-                -- the last line's trailing <target> (kept an action when nothing else changed): goomui's own
+                -- the last line's trailing <target> (kept an action when nothing else changed): MeebUI's own
                 local txt = ffi.string(ed.lines)
                 local head, last = string.match(txt, '^(.*\n)([^\n]*)$')
                 if last == nil then head, last = '', txt end
@@ -1137,7 +1137,7 @@ local function draw_editor(P, b)
         local clash = key_clash(b, n, k)
         if clash or GS_KEYS[k] then
             C.SameLine(0, 8)
-            C.TextColored(K.v4(P.warn), '%s', clash and ('also on ' .. clash) or ('GoomSwap binds it: /' .. GS_KEYS[k]))
+            C.TextColored(K.v4(P.warn), '%s', clash and ('also on ' .. clash) or ('MeebSwap binds it: /' .. GS_KEYS[k]))
         end
     end
     if ed.macro == nil then
@@ -1158,7 +1158,7 @@ local function draw_editor(P, b)
             end
             ed_load(b, n)
         end
-        K.tip('Into the layer it comes from (goomui reads it in a couple of seconds). No lines: the slot is cleared.')
+        K.tip('Into the layer it comes from (MeebUI reads it in a couple of seconds). No lines: the slot is cleared.')
         C.SameLine(0, 6)
         if K.button('Revert##hbe_rev', P.btn) then ed_load(b, n) end
     end
@@ -1235,7 +1235,7 @@ local function draw_library(P)
             end
             if C.BeginDragDropSource(0) then
                 st.drag = e
-                C.SetDragDropPayload('GOOMUI_ENTRY', nil, 0, 0)
+                C.SetDragDropPayload('MEEBUI_ENTRY', nil, 0, 0)
                 C.TextUnformatted(e.name)
                 C.EndDragDropSource()
             end
@@ -1345,8 +1345,8 @@ function HB.pal_menu(P, b)
     C.EndPopup()
 end
 
--- == Share with friends (hbshare.lua, the same as goomui's): a text to paste or a .txt in
--- config\addons\goomui\hotbar_share\ (goomui's Hotbars page > Share with friends reads the same) ==
+-- == Share with friends (hbshare.lua, the same as MeebUI's): a text to paste or a .txt in
+-- config\addons\meebui\hotbar_share\ (MeebUI's Hotbars page > Share with friends reads the same) ==
 local function share_dir() return (string.match(st.path, '^(.*/)[^/]+/$') or st.path) .. 'hotbar_share/' end
 local function share_env()
     local D, p = db(), player()
@@ -1364,7 +1364,7 @@ end
 local function share_popup_part(P, S, ctx)
     local sh = st.share
     C.Separator()
-    C.TextDisabled('%s', 'Share with friends (a text to paste, or a file; goomui\'s Hotbars page reads the same)')
+    C.TextDisabled('%s', 'Share with friends (a text to paste, or a file; MeebUI\'s Hotbars page reads the same)')
     local ch = share.choices(S, ctx)
     if sh.pick > #ch then sh.pick = 1 end
     local items = {}
@@ -1395,7 +1395,7 @@ local function share_popup_part(P, S, ctx)
     K.tip('Copies a text (starts ' .. share.TAG .. ') to paste in chat, Discord ...')
     C.SameLine(0, 6)
     if K.button('Save file##hbshf', P.btn, nil, true) then out(true) end
-    K.tip('A .txt in config\\addons\\goomui\\hotbar_share\\.')
+    K.tip('A .txt in config\\addons\\meebui\\hotbar_share\\.')
     local function look(text)
         local Pk, why = share.decode(text)
         sh.P = Pk
@@ -1474,7 +1474,7 @@ function HB.copy_popup(P, S)
             end
         end
     else
-        C.TextDisabled('%s', 'A main job as goomui names it: WAR (its sub job layers go with it).')
+        C.TextDisabled('%s', 'A main job as MeebUI names it: WAR (its sub job layers go with it).')
     end
     -- the other characters (their own files; hotbar.lua.bak beside each: the file before)
     local others = {}
@@ -1514,16 +1514,16 @@ function HB.copy_popup(P, S)
             end
         end
     end
-    -- saved layouts: config\addons\goomui\hotbar_jobs\ (goomui's Hotbars page > Job layouts reads the same)
+    -- saved layouts: config\addons\meebui\hotbar_jobs\ (MeebUI's Hotbars page > Job layouts reads the same)
     C.Separator()
-    C.TextDisabled('%s', 'Saved layouts (any character, also goomui\'s Hotbars page > Job layouts)')
+    C.TextDisabled('%s', 'Saved layouts (any character, also MeebUI\'s Hotbars page > Job layouts)')
     if has and K.button('Save ' .. ctx .. ' layout##hbsv', P.save, nil, true) then
         local pack = job_pack(S, ctx)
         local h = (K.char() or { world = {} }).world.hello or {}
         pack.by, pack.at = tostring(h.char or '?'), os.time()
         local dir = jobs_dir()
         if not fs.exists(dir) then fs.create_directory(dir) end
-        local out = { '-- goomui saved job layout (written by GoomSwap\'s app: Hotbars > Copy, save, load)\nreturn ' }
+        local out = { '-- MeebUI saved job layout (written by MeebSwap\'s app: Hotbars > Copy, save, load)\nreturn ' }
         ser(pack, '', out)
         out[#out + 1] = ';\n'
         local ok = write_text(job_file(ctx), table.concat(out))
@@ -1565,7 +1565,7 @@ function HB.Draw(P)
     C.SetNextWindowPos(V(x, y), 0, V(0, 0))
     C.SetNextWindowSize(V(w, h), 0)
     C.PushStyleColor_Vec4(C.ImGuiCol_WindowBg, K.v4({ P.bg[1], P.bg[2], P.bg[3], K.bg_alpha and K.bg_alpha() or 1 }))
-    C.Begin('##goomui_hotbars', nil, bit.bor(C.ImGuiWindowFlags_NoTitleBar, C.ImGuiWindowFlags_NoResize,
+    C.Begin('##meebui_hotbars', nil, bit.bor(C.ImGuiWindowFlags_NoTitleBar, C.ImGuiWindowFlags_NoResize,
         C.ImGuiWindowFlags_NoMove, C.ImGuiWindowFlags_NoSavedSettings, C.ImGuiWindowFlags_NoCollapse))
     P1, P2, U1, U2 = V(0, 0), V(0, 0), V(0, 0), V(0, 0)
     local path = file_of(c)
@@ -1580,11 +1580,11 @@ function HB.Draw(P)
     if path == nil then
         C.TextDisabled('%s', 'No character: its game connects by itself.')
     elseif S == nil then
-        C.TextUnformatted((st.err == 'bad') and 'goomui\'s hotbar file does not read (being written?): trying again.'
-            or 'No goomui hotbars for this character yet: log in with goomui loaded once.')
+        C.TextUnformatted((st.err == 'bad') and 'MeebUI\'s hotbar file does not read (being written?): trying again.'
+            or 'No MeebUI hotbars for this character yet: log in with MeebUI loaded once.')
         C.TextDisabled('%s', path .. 'hotbar.lua')
     elseif not has_targets() then
-        C.TextUnformatted('The game\'s data is from an older GoomSwap: with this character\'s game running, it makes'
+        C.TextUnformatted('The game\'s data is from an older MeebSwap: with this character\'s game running, it makes'
             .. ' it again (a few seconds).')
     else
         -- the job (layout), the bar, the layer edited
@@ -1612,22 +1612,22 @@ function HB.Draw(P)
             end
         end
         K.tip('Where a change goes. A slot shows its palette\'s action, else the sub job\'s (this main/sub only), else'
-            .. ' the main job\'s (every subjob), else all jobs\' (goomui\'s layers); dimmed: it comes from under the'
+            .. ' the main job\'s (every subjob), else all jobs\' (MeebUI\'s layers); dimmed: it comes from under the'
             .. ' chosen one. Palettes belong to the main job.')
         group_gap(P)
         if K.button(string.format('Undo (%d)##hbundo', #st.undo), P.btn, nil, true) and (#st.undo > 0) then undo() end
-        K.tip('Puts back the file as it was before this app\'s last change (in game: /goomui hb undo).')
+        K.tip('Puts back the file as it was before this app\'s last change (in game: /meebui hb undo).')
         C.SameLine(0, 16)
         if K.button('Copy, save, load##hbcopy', P.save, nil, true) then C.OpenPopup_Str('##hbcopyp', 0) end
         K.tip('This job\'s layout to another job (another subjob), to or from another character, or saved for any'
-            .. ' character to load (the same saved layouts as goomui\'s Hotbars page > Job layouts); share it with friends.')
+            .. ' character to load (the same saved layouts as MeebUI\'s Hotbars page > Job layouts); share it with friends.')
         local hasCross = false
         for _, b in ipairs(S.bars) do if b.cross then hasCross = true end end
         if not hasCross then
             C.SameLine(0, 16)
             if K.button('Add crossbar##hbaddx', P.btn, nil, true) then add_cross() end
-            K.tip('A controller crossbar (6 trigger sets x 8 buttons), as goomui\'s Hotbars page adds it. Its'
-                .. ' controller and buttons are set in game: /goomui > Hotbars > Crossbar.')
+            K.tip('A controller crossbar (6 trigger sets x 8 buttons), as MeebUI\'s Hotbars page adds it. Its'
+                .. ' controller and buttons are set in game: /meebui > Hotbars > Crossbar.')
         end
         group_gap(P)
         caption('Import')
@@ -1646,7 +1646,7 @@ function HB.Draw(P)
         C.PushTextWrapPos(0)
         C.TextDisabled('%s', (st.pick ~= nil) and ('Picked: ' .. st.pick.name .. '. Click a slot to put it there.')
             or 'Drag an action onto a slot (or click it, then a slot). Drag a slot onto another (any bar): they swap.'
-            .. ' Right-click: clear. goomui reads each change in a couple of seconds.')
+            .. ' Right-click: clear. MeebUI reads each change in a couple of seconds.')
         C.PopTextWrapPos()
         -- every bar, one under another, each on its own card with its palette
         local edBar = nil

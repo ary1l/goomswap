@@ -1,6 +1,6 @@
--- GoomSwap's companion app (GoomSuite.exe, before: GoomSwap.exe): the set editor (/gcedit) in its own window, outside the game.
--- It runs GoomSwap's own editor files (luashitacast\common\gcedit*.lua, from the game's folder) through stand-ins
--- for the game (shim\): an Ashita-style imgui on cimgui-love, and Ashita / LuaAshitacast / GoomSwap read from what
+-- MeebSwap's companion app (GoomSuite.exe, before: MeebSwap.exe): the set editor (/gcedit) in its own window, outside the game.
+-- It runs MeebSwap's own editor files (luashitacast\common\gcedit*.lua, from the game's folder) through stand-ins
+-- for the game (shim\): an Ashita-style imgui on cimgui-love, and Ashita / LuaAshitacast / MeebSwap read from what
 -- each character's game sends over the link (link.lua; the game connects by itself). Bag moves, Save's reload and other
 -- commands go back to that game. Every boxed character connects; the strip on top picks whose file is open.
 -- Each character's last game data is kept (link.lua's L.Save), so its files open and save with no game running
@@ -22,18 +22,18 @@ package.preload['imgui'] = function() return imgui end
 local E = require('shim.ashita')
 local L = require('link')
 local fs = require('shim.fs')
-local hotbars = require('hotbars') -- goomui's hotbars (the strip's Hotbars button)
+local hotbars = require('hotbars') -- MeebUI's hotbars (the strip's Hotbars button)
 local setup = require('setup') -- a game folder from nothing to working (Home's Set up)
 local shorthand = require('shorthand') -- Shorthand's file: its names, commands and settings (Home's Shorthand)
-local updater = require('update') -- GoomSwap's newest release: the strip's Update button
-local exe = require('exe') -- the app's exe name; deletes the old GoomSwap.exe
+local updater = require('update') -- MeebSwap's newest release: the strip's Update button
+local exe = require('exe') -- the app's exe name; deletes the old MeebSwap.exe
 
 local STRIP = 34 -- the character strip's least height (more for a bigger font); the editor fills the rest
 local BANNER = 26 -- the offline bar under the strip, while the open character's game is away
 local fontNow -- the app's font: face and size (the LÖVE part, further down)
 local app = {
     status = '', -- the strip's line: the open character and file
-    editor = nil, -- GoomSwap's gcedit module, from the game's luashitacast folder
+    editor = nil, -- MeebSwap's gcedit module, from the game's luashitacast folder
     openFor = nil, -- the character whose file is open
     active = nil, -- that character
     db = nil, dbLoad = nil, dbState = nil, -- the game's resources (its cache file), shared by every character
@@ -81,7 +81,7 @@ local function install_root(i)
     if string.sub(i, -1) ~= '/' then i = i .. '/' end
     return i
 end
--- what a game folder has (GoomSwap's and goomui's versions, goomui's icons): read again every 10 s, not each frame
+-- what a game folder has (MeebSwap's and MeebUI's versions, MeebUI's icons): read again every 10 s, not each frame
 local healthOf = {}
 local function health(root)
     if root == nil then return nil end
@@ -91,13 +91,13 @@ local function health(root)
         h = { at = t, gs = gs.installed(root), lac = updater.SRC.lac.installed(root) }
         if gu.present(root) then
             h.gu = gu.installed(root) or '?'
-            h.icons = updater.SRC.icons.installed(root) ~= nil -- (goomui's set put in by the update, or one's own)
+            h.icons = updater.SRC.icons.installed(root) ~= nil -- (MeebUI's set put in by the update, or one's own)
         end
         healthOf[root] = h
     end
     return h
 end
--- the goomui a game runs: goomui writes config/addons/goomui/running/<Name>.txt as a character logs in
+-- the MeebUI a game runs: MeebUI writes config/addons/meebui/running/<Name>.txt as a character logs in
 -- ({ v, loaded }); read again every 5 s
 local runningOf = {}
 local function goomui_running(c)
@@ -107,7 +107,7 @@ local function goomui_running(c)
     local k, t = root .. name, love.timer.getTime()
     local r = runningOf[k]
     if (r == nil) or (t - r.at > 5) then
-        local f = io.open(root .. 'config/addons/goomui/running/' .. name .. '.txt', 'rb')
+        local f = io.open(root .. 'config/addons/meebui/running/' .. name .. '.txt', 'rb')
         local text = f and f:read('*a')
         if f then f:close() end
         r = { at = t, v = text and string.match(text, 'version ([%w%.%-]+)'),
@@ -123,7 +123,7 @@ local function health_needs(c, out)
     local upd, app_v, newest = false, updater.appVersion, updater.latest.goomui
     if h.gs and app_v then
         if updater.Newer(app_v, h.gs) then
-            out[#out + 1] = 'GoomSwap ' .. h.gs .. ' > ' .. app_v
+            out[#out + 1] = 'MeebSwap ' .. h.gs .. ' > ' .. app_v
             upd = true
         elseif updater.Newer(h.gs, app_v) then
             out[#out + 1] = 'this app is older (' .. app_v .. ')'
@@ -131,7 +131,7 @@ local function health_needs(c, out)
         end
     end
     if h.gu and newest and (h.gu ~= '?') and updater.Newer(newest.version, h.gu, 'goomui') then
-        out[#out + 1] = 'goomui ' .. h.gu .. ' > ' .. newest.version
+        out[#out + 1] = 'MeebUI ' .. h.gu .. ' > ' .. newest.version
         upd = true
     end
     local pin = updater.SRC.lac.version
@@ -140,8 +140,8 @@ local function health_needs(c, out)
         upd = true
     end
     if h.gu and not h.icons then
-        out[#out + 1] = 'goomui icons not installed'
-        upd = true -- (the update puts goomui's set in)
+        out[#out + 1] = 'MeebUI icons not installed'
+        upd = true -- (the update puts MeebUI's set in)
     end
     return upd
 end
@@ -210,7 +210,7 @@ local function activate(c)
     E.Refresh()
 end
 
--- GoomSwap's own gcedit.Open on its job file, as /gcedit does; or on a draft (src read, target written by Save)
+-- MeebSwap's own gcedit.Open on its job file, as /gcedit does; or on a draft (src read, target written by Save)
 local function open_editor(c, setName, slot, draft)
     activate(c)
     if app.editor == nil then
@@ -232,7 +232,7 @@ local function open_editor(c, setName, slot, draft)
     if not app.editor.IsOpen() then return end -- (it said why)
     app.openFor, c.openPath = c.key, (draft ~= nil) and draft.target or gProfile.FilePath
     local file = (string.match(tostring(c.openPath), '[^\\/]+$') or '?') .. ((draft ~= nil) and ' (draft)' or '')
-    app.title = 'GoomSuite: ' .. name_of(c) .. ' ' .. file -- (love.update adds '* ' while edits are unsaved)
+    app.title = 'MeebSuite: ' .. name_of(c) .. ' ' .. file -- (love.update adds '* ' while edits are unsaved)
     app.status = name_of(c) .. ': ' .. file -- (offline: the bar under the strip says so)
 end
 
@@ -251,7 +251,7 @@ function E.OnReload(setName, slot)
 end
 
 -- A draft's Save target, as gcinclude.EditorDraft picks it: the loaded file when it is this job's (<JOB>.lua,
--- <Name>_<JOB>.lua; not GoomSwap's example) and /lac reload; else <Name>_<id>\<JOB>.lua and /lac load. Another job's
+-- <Name>_<JOB>.lua; not MeebSwap's example) and /lac reload; else <Name>_<id>\<JOB>.lua and /lac load. Another job's
 -- draft (otherOk: an import or a profile) is only written: { inactive = true, job = its id }. nil and why.
 local function job_id(abbr)
     local names = (app.db ~= nil) and app.db.strings['jobs.names_abbr'] or {}
@@ -347,7 +347,7 @@ end
 
 -- == the link ==
 L.On.hello = function(c)
-    c.hellos = (c.hellos or 0) + 1 -- (a new hello: its GoomSwap loaded again, so a /lac reload sent before it is done)
+    c.hellos = (c.hellos or 0) + 1 -- (a new hello: its MeebSwap loaded again, so a /lac reload sent before it is done)
     if c.eng == nil then c.eng = E.NewEngine(c) end
     if (app.db == nil) and (app.dbLoad == nil) then c.Send({ t = 'resources' }) end
 end
@@ -374,12 +374,12 @@ L.On.icons = function(_, ids, bad)
     if bad ~= nil then E.Note('Item icons: ' .. tostring(bad), true) end
 end
 L.On.report = function(c, text, bad)
-    -- a game whose loaded GoomSwap is older than this app turns down the app's newer reloads (its link's list of
+    -- a game whose loaded MeebSwap is older than this app turns down the app's newer reloads (its link's list of
     -- commands): said for any game, with what to type there, since the app can't send that reload itself
     local cmd = type(text) == 'string' and string.match(text, 'not a command the app may run here: (/[%w ]+)$')
     if cmd ~= nil then
-        E.Note(name_of(c) .. ' runs an older GoomSwap that turned down ' .. cmd .. '. In that game, type '
-            .. '/addon reload luashitacast once (it loads the GoomSwap in its folder)'
+        E.Note(name_of(c) .. ' runs an older MeebSwap that turned down ' .. cmd .. '. In that game, type '
+            .. '/addon reload luashitacast once (it loads the MeebSwap in its folder)'
             .. ((cmd ~= '/addon reload luashitacast') and (', then ' .. cmd) or '') .. '.', true)
         return
     end
@@ -511,7 +511,7 @@ local function forget(c) -- a character not connected: its saved data goes (its 
     if c.online then return end
     if app.openFor == c.key then
         if app.editor ~= nil then app.editor.Close() end
-        app.openFor, app.active, app.title, app.status = nil, nil, 'GoomSuite', ''
+        app.openFor, app.active, app.title, app.status = nil, nil, 'MeebSuite', ''
     end
     L.Forget(c)
     E.Note(name_of(c) .. ' forgotten (its game connecting brings it back).', false)
@@ -524,7 +524,7 @@ local function reload_in_game(c) -- its job file, again (its files changed since
 end
 -- Reloads to a game go one at a time, RELOAD_GAP seconds apart, and one already waiting is not queued again:
 -- Ashita turns down a reload of an addon that is still reloading ("Addon is not currently in a valid state to be
--- reloaded"), so a burst of them only fills its chat. A /lac reload drops the link until the game's GoomSwap is
+-- reloaded"), so a burst of them only fills its chat. A /lac reload drops the link until the game's MeebSwap is
 -- back: what is queued after it waits for that.
 local RELOAD_GAP = 4
 local function queue_reload(c, cmd) -- false: no game to send it to
@@ -535,13 +535,13 @@ local function queue_reload(c, cmd) -- false: no game to send it to
     return true
 end
 -- the same reload sent to this game a moment ago, and the game has not done it yet (no new hello for /lac reload,
--- goomui's running file not newer for goomui's), with no install since: a second one would only be turned down
+-- MeebUI's running file not newer for MeebUI's), with no install since: a second one would only be turned down
 local function reload_pending(c, cmd)
     local s = c.sentRl and c.sentRl[cmd]
     local now = os.time()
     if (s == nil) or (now - s.at > 30) or (s.at < (updater.installedAt or 0)) then return false end
     if cmd == '/lac reload' then return (c.hellos or 0) == s.hellos end
-    if cmd == '/addon reload goomui' then
+    if cmd == '/addon reload meebui' then
         local r = goomui_running(c)
         return not ((r ~= nil) and (r.loaded ~= nil) and (r.loaded >= s.at))
     end
@@ -566,12 +566,12 @@ end
 local function reload_busy(c)
     return ((c.rq ~= nil) and (#c.rq > 0)) or (love.timer.getTime() < (c.rqAt or 0))
 end
--- Check for updates: first the reloads waiting (an automatic install's), then each connected game whose GoomSwap or
--- goomui folder holds another version than it loaded (Home > Running's amber boxes): /lac reload, /addon reload goomui
+-- Check for updates: first the reloads waiting (an automatic install's), then each connected game whose MeebSwap or
+-- MeebUI folder holds another version than it loaded (Home > Running's amber boxes): /lac reload, /addon reload meebui
 -- (after its /lac reload, when both are due)
 local function check_and_reload()
     if updater.Held() > 0 then updater.ReleaseHeld() end
-    local later = {} -- the folders whose goomui reload already waits for their GoomSwap's
+    local later = {} -- the folders whose MeebUI reload already waits for their MeebSwap's
     for _, key in ipairs(L.order) do
         local c = L.chars[key]
         if c.online then
@@ -583,29 +583,29 @@ local function check_and_reload()
             if gs then queue_reload(c, '/lac reload') end
             local r = goomui_running(c)
             if due(r and r.v, h.gu) then
-                -- (after its /lac reload: once its GoomSwap is back. One wait per folder: it goes to each of its games)
+                -- (after its /lac reload: once its MeebSwap is back. One wait per folder: it goes to each of its games)
                 if gs and (root ~= nil) then
-                    if not later[root] then later[root] = true; updater.ReloadLater(root, '/addon reload goomui', os.time()) end
-                elseif queue_reload(c, '/addon reload goomui') then
-                    E.Note(name_of(c) .. ': /addon reload goomui sent.', false, nil, true)
+                    if not later[root] then later[root] = true; updater.ReloadLater(root, '/addon reload meebui', os.time()) end
+                elseif queue_reload(c, '/addon reload meebui') then
+                    E.Note(name_of(c) .. ': /addon reload MeebUI sent.', false, nil, true)
                 end
             end
         end
     end
     updater.Check()
 end
--- Home's Reload goomui + GoomSwap: goomui first (where it runs), then /lac reload (that one drops the link until the
--- game's GoomSwap is back), each through the game's reload queue. LuAshitacast is not reloaded.
+-- Home's Reload MeebUI + MeebSwap: MeebUI first (where it runs), then /lac reload (that one drops the link until the
+-- game's MeebSwap is back), each through the game's reload queue. LuAshitacast is not reloaded.
 local function reload_game(c)
     if not c.online then return false end
     local r = goomui_running(c)
-    if (r ~= nil) and (r.v ~= nil) then queue_reload(c, '/addon reload goomui') end
+    if (r ~= nil) and (r.v ~= nil) then queue_reload(c, '/addon reload meebui') end
     return queue_reload(c, '/lac reload')
 end
 local function reload_everywhere()
     local n = 0
     for _, key in ipairs(L.order) do if reload_game(L.chars[key]) then n = n + 1 end end
-    E.Note('goomui and GoomSwap reload in ' .. n .. ((n == 1) and ' game' or ' games') .. ', one after the other.', false)
+    E.Note('MeebUI and MeebSwap reload in ' .. n .. ((n == 1) and ' game' or ' games') .. ', one after the other.', false)
 end
 -- games still reloading (queued or under RELOAD_GAP ago), and games connected
 local function reloading_count()
@@ -779,13 +779,10 @@ local function theme_popup(P, id) -- (id: the popup's, one per window that opens
 end
 
 -- == Home: the mascot (the theme's, or the one picked), what it has to say, the update, the characters ==
--- The mascots: Goomy (pixel art: drawn at whole sizes, unblurred), Shiny Goomy (its art's middle), Meeble and Daifuku
--- (the meeble and daifuku themes'). The app has them inside it (build.sh copies them from common\); run from source,
--- from common\ itself.
+-- The mascots: Meeble (MeebSuite's own, first) and Daifuku (the meeble and daifuku themes'). The app has them inside
+-- it (build.sh copies them from common\); run from source, from common\ itself. (Goomy and Shiny Goomy were here
+-- before MeebSuite: a saved pick of theirs shows Meeble.)
 local MASCOTS = {
-    { key = 'goomy', name = 'Goomy', file = 'goomy_art.png', face = 'goomy.png', h = 176 },
-    { key = 'shiny', name = 'Shiny Goomy', file = 'goomy_shiny.png', face = 'goomy.png', h = 176,
-        uv = { 60 / 512, 116 / 512, 453 / 512, 504 / 512 } },
     { key = 'meeble', name = 'Meeble', file = 'meeble_sit.png', face = 'meeble.png', h = 163 },
     { key = 'daifuku', name = 'Daifuku', file = 'daifuku_body.png', face = 'daifuku.png', h = 150 },
 }
@@ -806,7 +803,7 @@ for _, m in ipairs(MASCOTS) do MASCOT_BY[m.key] = m end
 local TIPS = {
     'Ctrl+Tab: the next character. Ctrl+S: review and save.',
     'Drop a GearSwap file on this window: it comes in as a draft.',
-    'Hotbars: drag spells and abilities onto goomui\'s bars.',
+    'Hotbars: drag spells and abilities onto MeebUI\'s bars.',
     'On top keeps me over a windowed or borderless game.',
     'Right-click a character on the strip to forget one that left.',
     'Every save keeps the old file as a backup.',
@@ -837,11 +834,11 @@ local function mascot()
     local k = home.pick
     if (k == nil) or (k == 'auto') then
         local th = editing() and (app.editor.ThemeName ~= nil) and app.editor.ThemeName() or nil
-        k = MASCOT_BY[th] and th or 'goomy'
+        k = MASCOT_BY[th] and th or 'meeble'
     end
     return MASCOT_BY[k] or MASCOTS[1]
 end
--- the waiting updates in a few words: 'GoomSwap 0.9.5', 'goomui 2.1', 'GoomSwap 0.9.5 and goomui 2.1'
+-- the waiting updates in a few words: 'MeebSwap 0.9.5', 'MeebUI 2.1', 'MeebSwap 0.9.5 and MeebUI 2.1'
 local function pending_words()
     local out = {}
     for _, it in ipairs(app.pending or {}) do out[#out + 1] = it.src.name .. ' ' .. it.version end
@@ -892,7 +889,7 @@ local function sets_open()
     close_overlays('log')
 end
 
--- GoomSwap settings (the editor's own window), from the strip or Home: over the set editor, the rest closed
+-- MeebSwap settings (the editor's own window), from the strip or Home: over the set editor, the rest closed
 local function settings_open()
     if (app.editor == nil) or (app.editor.OpenSettings == nil) then return end
     app.backHome = false
@@ -1082,7 +1079,7 @@ local function draw_strip()
         cimgui.SameLine()
         if button(IP .. 'Settings##gsset', P.btn) then settings_open() end
         icon(dl, 'gear', P)
-        tip('GoomSwap settings: how GoomSwap behaves in game, keys, modes, the bar, this file\'s tools and backups.')
+        tip('MeebSwap settings: how MeebSwap behaves in game, keys, modes, the bar, this file\'s tools and backups.')
         cimgui.SameLine()
         if button(IP .. 'Hotbars##hotbars', hotbars.IsOpen() and P.save or P.btn) then
             if not hotbars.IsOpen() then app.backHome = app.showHome end
@@ -1091,8 +1088,8 @@ local function draw_strip()
             hotbars.Toggle()
         end
         icon(dl, 'bars', P)
-        tip(hotbars.IsOpen() and (app.backHome and 'Back to Home.' or 'Back to the set editor.') or 'goomui\'s hotbars for this character: drag actions onto'
-            .. ' slots (goomui reads the change in game).')
+        tip(hotbars.IsOpen() and (app.backHome and 'Back to Home.' or 'Back to the set editor.') or 'MeebUI\'s hotbars for this character: drag actions onto'
+            .. ' slots (MeebUI reads the change in game).')
         cimgui.SameLine()
     end
     if button('Shorthand##shorthand', shorthand.IsOpen() and P.save or P.btn) then -- (no icon: a smaller button)
@@ -1307,7 +1304,7 @@ local function draw_log()
     cimgui.PopStyleVar(2)
 end
 
--- no file open (no game yet, or none seen before): Goomy, what the app waits for, and each step as it is done
+-- no file open (no game yet, or none seen before): Meeble, what the app waits for, and each step as it is done
 local function draw_welcome()
     if editing() or (hotbars.IsOpen() and (app.active ~= nil)) or app.showHome or setup.IsOpen() or shorthand.IsOpen() then
         return
@@ -1322,20 +1319,20 @@ local function draw_welcome()
             cimgui.PopStyleColor(1)
         end
         local art = theme_art()
-        local body = (art ~= nil) and art_image(art.body) or nil -- the theme's own (meeble), else Goomy waving
-        local goomy = body or textures.Own('goomy_wave.png') or textures.Own('goomy.png')
+        local body = (art ~= nil) and art_image(art.body) or nil -- the theme's own, else Meeble
+        local goomy = body or mascot_image('meeble_sit.png')
         if goomy ~= nil then
-            local gh = (body ~= nil) and 150 or goomy.h
+            local gh = 150
             local gw = goomy.w * gh / goomy.h
             cimgui.SetCursorPosX(cimgui.GetCursorPosX() + math.max(0, (inner - gw) / 2))
             imgui.Image(goomy.id, { gw, gh })
         end
-        centred('GoomSuite', P.sel)
+        centred('MeebSuite', P.sel)
         local online, seen = false, #L.order > 0
         for _, key in ipairs(L.order) do if L.chars[key].online then online = true end end
         local dots = string.rep('.', math.floor(love.timer.getTime() * 2) % 4)
         if L.server == nil then
-            centred('Port ' .. L.PORT .. ' is taken: is GoomSuite already open?', P.bad)
+            centred('Port ' .. L.PORT .. ' is taken: is MeebSuite already open?', P.bad)
         elseif app.dbState ~= nil then
             centred(app.dbState, P.dim)
         elseif online then
@@ -1375,14 +1372,14 @@ local function draw_welcome()
             cimgui.Unindent(28)
             cimgui.Spacing()
         end
-        step(seen, 'Start the game with a GoomSwap job file loaded (copy examples\\<JOB>.lua into your character'
+        step(seen, 'Start the game with a MeebSwap job file loaded (copy examples\\<JOB>.lua into your character'
             .. ' folder, then /lac load).')
         step(online, 'It connects by itself within a few seconds. In game, /gcapp says whether it is connected'
-            .. ' (/gcapp on if you turned it off); /lac reload after updating GoomSwap\'s common folder.')
+            .. ' (/gcapp on if you turned it off); /lac reload after updating MeebSwap\'s common folder.')
         step(app.db ~= nil, 'The game writes its item data once (a few seconds); then the job file opens here.')
         cimgui.Spacing()
         if button('Set up a game folder##wel_setup', P.btn, nil, true) then setup_open() end
-        tip('Not installed yet? Drop your Ashita folder: it puts GoomSwap in, adds the load lines, and job files.')
+        tip('Not installed yet? Drop your Ashita folder: it puts MeebSwap in, adds the load lines, and job files.')
         cimgui.Spacing()
         cimgui.PushTextWrapPos(0)
         cimgui.TextDisabled('Characters seen before open here offline, from their last game data, with no game'
@@ -1400,7 +1397,7 @@ local function draw_chars()
         if card_title(P, 'Characters (' .. #L.order .. ')', 'chars') then app.showChars = false end
         cimgui.Spacing()
         if #L.order == 0 then
-            cimgui.TextDisabled('None yet: a game with a GoomSwap job file loaded connects by itself.')
+            cimgui.TextDisabled('None yet: a game with a MeebSwap job file loaded connects by itself.')
         elseif cimgui.BeginTable('##chars_t', 5, bit.bor(cimgui.ImGuiTableFlags_RowBg,
             cimgui.ImGuiTableFlags_BordersInnerH, cimgui.ImGuiTableFlags_SizingStretchProp),
             cimgui.ImVec2_Float(0, 0), 0) then
@@ -1619,7 +1616,7 @@ local function home_says()
     -- a newer update waiting says so first (not the last one's 'All new')
     if app.pending then return pending_words() .. ((#app.pending == 1) and ' is' or ' are') .. ' out. One click below.' end
     if app.justUpdated then return 'All new: ' .. app.justUpdated.to .. '! (from ' .. app.justUpdated.from .. ')' end
-    if L.server == nil then return 'Port ' .. L.PORT .. ' is taken: is GoomSuite already open?' end
+    if L.server == nil then return 'Port ' .. L.PORT .. ' is taken: is MeebSuite already open?' end
     local on = 0
     for _, key in ipairs(L.order) do if L.chars[key].online then on = on + 1 end end
     if on > 0 then return string.format('%d character%s connected. All up to date.', on, (on == 1) and '' or 's') end
@@ -1652,7 +1649,7 @@ local function diagnostics()
     add('Item data: %s', (app.db ~= nil) and ('layout ' .. tostring(app.db.version)) or 'none')
     for _, root in ipairs(updater.installs()) do
         local gs, gu = updater.SRC.goomswap, updater.SRC.goomui
-        add('Ashita %s: GoomSwap %s, LuAshitacast %s, goomui %s', private_path(root), tostring(gs.installed(root) or '?'),
+        add('Ashita %s: MeebSwap %s, LuAshitacast %s, MeebUI %s', private_path(root), tostring(gs.installed(root) or '?'),
             tostring(updater.SRC.lac.installed(root) or 'not installed'),
             gu.present(root) and tostring(gu.installed(root) or '?') or 'not installed')
     end
@@ -1667,7 +1664,7 @@ local function diagnostics()
             h.loadedAt and os.date('%Y-%m-%d %H:%M', h.loadedAt) or '?')
     end
     local l = updater.latest
-    add('Updates: %s; newest GoomSwap %s, goomui %s%s', updater.Auto() and 'checked' or 'off',
+    add('Updates: %s; newest MeebSwap %s, MeebUI %s%s', updater.Auto() and 'checked' or 'off',
         tostring(l.goomswap and l.goomswap.version or '?'), tostring(l.goomui and l.goomui.version or '?'),
         updater.err and ('; last: ' .. updater.err) or '')
     add('Recent notes:')
@@ -1698,10 +1695,10 @@ local function report_problem()
 end
 
 -- the bug report: the bug in the strip (or Home's Report a problem) collects the diagnostics at that moment, then a small
--- card asks what it's about and what happened (Cancel or Esc closes it); Send hands it to updater.Report (GoomSuite's relay opens an issue on GitHub;
+-- card asks what it's about and what happened (Cancel or Esc closes it); Send hands it to updater.Report (MeebSuite's relay opens an issue on GitHub;
 -- no account, no email, character names and the Windows user name left out)
 local REPORT_CATS = { { 'Set editor', 'App' }, { 'Hotbars', 'App' }, { 'Characters / connection', 'App' },
-    { 'Updates / install', 'App' }, { 'GoomSwap in game', 'GoomSwap' }, { 'goomui in game', 'goomui' },
+    { 'Updates / install', 'App' }, { 'MeebSwap in game', 'GoomSwap' }, { 'MeebUI in game', 'goomui' },
     { 'Freeze / crash', 'App' }, { 'Other', 'Other' } }
 rep = { open = false, text = nil, cat = 1, show = false, sending = false, said = nil, bad = false }
 local function json_str(v) -- a JSON string (quotes, backslashes and control characters escaped)
@@ -1715,7 +1712,7 @@ report_open = function()
     close_overlays('report')
     rep.open, rep.said, rep.bad, rep.focus = true, nil, false, true
 end
--- crash files the addons save (goomui: config/addons/goomui/crash, GoomSwap: .../luashitacast/goomswap/crash; each
+-- crash files the addons save (MeebUI: config/addons/meebui/crash, MeebSwap: .../luashitacast/meebswap/crash; each
 -- keeps its newest names in list.txt there): the newest one not offered yet, as a card (draw_crash) whose Send opens
 -- the report with the file as its details; either button sets aside every one found with it (no card per old file).
 -- Set aside: crashes.txt in the app's own folder. Looked at every 30 s.
@@ -1730,8 +1727,8 @@ function rep.crash_check()
         for l in string.gmatch(love.filesystem.read('crashes.txt') or '', '[^\r\n]+') do cr.seen[l] = true end
     end
     for _, root in ipairs(updater.installs()) do
-        for _, d in ipairs({ { 'config/addons/goomui/crash/', 6, 'goomui' },
-            { 'config/addons/luashitacast/goomswap/crash/', 5, 'GoomSwap' } }) do
+        for _, d in ipairs({ { 'config/addons/meebui/crash/', 6, 'MeebUI' },
+            { 'config/addons/luashitacast/meebswap/crash/', 5, 'MeebSwap' } }) do
             local f = io.open(root .. d[1] .. 'list.txt', 'rb')
             local list = f and f:read('*a') or ''
             if f then f:close() end
@@ -1857,7 +1854,7 @@ local function draw_report()
             rep.show = not rep.show
         end
         cimgui.PopStyleColor(2)
-        tip('It goes to GoomSuite\'s private bug list, without your name or email.')
+        tip('It goes to MeebSuite\'s private bug list, without your name or email.')
         if rep.show then
             local lh = cimgui.GetTextLineHeightWithSpacing()
             cimgui.BeginChild_Str('##rep_preview', cimgui.ImVec2_Float(iw, lh * 10 + 10), cimgui.ImGuiChildFlags_Borders, 0)
@@ -1942,10 +1939,10 @@ local function update_panel(P, w)
             .. string.rep('.', math.floor(love.timer.getTime() * 3) % 4))
     else
         if button('Update now##upd_go', P.save, nil, true) then updater.Update() end
-        tip('Downloads from GitHub. Files replaced are kept first (luashitacast\\goomswap\\backup,'
-            .. ' luashitacast\\luashitacast-backup, config\\addons\\goomui\\backup); connected games reload what'
+        tip('Downloads from GitHub. Files replaced are kept first (luashitacast\\meebswap\\backup,'
+            .. ' luashitacast\\luashitacast-backup, config\\addons\\meebui\\backup); connected games reload what'
             .. ' changed, and the app starts again if it changed.\nJob files, settings, hotbars and icons already there'
-            .. ' are not touched (goomui\'s icon set: only where goomui has none, or an older one of it).')
+            .. ' are not touched (MeebUI\'s icon set: only where MeebUI has none, or an older one of it).')
     end
     -- what changes: where, now, new (versions in their own columns)
     cimgui.Dummy(cimgui.ImVec2_Float(inner, 2))
@@ -1973,8 +1970,8 @@ local function update_panel(P, w)
     cimgui.SameLine(cNew, 0)
     cimgui.TextDisabled('%s', 'New')
     for _, it in ipairs(app.pending) do
-        local folder = ({ goomswap = 'common', goomui = 'addons\\goomui', lac = 'addons\\luashitacast',
-            icons = 'config\\addons\\goomui\\icons' })[it.src.key] or ''
+        local folder = ({ goomswap = 'common', goomui = 'addons\\meebui', lac = 'addons\\luashitacast',
+            icons = 'config\\addons\\meebui\\icons' })[it.src.key] or ''
         if it.app then vrow('This app', updater.appVersion, it.version) end
         for _, r in ipairs(it.roots) do
             vrow(it.src.name .. ' in ' .. r.root .. folder, r.version, it.version)
@@ -2068,7 +2065,7 @@ local function home_mascot(P, t, x, y, h, cx, colW, dl)
     -- its name and the version, under the bubble
     cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(bx + 4, by + bh + 10))
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.text))
-    cimgui.TextUnformatted('GoomSuite') -- (its version: on the updates card)
+    cimgui.TextUnformatted('MeebSuite') -- (its version: on the updates card)
     cimgui.PopStyleColor(1)
     cimgui.SameLine(0, 10)
     cimgui.TextDisabled('%s', 'with ' .. m.name)
@@ -2100,9 +2097,9 @@ local function home_builds(P, bw)
     if updater.Dev() or (ca and love.keyboard.isDown('d')) then
         local dbox = ffi.new('bool[1]', updater.Dev())
         if cimgui.Checkbox('Dev builds (test versions, may break)##home_dev', dbox) then updater.SetDev(dbox[0]) end
-        tip('Test builds: GoomSwap and goomui from their dev branch, made on each change (may break). Off again: the'
+        tip('Test builds: MeebSwap and MeebUI from their dev branch, made on each change (may break). Off again: the'
             .. ' next release replaces them.')
-        if updater.Dev() then -- the tester key: dev and alpha builds are in GoomSuite's private repos
+        if updater.Dev() then -- the tester key: dev and alpha builds are in MeebSuite's private repos
             if homeKey == nil then homeKey = ffi.new('char[256]') end
             local has = updater.Key() ~= ''
             if has and not homeUi.keyEdit then -- a saved key: one line, the box only to change it
@@ -2141,20 +2138,20 @@ local function home_builds(P, bw)
             elseif has then
                 cimgui.TextDisabled('%s', 'Key saved, not tested yet: Test key.')
             end
-            tip('Dev and alpha builds come from GoomSuite\'s private repos. Your key stays on this PC (%APPDATA%\\goomswap-companion\\key.txt;'
+            tip('Dev and alpha builds come from MeebSuite\'s private repos. Your key stays on this PC (%APPDATA%\\goomswap-companion\\key.txt;'
                 .. ' Forget deletes it) and goes only to GitHub, for those downloads.')
             if button((homeKeyHow and 'Hide how to get a key' or 'How to get a tester key') .. '##home_keyhow', P.btn, nil, true) then
                 homeKeyHow = not homeKeyHow
             end
             if homeKeyHow then
                 cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
-                cimgui.TextUnformatted('1. Accept the invite to the GoomSuite organization (GitHub email, or github.com/GoomSuite).\n'
+                cimgui.TextUnformatted('1. Accept the invite to the MeebSuite organization (GitHub email, or github.com/MeebSuite).\n'
                     .. '2. Open github.com/settings/personal-access-tokens/new (Fine-grained tokens > Generate new token).\n'
-                    .. '3. Name: GoomSuite app. Resource owner: GoomSuite. Expiration: your pick.\n'
+                    .. '3. Name: MeebSuite app. Resource owner: MeebSuite. Expiration: your pick.\n'
                     .. '4. Repository access: Only select repositories > goomswap-dev and goomui-dev.\n'
                     .. '5. Permissions > Repository permissions > Contents: Read-only. Nothing else.\n'
                     .. '6. Generate token, copy it, paste it here, Save key.\n'
-                    .. 'If GoomSuite asks an owner to approve tokens, it works once approved.')
+                    .. 'If MeebSuite asks an owner to approve tokens, it works once approved.')
                 cimgui.PopTextWrapPos()
             end
         end
@@ -2168,7 +2165,7 @@ local function home_builds(P, bw)
 end
 -- Home, beside the mascot: the update buttons and settings. Returns the bottom of the group.
 local function home_updates(P, bx, bw)
-    -- updates, beside the mascot under its name, on a card: Update now (or Check), Reload goomui + GoomSwap, when it
+    -- updates, beside the mascot under its name, on a card: Update now (or Check), Reload MeebUI + MeebSwap, when it
     -- last checked and its Settings, what is reloading; the settings and the tester settings open under them
     cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(bx, cimgui.GetCursorScreenPos().y + 6))
     cimgui.BeginGroup()
@@ -2195,7 +2192,7 @@ local function home_updates(P, bx, bw)
     if go then
         tip('Installs ' .. pending_words() .. ' (the card below says what changes). Files replaced are backed up first.')
     else
-        tip('Asks GitHub now for the newest GoomSwap and goomui, and reloads in game what changed since a game loaded'
+        tip('Asks GitHub now for the newest MeebSwap and MeebUI, and reloads in game what changed since a game loaded'
             .. ' it. Once a day it also sends your versions, if Send version info is on.')
     end
     local nBusy, nOn = reloading_count()
@@ -2203,17 +2200,17 @@ local function home_updates(P, bx, bw)
         cimgui.SameLine(0, 10)
         if button('Reload in game now##home_held', P.ok, P.bg, true) then updater.ReleaseHeld() end
         tip('An automatic update was installed; the games still run the old one. This sends /lac reload and'
-            .. ' /addon reload goomui to them, one game at a time (a second or two of reloading: not mid-fight).')
-    elseif nOn > 0 then -- goomui and GoomSwap, in every connected game (not LuAshitacast: Running has its own)
+            .. ' /addon reload MeebUI to them, one game at a time (a second or two of reloading: not mid-fight).')
+    elseif nOn > 0 then -- MeebUI and MeebSwap, in every connected game (not LuAshitacast: Running has its own)
         cimgui.SameLine(0, 10)
         local wait = reload_wait(nil)
         if (wait == nil) and (busy or go) then
             wait = busy and 'An update is being installed: wait for it to finish.'
                 or 'Update now first: it installs the new files and reloads the games itself.'
         end
-        if reload_button('Reload goomui + GoomSwap##home_rall', P.btn, nil, true, wait) then reload_everywhere() end
+        if reload_button('Reload MeebUI + MeebSwap##home_rall', P.btn, nil, true, wait) then reload_everywhere() end
         if wait == nil then
-            tip('Reloads goomui and GoomSwap (your job file) in every connected game, one after the other, a few'
+            tip('Reloads MeebUI and MeebSwap (your job file) in every connected game, one after the other, a few'
                 .. ' seconds apart. LuAshitacast is not reloaded (Running, below, has its own button).')
         end
     end
@@ -2221,7 +2218,7 @@ local function home_updates(P, bx, bw)
     local setW = text_w('Hide settings') + 2 * cimgui.GetStyle().FramePadding.x
     local x0 = cimgui.GetCursorPosX()
     cimgui.AlignTextToFramePadding()
-    cimgui.TextDisabled('%s', 'GoomSuite ' .. tostring(updater.appVersion or '?')
+    cimgui.TextDisabled('%s', 'MeebSuite ' .. tostring(updater.appVersion or '?')
         .. (updater.checkedAt and (' - last checked ' .. os.date('%H:%M', updater.checkedAt)) or ''))
     cimgui.SameLine(x0 + bw - setW, 0)
     if button((homeUi.updSettings and 'Hide settings' or 'Settings') .. '##home_updset', P.btn, P.text) then
@@ -2270,7 +2267,7 @@ local function home_updates(P, bx, bw)
     -- version info: on by default; the name box only while it's on
     local pbox = ffi.new('bool[1]', updater.PingOn())
     if cimgui.Checkbox('Send version info##home_ping', pbox) then updater.SetPingOn(pbox[0]) end
-    tip('Once a day, after a check: which app, GoomSwap and goomui versions this PC runs, the channel (stable, dev or'
+    tip('Once a day, after a check: which app, MeebSwap and MeebUI versions this PC runs, the channel (stable, dev or'
         .. ' alpha), a random ID made on this PC and the name below if you typed one. No character names, account or'
         .. ' address. Lets the owner see who is on what. Off: nothing is sent.')
     if pbox[0] then
@@ -2320,15 +2317,15 @@ local function home_updates(P, bx, bw)
             .. ' decentwarp.lua; the newest is its main branch on GitHub (ary1l/decentwarp).', #st.roots))
         cimgui.Unindent(cimgui.GetFrameHeight() + 6)
     end
-    -- Tourist pictures (Bryenne's, for goomui's Tourist): opt in; the update puts them in each game folder with goomui
+    -- Tourist pictures (Bryenne's, for MeebUI's Tourist): opt in; the update puts them in each game folder with meebui
     local tbox = ffi.new('bool[1]', updater.HasAny('tourist'))
     if cimgui.Checkbox('Tourist pictures (about 300 MB)##home_tourist', tbox) then
         updater.WantAll('tourist', tbox[0])
         if tbox[0] and (updater.latest.tourist == nil) then updater.Check() end
     end
-    tip('On: Update now downloads the zone pictures for goomui\'s Tourist once, straight from their maker Bryenne\'s'
-        .. ' own page (github.com/Bryenne-Sylph/tourist), into addons\\goomui\\assets\\tourist in each game folder'
-        .. ' with goomui. Off: not put in where they aren\'t yet; pictures already there stay.')
+    tip('On: Update now downloads the zone pictures for MeebUI\'s Tourist once, straight from their maker Bryenne\'s'
+        .. ' own page (github.com/Bryenne-Sylph/tourist), into addons\\meebui\\assets\\tourist in each game folder'
+        .. ' with MeebUI. Off: not put in where they aren\'t yet; pictures already there stay.')
     if tbox[0] then
         local st = updater.Status('tourist')
         local none = 0
@@ -2347,7 +2344,7 @@ local function home_updates(P, bx, bw)
     return updBottom
 end
 -- Home > Running: what each connected game runs now
--- LuAshitacast's reload in every connected game, from nothing (rarely needed: a GoomSwap update to its link). On
+-- LuAshitacast's reload in every connected game, from nothing (rarely needed: a MeebSwap update to its link). On
 -- Home's More row, out of the way.
 local function home_lac(P)
     local on = {}
@@ -2362,12 +2359,12 @@ local function home_lac(P)
     end
     if wait == nil then
         tip('Rarely needed. Sends /addon reload luashitacast to every connected game: LuAshitacast and every file it'
-            .. ' loads, from nothing (what a GoomSwap update to its link needs). Not part of Reload goomui + GoomSwap.')
+            .. ' loads, from nothing (what a MeebSwap update to its link needs). Not part of Reload MeebUI + MeebSwap.')
     end
 end
 local function home_running(P, labW, row)
-    -- what each connected game runs now, a column per addon (GoomSwap, goomui, LuAshitacast): its version, warn
-    -- coloured when its folder holds another one (a reload is due); then the game's own Reload (goomui and GoomSwap,
+    -- what each connected game runs now, a column per addon (MeebSwap, MeebUI, LuAshitacast): its version, warn
+    -- coloured when its folder holds another one (a reload is due); then the game's own Reload (MeebUI and MeebSwap,
     -- one after the other). LuAshitacast's reload is on the More row (it is rarely needed).
     local on = {}
     for _, key in ipairs(L.order) do if L.chars[key].online then on[#on + 1] = L.chars[key] end end
@@ -2375,21 +2372,21 @@ local function home_running(P, labW, row)
         local nameW = 0
         for _, c in ipairs(on) do nameW = math.max(nameW, text_w(name_of(c))) end
         local cellW = 14 + math.max(text_w('reload'), text_w('update'), text_w('0.98.0.7777'))
-        local gsW = math.max(text_w('GoomSwap'), cellW)
+        local gsW = math.max(text_w('MeebSwap'), cellW)
         local guW = math.max(text_w('goomui'), cellW)
         local lacW = math.max(text_w('LuAshitacast'), cellW)
         local cGs = labW + nameW + 14
         local cGu = cGs + gsW + 18
         local cLac = cGu + guW + 18
         local cRel = cLac + lacW + 18
-        -- the newest of each (from the last check; this app's own GoomSwap until one): on its head's hover
+        -- the newest of each (from the last check; this app's own MeebSwap until one): on its head's hover
         local lgs, lgu = updater.latest.goomswap, updater.latest.goomui
         local nGs = (lgs ~= nil) and lgs.version or updater.appVersion
         local nGu = (lgu ~= nil) and lgu.version or nil
         local nLac = updater.SRC.lac.version
         -- the heads: the addon's name over its column
         row('In game', 6)
-        for _, h in ipairs({ { cGs, 'GoomSwap', nGs }, { cGu, 'goomui', nGu }, { cLac, 'LuAshitacast', nLac } }) do
+        for _, h in ipairs({ { cGs, 'MeebSwap', nGs }, { cGu, 'goomui', nGu }, { cLac, 'LuAshitacast', nLac } }) do
             cimgui.SameLine(h[1], 0)
             cimgui.TextDisabled('%s', h[2])
             tip((h[3] ~= nil) and ('Newest: ' .. h[3] .. '. Green: loaded and the newest. Amber: a reload or update is due.')
@@ -2421,27 +2418,27 @@ local function home_running(P, labW, row)
             local h = health(install_root(hl.install)) or {}
             cimgui.TextUnformatted(name_of(c))
             cimgui.SameLine(cGs, 0)
-            local gsOld = ver(hl.gs, h.gs, nGs, nil, { ok = 'GoomSwap as loaded in this game:',
-                unknown = 'This game runs an older GoomSwap that doesn\'t say its version (and turns down some of this app\'s'
-                    .. ' reloads). In that game, type /addon reload luashitacast once: it loads the GoomSwap in its folder.' })
+            local gsOld = ver(hl.gs, h.gs, nGs, nil, { ok = 'MeebSwap as loaded in this game:',
+                unknown = 'This game runs an older MeebSwap that doesn\'t say its version (and turns down some of this app\'s'
+                    .. ' reloads). In that game, type /addon reload luashitacast once: it loads the MeebSwap in its folder.' })
             cimgui.SameLine(cGu, 0)
             local r = goomui_running(c)
             local guOld = ver(r and r.v, h.gu, nGu, (r and r.loaded) and (', loaded at ' .. os.date('%H:%M', r.loaded)) or nil,
-                { ok = 'goomui as loaded in this game:',
-                unknown = 'Not known: goomui not loaded there, or older than this build (it says its version from then on).' })
+                { ok = 'MeebUI as loaded in this game:',
+                unknown = 'Not known: MeebUI not loaded there, or older than this build (it says its version from then on).' })
             -- LuAshitacast: its folder's version (the game does not say which it loaded)
             cimgui.SameLine(cLac, 0)
             ver(h.lac, nil, nLac, nil, { ok = 'LuAshitacast in this game\'s folder:', unknown = 'Not found in its folder.' })
-            -- its Reload: amber when its folder holds a goomui or GoomSwap it has not loaded yet
+            -- its Reload: amber when its folder holds a MeebUI or MeebSwap it has not loaded yet
             cimgui.SameLine(cRel, 0)
             local wait = reload_wait(c)
             local due = gsOld or guOld
             if reload_button('Reload##home_rl' .. i, due and P.warnBg or P.btn, due and P.warn or nil, false, wait) then
                 reload_game(c)
-                E.Note(name_of(c) .. ': goomui and GoomSwap reload, one after the other.', false)
+                E.Note(name_of(c) .. ': MeebUI and MeebSwap reload, one after the other.', false)
             end
             if wait == nil then
-                tip('Reloads goomui (where it runs) and then GoomSwap (/lac reload: your job file) on ' .. name_of(c)
+                tip('Reloads MeebUI (where it runs) and then MeebSwap (/lac reload: your job file) on ' .. name_of(c)
                     .. ', a few seconds apart.' .. (due and ' Its folder holds a version it has not loaded yet.' or ''))
             end
         end
@@ -2474,7 +2471,7 @@ local function home_look(P, row, labW, nW, fW, m, t)
         end
         cimgui.EndCombo()
     end
-    tip('Mascot: Match theme shows the theme\'s own (Meeble, Daifuku), else Goomy.')
+    tip('Mascot: Match theme shows the theme\'s own (Meeble, Daifuku), else Meeble.')
     named('Backdrop', c2)
     local bcur = BACKDROP_BY[home.bg or 'plain'] or BACKDROPS[1]
     if cimgui.BeginCombo('##home_backdrop', bcur.name, 0) then
@@ -2590,7 +2587,7 @@ local function draw_home()
     -- longest choice, Bright on a panel, plus the arrow), and the column as wide as they need (at least 640)
     local labW = text_w('Characters') + 18
     local fp = cimgui.GetStyle().FramePadding.x
-    local longest = math.max(text_w('Bright on a panel'), text_w('Match theme (Shiny Goomy)'), text_w('Grape daifuku'))
+    local longest = math.max(text_w('Bright on a panel'), text_w('Match theme (Daifuku)'), text_w('Grape daifuku'))
     local nW, fW = text_w('Backdrop') + 8, math.max(170, longest + cimgui.GetFrameHeight() + fp * 2 + 6)
     -- a character's button label (a dot's room, its name, its job)
     local function ch_label(i, c)
@@ -2662,8 +2659,8 @@ local function draw_home()
     if button('Set editor##home_ed', P.save, nil, true) then home_open(false) end
     if app.active ~= nil then
         cimgui.SameLine()
-        if button('GoomSwap settings##home_gsset', P.btn, nil, true) then settings_open() end
-        tip('How GoomSwap behaves in game, keys, modes, the bar, this file\'s tools and backups.')
+        if button('MeebSwap settings##home_gsset', P.btn, nil, true) then settings_open() end
+        tip('How MeebSwap behaves in game, keys, modes, the bar, this file\'s tools and backups.')
     end
     if app.active ~= nil then
         cimgui.SameLine()
@@ -2673,7 +2670,7 @@ local function draw_home()
     if button('Characters##home_chars', P.btn, nil, true) then chars_open(true) end
     cimgui.SameLine()
     if button('Set up##home_setup', P.btn, nil, true) then setup_open() end
-    tip('A game folder from nothing to working: GoomSwap (and goomui) put in, the load lines, job files.')
+    tip('A game folder from nothing to working: MeebSwap (and MeebUI) put in, the load lines, job files.')
     cimgui.SameLine()
     if button('Shorthand##home_sh', P.btn, nil, true) then shorthand_open() end
     tip('View and edit the names and commands of Thorny\'s Shorthand plugin, and its settings.')
@@ -2940,7 +2937,7 @@ local function input() inputAt = love.timer.getTime() end
 -- where and how big the window was left (the app's save folder), restored at start. Maximized: the size from before
 -- that is kept, with a flag (restored maximized). The window comes back whole on its screen (title bar reachable).
 local function save_window()
-    if not love.window.isOpen() then return end -- (GoomSwap.exe handing over has none: it saved 0 x 0 = whole screen)
+    if not love.window.isOpen() then return end -- (MeebSwap.exe handing over has none: it saved 0 x 0 = whole screen)
     local max = love.window.isMaximized()
     local x, y, d = love.window.getPosition()
     local w, h = love.graphics.getDimensions()
@@ -2985,7 +2982,7 @@ end
 
 function love.load(args)
     app.oldExe = not exe.RemoveOld() -- (still running: tried again for a few seconds, in love.update)
-    pcall(function() love.window.setIcon(love.image.newImageData('goomy.png')) end)
+    pcall(function() love.window.setIcon(love.image.newImageData('meeble.png')) end)
     pcall(load_window)
     cimgui.love.Init()
     -- a Lua error inside a card, table or child (caught by its pcall) leaves ImGui's stacks open: ImGui closes them
@@ -3015,7 +3012,7 @@ function love.load(args)
     end
     GcEditLook = { keep4 = true, -- the slot grid stays four cards wide (common\gceditui.lua's Layout)
         scale = math.max(0.8, math.min(1.5, tonumber(love.filesystem.read('scale.txt') or '') or 1)), -- (Scale)
-        rects = { settings = { 0.08, 0.1, 0.84, 0.84 } }, -- GoomSwap settings opens big enough to read
+        rects = { settings = { 0.08, 0.1, 0.84, 0.84 } }, -- MeebSwap settings opens big enough to read
         Comfortable = { spacing = { 6, 5 }, padding = { 8, 4 }, cardHeight = 116, card = 172, icon = 32,
             rowIcon = 20, names = true, windowRounding = 8, childRounding = 8, frameRounding = 6, scrollbarSize = 10,
             scrollbarRounding = 6 },
@@ -3023,7 +3020,7 @@ function love.load(args)
         Compact = { spacing = { 5, 4 }, padding = { 7, 3 }, cardHeight = 84, card = 90, icon = 40, rowIcon = 20,
             names = false, windowRounding = 8, childRounding = 8, frameRounding = 6, scrollbarSize = 10,
             scrollbarRounding = 6 } }
-    imgui.FillTitle = 'GoomSwap set editor' -- the editor's window fills the app's, under the strip
+    imgui.FillTitle = 'MeebSwap set editor' -- the editor's window fills the app's, under the strip
     imgui.FillRect = function()
         local w, h = love.graphics.getDimensions()
         local top = top_h()
@@ -3109,7 +3106,7 @@ function love.load(args)
             return { root = install_root((c.world.hello or {}).install), name = (c.world.hello or {}).char }
         end,
         reload = function(root) -- /shh reload to each connected game in that folder: how many it went to, and how
-            -- many run a GoomSwap older than this app's (theirs turns /shh reload down: gclink's APP_CMDS)
+            -- many run a MeebSwap older than this app's (theirs turns /shh reload down: gclink's APP_CMDS)
             local function older(a, b) -- dotted versions: a before b
                 local x, y = {}, {}
                 for n in string.gmatch(tostring(a), '%d+') do x[#x + 1] = tonumber(n) end
@@ -3204,7 +3201,7 @@ function love.update(dt)
                 if not app.dbFresh and not app.dbAsked and (old or db_misses(c))
                     and c.Send({ t = 'resources', fresh = true }) then
                     app.dbFresh, app.dbAsked = true, true
-                    E.Note(old and 'The item data is from an older GoomSwap: the game makes it again (a few seconds).'
+                    E.Note(old and 'The item data is from an older MeebSwap: the game makes it again (a few seconds).'
                         or 'Items newer than the item data: the game makes it again (a few seconds).', false)
                 end
             end
@@ -3216,11 +3213,11 @@ function love.update(dt)
         if (path ~= nil) and ((path ~= app.titlePath) or (draft ~= app.titleDraft)) then
             app.titlePath, app.titleDraft = path, draft
             local file = (string.match(tostring(path), '[^\\/]+$') or '?') .. (draft and ' (draft)' or '')
-            app.title = 'GoomSuite: ' .. name_of(app.active) .. ' ' .. file
+            app.title = 'MeebSuite: ' .. name_of(app.active) .. ' ' .. file
             app.status = name_of(app.active) .. ': ' .. file
         end
     end
-    local title = ((changes() > 0) and '* ' or '') .. (app.title or 'GoomSuite')
+    local title = ((changes() > 0) and '* ' or '') .. (app.title or 'MeebSuite')
     if title ~= app.shownTitle then
         app.shownTitle = title
         love.window.setTitle(title)
@@ -3266,10 +3263,10 @@ local function draw_backdrop(P)
             return
         end
     end
-    -- Plain: the mascot in use, faint at the bottom right (Goomy's pixel sprite at 3x; Meeble / Daifuku their art)
+    -- Plain: the mascot in use, faint at the bottom right (Meeble / Daifuku: their art)
     local m = mascot()
-    local pixel = (m.key == 'goomy') or (m.key == 'shiny')
-    local file = pixel and 'goomy.png' or m.file
+    local pixel = false
+    local file = m.file
     if backdrop.art['corner:' .. file] == nil then
         local ok, img = pcall(love.graphics.newImage, file)
         if not ok or (img == nil) then

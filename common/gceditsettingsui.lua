@@ -1,4 +1,4 @@
--- /gcedit Settings: every GoomSwap setting, its value now and where that comes from (the default, the shared file
+-- /gcedit Settings: every MeebSwap setting, its value now and where that comes from (the default, the shared file
 -- every character uses, this character's char.lua, the job file open in the editor); change one for this character,
 -- for every character, or for this job. Below them, the job file's own options (WeaponModes, Packer...).
 return function(imgui, palette, set_tip, files, groups, setFile, editorState, feedback, version)
@@ -66,13 +66,13 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     }
     local MAP = { HUDAbbr = true, WeaponClass = true, ElementalWS = true, ReceivedSets = true, WeaponRoles = true,
         RangeAmmo = true, XIRollSet = true }
-    -- Settings with a few fixed values: a picker, not a text box (Theme: goomui's, GoomSwap's or a preset)
+    -- Settings with a few fixed values: a picker, not a text box (Theme: MeebUI's, MeebSwap's or a preset)
     local CHOICES = { EditorSpacing = { 'Compact', 'Comfortable' }, MoonshadeSlot = { 'Ear1', 'Ear2' },
         JubileeSlot = { 'Ring1', 'Ring2' },
         AutoSwapOnJob = { { 'off', 'off' }, { 'gear', 'gear: Get gear' }, { 'swap', 'swap: Pack, then Get gear' } } }
     local function choices(key)
         if (key == 'Theme') and (CHOICES.Theme == nil) then
-            local list, names = { { false, "goomui's own" }, 'goomswap' }, {}
+            local list, names = { { false, "MeebUI's own" }, 'goomswap' }, {}
             local ok, t = pcall(gFunc.LoadFile, 'common\\gctheme.lua')
             for n in pairs((ok and (type(t) == 'table') and t.PRESETS) or {}) do names[#names + 1] = n end
             table.sort(names)
@@ -248,7 +248,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local BAR_WORDS = { 'melee', 'ws', 'idle', 'nuke', 'weapon', 'tank', 'pup', 'hoxne', 'def', 'sir', 'th', 'kite',
         'proc', 'burst', 'death', 'harp', 'lock' }
     local NUMBER_MAP = { EnchantDelays = true }
-    -- Settings GoomSwap no longer reads: shown (when a file sets one) to clear, or move.
+    -- Settings MeebSwap no longer reads: shown (when a file sets one) to clear, or move.
     local RETIRED = {
         PackerItems = 'No longer read: the Bellhop packer is gone. Its items belong in Packer (below), which Get gear '
             .. 'fetches on every job.',
@@ -469,7 +469,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     end
     local function target_name(t)
         if t == 'own' then return 'char.lua' end
-        if t == 'shared' then return 'goomswap-shared.lua' end
+        if t == 'shared' then return 'meebswap-shared.lua' end
         return job_name()
     end
 
@@ -819,7 +819,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             fit_line(pill_w('No swap'))
             if imgui.SmallButton('No swap##set_off_' .. key) then save(target, key, 'off') end
             if imgui.IsItemHovered() then
-                set_tip('Sets it to off: GoomSwap leaves your macro book and page as they are.')
+                set_tip('Sets it to off: MeebSwap leaves your macro book and page as they are.')
             end
         end
         local has
@@ -843,7 +843,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         end
     end
 
-    -- Packer, for the list Change for picks: everyone's (goomswap-shared.lua), this character's on every job
+    -- Packer, for the list Change for picks: everyone's (meebswap-shared.lua), this character's on every job
     -- (char.lua; both saved at once) or this job's (the job file's profile.Packer, written by Save). Then what Get gear
     -- keeps for this character on this job, the three lists together (the most specific one wins an item).
     local SCOPE_WORDS = { shared = 'every character', own = 'this character, every job', job = 'this character, this job' }
@@ -855,7 +855,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         if imgui.IsItemHovered() then
             set_tip('Supplies (food, Remedies...) Get gear keeps in Inventory, whole stacks from your other bags, and gear '
                 .. 'it fetches with your sets. Three lists: everyone, all jobs (this character), this job; for an item, '
-                .. 'the most specific list that names it wins, and "none here" leaves it out.\n\nKeys: Packer (goomswap-shared.lua, '
+                .. 'the most specific list that names it wins, and "none here" leaves it out.\n\nKeys: Packer (meebswap-shared.lua, '
                 .. 'char.lua), profile.Packer (the job file).')
         end
         imgui.SameLine(LABEL_W)
@@ -865,7 +865,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         local engine = ((files.Engine ~= nil) and files.Engine()) or gcinclude -- the gcinclude the editor runs with
         local ready, why = false
         if engine == nil then
-            why = 'no GoomSwap job file is loaded (/lac load)'
+            why = 'no MeebSwap job file is loaded (/lac load)'
         elseif engine.PackerReady == nil then
             why = 'the newest common\\gcinclude.lua: an older one is loaded. Copy common\\ again, then /lac reload'
         else
@@ -879,7 +879,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         if imgui.EndDisabled ~= nil and not ready then imgui.EndDisabled() end
         if imgui.IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled or 0) then
             set_tip(ready and ('Get gear (/gcgear): every set\'s gear, the Packer list and the items '
-                .. 'GoomSwap wears. Gear goes into your gear bags; supplies into Inventory until it holds the count, '
+                .. 'MeebSwap wears. Gear goes into your gear bags; supplies into Inventory until it holds the count, '
                 .. 'whole stacks. By a Porter Moogle, pieces you own nowhere come off your storage slips first.'
                 .. (staged and ' Save first: this job\'s list is not saved yet.' or '')) or ('Get gear now needs ' .. tostring(why) .. '.'))
         end
@@ -1312,7 +1312,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         Modes = 'every mode list for this job: /wm and its shortcuts, picks, /mset, the built-in ones' }
     local HOME_TOOLS = {
         { 'Unused gear', 'cleanup', 'The gear in your Inventory and Wardrobes that none of your job files, char.lua '
-            .. 'or GoomSwap names. Read only.' },
+            .. 'or MeebSwap names. Read only.' },
         { 'Rescan bags', 'rescan', 'Read your bags again (after moving gear). Keeps your unsaved changes.' },
         { 'Backups', 'backups', 'Every Save keeps a dated copy of the file: see what each changed, and put one back.' },
         { 'Reload file', 'reload', 'Read the file and your bags again.' } }
@@ -1357,7 +1357,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         end
         if version ~= nil then
             imgui.Spacing()
-            imgui.TextColored(palette.dim, 'GoomSwap ' .. version)
+            imgui.TextColored(palette.dim, 'MeebSwap ' .. version)
         end
     end
     -- == Cycling and load: every mode's order (CycleOrder), the value the job loads on (CycleStart) and the values
@@ -1801,8 +1801,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         ui.settingsAll = ui.settingsAll or { false }
         ui.settingsTarget = ui.settingsTarget or 'own'
         ui.settingsCat = ui.settingsCat or 'Home'
-        -- what this window is: GoomSwap's own behaviour, as an include file's settings are; not the editor's look
-        imgui.TextColored(palette.text, 'GoomSwap in game, for every job file that loads it')
+        -- what this window is: MeebSwap's own behaviour, as an include file's settings are; not the editor's look
+        imgui.TextColored(palette.text, 'MeebSwap in game, for every job file that loads it')
         if imgui.IsItemHovered() then
             set_tip('What an include file\'s settings are in GearSwap or LuAshitacast. The editor\'s own spacing and '
                 .. 'theme: Editor, in its top bar.')
@@ -1831,7 +1831,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             { 'job', where_label('job'), 'Only ' .. char_name() .. ' on ' .. job_abbr() .. ': in '
                 .. job_name() .. ', written by the editor\'s Save (like set edits).' },
             { 'shared', where_label('shared'), 'Every character on this PC, unless its char.lua or job file sets its own (saved '
-                .. 'at once in goomswap-shared.lua): ' .. tostring(files.Path('shared')) },
+                .. 'at once in meebswap-shared.lua): ' .. tostring(files.Path('shared')) },
         }
         for i, t in ipairs(targets) do
             if i == 1 then imgui.SameLine(0, 10) else fit_line(pill_w(t[2]) + 4, true) end
@@ -1843,7 +1843,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         imgui.InputTextWithHint('##set_find', 'find a setting', ui.settingsFind, 48)
         imgui.PopItemWidth()
         -- the colours of where a value comes from, once here instead of words on every row
-        local legend = 'Where a value comes from: default (GoomSwap\'s), everyone (the shared file), all jobs ('
+        local legend = 'Where a value comes from: default (MeebSwap\'s), everyone (the shared file), all jobs ('
             .. char_name() .. "'s char.lua), " .. job_abbr() .. ' only (' .. job_name() .. '), unsaved (waits for '
             .. 'Save). ' .. job_name() .. ' wins over char.lua, char.lua over everyone. Hover a setting\'s name for '
             .. 'what it does and its key.'

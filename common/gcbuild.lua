@@ -411,7 +411,7 @@ function gcbuild.Build(templateText, owned, info)
     end
     local job = tostring(info.job or '<JOB>')
     local h = {
-        '-- Proposed by /gcbuild for ' .. tostring(info.name or 'this character') .. ': GoomSwap examples/' .. job
+        '-- Proposed by /gcbuild for ' .. tostring(info.name or 'this character') .. ': MeebSwap examples/' .. job
             .. '.lua with the gear you own' .. ((info.date ~= nil) and (' (' .. info.date .. ')') or '') .. '.',
         string.format('-- %d of %d set slots kept; %d left out (not owned, or fewer copies than the set wears): commented out where', rep.kept, rep.slots, rep.dropped),
         '-- they stood, so the set under shows through.',
@@ -476,7 +476,7 @@ function gcbuild.Run(args, say, err)
     local examples, dir, name, shown = folders()
     local f = io.open(examples .. job .. '.lua', 'rb')
     if (f == nil) then
-        err('/gcbuild: no ' .. shown .. job .. '.lua: copy GoomSwap\'s examples folder there.')
+        err('/gcbuild: no ' .. shown .. job .. '.lua: copy MeebSwap\'s examples folder there.')
         return
     end
     local template = f:read('*a')

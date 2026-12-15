@@ -1,8 +1,8 @@
 local gcdisplay = {}
 
 local imgui = require('imgui')
-local function say(msg) print(chat.header('GoomSwap'):append(chat.message(msg))) end
-local function err(msg) print(chat.header('GoomSwap'):append(chat.error(msg))) end
+local function say(msg) print(chat.header('MeebSwap'):append(chat.message(msg))) end
+local function err(msg) print(chat.header('MeebSwap'):append(chat.error(msg))) end
 local cfg = nil
 local inc = nil -- gcinclude: the bar's mode names and labels
 local barPlaced = false
@@ -235,8 +235,8 @@ local TOGGLE_COL = { DTset = { 1.00, 0.54, 0.24, 1.0 }, MDTset = { 0.43, 0.53, 1
     SIR = { 0.24, 0.82, 0.71, 1.0 }, TH = { 0.95, 0.85, 0.35, 1.0 }, Kite = { 0.35, 0.95, 0.45, 1.0 },
     Burst = { 1.00, 0.48, 0.72, 1.0 }, PROC = { 1.00, 0.35, 0.35, 1.0 }, String = { 0.24, 0.82, 0.71, 1.0 },
     SongLock = { 0.65, 0.40, 1.00, 1.0 }, Death = { 1.00, 0.35, 0.35, 1.0 } }
--- Colour preset (gctheme, shared with goomui): each meaning takes the preset's shade for it. GoomSwap's own colours
--- are kept to restore ('goomswap'). Job and weapon-class colours never change.
+-- Colour preset (gctheme, shared with MeebUI): each meaning takes the preset's shade for it. MeebSwap's own colours
+-- are kept to restore ('meebswap'). Job and weapon-class colours never change.
 local THEMED = {
     { MODE_COL.MeleeSet, 'Acc', 'hit' }, { MODE_COL.MeleeSet, 'SubtleBlow', 'ws' }, { MODE_COL.WsSet, 'High', 'tp' },
     { MODE_COL.IdleSet, 'Refresh', 'mp' }, { MODE_COL.IdleSet, 'Regen', 'hp_full' },
@@ -257,7 +257,7 @@ local function gctheme()
 end
 local OWN = {}
 for i, t in ipairs(THEMED) do OWN[i] = { t[1][t[2]][1], t[1][t[2]][2], t[1][t[2]][3] } end
-gcdisplay.Theme = nil -- the preset in use, nil = GoomSwap's own
+gcdisplay.Theme = nil -- the preset in use, nil = MeebSwap's own
 function gcdisplay.ApplyTheme(name)
     local presets = gctheme()
     name = (type(presets) == 'table') and (presets.PRESETS[name or ''] ~= nil) and name or nil
@@ -271,9 +271,9 @@ function gcdisplay.ApplyTheme(name)
     return name
 end
 
--- Following goomui (Theme unset or false, no /gcbar theme <preset> this session): goomui's saved preset is read
--- again every GOOMUI_POLL s, so a preset picked in goomui (Look page, /goomui look, Apply to all) shows here without
--- a reload. goomui saves bar.lua as soon as the preset changes.
+-- Following MeebUI (Theme unset or false, no /gcbar theme <preset> this session): MeebUI's saved preset is read
+-- again every MEEBUI_POLL s, so a preset picked in MeebUI (Look page, /meebui look, Apply to all) shows here without
+-- a reload. MeebUI saves bar.lua as soon as the preset changes.
 local GOOMUI_POLL = 2
 local followGoomui, goomuiNext = false, 0
 local function follow_goomui()
@@ -282,7 +282,7 @@ local function follow_goomui()
     goomuiNext = now + GOOMUI_POLL
     local t = gctheme()
     local text = t.GoomuiText()
-    -- no file (no goomui, not logged in) or one read mid-save: keep the colours shown
+    -- no file (no MeebUI, not logged in) or one read mid-save: keep the colours shown
     if (text == nil) or (string.match(text, '%[%s*["\']theme["\']%s*%]%s*=') == nil) then return end
     local name = t.Resolve(nil, text)
     if (name ~= gcdisplay.Theme) then gcdisplay.ApplyTheme(name) end
@@ -499,12 +499,12 @@ local function value_text(k, v) -- a weapon's text, as typed (Anarchy+)
     return v
 end
 
--- Per-character bar state (x, y, on) in config\addons\luashitacast\goomswap\bar\<name>.txt,
+-- Per-character bar state (x, y, on) in config\addons\luashitacast\meebswap\bar\<name>.txt,
 -- kept out of the hud folder so gchud never reads it.
 local function bar_path()
     local p = gData.GetPlayer()
     if (p == nil) or (p.Name == nil) or (p.Name == '') then return nil, nil end
-    return string.format('%sconfig\\addons\\luashitacast\\goomswap\\bar\\', AshitaCore:GetInstallPath()), p.Name .. '.txt'
+    return string.format('%sconfig\\addons\\luashitacast\\meebswap\\bar\\', AshitaCore:GetInstallPath()), p.Name .. '.txt'
 end
 
 local keysSaved = nil -- 'on' / 'off' once /gcbar keys saved this character's choice (it wins over settings.BarKeys)
@@ -1337,7 +1337,7 @@ local function number_row(key, text, step, lo, hi)
         if line_item('##gcbar_num_' .. key .. i, d[1], nv == v) and (nv ~= v) then pref_said(inc.SetCharSetting(key, nv)) end
         if imgui.IsItemHovered() then menu_tip(key .. ' ' .. tostring(nv) .. ((nv == 0) and ' (off)' or '') .. '. Saved in char.lua') end
     end
-    -- off in one click (0); on again: GoomSwap's default for it (else 50)
+    -- off in one click (0); on again: MeebSwap's default for it (else 50)
     imgui.SameLine()
     local d = tonumber((inc.DefaultSettings ~= nil) and inc.DefaultSettings[key]) or 0
     local back = (d > 0) and d or 50
@@ -1844,13 +1844,13 @@ function gcdisplay.BarCommand(args)
         bar_save()
         say('Bar scale: ' .. tostring(cfg.DisplayBarScale))
         return
-    -- /gcbar theme [name|goomui|goomswap]: try a preset until reload (Theme in char.lua keeps one)
+    -- /gcbar theme [name|meebui|meebswap]: try a preset until reload (Theme in char.lua keeps one)
     elseif (arg == 'theme') then
         local presets = gctheme()
         local want = (args[3] ~= nil) and string.lower(args[3]) or nil
         if (want == nil) then
             say('Theme: ' .. (gcdisplay.Theme or 'goomswap') .. '. Presets: ' .. table.concat(presets.ORDER, ' ')
-                .. '; goomui (follow goomui), goomswap (own colours)')
+                .. '; MeebUI (follow MeebUI), meebswap (own colours)')
             return
         end
         local name = (want == 'goomui') and presets.Resolve(nil, presets.GoomuiText()) or presets.Resolve(want)

@@ -1,4 +1,4 @@
--- GoomSwap's link to its companion app (the set editor in its own window, outside the game). On by itself: it
+-- MeebSwap's link to its companion app (the set editor in its own window, outside the game). On by itself: it
 -- connects whenever the app is open; /gcapp off stops it for this game session.
 --
 -- The app listens on 127.0.0.1:PORT; this side connects to it without ever blocking the game: a non-blocking
@@ -10,7 +10,7 @@
 -- Nothing but the handshake (gclinkauth) crosses until the app has shown it holds the link key; then this side
 -- tells it what the editor reads from the game, each part when it changes, as one line of data (gcserial): who
 -- (hello), player, each bag, equipment, modes, the action records, the engine (gcinclude's data), moves; the
--- game's resources go to a cache file once (resources), icons to goomswap\icons\ on request. The app asks back:
+-- game's resources go to a cache file once (resources), icons to meebswap\icons\ on request. The app asks back:
 -- its few chat commands (APP_CMDS: Save's /lac reload...), bag moves, Get gear; a drop waits for Drop in game.
 local M = {}
 
@@ -197,10 +197,10 @@ end
 
 -- == What the editor reads from the game ==
 local function lac_dir() return AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\' end
-local function icon_dir() return lac_dir() .. 'goomswap\\icons\\' end
-local function cache_path() return lac_dir() .. 'goomswap\\cache\\resources.txt' end
+local function icon_dir() return lac_dir() .. 'meebswap\\icons\\' end
+local function cache_path() return lac_dir() .. 'meebswap\\cache\\resources.txt' end
 -- the item data's layout: 2 added equipment's log names (the app's /gcimport matches names as the game does); 3 the
--- targets, costs and recast ids of abilities, spells and items (the app's Hotbars: goomui's slots)
+-- targets, costs and recast ids of abilities, spells and items (the app's Hotbars: MeebUI's slots)
 local DB_V = 3
 local EQUIP_BAGS = { 0, 8, 10, 11, 12, 13, 14, 15, 16 } -- LAC's default gSettings.EquipBags
 
@@ -220,7 +220,7 @@ local function hello()
         install = AshitaCore:GetInstallPath(), profile = gProfile and gProfile.FilePath,
         equipBags = ((gSettings ~= nil) and (type(gSettings.EquipBags) == 'table')) and gSettings.EquipBags or EQUIP_BAGS,
         icons = icon_dir(), cache = cache_path(), loadedAt = LOADED_AT,
-        gs = inc and inc.Version, -- the GoomSwap this game runs (Home > Running)
+        gs = inc and inc.Version, -- the MeebSwap this game runs (Home > Running)
     }
     send({ t = 'hello', value = h })
 end
@@ -489,7 +489,7 @@ local function db_start(fresh)
         send({ t = 'resources', path = cache_path() })
         return
     end
-    local dir = lac_dir() .. 'goomswap\\cache\\'
+    local dir = lac_dir() .. 'meebswap\\cache\\'
     if not ashita.fs.exists(dir) then ashita.fs.create_directory(dir) end
     local f = io.open(cache_path(), 'w')
     if f == nil then return end
@@ -497,7 +497,7 @@ local function db_start(fresh)
     state.db = { file = f, phase = 'items', id = 1 }
 end
 
--- Icons: the game's own picture of each item, written once each to goomswap\icons\ as a .bmp. Ashita's item.Bitmap
+-- Icons: the game's own picture of each item, written once each to meebswap\icons\ as a .bmp. Ashita's item.Bitmap
 -- is what its equipmon hands D3DXCreateTextureFromFileInMemoryEx (with item.ImageSize): either a whole .bmp ('BM'
 -- first) or a bare bitmap (its info header first, 40 bytes or more), which gets the 14-byte file header here.
 local function u32(p, o) return p[o] + p[o + 1] * 256 + p[o + 2] * 65536 + p[o + 3] * 16777216 end
@@ -583,12 +583,14 @@ local function icons_step()
 end
 
 -- == What the app asks ==
--- The chat commands the app sends (Save's /lac reload or load; an older app's Pack: /lac pack, run as Pack) and the GoomSwap
+-- The chat commands the app sends (Save's /lac reload or load; an older app's Pack: /lac pack, run as Pack) and the MeebSwap
 -- commands its buttons forward (/gcbuild, /gcbar on, /gcimport): those exactly, never another /lac command (/lac exec
--- runs any Lua it is given), another addon's or the game's; /addon reload goomui, luashitacast and decentwarp after the
+-- runs any Lua it is given), another addon's or the game's; /addon reload MeebUI, luashitacast and decentwarp after the
 -- app's updater wrote their files; /shh reload after the app's Shorthand page saved Shorthand's file.
-local APP_CMDS = { ['/lac reload'] = true, ['/lac load'] = true, ['/lac pack'] = true, ['/addon reload goomui'] = true,
-    ['/addon reload luashitacast'] = true, ['/addon reload decentwarp'] = true, ['/shh reload'] = true }
+local APP_CMDS = { ['/lac reload'] = true, ['/lac load'] = true, ['/lac pack'] = true, ['/addon reload meebui'] = true,
+    ['/addon reload luashitacast'] = true, ['/addon reload decentwarp'] = true, ['/shh reload'] = true,
+    -- MeebUI was goomui: an older app's reload, and the move from goomui to meebui (unload the one, load the other)
+    ['/addon reload goomui'] = true, ['/addon unload goomui'] = true, ['/addon load meebui'] = true }
 local APP_FWD = { gcbuild = true, gcbar = true, gcimport = true }
 function M.AppMayRun(text)
     if (type(text) ~= 'string') or string.find(text, '%c') then return false end
@@ -648,7 +650,7 @@ local function drop_window()
         ImGuiWindowFlags_NoSavedSettings)
     dropOpen[1] = true
     local choice, ok, why = nil, true, nil
-    if imgui.Begin('GoomSwap: drop for good?##gclink_drop', dropOpen, DROP_FLAGS) then
+    if imgui.Begin('MeebSwap: drop for good?##gclink_drop', dropOpen, DROP_FLAGS) then
         ok, why = pcall(function()
             imgui.TextUnformatted('The companion app asks to drop from Inventory:')
             for _, name in ipairs(ask.names) do
@@ -677,7 +679,7 @@ local function handle(m)
     if m.t == 'cmd' and (type(m.text) == 'string') then
         if not M.AppMayRun(m.text) then error('not a command the app may run here: ' .. m.text, 0) end
         if (m.text == '/lac pack') and (inc ~= nil) and (inc.Pack ~= nil) then
-            inc.Pack() -- an older app's Pack: GoomSwap packs itself now (no Porter addon)
+            inc.Pack() -- an older app's Pack: MeebSwap packs itself now (no Porter addon)
         else
             AshitaCore:GetChatManager():QueueCommand(-1, m.text)
             if m.text == '/shh reload' then -- (Shorthand says nothing when its reload works, only its errors)

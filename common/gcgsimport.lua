@@ -1,4 +1,4 @@
--- /gcimport: a Windower GearSwap job file's sets, as a GoomSwap job file draft. The file is parsed (gcconvert's Lua
+-- /gcimport: a Windower GearSwap job file's sets, as a MeebSwap job file draft. The file is parsed (gcconvert's Lua
 -- parser) and its set assignments evaluated as data: tables, set_combine(...), names it set earlier (gear.X,
 -- locals), string joins. Nothing in it runs, and its logic (states, functions, binds) is not imported: that is for
 -- /gcedit's Rules.
@@ -8,7 +8,7 @@
 -- ring1/left_ring/lring, ring2/right_ring/rring (statics.lua slot_map; user_key_filter lowercases); an item is a name
 -- or { name, augments | augment, priority, bag } (equip_processing.lua expand_entry); set_combine(a, b, ...) is the
 -- slots of each in turn (helper_functions.lua set_merge); `empty` takes a slot off.
--- Set names follow Mote's include where GoomSwap has the same idea (sets.engaged.Acc -> Tp_Acc, sets.precast.WS
+-- Set names follow Mote's include where MeebSwap has the same idea (sets.engaged.Acc -> Tp_Acc, sets.precast.WS
 -- ['Savage Blade'] -> ['Savage Blade'], sets.midcast.RA -> Midshot ...); anything else keeps its path, joined by _.
 local G = {}
 local C = gFunc.LoadFile('common\\gcconvert.lua')
@@ -24,7 +24,7 @@ G.SLOT = SLOT
 local SCREEN = { 'Main', 'Sub', 'Range', 'Ammo', 'Head', 'Neck', 'Ear1', 'Ear2', 'Body', 'Hands', 'Ring1', 'Ring2',
     'Back', 'Waist', 'Legs', 'Feet' }
 local EMPTY = setmetatable({}, { __tostring = function() return 'empty' end })
-local SET = {} -- marks a table a set_combine made (its slot keys already GoomSwap's: slot_of still takes them, and
+local SET = {} -- marks a table a set_combine made (its slot keys already MeebSwap's: slot_of still takes them, and
 -- leaves out a set kept in it, sets.precast.WS['Stardiver'].Acc)
 
 local function slot_of(k) return (type(k) == 'string') and SLOT[string.lower(k)] or nil end
@@ -153,7 +153,7 @@ function G.IsSpell(name, skill)
     return ok and (r ~= nil) and ((skill == nil) or (r.Skill == SKILL_IDS[skill]))
 end
 
--- path: { 'precast', 'WS', 'Savage Blade' }. A GoomSwap set name, or { buff = 'Haste' } for Buffs['Haste'] ({ buff,
+-- path: { 'precast', 'WS', 'Savage Blade' }. A MeebSwap set name, or { buff = 'Haste' } for Buffs['Haste'] ({ buff,
 -- idle = true }: Buffs_Idle).
 function G.Name(path)
     local a, b = path[1], path[2]
@@ -179,7 +179,7 @@ function G.Name(path)
         if lb == 'ja' then return (#path >= 3) and rest3 or 'JA' end
         if lb == 'ws' then
             if #path == 2 then return 'Ws_Default' end
-            -- WeaponskillMode UncappedAtt (attack not capped: low buffs, more attack) is GoomSwap's /wsset low,
+            -- WeaponskillMode UncappedAtt (attack not capped: low buffs, more attack) is MeebSwap's /wsset low,
             -- _LowBuff; PDL stays _PDL (/wsset pdl)
             local name = G.MODE_WORDS[string.lower(tostring(path[3]))] and ('Ws_' .. rest3) or rest3
             return (string.gsub(name, '_[Uu]ncapped[Aa]tt%f[%W_]', '_LowBuff'))
@@ -213,7 +213,7 @@ function G.Name(path)
     end
     if la == 'defense' then
         if lb == 'pdt' or lb == 'dt' then return with('Dt', 3) end
-        -- MDT (MagicalDefenseMode) and Selindrile's MEVA (ResistDefenseMode, DefenseMode Resist): GoomSwap's /mdt
+        -- MDT (MagicalDefenseMode) and Selindrile's MEVA (ResistDefenseMode, DefenseMode Resist): MeebSwap's /mdt
         -- (a file with both: MEVA left out, G.Import)
         if (lb == 'mdt') or (lb == 'meva') then return with('mdt', 3) end
         return 'Dt_' .. join(path, 2)
@@ -238,7 +238,7 @@ end
 -- or Precast.Cure (Cure, Cura, Curaga) / Healing / Utsusemi / BlueMagic / Songs, and sets.Midcast, Midcast.SIRD,
 -- then the spell's own, its kind's (Cure, Refresh, Enfeebling.Potency...) or its skill's; a weapon skill sets.WS,
 -- WS[ws], then WS[ws][mode] or else WS[mode] (not in mode TP); an ability sets.JA[name], by kind for rolls, Quick
--- Draw, Waltz, Jig, Samba, Step and Flourish. Its mode TP is the plain one (GoomSwap's Default): its sets are
+-- Draw, Waltz, Jig, Samba, Step and Flourish. Its mode TP is the plain one (MeebSwap's Default): its sets are
 -- merged into the base ones; ACC is /mset acc, SB /mset sb.
 local MIRDAIN_MODE = { acc = 'Acc', sb = 'SubtleBlow' }
 function G.MirdainMode(m)
@@ -265,13 +265,13 @@ local MIRDAIN_UNDER = { -- Midcast.<kind>.<x>
     dark = { macc = 'Dark_MACC', absorb = 'Absorb', enhancing = 'Dark_Enhancing' },
     bluemagic = { nuke = 'BluMagical', skill = 'BluSkill', acc = 'BluMagicAccuracy', healing = 'BluCure',
         enmity = 'BluEnmity' } }
--- the sample SMN's pact classes (its pet_midcast_custom): GoomSwap SMN's BloodPact (physical) and BloodPact_<kind>
+-- the sample SMN's pact classes (its pet_midcast_custom): MeebSwap SMN's BloodPact (physical) and BloodPact_<kind>
 local MIRDAIN_PET = { physical_bp = 'BloodPact', magic_bp = 'BloodPact_Magical', flamingcrush = 'Flaming Crush',
     summoningmagic = 'BloodPact_Skill' }
 -- song kinds its equip_song_gear picks by name (the first a song's name has, in this order)
 local MIRDAIN_SONGS = { 'Finale', 'Lullaby', 'Threnody', 'Elegy', 'Requiem', 'March', 'Minuet', 'Madrigal', 'Ballad',
     'Scherzo', 'Mazurka', 'Paeon', 'Carol', 'Minne', 'Mambo', 'Etude', 'Prelude', 'Dirge', 'Sirvente', 'Aria' }
--- path: { 'OffenseMode', 'ACC' }. modes: the file's OffenseMode options, lower case. A GoomSwap name, { buff = X },
+-- path: { 'OffenseMode', 'ACC' }. modes: the file's OffenseMode options, lower case. A MeebSwap name, { buff = X },
 -- or nil for G.Name's. Aftermath sets: <base>_AM3_<weapon mode>; mode TP: <base>_TP (merged or left out after).
 function G.MirdainName(path, modes)
     local n, l = #path, {}
@@ -388,7 +388,7 @@ end
 
 -- After the sets are named: TP sets merged into the base ones, idle mode sets worn by rule (or left out when they
 -- are Idle), Shield made into Weapon_<X>_1h, Precast.Cure copied to Cura / Curaga, the JA base set put under each
--- ability's, the rules for its kinds' sets (out.rules), and what GoomSwap has no use for left out with a note.
+-- ability's, the rules for its kinds' sets (out.rules), and what MeebSwap has no use for left out with a note.
 function G.MirdainPost(out, modes)
     local function copy(s) local c = {}; for k, v in pairs(s) do c[k] = v end; return c end
     local function over(a, b) local c = copy(a); for k, v in pairs(b) do c[k] = v end; return c end
@@ -480,7 +480,7 @@ function G.MirdainPost(out, modes)
     if shield ~= nil then
         drop('Weapon_Shield', 'over each 1-handed weapon set when you can\'t dual wield: Weapon_<X>_1h')
     end
-    -- Precast.Cure is worn for Cure, Cura and Curaga: GoomSwap's precast goes by family
+    -- Precast.Cure is worn for Cure, Cura and Curaga: MeebSwap's precast goes by family
     local cure = out.sets.Cure_Precast
     for _, f in ipairs((cure ~= nil) and { 'Curaga_Precast', 'Cura_Precast' } or {}) do
         if out.sets[f] == nil then
@@ -524,7 +524,7 @@ function G.MirdainPost(out, modes)
     end
     out.rules = rules
     if #merged > 0 then
-        out.notes[#out.notes + 1] = 'Mirdain\'s TP mode is GoomSwap\'s Default, merged into the base sets (with '
+        out.notes[#out.notes + 1] = 'Mirdain\'s TP mode is MeebSwap\'s Default, merged into the base sets (with '
             .. 'Precast.FastCast): ' .. table.concat(merged, ', ')
     end
     for _, w in ipairs(whyOrder) do
@@ -557,7 +557,7 @@ end
 
 -- text: the GearSwap file. { sets = { [name] = set }, order = { names }, buffs = { [buff] = set }, notes = { lines } }.
 -- items: the character's -Items.lua text (G.ItemsFile), read first for its gear.X; its own sets.X are for every job:
--- left out unless GoomSwap has a name for them (sets.TreasureHunter: TH).
+-- left out unless MeebSwap has a name for them (sets.TreasureHunter: TH).
 function G.Import(text, items)
     local fromItems, itemSets = {}, {}
     for line in string.gmatch(items or '', '[^\n]+') do
@@ -587,7 +587,7 @@ function G.Import(text, items)
         from = {} }
     local seen, takenNote, seenName = {}, {}, {}
     -- Mirdain: one table under two names (sets.WS['Burning Blade'] = sets.WS.MAB) is worn by both: a copy for a
-    -- weapon skill, ability or spell by name, unless the first is a kind GoomSwap wears for all of them (Waltz)
+    -- weapon skill, ability or spell by name, unless the first is a kind MeebSwap wears for all of them (Waltz)
     local BYNAME = { ws = true, ja = true, midcast = true, precast = true, pet_midcast = true }
     local KINDS = { ['Phantom Roll'] = true, ['Quick Draw'] = true, Waltz = true, Jig = true, Samba = true, Step = true,
         Flourish = true }
@@ -672,13 +672,13 @@ function G.Import(text, items)
     if #itemSets > 0 then
         out.notes[#out.notes + 1] = 'left out, the Items file\'s sets for every job: ' .. table.concat(itemSets, ', ')
     end
-    -- Selindrile's helper sets, put on by its own code: GoomSwap does that itself, or a set by name does. Left out
+    -- Selindrile's helper sets, put on by its own code: MeebSwap does that itself, or a set by name does. Left out
     -- with a note, by reason; gear named only where it should go elsewhere (sets.MaxTP['Savage Blade'] too)
-    local MOONSHADE = 'ears for weapon skills at high TP or by time of day (GoomSwap takes Moonshade off at '
+    local MOONSHADE = 'ears for weapon skills at high TP or by time of day (MeebSwap takes Moonshade off at '
         .. 'MoonshadeTP)'
     local DROP = { MaxTP = { MOONSHADE }, AccMaxTP = { MOONSHADE }, DayMaxTPWSEars = { MOONSHADE },
         AccDayMaxTPWSEars = { MOONSHADE }, DayWSEars = { MOONSHADE }, AccDayWSEars = { MOONSHADE },
-        Schere = { 'an ear its WS enmity-down mode puts on' }, Obi = { 'GoomSwap picks obis itself (ElementGear)' },
+        Schere = { 'an ear its WS enmity-down mode puts on' }, Obi = { 'MeebSwap picks obis itself (ElementGear)' },
         DrainWeapon = { "Drain's weapons: put them in ['Drain'], and Drain in Always swap weapons for "
             .. '(HoldExempt)', true },
         DreadWeapon = { "Dread Spikes' weapons: put them in ['Dread Spikes'], and Dread Spikes in Always swap weapons "
@@ -692,23 +692,23 @@ function G.Import(text, items)
         MeleeCuraga = { 'nothing in Selindrile\'s code puts it on (its WHM has melee versions of Cure only)' },
         Learning = { 'its BLU learning mode' },
         Skillchain = { 'its SkillchainMode\'s WS gear: put it in the WS sets you skillchain with' },
-        ResistantMagicBurst = { 'CastingMode Resistant magic bursts: GoomSwap\'s burst set is Elemental Magic_Burst' },
+        ResistantMagicBurst = { 'CastingMode Resistant magic bursts: MeebSwap\'s burst set is Elemental Magic_Burst' },
         passive = { 'its Passive mode\'s sets, over idle and engaged (reraise gear: /idleset reraise, Idle_Reraise)' } }
     local SKIPPED = { { '_Fodder', 'Fodder mode versions (weak mobs)' }, { 'HighTierNuke', 'high-tier nuke versions: '
-        .. "GoomSwap's nuke set is Elemental Magic" }, { '^Idle_Sphere', "Selindrile's Sphere idle mode" },
+        .. "MeebSwap's nuke set is Elemental Magic" }, { '^Idle_Sphere', "Selindrile's Sphere idle mode" },
         { '^Blue Magic_Physical%u', 'Blue Magic by stat: BLU has one physical set (BluPhysical)' },
         { '^Blue Magic_Magical%u', 'Blue Magic by stat: BLU has one magical set (BluMagical)' },
         { '^Dt_%u+Reraise$', 'DefenseMode Reraise versions: /dt with /idleset reraise' },
-        { '^Dt_%u+_HP$', 'DefenseMode HP versions: GoomSwap has one Dt (/dt) and one mdt (/mdt)' },
+        { '^Dt_%u+_HP$', 'DefenseMode HP versions: MeebSwap has one Dt (/dt) and one mdt (/mdt)' },
         { '^Idle_Kite', 'idle modes for kiting: /kite wears Movement' },
         { '^Bestial Loyalty_', 'jug pets by its JugMode: put the jug you use in Bestial Loyalty / Call Beast' },
         { '^Call Beast_', 'jug pets by its JugMode: put the jug you use in Bestial Loyalty / Call Beast' } }
-    local LIGHT = { "cures in Light day or weather (GoomSwap's CureObi puts the obi on)" }
+    local LIGHT = { "cures in Light day or weather (MeebSwap's CureObi puts the obi on)" }
     local IDLEDT = { '/dt and /mdt put Dt and mdt over idle' }
     local PROC = { 'proc modes (/proc wears Proc engaged, Ws_Proc on a weapon skill)' }
     local SPELLTH = { "spells' TH versions (/th puts the TH set on over a spell's set)" }
-    local DWV = { "dual wield versions of action sets: GoomSwap's dual wield set is engaged only (Tp_DW)" }
-    -- named sets GoomSwap wears under its own name (latent_refresh: idle under 51% MP is the auto Idle_Refresh);
+    local DWV = { "dual wield versions of action sets: MeebSwap's dual wield set is engaged only (Tp_DW)" }
+    -- named sets MeebSwap wears under its own name (latent_refresh: idle under 51% MP is the auto Idle_Refresh);
     -- left out when the file has that set already
     local RENAME = { Self_Refresh = 'Refresh_Self', Self_Healing = 'Cure_Self', latent_refresh = 'Idle_Refresh',
         MagicBurst = 'Elemental Magic_Burst', IntEnfeebles = 'Int_Enfeebling', MndEnfeebles = 'Mind_Enfeebling',
@@ -792,11 +792,11 @@ function G.Import(text, items)
         if takenNote[n] ~= nil then out.notes[#out.notes + 1] = takenNote[n] end
     end
     if #renamedTo > 0 then
-        out.notes[#out.notes + 1] = 'as GoomSwap names them (Cure_Self: a cure on you; Idle_Refresh: idle, low MP; '
+        out.notes[#out.notes + 1] = 'as MeebSwap names them (Cure_Self: a cure on you; Idle_Refresh: idle, low MP; '
             .. 'Elemental Magic_Burst: a nuke in a skillchain; Int_ / Mind_Enfeebling: the RDM example\'s, by rule): '
             .. table.concat(renamedTo, ', ')
     end
-    -- CastingMode SIRD: GoomSwap's SIR is one set over every spell (/sir). The file's midcast one (sets.midcast.SIRD)
+    -- CastingMode SIRD: MeebSwap's SIR is one set over every spell (/sir). The file's midcast one (sets.midcast.SIRD)
     -- becomes it, else the first; the others left out
     local sird, sirdFrom, sirdLeft = nil, nil, {}
     for _, n in ipairs(out.order) do
@@ -824,7 +824,7 @@ function G.Import(text, items)
         out.notes[#out.notes + 1] = 'left out, put on by the file\'s own code: ' .. table.concat(byWhy[w], ', ')
             .. ': ' .. w
     end
-    -- SomeAcc / FullAcc (Selindrile's accuracy steps) fold into Acc, GoomSwap's one (/mset acc, /wsset acc): the
+    -- SomeAcc / FullAcc (Selindrile's accuracy steps) fold into Acc, MeebSwap's one (/mset acc, /wsset acc): the
     -- file's own Acc set kept where it has one, else the first of them in the file's order becomes it
     local dropped, renamed, kept = {}, {}, {}
     for _, n in ipairs(out.order) do
@@ -879,7 +879,7 @@ function G.Import(text, items)
                 have[string.lower(G.MirdainMode(k))], om[#om + 1] = true, G.MirdainMode(k)
             end
         end
-        -- its starting weapon mode first (Unlocked / Locked: GoomSwap's None, weapons left alone)
+        -- its starting weapon mode first (Unlocked / Locked: MeebSwap's None, weapons left alone)
         local wstart = string.match(plain, "state%.WeaponMode%s*:%s*set%s*%(%s*['\"]([^'\"]+)")
         if (wstart ~= nil) and ((string.lower(wstart) == 'unlocked') or (string.lower(wstart) == 'locked')) then
             out.modes.KeepNone = true
@@ -891,10 +891,10 @@ function G.Import(text, items)
         out.notes[#out.notes + 1] = "Mirdain's OffenseMode is /mset (TP: Default, ACC: acc, SB: sb), its WeaponMode /wm"
             .. (((start ~= nil) and (string.lower(start) ~= 'tp')) and ("; it starts in " .. start .. ': /mset '
             .. string.lower(G.MirdainMode(start)) .. ' after loading') or '') .. ". Its WS[mode] went over a weapon "
-            .. "skill's own set; GoomSwap's Ws_<mode> goes under it (<WS>_<mode>, as WS[ws][mode], over it)"
+            .. "skill's own set; MeebSwap's Ws_<mode> goes under it (<WS>_<mode>, as WS[ws][mode], over it)"
 
     end
-    -- sets GoomSwap has no moment for, by name: say what to do with them
+    -- sets MeebSwap has no moment for, by name: say what to do with them
     local am, wsm, low, pdl = {}, {}, 0, 0
     for _, n in ipairs(out.order) do
         if string.match(n, '^Tp_.*_AM3?$') or string.match(n, '^Tp_AM3?$') then am[#am + 1] = n end
@@ -910,7 +910,7 @@ function G.Import(text, items)
     end
     if #am > 0 then
         out.notes[#out.notes + 1] = 'Aftermath engaged sets (' .. table.concat(am, ', ', 1, math.min(#am, 6))
-            .. ((#am > 6) and ', ...' or '') .. '): GoomSwap wears these by buff, Buffs_Tp[\'Aftermath: Lv.3\'] '
+            .. ((#am > 6) and ', ...' or '') .. '): MeebSwap wears these by buff, Buffs_Tp[\'Aftermath: Lv.3\'] '
             .. '(or the level yours used): rename the one you want in /gcedit'
     end
     -- engaged sets of two modes at once (Tp_Acc_DT: OffenseMode Acc + HybridMode DT): /mset is one mode
@@ -931,7 +931,7 @@ function G.Import(text, items)
         end
         if c >= 2 then combos[#combos + 1] = n end
     end
-    -- one pair of them becomes /mset Hybrid (GoomSwap's mid-DT mode, as MNK's), with its DW and weapon versions
+    -- one pair of them becomes /mset Hybrid (MeebSwap's mid-DT mode, as MNK's), with its DW and weapon versions
     -- (Tp_Acc_DT: Tp_Hybrid, Tp_DW_Acc_DT: Tp_DW_Hybrid): the first by the file's HybridMode order; not when the
     -- file has a Hybrid mode of its own
     local hasHybrid = false
@@ -981,12 +981,12 @@ function G.Import(text, items)
     combos = rest
     if (#combos > 0) and not mirdain then
         out.notes[#out.notes + 1] = 'not worn, two modes at once (/mset is one): ' .. table.concat(combos, ', ', 1,
-            math.min(#combos, 6)) .. ((#combos > 6) and (' and ' .. (#combos - 6) .. ' more') or '') .. '. GoomSwap '
+            math.min(#combos, 6)) .. ((#combos > 6) and (' and ' .. (#combos - 6) .. ' more') or '') .. '. MeebSwap '
             .. 'layers them: /mset acc + /dt wears Tp_Acc, then Dt over it (empty Dt slots keep Tp_Acc\'s). Copy the '
             .. 'pieces you want into Dt, or delete them'
     end
     if #wsm > 0 then
-        out.notes[#out.notes + 1] = #wsm .. ' WS sets for WeaponskillMode Match: GoomSwap\'s WS variants follow /mset '
+        out.notes[#out.notes + 1] = #wsm .. ' WS sets for WeaponskillMode Match: MeebSwap\'s WS variants follow /mset '
             .. '(_Acc) already; rename or delete them'
     end
     if #out.idleBuffOrder > 0 then
@@ -1691,8 +1691,8 @@ local function ready(kind) -- a BST_READY list, as the rule's text
     for _, n in ipairs(BST_READY[kind]) do q[#q + 1] = "'" .. string.gsub(n, "'", "\\'") .. "'" end
     return '{ ' .. table.concat(q, ', ') .. ' }'
 end
--- Sets Selindrile's code puts on that no GoomSwap name does: a rule each, as the code reads (Int / Mind_Enfeebling:
--- the RDM example's own rules; element_Dark: its is_nuke, dark; RecoverMP: GoomSwap's BLM Mp_Body rule).
+-- Sets Selindrile's code puts on that no MeebSwap name does: a rule each, as the code reads (Int / Mind_Enfeebling:
+-- the RDM example's own rules; element_Dark: its is_nuke, dark; RecoverMP: MeebSwap's BLM Mp_Body rule).
 local SET_RULES = {
     { 'Int_Enfeebling', "{ on = 'Midcast', when = { skill = 'Enfeebling Magic', name = { has = 'Poison' }, nameset = "
         .. "false }, wear = 'Int_Enfeebling' }," },
@@ -1873,7 +1873,7 @@ function G.Run(args, say, err, setFile)
         imported.notes[#imported.notes + 1] = 'augments left as GearSwap wrote them (' .. tostring(whyAugs) .. ')'
     end
     local ef = io.open(root .. 'examples\\' .. job .. '.lua', 'rb')
-    if ef == nil then err('/gcimport: no luashitacast\\examples\\' .. job .. '.lua: copy GoomSwap\'s examples folder there.') return end
+    if ef == nil then err('/gcimport: no luashitacast\\examples\\' .. job .. '.lua: copy MeebSwap\'s examples folder there.') return end
     local template = ef:read('*a')
     ef:close()
     local draft, counts = G.Draft(template, imported, { file = string.match(path, '[^\\/]+$'), date = os.date('%Y-%m-%d') }, setFile)

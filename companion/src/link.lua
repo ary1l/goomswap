@@ -1,6 +1,6 @@
 -- The app's end of the link: every boxed character's game connects here (common\gclink.lua, by itself). Each
 -- character gets a world: what its game sent of itself (hello, player, bags, equipment, modes, records, engine,
--- moves), as GoomSwap's editor reads the game (shim\ashita.lua). Lines of Lua text (serial) both ways.
+-- moves), as MeebSwap's editor reads the game (shim\ashita.lua). Lines of Lua text (serial) both ways.
 local socket = require('socket')
 local serial = require('gcserial') -- (common\gcserial.lua, as the game reads it)
 local auth = require('gclinkauth')
@@ -31,7 +31,7 @@ function L.Start()
     end
     local s, err = socket.bind('127.0.0.1', L.PORT)
     if s == nil then
-        L.err = 'port ' .. L.PORT .. ' is taken (' .. tostring(err) .. '): is GoomSuite already open?'
+        L.err = 'port ' .. L.PORT .. ' is taken (' .. tostring(err) .. '): is MeebSuite already open?'
         return false
     end
     s:settimeout(0)
@@ -162,13 +162,13 @@ local function shake(conn, m)
             return true
         end
         if (type(m) == 'table') and (m.t == 'hello') then
-            return refuse('A game with an older GoomSwap connected: copy the newest common\\ into its '
+            return refuse('A game with an older MeebSwap connected: copy the newest common\\ into its '
                 .. 'luashitacast folder, then /lac reload there.')
         end
         return false -- not a game at all: closed without a word
     end
     if not auth.AppCheck(conn.key, conn.auth, m) then
-        return refuse('A connection failed the link handshake (not a GoomSwap game, or its link key is old: '
+        return refuse('A connection failed the link handshake (not a MeebSwap game, or its link key is old: '
             .. '/lac reload in that game).')
     end
     conn.authed = true

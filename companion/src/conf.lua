@@ -1,9 +1,9 @@
--- The GoomSuite app's window (LÖVE 11.5).
+-- The MeebSuite app's window (LÖVE 11.5).
 function love.conf(t)
     t.identity = 'goomswap-companion' -- its save folder (imgui.ini: where things were left); kept through the rename
     t.version = '11.5'
     t.console = false
-    t.window.title = 'GoomSuite'
+    t.window.title = 'MeebSuite'
     t.window.width = 1280
     t.window.height = 760
     t.window.minwidth = 900

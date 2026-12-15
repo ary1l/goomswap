@@ -1,14 +1,14 @@
--- The app's updater: the newest GitHub release of GoomSwap (ary1l/goomswap: its zip) and of goomui (ary1l/goomui: its
+-- The app's updater: the newest GitHub release of MeebSwap (ary1l/goomswap: its zip) and of MeebUI (ary1l/goomui: its
 -- tag's source zip), checked at start and every hour (Home > Updates: 15 minutes to 12 hours) (off: Home's or the Log's checkbox; update.txt in the app's
 -- save folder). Update downloads what is newer and puts it in each Ashita folder the app knows (the characters'
 -- games), the files it replaces kept first:
---   GoomSwap: common\ and examples\ into config\addons\luashitacast\ (old ones: luashitacast\goomswap\backup\<old>\),
+--   MeebSwap: common\ and examples\ into config\addons\luashitacast\ (old ones: luashitacast\meebswap\backup\<old>\),
 --     then /lac reload; and the app's own files (companion\app\): renamed away (<name>.old, removed at the next
 --     start), or, the running exe (it can't be renamed), written as <name>.new and moved in by a hidden script once
 --     this app has closed; then the new app starts.
---   goomui (only where addons\goomui\goomui.lua is): the addon into addons\goomui\ (its scripts\ left out; old files:
---     config\addons\goomui\backup\<old>\), then /addon reload goomui. With GoomSwap updated too, that waits for the
---     game's new GoomSwap (the one that lets the app send it): once the game's link says it loaded after the update.
+--   MeebUI (only where addons\meebui\meebui.lua is): the addon into addons\meebui\ (its scripts\ left out; old files:
+--     config\addons\meebui\backup\<old>\), then /addon reload MeebUI. With MeebSwap updated too, that waits for the
+--     game's new MeebSwap (the one that lets the app send it): once the game's link says it loaded after the update.
 --     Kept across the app's restart (update_later.txt).
 -- Downloads run in a thread (the window keeps drawing): urlmon's URLDownloadToFileA on Windows (no console window),
 -- else curl. Zips are read with LÖVE's own (love.filesystem.mount), nothing to install.
@@ -17,13 +17,13 @@ local verify = require('verify') -- (digests and signatures: verify.lua)
 
 local U = {}
 -- The owner's public signing key (ECDSA P-256, X and Y: 128 hex digits; companion/build/sign.sh keygen prints it).
--- Set: a GoomSwap or goomui release (not dev or alpha builds) is put in only with its goomsuite-manifest.txt signed by
+-- Set: a MeebSwap or MeebUI release (not dev or alpha builds) is put in only with its goomsuite-manifest.txt signed by
 -- that key, every file checked against it. '' until the key is made: releases go in unsigned, as before.
 U.SIGN_KEY = '6b2dcfb3d4b39e93cd2771542277737acf0cb095deecae0c79c40534e21abf1087aabedaa4221ed391f3602daf6653d4f0a1732b613e64adf851e590ee295a58'
 -- the choices for how often to check, in minutes (update.txt). Not under 15: each check asks GitHub about 3 times,
 -- and GitHub answers 60 an hour to one address without a login
 local EVERY = { 15, 30, 60, 180, 360, 720 }
-local LATER_FOR = 15 * 60 -- a reload waiting for its game's new GoomSwap: given up after 15 minutes
+local LATER_FOR = 15 * 60 -- a reload waiting for its game's new MeebSwap: given up after 15 minutes
 local fs, H -- shim.fs, the app's helpers: installs() -> { root }, chars(root) -> { { key, online, loadedAt, send } },
 -- note(text, bad), busy() -> why or nil, closeLink()
 
@@ -39,7 +39,7 @@ local alpha = false -- alpha builds (U.SetAlpha; the owner's: the alpha branch, 
 local later = {} -- { root, cmd, after, till, done = { char key }, held } (held: an automatic install's, sent on
 -- U.ReleaseHeld: a reload in the middle of a fight is not wanted)
 local holding = false -- installing automatically: the reloads are held
--- what a folder is to get though it isn't there yet (setup's "also goomui"): 'key\troot' lines in want.txt
+-- what a folder is to get though it isn't there yet (setup's "also meebui"): 'key\troot' lines in want.txt
 local wanted = {}
 local function want_key(key, root) return key .. '\t' .. string.lower(root) end
 function U.Wanted(key, root) return wanted[want_key(key, root)] == true end
@@ -88,11 +88,17 @@ local function write(path, data)
 end
 local function gc_version(text) return text and string.match(text, "gcinclude%.Version = '([^']+)'") or nil end
 local function addon_version(text) return text and string.match(text, "addon%.version%s*=%s*'([^']+)'") or nil end
--- goomui's icons: the version of goomui's set the app put in (icons\source.txt), 'own' for icons put there by hand
+-- MeebUI's folder name there: 'meebui' (addons\meebui\meebui.lua), or 'goomui' while only the goomui it was (to
+-- 0.99.1) is there. Its pictures, icons and config go by it until MeebUI is put in.
+local function ui_name(root)
+    if (not fs.exists(root .. 'addons/meebui/meebui.lua')) and fs.exists(root .. 'addons/goomui/goomui.lua') then return 'goomui' end
+    return 'meebui'
+end
+-- MeebUI's icons: the version of MeebUI's set the app put in (icons\source.txt), 'own' for icons put there by hand
 -- (never replaced), nil for none
 local iconsSeen = {} -- root -> { at, v }: a folder listing is kept 10 s (asked each frame while Set up shows)
 local function icons_version(root)
-    local d = root .. 'config/addons/goomui/icons/'
+    local d = root .. 'config/addons/' .. ui_name(root) .. '/icons/'
     local v = string.match(read(d .. 'source.txt') or '', '^goomui%-icons ([%w%.]+)')
     if v ~= nil then return v end
     local c, t = iconsSeen[root], os.time()
@@ -105,23 +111,26 @@ local function icons_version(root)
     return v
 end
 
--- goomui's pictures there: assets\version.txt; set 1 without it (goomui shipped it in its own zip up to 0.98.0.7)
+-- MeebUI's pictures there: assets\version.txt; set 1 without it (MeebUI shipped it in its own zip up to 0.98.0.7)
 local function assets_version(root)
-    local d = root .. 'addons/goomui/assets/'
+    local d = root .. 'addons/' .. ui_name(root) .. '/assets/'
     local v = string.match(read(d .. 'version.txt') or '', '^%s*([%w%.]+)')
     if v ~= nil then return v end
     if fs.exists(d .. 'minimap/100_0.jpgs') then return '1' end
     return nil
 end
 
--- Tourist's pictures there (goomui's Tourist): assets\tourist\version.txt, which the app writes; nil without it
+-- Tourist's pictures there (MeebUI's Tourist): assets\tourist\version.txt, which the app writes; nil without it
 local function tourist_version(root)
-    return string.match(read(root .. 'addons/goomui/assets/tourist/version.txt') or '', '^%s*([%w%.]+)')
+    return string.match(read(root .. 'addons/' .. ui_name(root) .. '/assets/tourist/version.txt') or '', '^%s*([%w%.]+)')
 end
-local function has_goomui(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end
+-- MeebUI there: meebui, or the goomui it was (to 0.99.1; addons\goomui\goomui.lua)
+local function has_goomui(root)
+    return U.Wanted('goomui', root) or fs.exists(root .. 'addons/meebui/meebui.lua') or fs.exists(root .. 'addons/goomui/goomui.lua')
+end
 
 local SOURCES = {
-    { key = 'goomswap', name = 'GoomSwap', app = true, reload = '/lac reload', repo = 'ary1l/goomswap',
+    { key = 'goomswap', name = 'MeebSwap', app = true, reload = '/lac reload', repo = 'ary1l/goomswap',
         signed = '^https://github%.com/ary1l/goomswap/releases/download/[%w%._%-]+/goomsuite%-manifest%.(%a+)$',
         api = 'https://api.github.com/repos/ary1l/goomswap/releases/latest',
         devApi = 'https://api.github.com/repos/GoomSuite/goomswap-dev/contents/release.json?ref=builds',
@@ -130,10 +139,10 @@ local SOURCES = {
         alphaAsset = '^https://api%.github%.com/repos/goomsuite/goomswap%-dev/contents/goomswap%-alpha%-[%w%.]+%.zip%?ref=builds%-alpha$',
         asset = '^https://github%.com/ary1l/goomswap/releases/download/[%w%._%-]+/[%w%._%-]+%.zip$',
         page = '^https://github%.com/ary1l/goomswap/releases/tag/',
-        present = function(root) return fs.exists(root .. 'addons') end, -- (every game the app knows runs GoomSwap; a moved or deleted one is skipped)
+        present = function(root) return fs.exists(root .. 'addons') end, -- (every game the app knows runs MeebSwap; a moved or deleted one is skipped)
         installed = function(root) return gc_version(read(root .. 'config/addons/luashitacast/common/gcinclude.lua')) end },
-    -- (quiet: a failed check says nothing, as GitHub answers 404 while a project has no release; GoomSwap's says)
-    { key = 'goomui', name = 'goomui', reload = '/addon reload goomui', quiet = true, repo = 'ary1l/goomui',
+    -- (quiet: a failed check says nothing, as GitHub answers 404 while a project has no release; MeebSwap's says)
+    { key = 'goomui', name = 'MeebUI', reload = '/addon reload meebui', quiet = true, repo = 'ary1l/goomui',
         signed = '^https://github%.com/ary1l/goomui/releases/download/[%w%._%-]+/goomsuite%-manifest%.(%a+)$',
         api = 'https://api.github.com/repos/ary1l/goomui/releases/latest',
         devApi = 'https://api.github.com/repos/GoomSuite/goomui-dev/contents/release.json?ref=builds',
@@ -142,22 +151,24 @@ local SOURCES = {
         alphaAsset = '^https://api%.github%.com/repos/goomsuite/goomui%-dev/contents/goomui%-alpha%-[%w%.]+%.zip%?ref=builds%-alpha$',
         archive = 'https://github.com/ary1l/goomui/archive/refs/tags/%s.zip',
         page = '^https://github%.com/ary1l/goomui/releases/tag/',
-        present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
-        installed = function(root) return addon_version(read(root .. 'addons/goomui/goomui.lua')) end },
-    -- goomui's pictures (minimap art, Sheol floors, icons: about 70 MB), kept apart from its code on goomui's 'assets'
+        present = function(root) return has_goomui(root) end,
+        -- (meebui's version, else the goomui it replaces: a newer MeebUI is put in beside it, in addons\meebui\)
+        installed = function(root) return addon_version(read(root .. 'addons/meebui/meebui.lua'))
+            or addon_version(read(root .. 'addons/goomui/goomui.lua')) end },
+    -- MeebUI's pictures (minimap art, Sheol floors, icons: about 70 MB), kept apart from its code on MeebUI's 'assets'
     -- branch so an update of the code is a small download; pinned to that branch's commit, every file checked against
-    -- the digest (a new set: the commit, the digest and this version raised, its assets/version.txt the same). Put in addons\goomui\assets\ where goomui is.
-    { key = 'assets', name = 'goomui pictures', reload = '/addon reload goomui',
+    -- the digest (a new set: the commit, the digest and this version raised, its assets/version.txt the same). Put in addons\meebui\assets\ where MeebUI is.
+    { key = 'assets', name = 'MeebUI pictures', reload = '/addon reload meebui',
         pinned = 'f0ef889bf8c7fe56e28f21f1eb5bb7cc63a84e11', version = '4', -- (the 'assets' branch's commit)
         digest = '788c43c70a89170938bc1843eb4f89184855b8788e0fd8f357025c471667c5f0', -- (manifest.py digest --top)
         archive = 'https://github.com/ary1l/goomui/archive/%s.zip',
         tree = 'https://github.com/ary1l/goomui/tree/%s',
-        present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
+        present = function(root) return has_goomui(root) end,
         installed = function(root) return assets_version(root) end },
-    -- goomui Tourist's pictures (about 300 MB): straight from Bryenne's own repository (Bryenne-Sylph/tourist), at a
-    -- fixed commit so they can't change under goomui; its data\ put in addons\goomui\assets\tourist\ with her
-    -- ReadMe. Opt in (Home > Updates: Tourist pictures), where goomui is. Version: her addon's at that commit.
-    { key = 'tourist', name = 'Tourist pictures', reload = '/addon reload goomui',
+    -- MeebUI Tourist's pictures (about 300 MB): straight from Bryenne's own repository (Bryenne-Sylph/tourist), at a
+    -- fixed commit so they can't change under MeebUI; its data\ put in addons\meebui\assets\tourist\ with her
+    -- ReadMe. Opt in (Home > Updates: Tourist pictures), where MeebUI is. Version: her addon's at that commit.
+    { key = 'tourist', name = 'Tourist pictures', reload = '/addon reload meebui',
         pinned = '7fc18c9e8403fb785cff13bd99f5a91a5b98aaa6', version = '1.5',
         archive = 'https://github.com/Bryenne-Sylph/tourist/archive/%s.zip',
         tree = 'https://github.com/Bryenne-Sylph/tourist/tree/%s',
@@ -165,25 +176,25 @@ local SOURCES = {
             return has_goomui(root) and (U.Wanted('tourist', root) or tourist_version(root) ~= nil)
         end,
         installed = tourist_version },
-    -- Thorny's LuAshitacast (MIT), unchanged: the version GoomSwap is tested with (pinned to its tag's commit, every
+    -- Thorny's LuAshitacast (MIT), unchanged: the version MeebSwap is tested with (pinned to its tag's commit, every
     -- file checked against the digest: moved on by hand, here), from that commit's source zip. Never older over newer: a newer one there is left alone.
     { key = 'lac', name = 'LuAshitacast', reload = '/addon reload luashitacast',
         pinned = '7ed398edd3ebbdc8af86a79e5d3427da42e3a34a', version = '2.14', -- (tag v2.14's commit)
         digest = '951fa0c524dc7f35a9d6822a1546c3496d3fa720d45923ea7386fb2687c7f2e7', -- (manifest.py digest --top)
         archive = 'https://github.com/ThornyFFXI/LuAshitacast/archive/%s.zip',
         tree = 'https://github.com/ThornyFFXI/LuAshitacast/tree/%s',
-        present = function(root) return fs.exists(root .. 'addons') end, -- (every GoomSwap game runs it; a moved or deleted one is skipped)
+        present = function(root) return fs.exists(root .. 'addons') end, -- (every MeebSwap game runs it; a moved or deleted one is skipped)
         installed = function(root) return addon_version(read(root .. 'addons/luashitacast/luashitacast.lua')) end },
-    -- goomui's own icon set (64 px, refined: abilities, spells, weapon skills, misc, skillchains), the zip on goomui's
-    -- pre-release 'icons' (a pre-release: GitHub's latest release stays goomui's own), pinned; version: the set's, in
-    -- its source.txt (a new set: its zip replaced on that release, this and its digest raised). Put in where goomui has no icons,
+    -- MeebUI's own icon set (64 px, refined: abilities, spells, weapon skills, misc, skillchains), the zip on MeebUI's
+    -- pre-release 'icons' (a pre-release: GitHub's latest release stays MeebUI's own), pinned; version: the set's, in
+    -- its source.txt (a new set: its zip replaced on that release, this and its digest raised). Put in where MeebUI has no icons,
     -- and over an older set of these; never over a set of one's own.
-    { key = 'icons', name = 'goomui icons', reload = '/addon reload goomui',
+    { key = 'icons', name = 'MeebUI icons', reload = '/addon reload meebui',
         pinned = 'icons', version = '2',
         digest = '1aee3a5afabfccd987c7fba57365da41763abdc8dda495316fad80985766c81c', -- (manifest.py digest: the zip's root)
         archive = 'https://github.com/ary1l/goomui/releases/download/%s/goomui_icons.zip',
         tree = 'https://github.com/ary1l/goomui/releases/tag/%s',
-        present = function(root) return U.Wanted('goomui', root) or fs.exists(root .. 'addons/goomui/goomui.lua') end,
+        present = function(root) return has_goomui(root) end,
         installed = icons_version },
     -- DecentWarp (ary1l/decentwarp): no releases, its main branch is the release; the version is decentwarp.lua's
     -- addon.version there ('.18'). Put in where Home > Updates: DecentWarp is ticked (U.Want), kept up to date
@@ -206,7 +217,7 @@ local function parts(v)
     for n in string.gmatch(v, '%d+') do out[#out + 1] = tonumber(n) end
     return (#out > 0) and out or nil
 end
--- goomui's releases before it took GoomSwap's version (0.98.0.2 on): older than any of these
+-- MeebUI's releases before it took MeebSwap's version (0.98.0.2 on): older than any of these
 local LEGACY = { goomui = { ['2.0'] = true, ['2.1'] = true, ['2.2'] = true } }
 function U.Newer(a, b, key) -- a newer than b (key: the source, for its legacy versions)
     local old = LEGACY[key or '']
@@ -269,7 +280,7 @@ if cfg ~= '' then -- the private dev repos: curl with the tester key's headers (
     ok = (code == 0)
     if (not ok) and (err == nil) then
         err = (code == 22) and ('GitHub said no: the build was likely just replaced by a newer one (Check for updates '
-            .. 'now, then Update now), or the tester key can\'t read GoomSuite\'s dev builds')
+            .. 'now, then Update now), or the tester key can\'t read MeebSuite\'s dev builds')
             or ('curl exit ' .. tostring(code))
     end
     love.thread.getChannel(ch):push({ ok = ok, err = err })
@@ -293,8 +304,8 @@ if not ok then
 end
 love.thread.getChannel(ch):push({ ok = ok, err = err })
 ]=]
--- the tester key (a GitHub fine-grained token, Contents read-only on GoomSuite's private dev repos): key.txt in the
--- app's save folder, on this PC only; sent only to api.github.com for GoomSuite's repos (the dev and alpha builds)
+-- the tester key (a GitHub fine-grained token, Contents read-only on MeebSuite's private dev repos): key.txt in the
+-- app's save folder, on this PC only; sent only to api.github.com for MeebSuite's repos (the dev and alpha builds)
 local key = nil
 function U.Key()
     if key == nil then key = string.match(love.filesystem.read('key.txt') or '', '^%s*(%S+)') or '' end
@@ -319,7 +330,7 @@ local function start(q)
     if q.cfg then -- (a POST: its headers and body file in curl's config file)
         love.filesystem.write('update/curl.cfg', q.cfg)
         cfg = native(save_dir() .. 'update/curl.cfg')
-    elseif keyed(q.url) then -- (the key goes only to api.github.com, only for GoomSuite's repos)
+    elseif keyed(q.url) then -- (the key goes only to api.github.com, only for MeebSuite's repos)
         love.filesystem.write('update/curl.cfg', 'header = "Authorization: Bearer ' .. U.Key() .. '"\n'
             .. 'header = "Accept: application/vnd.github.raw+json"\nheader = "X-GitHub-Api-Version: 2022-11-28"\n')
         cfg = native(save_dir() .. 'update/curl.cfg')
@@ -329,7 +340,7 @@ local function start(q)
 end
 local function fetch(url, name, done, soft) queue[#queue + 1] = { url = url, name = name, done = done, soft = soft } end
 
--- == bug reports: sent to GoomSuite's relay (a Cloudflare Worker: goomsuite-notes relay/bugreport), which opens a
+-- == bug reports: sent to MeebSuite's relay (a Cloudflare Worker: goomsuite-notes relay/bugreport), which opens a
 -- GitHub issue. No account, no email. '' until the relay is up (then Home's Report a problem opens GitHub instead) ==
 U.REPORT_URL = 'https://goomsuite-report.aryllcycle.workers.dev/report'
 -- body: the report as JSON text; done(ok, words): ok and the issue's number, or why not
@@ -350,7 +361,7 @@ function U.Report(body, done)
 end
 
 -- == version info: at most once a day, after an update check, the relay is told which versions this PC runs (so the
--- owner can see who is on what). Sent: a random install ID made once here (id.txt), the app's, GoomSwap's and goomui's
+-- owner can see who is on what). Sent: a random install ID made once here (id.txt), the app's, MeebSwap's and MeebUI's
 -- versions, the channel (stable, dev or alpha) and the name typed on Home (blank: none); again the same day only when
 -- one of those changed. Nothing else; the relay keeps no address. Off on Home (Send version info). ping.txt: 'on|off'
 -- then the name ==
@@ -415,7 +426,7 @@ end
 
 -- == the tester key's test: asks GitHub for each private repo (not its builds: there may be none yet); U.keyTest = { state = 'testing' | 'ok' |
 -- 'bad', text } (nil: not tested). GitHub's no: 401 Bad credentials (wrong, expired, deleted), 404 Not Found (the
--- key can't see that repo: wrong owner or repos, or GoomSuite's owner has not approved it yet) ==
+-- key can't see that repo: wrong owner or repos, or MeebSuite's owner has not approved it yet) ==
 U.keyTest = nil
 U.OnKey = nil -- (the app's: function(ok, why) when a test ends)
 local KEY_REPOS = { 'goomswap-dev', 'goomui-dev' }
@@ -445,8 +456,8 @@ function U.TestKey()
                 elseif string.find(text or '', 'Bad credentials', 1, true) then
                     why = 'GitHub does not know this key (mistyped, expired or deleted): make a new one'
                 elseif string.find(text or '', 'Not Found', 1, true) then
-                    why = 'the key can\'t see ' .. repo .. ': give it GoomSuite as owner and both repos, or wait for'
-                        .. ' GoomSuite\'s owner to approve it'
+                    why = 'the key can\'t see ' .. repo .. ': give it MeebSuite as owner and both repos, or wait for'
+                        .. ' MeebSuite\'s owner to approve it'
                 else
                     why = 'GitHub said: ' .. (string.match(text or '', '"message"%s*:%s*"([^"]+)"') or 'no')
                 end
@@ -573,7 +584,7 @@ function U.Held()
     for _, l in ipairs(later) do if l.held then n = n + 1 end end
     return n
 end
--- cmd to every game at root once it has loaded at or after `after` (os.time()): Check for updates' goomui reload
+-- cmd to every game at root once it has loaded at or after `after` (os.time()): Check for updates' MeebUI reload
 -- after its /lac reload
 function U.ReloadLater(root, cmd, after) reload_later(root, cmd, after) end
 U.installedAt = 0 -- os.time() of the last install
@@ -664,7 +675,7 @@ function U.Check()
             local asset = isAlpha and src.alphaAsset or (isDev and src.devAsset or src.asset)
             if asset then
                 for u in string.gmatch(text or '', '"browser_download_url"%s*:%s*"([^"]+)"') do
-                    -- (lower case: GitHub names goomui's repository GoomUI in its links)
+                    -- (lower case: GitHub names MeebUI's repository MeebUI in its links)
                     if string.match(string.lower(u), asset) then url = u break end
                 end
             elseif tag and string.match(tag, '^[%w%._%-]+$') then
@@ -882,7 +893,7 @@ local function restart(dir)
             for _, m in ipairs(moves) do L[#L + 1] = 'if exist "' .. m .. '.new" if %n% lss 30 goto wait' end
             L[#L + 1] = 'start "" "' .. name .. '"'
             L[#L + 1] = '(goto) 2>nul & del "%~f0"'
-            local bat = dir .. '/goomswap_update.cmd'
+            local bat = dir .. '/meebswap_update.cmd'
             if not write(bat, table.concat(L, '\r\n') .. '\r\n') then return false end
             -- (outer quotes doubled: cmd /c strips one pair when the path has ( ) & @ ^, as in "Program Files (x86)")
             file, params, show = 'cmd.exe', '/c ""' .. native(bat) .. '""', 0
@@ -907,7 +918,7 @@ local function with_zip(name, mp, fn)
 end
 
 local INSTALL = {}
--- The repository's own files that a copy of it unzipped into luashitacast left there (GoomSwap uses only common\ and
+-- The repository's own files that a copy of it unzipped into luashitacast left there (MeebSwap uses only common\ and
 -- examples\): docs\, defaults\ and README.md as the zip has them, .github\'s workflows. Only files of those names go;
 -- a folder goes once it is empty, so anything of one's own stays. companion\ stays (the app may run from it).
 local GITHUB = { 'workflows/check.yml', 'workflows/release.yml' }
@@ -934,18 +945,18 @@ function INSTALL.goomswap(item, sentLac)
     local restartDir = nil
     with_zip('goomswap.zip', 'gsu_goomswap', function()
         local v = gc_version(love.filesystem.read('gsu_goomswap/common/gcinclude.lua'))
-        if v ~= item.version then error('the GoomSwap zip holds ' .. tostring(v) .. ', not ' .. item.version) end
+        if v ~= item.version then error('the MeebSwap zip holds ' .. tostring(v) .. ', not ' .. item.version) end
         for _, r in ipairs(item.roots) do
             local lac = r.root .. 'config/addons/luashitacast/'
             mkdirs(r.root, 'config/addons/luashitacast')
             -- (new here: nothing to keep, so no backup folder)
-            local backup = (r.version == nil) and (lac .. 'goomswap/backup/new/')
-                or mkdirs(r.root, 'config/addons/luashitacast/goomswap/backup/' .. r.version)
+            local backup = (r.version == nil) and (lac .. 'meebswap/backup/new/')
+                or mkdirs(r.root, 'config/addons/luashitacast/meebswap/backup/' .. r.version)
             local n = copy_tree('gsu_goomswap/common/', lac .. 'common/', backup .. 'common/')
             n = n + copy_tree('gsu_goomswap/examples/', lac .. 'examples/', backup .. 'examples/')
             tidy_lac(lac)
-            H.note((r.version == nil) and string.format('%s: GoomSwap %s put in (%d files).', r.root, item.version, n)
-                or string.format('%s: GoomSwap %s (%d files; the old ones in goomswap\\backup\\%s).', r.root,
+            H.note((r.version == nil) and string.format('%s: MeebSwap %s put in (%d files).', r.root, item.version, n)
+                or string.format('%s: MeebSwap %s (%d files; the old ones in meebswap\\backup\\%s).', r.root,
                 item.version, n, r.version), false)
             reload_later(r.root, '/lac reload', 0)
             sentLac[r.root] = os.time()
@@ -962,31 +973,54 @@ end
 local GOOMUI_SKIP = { ['scripts'] = true }
 function INSTALL.goomui(item, sentLac)
     with_zip('goomui.zip', 'gsu_goomui', function()
-        local top
+        -- MeebUI's zip has meebui.lua; one from before (goomui, to 0.99.1) goomui.lua: that one goes in addons\goomui\
+        local top, name
         for _, d in ipairs(love.filesystem.getDirectoryItems('gsu_goomui')) do
-            if love.filesystem.getInfo('gsu_goomui/' .. d .. '/goomui.lua') then top = 'gsu_goomui/' .. d .. '/' end
+            for _, n in ipairs({ 'meebui', 'goomui' }) do
+                if (top == nil) and love.filesystem.getInfo('gsu_goomui/' .. d .. '/' .. n .. '.lua') then
+                    top, name = 'gsu_goomui/' .. d .. '/', n
+                end
+            end
         end
-        if top == nil then error('the goomui zip has no goomui.lua') end
-        local v = addon_version(love.filesystem.read(top .. 'goomui.lua'))
-        if v ~= item.version then error('the goomui zip holds ' .. tostring(v) .. ', not ' .. item.version) end
-        local skip = function(rel, name)
-            return (string.sub(name, 1, 1) == '.') or (name == '__pycache__') or ((rel == '') and GOOMUI_SKIP[name])
+        if top == nil then error('the MeebUI zip has no meebui.lua') end
+        local v = addon_version(love.filesystem.read(top .. name .. '.lua'))
+        if v ~= item.version then error('the MeebUI zip holds ' .. tostring(v) .. ', not ' .. item.version) end
+        local skip = function(rel, n)
+            return (string.sub(n, 1, 1) == '.') or (n == '__pycache__') or ((rel == '') and GOOMUI_SKIP[n])
         end
         for _, r in ipairs(item.roots) do
-            local backup = (r.version == nil) and (r.root .. 'config/addons/goomui/backup/new/')
-                or mkdirs(r.root, 'config/addons/goomui/backup/' .. r.version)
-            local n = copy_tree(top, r.root .. 'addons/goomui/', backup, skip)
-            if r.version == nil then -- (new here: nothing to reload; the game loads it next: /addon load goomui)
-                H.note(string.format('%s: goomui %s put in. In game: /addon load goomui (the setup can add it to the'
-                    .. ' startup script).', r.root, item.version), false)
+            -- goomui there, MeebUI new: put in beside it (the old one stays, for going back); its pictures moved over
+            -- (370 MB: not copied). MeebUI copies goomui's settings over itself as it loads.
+            local moving = (name == 'meebui') and not fs.exists(r.root .. 'addons/meebui/meebui.lua')
+                and fs.exists(r.root .. 'addons/goomui/goomui.lua')
+            if moving then
+                mkdirs(r.root, 'addons/meebui')
+                if fs.exists(r.root .. 'addons/goomui/assets') and not fs.exists(r.root .. 'addons/meebui/assets') then
+                    os.rename(r.root .. 'addons/goomui/assets', r.root .. 'addons/meebui/assets')
+                end
+            end
+            local was = (not moving) and r.version or nil
+            local backup = (was == nil) and (r.root .. 'config/addons/' .. name .. '/backup/new/')
+                or mkdirs(r.root, 'config/addons/' .. name .. '/backup/' .. was)
+            local n = copy_tree(top, r.root .. 'addons/' .. name .. '/', backup, skip)
+            if moving then -- (once the game's new MeebSwap lets the app send them: goomui out, MeebUI in)
+                H.note(string.format('%s: MeebUI %s put in (it was goomui: addons\\goomui stays, for going back). In'
+                    .. ' game: /addon unload goomui, then /addon load meebui. Set up changes the startup script\'s'
+                    .. ' goomui line to meebui.', r.root, item.version), false)
+                reload_later(r.root, '/addon load meebui', sentLac[r.root] or 0)
+                reload_later(r.root, '/addon unload goomui', sentLac[r.root] or 0)
+                sentLac['meebui:' .. r.root] = true
+            elseif was == nil then -- (new here: nothing to reload; the game loads it next)
+                H.note(string.format('%s: MeebUI %s put in. In game: /addon load %s (the setup can add it to the'
+                    .. ' startup script).', r.root, item.version, name), false)
                 U.Want('goomui', r.root, false)
-                sentLac['goomui:' .. r.root] = true
+                sentLac['meebui:' .. r.root] = true
             else
-                H.note(string.format('%s: goomui %s (%d files; the old ones in config\\addons\\goomui\\backup\\%s).',
-                    r.root, item.version, n, r.version), false)
-                -- (after GoomSwap's reload, when that came too: the game's new GoomSwap lets the app send it)
-                reload_later(r.root, '/addon reload goomui', sentLac[r.root] or 0)
-                sentLac['goomui:' .. r.root] = true
+                H.note(string.format('%s: MeebUI %s (%d files; the old ones in config\\addons\\%s\\backup\\%s).',
+                    r.root, item.version, n, name, was), false)
+                -- (after MeebSwap's reload, when that came too: the game's new MeebSwap lets the app send it)
+                reload_later(r.root, '/addon reload ' .. name, sentLac[r.root] or 0)
+                sentLac['meebui:' .. r.root] = true
             end
         end
     end)
@@ -1014,18 +1048,19 @@ local function copy_icons(from, dir, over, rel, n)
 end
 function INSTALL.icons(item, sentLac)
     with_zip('icons.zip', 'gsu_icons', function()
-        local top = 'gsu_icons/goomui/icons/'
-        if not love.filesystem.getInfo(top .. 'spells') then error('the icons zip has no goomui/icons/spells') end
+        local top = 'gsu_icons/meebui/icons/'
+        if not love.filesystem.getInfo(top .. 'spells') then error('the icons zip has no meebui/icons/spells') end
         for _, r in ipairs(item.roots) do
-            local dir = mkdirs(r.root, 'config/addons/goomui/icons')
+            local dir = mkdirs(r.root, 'config/addons/' .. ui_name(r.root) .. '/icons')
             -- (none there: never over a stray file; an older set of these: replaced)
             local n = copy_icons(top, dir, r.version ~= nil)
             write(dir .. 'source.txt', 'goomui-icons ' .. item.version .. '\n')
             iconsSeen[r.root] = nil
-            H.note(string.format('%s: goomui icons %s put in (%d files).', r.root, item.version, n), false)
-            -- (goomui keeps a missing picture missing until it loads again)
-            if not sentLac['goomui:' .. r.root] and fs.exists(r.root .. 'addons/goomui/goomui.lua') then
-                reload_later(r.root, '/addon reload goomui', sentLac[r.root] or 0)
+            H.note(string.format('%s: MeebUI icons %s put in (%d files).', r.root, item.version, n), false)
+            -- (MeebUI keeps a missing picture missing until it loads again)
+            local un = ui_name(r.root)
+            if not sentLac['meebui:' .. r.root] and fs.exists(r.root .. 'addons/' .. un .. '/' .. un .. '.lua') then
+                reload_later(r.root, '/addon reload ' .. un, sentLac[r.root] or 0)
             end
         end
     end)
@@ -1037,15 +1072,16 @@ function INSTALL.assets(item, sentLac)
         for _, d in ipairs(love.filesystem.getDirectoryItems('gsu_assets')) do
             if love.filesystem.getInfo('gsu_assets/' .. d .. '/assets/version.txt') then top = 'gsu_assets/' .. d .. '/assets/' end
         end
-        if top == nil then error('the goomui pictures zip has no assets/version.txt') end
+        if top == nil then error('the MeebUI pictures zip has no assets/version.txt') end
         local v = string.match(love.filesystem.read(top .. 'version.txt') or '', '^%s*([%w%.]+)')
-        if v ~= item.version then error('the goomui pictures zip holds ' .. tostring(v) .. ', not ' .. item.version) end
+        if v ~= item.version then error('the MeebUI pictures zip holds ' .. tostring(v) .. ', not ' .. item.version) end
         for _, r in ipairs(item.roots) do
             -- (pictures only, the same names a new set has: replaced without a backup of 70 MB)
-            local n = copy_icons(top, mkdirs(r.root, 'addons/goomui/assets'), true)
-            H.note(string.format('%s: goomui pictures %s put in (%d files).', r.root, item.version, n), false)
-            if not sentLac['goomui:' .. r.root] and fs.exists(r.root .. 'addons/goomui/goomui.lua') then
-                reload_later(r.root, '/addon reload goomui', sentLac[r.root] or 0)
+            local n = copy_icons(top, mkdirs(r.root, 'addons/' .. ui_name(r.root) .. '/assets'), true)
+            H.note(string.format('%s: MeebUI pictures %s put in (%d files).', r.root, item.version, n), false)
+            local un = ui_name(r.root)
+            if not sentLac['meebui:' .. r.root] and fs.exists(r.root .. 'addons/' .. un .. '/' .. un .. '.lua') then
+                reload_later(r.root, '/addon reload ' .. un, sentLac[r.root] or 0)
             end
         end
     end)
@@ -1060,17 +1096,18 @@ function INSTALL.tourist(item, sentLac)
         if top == nil then error('the Tourist zip has no data/large') end
         local readme = love.filesystem.read(top .. 'ReadMe.md')
         for _, r in ipairs(item.roots) do
-            local dir = mkdirs(r.root, 'addons/goomui/assets/tourist')
+            local dir = mkdirs(r.root, 'addons/' .. ui_name(r.root) .. '/assets/tourist')
             -- (pictures only, the same names each time: replaced without a backup of 300 MB)
             local n = copy_icons(top .. 'data/', dir, true)
             if readme ~= nil then write(dir .. 'ReadMe.md', readme) end
             write(dir .. 'source.txt', 'Tourist pictures by Bryenne [Sylph] (zoning lookup by Kenshi), unchanged from '
                 .. 'https://github.com/Bryenne-Sylph/tourist at commit ' .. item.src.pinned .. '. Her terms: ReadMe.md '
-                .. 'here and the headers of goomui\\modules\\tourist_zonelines.lua and tourist_subtitles.lua.\n')
+                .. 'here and the headers of meebui\\modules\\tourist_zonelines.lua and tourist_subtitles.lua.\n')
             write(dir .. 'version.txt', item.version .. '\n')
             H.note(string.format('%s: Tourist pictures %s put in (%d files, Bryenne\'s).', r.root, item.version, n), false)
-            if not sentLac['goomui:' .. r.root] and fs.exists(r.root .. 'addons/goomui/goomui.lua') then
-                reload_later(r.root, '/addon reload goomui', sentLac[r.root] or 0)
+            local un = ui_name(r.root)
+            if not sentLac['meebui:' .. r.root] and fs.exists(r.root .. 'addons/' .. un .. '/' .. un .. '.lua') then
+                reload_later(r.root, '/addon reload ' .. un, sentLac[r.root] or 0)
             end
         end
     end)
@@ -1096,7 +1133,7 @@ function INSTALL.lac(item, sentLac)
             else
                 H.note(string.format('%s: LuAshitacast %s (%d files; the old ones in config\\addons\\luashitacast\\'
                     .. 'luashitacast-backup\\%s).', r.root, item.version, n, r.version), false)
-                -- (after GoomSwap's reload, when that came too: its new link lets the app send this)
+                -- (after MeebSwap's reload, when that came too: its new link lets the app send this)
                 reload_later(r.root, '/addon reload luashitacast', sentLac[r.root] or 0)
             end
         end
@@ -1124,18 +1161,18 @@ function INSTALL.decentwarp(item, sentLac)
 end
 
 -- An older app's update keeps the replaced files in luashitacast\goomswap-backup\<version>\ (the update to this app
--- runs that app's code): moved into goomswap\backup\, where GoomSwap keeps its data, once per game folder.
+-- runs that app's code): moved into meebswap\backup\, where MeebSwap keeps its data, once per game folder.
 local merged, mergeAt = {}, 0
 local function merge_old_backup(root)
     local old = root .. 'config/addons/luashitacast/goomswap-backup/'
     if fs.exists(old) then
-        local new = mkdirs(root, 'config/addons/luashitacast/goomswap/backup')
+        local new = mkdirs(root, 'config/addons/luashitacast/meebswap/backup')
         for _, d in ipairs(fs.get_dirs(old)) do
             if not fs.exists(new .. d) then os.rename(old .. d, new .. d) end
         end
         fs.remove_dir(old)
     end
-    -- and the repository leftovers (tidy_lac): an older app's update didn't clear them; the last GoomSwap zip is kept
+    -- and the repository leftovers (tidy_lac): an older app's update didn't clear them; the last MeebSwap zip is kept
     if love.filesystem.getInfo('update/goomswap.zip') then
         with_zip('goomswap.zip', 'gsu_goomswap', function() tidy_lac(root .. 'config/addons/luashitacast/') end)
     end
@@ -1182,14 +1219,14 @@ local function install(items, auto)
     U.installedAt = os.time() -- (a reload sent before this did not load these files: main's pump sends it again)
     holding = auto == true
     local sentLac, restartDir = {}, nil
-    for _, item in ipairs(items) do -- (GoomSwap first: SOURCES' order)
+    for _, item in ipairs(items) do -- (MeebSwap first: SOURCES' order)
         local d = INSTALL[item.src.key](item, sentLac)
         restartDir = restartDir or d
     end
     holding = false
     if auto and (U.Held() > 0) then
         H.note('Updated automatically. In game, when it suits you: Home > Updates > Reload in game now (or /lac reload'
-            .. ' and /addon reload goomui).', false)
+            .. ' and /addon reload MeebUI).', false)
     end
     -- (the app starting again: the new one sends them, once its games are back; sent from here they could be lost
     -- in a queue that closes with this app)

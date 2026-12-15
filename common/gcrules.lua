@@ -1,4 +1,4 @@
--- Rules: a job file's "when this, wear that" as data (gcinclude.Rules), so its conditions need no Lua. GoomSwap
+-- Rules: a job file's "when this, wear that" as data (gcinclude.Rules), so its conditions need no Lua. MeebSwap
 -- compiles them once at load and runs them from its own handler wrappers; the job file's code is untouched.
 --
 --   gcinclude.Rules = {
@@ -14,7 +14,7 @@
 -- on: the phase (PHASES). when: every key must hold; `any = { {...}, {...} }` holds when one of its tables does.
 -- wear: a set by name, with its weapon and /mset versions as gcinclude.ByName wears them (exact = true: that set
 -- only, as gFunc.EquipSet). item: slot -> item. layer: 'job' (the default: where a job file's own `if` goes, under
--- GoomSwap's layers) or 'top' (over them; still under /lock, holds, Incapacitated, Sleeping, Doomed, SmartSwap and
+-- MeebSwap's layers) or 'top' (over them; still under /lock, holds, Incapacitated, Sleeping, Doomed, SmartSwap and
 -- the item a spell needs, as Dispelga's Daybreak). at: a spot in the job file's code (`gcinclude.RulesAt('Midcast 1')`, left by /gcedit's
 -- Convert where `if`s were), so the rule goes on exactly there; layer is then not used. stop: cancel the action (Precast, Ability, Weaponskill, Item, Preshot only: LAC's
 -- CancelAction). off: kept, not used. note: your words, shown in /gcedit.
@@ -103,17 +103,17 @@ R.KEYS = {
     { key = 'pettp', label = "Pet's TP", kind = 'number' },
     { key = 'petname', label = "Pet's name", kind = 'text' },
     { key = 'petstatus', label = "Pet's status", kind = 'text', values = { 'Idle', 'Engaged' } },
-    { key = 'mode', label = 'Mode', kind = 'mode', hint = 'A GoomSwap mode and its value: /wm Naegling, /mset Acc, /nukeset Macc.' },
-    { key = 'toggle', label = 'Toggle', kind = 'toggle', hint = 'A GoomSwap toggle, on or off: /dt, /kite, /th...' },
+    { key = 'mode', label = 'Mode', kind = 'mode', hint = 'A MeebSwap mode and its value: /wm Naegling, /mset Acc, /nukeset Macc.' },
+    { key = 'toggle', label = 'Toggle', kind = 'toggle', hint = 'A MeebSwap toggle, on or off: /dt, /kite, /th...' },
     { key = 'burst', label = 'Magic burst', kind = 'bool', phases = SPELL,
-        hint = "The spell lands in a live skillchain of its element (GoomSwap's burst check)." },
+        hint = "The spell lands in a live skillchain of its element (MeebSwap's burst check)." },
     { key = 'dualwield', label = 'Can dual wield', kind = 'bool', hint = 'Your job and sub job can dual wield now.' },
     { key = 'wmpick', label = 'A /wm weapon is picked', kind = 'bool',
-        hint = "Your /wm pick is a weapon mode, not None or Unknown (GoomSwap's IsWeaponValue)." },
-    { key = 'inlist', label = "In GoomSwap's spell list", kind = 'text', phases = { Precast = true, Midcast = true },
+        hint = "Your /wm pick is a weapon mode, not None or Unknown (MeebSwap's IsWeaponValue)." },
+    { key = 'inlist', label = "In MeebSwap's spell list", kind = 'text', phases = { Precast = true, Midcast = true },
         values = { 'BluMagPhysical', 'BluMagDebuff', 'BluMagStun', 'BluMagBuff', 'BluMagSkill', 'BluMagCure',
             'BluMagEnmity', 'BluMagTH' },
-        hint = "The spell is in one of GoomSwap's own spell lists (gcinclude.BluMagPhysical...), as GoomSwap has it." },
+        hint = "The spell is in one of MeebSwap's own spell lists (gcinclude.BluMagPhysical...), as MeebSwap has it." },
     { key = 'nameset', label = 'Has a set named after it', kind = 'bool',
         phases = { Precast = true, Midcast = true, Ability = true, Weaponskill = true, Item = true },
         hint = 'Your job file has a set named after the spell, ability or weapon skill (Flash, Provoke), checked as it '
@@ -319,7 +319,7 @@ function TEST.toggle(c, v)
     end
     return true
 end
--- The action in one of GoomSwap's spell lists (gcinclude.BluMagPhysical...): a list name, names (any of), or
+-- The action in one of MeebSwap's spell lists (gcinclude.BluMagPhysical...): a list name, names (any of), or
 -- { isnt = name(s) } (none of them).
 function TEST.inlist(c, v)
     local a = c.action()
@@ -522,7 +522,7 @@ local function text_say(v, fmt)
     if v.pattern ~= nil then out[#out + 1] = 'its name matches the pattern ' .. quoted(v.pattern) end
     return table.concat(out, ', ')
 end
--- GoomSwap's spell lists, as a sentence says them.
+-- MeebSwap's spell lists, as a sentence says them.
 local LIST_SAY = { BluMagPhysical = 'physical Blue Magic', BluMagDebuff = 'Blue Magic debuffs',
     BluMagStun = 'Blue Magic stuns', BluMagBuff = 'Blue Magic buffs', BluMagSkill = 'skill-based Blue Magic',
     BluMagCure = 'Blue Magic cures', BluMagEnmity = 'Blue Magic for enmity', BluMagTH = 'Blue Magic for Treasure Hunter' }
@@ -533,10 +533,10 @@ local function list_say(v)
         return either_of(out)
     end
     if (type(v) == 'table') and (v[1] == nil) then
-        if v.isnt ~= nil then return "it is not in GoomSwap's " .. names(v.isnt) .. ' list' end
+        if v.isnt ~= nil then return "it is not in MeebSwap's " .. names(v.isnt) .. ' list' end
         v = v.is
     end
-    return "it is in GoomSwap's " .. names(v) .. ' list'
+    return "it is in MeebSwap's " .. names(v) .. ' list'
 end
 local SAY = {
     status = function(v) return text_say(v, function(w, n) return (n and 'not ' or '') .. string.lower(w) end) end,

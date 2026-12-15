@@ -1,8 +1,8 @@
--- The app's own exe: its name and folder (Windows: GetModuleFileNameA). The app was GoomSwap.exe; it is
--- GoomSuite.exe now, and a GoomSwap.exe left beside it is deleted.
+-- The app's own exe: its name and folder (Windows: GetModuleFileNameA). The app was MeebSwap.exe; it is
+-- GoomSuite.exe now, and a MeebSwap.exe left beside it is deleted.
 local ffi = require('ffi')
 
-local X = { NEW = 'GoomSuite.exe', OLD = 'GoomSwap.exe', name = 'GoomSuite.exe', dir = nil }
+local X = { NEW = 'GoomSuite.exe', OLD = 'MeebSwap.exe', name = 'GoomSuite.exe', dir = nil }
 
 if jit.os == 'Windows' then
     pcall(ffi.cdef, 'uint32_t GetModuleFileNameA(void* module, char* buf, uint32_t size);')
@@ -16,8 +16,8 @@ if jit.os == 'Windows' then
     end)
 end
 
--- deletes GoomSwap.exe beside GoomSuite.exe; true when it is gone (or was never there). It fails while that one
--- still runs (an old shortcut's GoomSwap.exe starting this one, then closing): try again a little later.
+-- deletes MeebSwap.exe beside GoomSuite.exe; true when it is gone (or was never there). It fails while that one
+-- still runs (an old shortcut's MeebSwap.exe starting this one, then closing): try again a little later.
 function X.RemoveOld()
     if (X.dir == nil) or (string.lower(X.name) ~= string.lower(X.NEW)) then return true end
     local path = X.dir .. '\\' .. X.OLD

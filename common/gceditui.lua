@@ -133,7 +133,7 @@ end
 -- == State ==
 do
 -- Editor memory per job file for this game session: the sets opened last (recent) and Getting started (start).
--- Kept in GcEditSession, a global, so it outlives Save's reload; nothing is written to disk. Spacing is a GoomSwap
+-- Kept in GcEditSession, a global, so it outlives Save's reload; nothing is written to disk. Spacing is a MeebSwap
 -- setting (EditorSpacing, char.lua).
 local state = {}
 
@@ -298,7 +298,7 @@ end
 panels.MIN_SIZE = { 900, 500 }
 
 -- Where each window opens (EditorKeepSize off: every time): measured on 2560 x 1080 (the editor 1100 x 660 at 131, 47:
--- under half the width, so the game stays in view while you trade or move gear; GoomSwap settings 1172 x 472 at 1075,
+-- under half the width, so the game stays in view while you trade or move gear; MeebSwap settings 1172 x 472 at 1075,
 -- 349), scaled to the screen, no smaller than its least size, on the screen.
 local RECTS = { editor = { 131, 47, 1100, 660 }, settings = { 1075, 349, 1172, 472 } }
 local LEAST = { editor = panels.MIN_SIZE, settings = { 640, 320 } }
@@ -408,8 +408,9 @@ function panels.Tabs(imgui, colors, selected, entries, padding)
 end
 
 -- Static completion reward. Uses the existing PNG cache and measured wrap cache. art: a theme's own picture (meeble's
--- body) in place of shiny Goomy.
+-- body); the others: Meeble's (MeebSwap's mascot).
 function panels.FillComplete(imgui, colors, drawImage, art)
+    art = art or { body = 'meeble_sit.png', bodySize = { 150, 163 } }
     local width, height = imgui.GetContentRegionAvail()
     if type(width) ~= 'number' then width, height = width.x or width[1], width.y or width[2] end
     width, height = math.max(1, width or 1), math.max(1, height or 1)
@@ -420,7 +421,7 @@ function panels.FillComplete(imgui, colors, drawImage, art)
     local line = imgui.GetTextLineHeightWithSpacing()
     local textHeight = line * (headingLines + detailLines + 1)
     local imageHeight = math.min(168, math.max(48, height - textHeight - 76))
-    local ratio = (art ~= nil) and (art.bodySize[1] / art.bodySize[2]) or (393 / 388) -- Goomy's: its visible bounds
+    local ratio = art.bodySize[1] / art.bodySize[2]
     local imageWidth = imageHeight * ratio
     if imageWidth > math.max(1, frameWidth - 64) then
         imageWidth = math.max(1, frameWidth - 64); imageHeight = imageWidth / ratio
@@ -444,18 +445,9 @@ function panels.FillComplete(imgui, colors, drawImage, art)
     if type(sx) ~= 'number' then sx, sy = sx.x or sx[1], sx.y or sx[2] end
     -- Render only the occupied UV region; no resampling/editing of the asset file.
     local drawn
-    if art ~= nil then drawn = drawImage(art.body, imageWidth, imageHeight)
-    else drawn = drawImage('goomy_shiny.png', imageWidth, imageHeight, { 60 / 512, 116 / 512 }, { 453 / 512, 504 / 512 }) end
+    drawn = drawImage(art.body, imageWidth, imageHeight)
     if not drawn then
         imgui.Dummy({ imageWidth, imageHeight })
-    end
-    if (art == nil) and imgui.GetWindowDrawList and imgui.GetColorU32 then -- shiny Goomy's glints
-        local draw, color = imgui.GetWindowDrawList(), imgui.GetColorU32(colors.shiny)
-        for _, glint in ipairs({ { sx - 8, sy + imageHeight * 0.65 }, { sx + imageWidth + 8,
-            sy + imageHeight * 0.23 } }) do
-            draw:AddRectFilled({ glint[1] - 4, glint[2] }, { glint[1] + 5, glint[2] + 1 }, color)
-            draw:AddRectFilled({ glint[1], glint[2] - 4 }, { glint[1] + 1, glint[2] + 5 }, color)
-        end
     end
     imgui.Dummy({ 0, 12 })
     local function centered(value, color)

@@ -44,11 +44,11 @@ return function(o)
         'subw', 'rw', 'ammoset' }
     local TOGGLE_NAMES = { 'dt', 'mdt', 'kite', 'th', 'sir', 'proc', 'burst', 'aminon', 'death', 'songlock',
         'forcestring' }
-    local TOP_NOTE = 'Goes on last, over everything GoomSwap adds by itself (weapon mode, TH, Hoxne, buff sets, obi, '
+    local TOP_NOTE = 'Goes on last, over everything MeebSwap adds by itself (weapon mode, TH, Hoxne, buff sets, obi, '
         .. 'SIR). Only these still win over it: /lock, the TP and Aftermath weapon holds, the Incapacitated, Sleeping and '
         .. 'Doomed sets, SmartSwap keeping your weapons, and the item a spell needs (Daybreak for Dispelga...).'
     local JOB_NOTE = 'Goes on right after your job file\'s own gear for this moment (as if it were one more line of it). '
-        .. 'What GoomSwap adds by itself (weapon mode, TH, Hoxne, buff sets, obi, SIR) still goes on after it and wins '
+        .. 'What MeebSwap adds by itself (weapon mode, TH, Hoxne, buff sets, obi, SIR) still goes on after it and wins '
         .. 'the slots both use.'
     -- Where Convert left gcinclude.RulesAt('Midcast 2'), read from the job file (as it will be once a staged Convert
     -- is saved): what comes right after it, 'before skill set'.
@@ -124,7 +124,7 @@ return function(o)
         local list = M.List()
         if (list == nil) or (type(name) ~= 'string') then return nil end
         local lines = {}
-        -- the spells in a GoomSwap list the rule names (inlist = 'BluMagDebuff'), as the engine has them now
+        -- the spells in a MeebSwap list the rule names (inlist = 'BluMagDebuff'), as the engine has them now
         local function spells(when)
             local v = (type(when) == 'table') and when.inlist or nil
             if v == nil then return '' end
@@ -143,7 +143,7 @@ return function(o)
                     out = out .. '\n  ' .. l .. ' (' .. #t .. '): ' .. table.concat(t, ', ')
                 end
             end
-            return (out ~= '') and (out .. '\n  Change a list: GoomSwap settings, ' .. ((string.match(names[1] or '',
+            return (out ~= '') and (out .. '\n  Change a list: MeebSwap settings, ' .. ((string.match(names[1] or '',
                 '^BluMag') and 'BLU') or 'job') .. ' options') or ''
         end
         local function add(rule, on, extra)
@@ -347,7 +347,7 @@ return function(o)
         if button('Delete##rule_del_' .. id, 'danger') then take_out(list, i, group) end
         if imgui.IsItemHovered() then set_tip('Take it out (Revert the job file to get it back before Save).') end
     end
-    -- == A rule a set name already does: GoomSwap or your job file puts on a set named after the action (its named-set
+    -- == A rule a set name already does: MeebSwap or your job file puts on a set named after the action (its named-set
     -- step: ByName(spell.Name), ByName(spell.Skill)...), or Idle_<pick> (gcinclude.EquipIdle). ==
     local stepCache = {}
     local function name_steps()
@@ -976,7 +976,7 @@ return function(o)
         end
         return c
     end
-    -- How many of the file's ifs can become rules, and how many stay code (GoomSwap's standard lines not counted);
+    -- How many of the file's ifs can become rules, and how many stay code (MeebSwap's standard lines not counted);
     -- none while a Convert is staged.
     local function code_counts()
         local doc = editorState.document
@@ -1004,7 +1004,7 @@ return function(o)
             end
             for _, sp in ipairs(a.splices) do conv.splices[#conv.splices + 1] = sp end
             for _, l in ipairs(a.lines) do conv.lines[#conv.lines + 1] = l end
-            conv.title = 'GoomSwap added (Adopt)' .. ((c.plan ~= nil and #c.plan.rules > 0) and ', and code made into rules' or '')
+            conv.title = 'MeebSwap added (Adopt)' .. ((c.plan ~= nil and #c.plan.rules > 0) and ', and code made into rules' or '')
         end
         local out = copy(list)
         if c.plan ~= nil then
@@ -1101,7 +1101,7 @@ return function(o)
             end
         end
         if (want == 'stays') and (std > 0) then
-            paragraph(std .. ' more ' .. ((std == 1) and 'is' or 'are') .. " GoomSwap's standard lines (your idle / engaged "
+            paragraph(std .. ' more ' .. ((std == 1) and 'is' or 'are') .. " MeebSwap's standard lines (your idle / engaged "
                 .. 'steps, the named-set step, the WS check...): they stay as they are.')
         end
         return shown
@@ -1166,7 +1166,7 @@ return function(o)
                 (ck.skippedCount > 0) and palette.warn or palette.ok)
         end
         if c.adoptable then
-            paragraph('This file does not load GoomSwap (a plain LuAshitacast file). Adopt adds it: GoomSwap loads at '
+            paragraph('This file does not load MeebSwap (a plain LuAshitacast file). Adopt adds it: MeebSwap loads at '
                 .. 'the top and its layers go on at the end of HandleDefault; your code and set names stay.', palette.warn)
             if button('Adopt' .. ((ok > 0) and (' and convert ' .. ok) or '') .. '##conv_adopt', 'primary', true) then
                 stage_convert(c, true)

@@ -2,7 +2,7 @@
 -- Run /gcconfig to find the exact folder, or /gcconfig init to create this file.
 -- Ashita: config/addons/luashitacast/<CharacterName>_<CharacterId>/char.lua
 -- Keep this file outside common/ when updating. Reload the job after editing.
--- Settings for every character: goomswap-shared.lua (same layout); this file wins. /gcedit Settings edits both.
+-- Settings for every character: meebswap-shared.lua (same layout); this file wins. /gcedit Settings edits both.
 --
 -- Existing char.lua? Merge your choices into its existing tables. Keep ONE
 -- return table and ONE settings table; do not paste a second return at the end.
@@ -13,7 +13,7 @@ return {
         -- Put HUD owners and keybinds HERE, inside settings.
         -- Use the same main's name in each box's char.lua.
         -- HUDOwners = { 'YourMain' }, -- replace YourMain with the actual name
-        -- Keybinds = {},             -- disable all GoomSwap keybinds
+        -- Keybinds = {},             -- disable all MeebSwap keybinds
         -- EditorBackupKeep = 3,      -- newest editor backups per job file; 0 = keep all
         -- EditorGroups = { 'Weapons', 'Idle' }, -- /gcedit heading order; its right-click menus write this
 

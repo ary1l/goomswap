@@ -31,7 +31,7 @@ gcinclude.Rules = {
 | `when` | every key must hold; `any = { {...}, {...} }` for one of |
 | `wear`, `exact` | the set; `exact`: not its versions |
 | `item` | one piece: `{ Head = 'Pixie Hairpin +1' }` |
-| `layer = 'top'` | over GoomSwap's layers (still under `/lock`, holds, Incapacitated, Sleeping, Doomed) |
+| `layer = 'top'` | over MeebSwap's layers (still under `/lock`, holds, Incapacitated, Sleeping, Doomed) |
 | `stop = true` | cancel the action (Precast, Ability, Weaponskill, Item, Preshot only) |
 
 ## Convert your code
@@ -41,4 +41,4 @@ the same gear over 400 test states per handler. The rest stays code, with why.
 
 ## Adopt a plain LuAshitacast file
 
-Open it from the file name menu; the Rules page offers **Adopt**. Your code and sets stay; GoomSwap's layers are added.
+Open it from the file name menu; the Rules page offers **Adopt**. Your code and sets stay; MeebSwap's layers are added.

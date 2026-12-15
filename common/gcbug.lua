@@ -1,6 +1,6 @@
--- /gcbug: the bug report's capture and send. Capture: GoomSwap's version, the job file's name, zone and job, the last
+-- /gcbug: the bug report's capture and send. Capture: MeebSwap's version, the job file's name, zone and job, the last
 -- errors (GcRecentErrors), with character names, the Windows user name and the Ashita folder left out. Send: to
--- GoomSuite's report relay (a Cloudflare Worker that opens an issue on GitHub: no account, no email), by Windows' own
+-- MeebSuite's report relay (a Cloudflare Worker that opens an issue on GitHub: no account, no email), by Windows' own
 -- curl.exe with no window, checked each frame (Poll). The window is the set editor's (gcedit.Bug).
 local gcbug = {}
 local ffi = require('ffi')
@@ -29,15 +29,15 @@ function gcbug.Capture(engine)
     local out = {}
     local player = AshitaCore:GetMemoryManager():GetPlayer()
     local res = AshitaCore:GetResourceManager()
-    out[#out + 1] = string.format('GoomSwap %s (LuAshitacast, Ashita v4)', tostring(engine.Version))
+    out[#out + 1] = string.format('MeebSwap %s (LuAshitacast, Ashita v4)', tostring(engine.Version))
     local file = (gProfile ~= nil) and (type(gProfile.FilePath) == 'string') and string.match(gProfile.FilePath, '([^\\/]+)$')
     out[#out + 1] = 'Job file: ' .. tostring(file or 'none loaded')
     out[#out + 1] = string.format('Zone %s, %s%s', tostring(AshitaCore:GetMemoryManager():GetParty():GetMemberZone(0)),
         tostring(res:GetString('jobs.names_abbr', player:GetMainJob()) or '?'), tostring(player:GetMainJobLevel()))
     local errs = GcRecentErrors or {}
-    if #errs == 0 then out[#out + 1] = 'GoomSwap errors since load: none'
+    if #errs == 0 then out[#out + 1] = 'MeebSwap errors since load: none'
     else
-        out[#out + 1] = 'GoomSwap errors since load:'
+        out[#out + 1] = 'MeebSwap errors since load:'
         for _, e in ipairs(errs) do out[#out + 1] = '  ' .. e end
     end
     return scrub(table.concat(out, '\n'))

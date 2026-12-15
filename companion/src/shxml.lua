@@ -1,5 +1,5 @@
 --[[
-* GoomSuite app Shorthand window, its file part: a copy of goomui's modules/shxml.lua (keep the two the same).
+* MeebSuite app Shorthand window, its file part: a copy of MeebUI's modules/shxml.lua (keep the two the same).
 * Reads and edits Shorthand's settings XML (Thorny's Shorthand plugin) as text,
 * so comments, spacing and tags Shorthand doesn't read stay as they are. No Ashita calls here (tested outside the game).
 *

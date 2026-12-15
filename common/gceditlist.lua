@@ -185,7 +185,7 @@ local function draw_unused_delete()
     if not imgui.BeginPopup('##gcedit_unused_delete') then return end
     local list = editorState.ui.unusedDelete or {}
     imgui.TextColored(palette.bad, 'Delete ' .. #list .. ' sets on Save?')
-    imgui.TextColored(palette.dim, 'Nothing in GoomSwap or your job file seems to look for them. A backup is kept.')
+    imgui.TextColored(palette.dim, 'Nothing in MeebSwap or your job file seems to look for them. A backup is kept.')
     imgui.BeginChild('##unused_delete_list', { 360, math.min(220, 18 * #list + 8) }, CHILD_BORDERS)
     for _, n in ipairs(list) do imgui.TextUnformatted(n) end
     imgui.EndChild()
@@ -342,7 +342,7 @@ local function draw_heading_menu()
     -- where these are kept: this character's char.lua, or shared by every character without its own
     imgui.Separator()
     local shared = (H.source() == 'shared')
-    imgui.TextColored(palette.dim, shared and 'Shared by every character (goomswap-shared.lua)'
+    imgui.TextColored(palette.dim, shared and 'Shared by every character (meebswap-shared.lua)'
         or 'Kept for this character (char.lua)')
     if shared then
         if imgui.Button('Only this character##heading') then H.ownCopy() end
@@ -854,7 +854,7 @@ local function draw_addable()
             if imgui.SmallButton('x##gcadd_hide' .. i) then hide = s.ignore or s.name end
             imgui.PopStyleColor()
             if imgui.IsItemHovered() then
-                set_tip("Don't suggest " .. (s.ignore or s.name) .. ' again. GoomSwap settings, Hidden set suggestions, '
+                set_tip("Don't suggest " .. (s.ignore or s.name) .. ' again. MeebSwap settings, Hidden set suggestions, '
                     .. 'takes it back.')
             end
         end

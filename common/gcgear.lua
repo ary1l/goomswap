@@ -4,7 +4,7 @@
 -- commands still swap); a pink corner: it still needs RP; '!' (top left): a swap that didn't go on. No borders: some
 -- item icons have their own coloured frame.
 -- Hover a slot: the item, the set that put it on, who holds it. Colours: the bar's colour preset (gcdisplay.Theme).
--- Every box also shares its slots (luashitacast\goomswap\hud\<Name>.gear): in the /gchud drop, hover a box's name for its
+-- Every box also shares its slots (luashitacast\meebswap\hud\<Name>.gear): in the /gchud drop, hover a box's name for its
 -- grid (gcgear.AltTip).
 local gcgear = {}
 
@@ -20,7 +20,7 @@ local rc = { c = nil, x = nil, y = nil, said = nil }
 -- frame, bg.cmd the /gcgrid words its menu picked (run after the window ends)
 local bg = { x = nil, y = nil, was = false, cmd = nil }
 
--- Saved per character in config\addons\luashitacast\goomswap\bar\<Name>_gear.txt as "x,y,on,scale,alpha,bg,lock" (x,y
+-- Saved per character in config\addons\luashitacast\meebswap\bar\<Name>_gear.txt as "x,y,on,scale,alpha,bg,lock" (x,y
 -- 'auto' until dragged; lock: 'lock' or 'move', /gcgrid lock). The window starts off and bare (bg off: icons only, as equipmon without its backgrounds); alpha:
 -- the icons' opacity (the marks stay solid).
 local cfg = { on = false, x = nil, y = nil, scale = 1, alpha = 1, bg = false, locked = false }
@@ -187,7 +187,7 @@ local function owner_text(o)
     return OWNER_TEXT[o] or ((key ~= nil) and ('/' .. key)) or o
 end
 
--- The set that put the worn item on: the slot's last kept write in GoomSwap's swaps (gcaction keeps GcWornBy), else
+-- The set that put the worn item on: the slot's last kept write in MeebSwap's swaps (gcaction keeps GcWornBy), else
 -- the other slot of the pair (Ear1/Ear2, Ring1/Ring2) when it named this item. Returns the write and whether it is
 -- what is worn.
 local PARTNER = { [12] = 13, [13] = 12, [14] = 15, [15] = 14 }
@@ -294,7 +294,7 @@ local function details(c)
         line('Last swap asked for ' .. tostring(w.name) .. ' (' .. tostring(w.by) .. ', ' .. tostring(w.key) .. ')',
             COL_DIM)
     elseif (c.item ~= nil) then
-        line('No GoomSwap swap seen for it yet', COL_DIM)
+        line('No MeebSwap swap seen for it yet', COL_DIM)
     end
     if (inc ~= nil) then
         for o in pairs(inc.LockedSlots[c.slot] or {}) do
@@ -452,12 +452,12 @@ local function tooltip(fn, ...)
     if not ok then error(why, 0) end
 end
 
--- Sharing: every box writes its 16 slots to luashitacast\goomswap\hud\<Name>.gear (gchud's folder; gchud reads only .txt)
+-- Sharing: every box writes its 16 slots to luashitacast\meebswap\hud\<Name>.gear (gchud's folder; gchud reads only .txt)
 -- when they change, and every 3s, from the engine's tick: "stamp" then per slot "id, count, flags (e encumbered, h
 -- TP hold, r needs RP, m missed swap), lock owners, missed item". The box with the drop reads one on hover.
 local SHARE_EVERY, SHARE_BEAT = 0.5, 3
 local nextShare, lastBody, lastWrite = 0, nil, 0
-local function hud_dir() return string.format('%sconfig\\addons\\luashitacast\\goomswap\\hud\\', AshitaCore:GetInstallPath()) end
+local function hud_dir() return string.format('%sconfig\\addons\\luashitacast\\meebswap\\hud\\', AshitaCore:GetInstallPath()) end
 local function share()
     local now = os.clock()
     if (now < nextShare) then return end
@@ -530,7 +530,7 @@ end
 local STALE = 15 -- s, as gchud
 local function alt_tip(name, job, e)
     line(name .. '  ' .. tostring(job or ''), COL_HEAD)
-    if (e.cells == nil) then line('No gear shared yet (an older GoomSwap there?)', COL_DIM); return end
+    if (e.cells == nil) then line('No gear shared yet (an older MeebSwap there?)', COL_DIM); return end
     local cell, gap = sizes(cfg.scale)
     grid(e.cells, cell, gap, 1, false)
     local enc, locks, feats, held, rp, missed = 0, {}, {}, {}, {}, {}
@@ -563,10 +563,10 @@ function gcgear.AltTip(name, job) -- gcdisplay: a dropped line's name/job hovere
     end
 end
 
--- goomui's Move windows snaps this window with its own (its snap.lua; Ashita's ImGui has no call that reads another
+-- MeebUI's Move windows snaps this window with its own (its snap.lua; Ashita's ImGui has no call that reads another
 -- addon's window, so the two trade files in hud\): the rect goes to <Name>.grid, "x\ty\tw\th\tstamp\tmoved" (os.time();
 -- moved: when you last moved it yourself, a drag or /gcgrid pos / reset, which detaches it there), while it is drawn,
--- on a move and every second. goomui's place for it (dragged in Move windows, or attached to the edge of one of its
+-- on a move and every second. MeebUI's place for it (dragged in Move windows, or attached to the edge of one of its
 -- windows) comes back in <Name>.gridpos, "x\ty\tstamp", read every 0.25s and taken once when fresh (as /gcgrid pos).
 local gl = { next = 0, beat = 0, line = nil, moved = 0, drag = false, posAt = 0, pos = nil }
 local function me_name()
@@ -593,7 +593,7 @@ end
 local function path()
     local p = gData.GetPlayer()
     if (p == nil) or (p.Name == nil) or (p.Name == '') then return nil, nil end
-    return string.format('%sconfig\\addons\\luashitacast\\goomswap\\bar\\', AshitaCore:GetInstallPath()), p.Name .. '_gear.txt'
+    return string.format('%sconfig\\addons\\luashitacast\\meebswap\\bar\\', AshitaCore:GetInstallPath()), p.Name .. '_gear.txt'
 end
 local function save_cfg()
     local dir, file = path()
@@ -1028,7 +1028,7 @@ local function render()
     imgui.PushStyleColor(ImGuiCol_WindowBg, cfg.bg and COL_BG or CLEAR)
     imgui.PushStyleColor(ImGuiCol_Border, COL_EDGE)
     local ok, why = true, nil
-    if imgui.Begin('GoomSwap gear##gcgear', true, flags) then ok, why = pcall(window_body, cell, gap) end
+    if imgui.Begin('MeebSwap gear##gcgear', true, flags) then ok, why = pcall(window_body, cell, gap) end
     imgui.End()
     imgui.PopStyleColor(2)
     imgui.PopStyleVar(3)
@@ -1074,7 +1074,7 @@ function gcgear.Config() return cfg end -- /gcedit Settings reads it; its change
 -- /gcgrid [on|off] | pos x y | reset | scale N | alpha N | bg [on|off] | lock [on|off] | settings
 function gcgear.HandleCommand(args)
     local arg = (args[2] ~= nil) and string.lower(args[2]) or nil
-    if (arg == 'settings') or (arg == 'config') then -- GoomSwap settings, Gear grid page (/gcedit opened for it)
+    if (arg == 'settings') or (arg == 'config') then -- MeebSwap settings, Gear grid page (/gcedit opened for it)
         if (inc ~= nil) and (inc.EditorRequest ~= nil) then inc.EditorRequest('page:Gear grid') end
         return
     elseif (arg == 'pos') and (tonumber(args[3]) ~= nil) and (tonumber(args[4]) ~= nil) then

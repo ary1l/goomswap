@@ -1,5 +1,5 @@
 -- The editor's textures in the app: item icons (the game writes them, one .bmp each, on request) and the pictures
--- beside the editor's files (goomy*.png). The editor gets { id = number } as it does in game; imgui.Image(id) here
+-- beside the editor's files (meeble*.png). The editor gets { id = number } as it does in game; imgui.Image(id) here
 -- turns that number back into the LÖVE image.
 local T = {}
 
@@ -36,7 +36,7 @@ local function read(path)
     return data
 end
 
--- a texture's scaling: 'nearest' for pixel art drawn bigger (Goomy), unblurred
+-- a texture's scaling: 'nearest' for pixel art drawn bigger, unblurred
 function T.Filter(id, mode)
     local img = images[id]
     if img ~= nil then img:setFilter(mode, mode) end

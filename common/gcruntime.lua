@@ -225,8 +225,8 @@ do
             -- your main(s), e.g. T{'YourMain'}: the HUD (the other boxes, dropped under /gcbar on hover) on with every
             -- load; others: /gchud
             HUDOwners = T{},
-            -- colour preset shared with goomui (/gcbar theme lists them): false follows goomui's, else GoomSwap's own;
-            -- 'ocean' picks one; 'goomswap' keeps GoomSwap's own
+            -- colour preset shared with MeebUI (/gcbar theme lists them): false follows MeebUI's, else MeebSwap's own;
+            -- 'ocean' picks one; 'meebswap' keeps MeebSwap's own
             Theme = false,
             HUDAbbr = {}, -- extra short names you can type for a value, e.g. { ['Carnwenhan'] = 'Carn' } (/wm carn)
             -- the bar's weapon colour for items it doesn't know: { ['Item Name'] = 'tpbonus' } (relic mythic empyrean
@@ -586,7 +586,7 @@ do
                 gcdisplay.BarCommand(args)
             elseif args[1] == 'gcapp' then
                 if gclink ~= nil then gclink.Command(args) else gcinclude.Err('The companion link is not loaded.') end
-            elseif args[1] == 'gcbug' then -- the bug report window (common/gcedit.lua's, GoomSuite's report relay)
+            elseif args[1] == 'gcbug' then -- the bug report window (common/gcedit.lua's, MeebSuite's report relay)
                 gcinclude.BugCommand()
             elseif args[1] == 'gcswap' then
                 gcinclude.SwapCommand(args[2], args[3])
@@ -1526,7 +1526,7 @@ do
             gFunc.EquipSet(set)
             if gcinclude.settings.ElementReport == true then
                 print(
-                    chat.header('GoomSwap'):append(
+                    chat.header('MeebSwap'):append(
                         chat.message((label or element) .. ' [' .. element .. ']: ' .. table.concat(report, ', '))
                     )
                 )
@@ -1844,7 +1844,7 @@ do
 -- Run /gcconfig to find the exact folder, or /gcconfig init to create this file.
 -- Ashita: config/addons/luashitacast/<CharacterName>_<CharacterId>/char.lua
 -- Keep this file outside common/ when updating. Reload the job after editing.
--- Settings for every character: goomswap-shared.lua (same layout); this file wins. /gcedit Settings edits both.
+-- Settings for every character: meebswap-shared.lua (same layout); this file wins. /gcedit Settings edits both.
 --
 -- Existing char.lua? Merge your choices into its existing tables. Keep ONE
 -- return table and ONE settings table; do not paste a second return at the end.
@@ -1855,7 +1855,7 @@ return {
         -- Put HUD owners and keybinds HERE, inside settings.
         -- Use the same main's name in each box's char.lua.
         -- HUDOwners = { 'YourMain' }, -- replace YourMain with the actual name
-        -- Keybinds = {},             -- disable all GoomSwap keybinds
+        -- Keybinds = {},             -- disable all MeebSwap keybinds
         -- EditorBackupKeep = 3,      -- newest editor backups per job file; 0 = keep all
         -- EditorGroups = { 'Weapons', 'Idle' }, -- /gcedit heading order; its right-click menus write this
 
@@ -1888,7 +1888,7 @@ return {
 
     -- Settings every character uses under its own char.lua (same layout: settings, Packer, sets).
     function config.SharedPath()
-        return AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\goomswap-shared.lua'
+        return AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\meebswap-shared.lua'
     end
 
     local function exists(path)
@@ -1955,17 +1955,17 @@ return {
         end
         engine.Say('Character config: ' .. path)
         engine.Say('Shared by every character: ' .. config.SharedPath()
-            .. (exists(config.SharedPath()) and '' or ' (none yet; /gcedit, GoomSwap settings makes it)'))
+            .. (exists(config.SharedPath()) and '' or ' (none yet; /gcedit, MeebSwap settings makes it)'))
         local owners = engine.settings.HUDOwners
         local binds = engine.settings.Keybinds
         engine.Say('Effective HUDOwners: ' .. (type(owners) == 'table' and #owners > 0
-            and table.concat(owners, ', ') or '(none)') .. '; GoomSwap keybinds: '
+            and table.concat(owners, ', ') or '(none)') .. '; MeebSwap keybinds: '
             .. (type(binds) == 'table' and #binds or 0))
-        engine.Say(exists(path) and 'Edit its settings table (or /gcedit, GoomSwap settings), then reload the job. char.lua wins over the shared file; job files win over both.'
+        engine.Say(exists(path) and 'Edit its settings table (or /gcedit, MeebSwap settings), then reload the job. char.lua wins over the shared file; job files win over both.'
             or 'Run /gcconfig init to create it. Put personal preferences here, outside common/.')
     end
 
-    -- The defaults, then goomswap-shared.lua (every character), then char.lua (this one). The editor reads each layer
+    -- The defaults, then meebswap-shared.lua (every character), then char.lua (this one). The editor reads each layer
     -- (SharedConfig, CharConfig) and the defaults (DefaultSettings) to show where a value comes from.
     function config.Install(engine)
         engine.ConfigCommand = function(action) return config.Command(engine, action) end
@@ -1974,7 +1974,7 @@ return {
         engine.DefaultSettings = {}
         for k, v in pairs(engine.settings) do engine.DefaultSettings[k] = v end
         engine.SharedConfig, engine.CharConfig = nil, nil
-        for _, layer in ipairs({ { 'SharedConfig', config.SharedPath(), 'goomswap-shared.lua' },
+        for _, layer in ipairs({ { 'SharedConfig', config.SharedPath(), 'meebswap-shared.lua' },
             { 'CharConfig', config.Path(), 'char.lua' } }) do
             if exists(layer[2]) then
                 local ok, values = pcall(gFunc.LoadFile, layer[2])
@@ -2492,7 +2492,7 @@ function runtime.NewAuto()
     local SPELL_REFUSED = { [17] = true, [18] = true, [34] = true, [40] = true, [47] = true, [48] = true,
         [49] = true, [313] = true }
     -- Gear refusals (39 Dual Wield, 340 no Main, 512 / 513 grip): the game's line shown once; the same line again
-    -- within QUIET s of the last is blocked (chat only: GoomSwap still reads it). Quiet that long: shown again.
+    -- within QUIET s of the last is blocked (chat only: MeebSwap still reads it). Quiet that long: shown again.
     local GEAR_MSG, QUIET, gearSeen = { [39] = true, [340] = true, [512] = true, [513] = true }, 60, {}
     local function refused_packet(data, e)
         if (inc == nil) then return end

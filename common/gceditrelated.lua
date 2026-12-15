@@ -294,7 +294,7 @@ local function draw_weapon_sets()
                 W.onLoad = nil
             end
             if imgui.IsItemHovered() then
-                set_tip('Load with ' .. tostring(W.onLoad) .. ' as before; GoomSwap settings, this job options, '
+                set_tip('Load with ' .. tostring(W.onLoad) .. ' as before; MeebSwap settings, this job options, '
                     .. 'Weapons on load changes it later.')
             end
         end
@@ -908,7 +908,7 @@ local function draw_upgrade(set)
     end
 end
 
--- Every set GoomSwap could put on for this set's action, grouped by what has to be on for it, have or missing.
+-- Every set MeebSwap could put on for this set's action, grouped by what has to be on for it, have or missing.
 -- Related: the mode rows (All modes, As now, Pick; /mset, toggles, buffs). Returns the modes to list.
 local function over_modes(wi, values, now)
     -- which modes to list: every one (default), what is on in game now, or your own pick. The modes as the game
@@ -1069,7 +1069,7 @@ local function over_group(set, o)
     if (O == nil) or (O.key ~= okey) then
         local list, note = ctx.actions.Related(set, o)
         O = { key = okey, list = list, note = note, rows = {}, nIgnored = 0 }
-        local own = (ctx.gearEngine ~= nil) and ctx.gearEngine.sets or nil -- GoomSwap's own Doomed, Sleeping...
+        local own = (ctx.gearEngine ~= nil) and ctx.gearEngine.sets or nil -- MeebSwap's own Doomed, Sleeping...
         for pos, w in ipairs(list) do
             w.pos = pos -- what_if lists them in the order they go on
             w.ignored = (ignored[string.lower(w.name)] == true)
@@ -1077,8 +1077,8 @@ local function over_group(set, o)
             w.parentHave = (w.parent ~= nil) and has_set(w.parent)
             w.when = (#w.conds == 0) and 'always' or table.concat(w.conds, ' + ')
             w.lwhen, w.tip = string.lower(w.when), nil
-            -- not made, for its hover: what goes on in its place (its base set, GoomSwap's own set of that name, or
-            -- nothing; a base not made either: the hover says GoomSwap only looks for it when that exists)
+            -- not made, for its hover: what goes on in its place (its base set, MeebSwap's own set of that name, or
+            -- nothing; a base not made either: the hover says MeebSwap only looks for it when that exists)
             w.fbTip = nil
             if not w.have then
                 local es = (type(own) == 'table') and (w.parent == nil) and own[w.name] or nil
@@ -1092,7 +1092,7 @@ local function over_group(set, o)
                         items[#items + 1] = (type(v) == 'table') and tostring(v.Name) or tostring(v)
                     end
                     table.sort(items)
-                    w.fbTip = "Not made: GoomSwap's own " .. w.name .. ' set goes on (' .. table.concat(items, ', ')
+                    w.fbTip = "Not made: MeebSwap's own " .. w.name .. ' set goes on (' .. table.concat(items, ', ')
                         .. ').'
                 else
                     w.fbTip = 'Not made: nothing goes on for it; the sets above stay.'
@@ -1195,7 +1195,7 @@ local function draw_over(set)
     )
     imgui.PopTextWrapPos()
     help(
-        'Every set GoomSwap and your job file look for with this one, in the order they go on: a later one wins its slots.\n'
+        'Every set MeebSwap and your job file look for with this one, in the order they go on: a later one wins its slots.\n'
             .. '- A set you have: click its name to open it; < Back over the slots returns.\n'
             .. '- Not made too lists the sets your file does not have, in their place: make adds one empty (Make all: '
             .. 'every one shown), saved on Save + reload. None is needed: hover one for what goes on instead.\n'
@@ -1223,7 +1223,7 @@ local function draw_over(set)
     imgui.SameLine()
     imgui.Checkbox('Not made too (' .. V.nMiss .. ')##gcwi_miss', ui.overNotMade)
     if imgui.IsItemHovered() then
-        set_tip(wrap('Also the sets GoomSwap or your job file would wear here that your file does not have, in their '
+        set_tip(wrap('Also the sets MeebSwap or your job file would wear here that your file does not have, in their '
             .. 'place, with make. None is needed: each falls back to its base (hover one).', 60))
     end
     imgui.SameLine()
@@ -1252,7 +1252,7 @@ local function draw_over(set)
     end
     imgui.BeginChild('##gcedit_over', { 0, 0 }, 0)
     if #list == 0 then
-        imgui.TextColored(palette.dim, 'GoomSwap adds no sets of its own to this one.')
+        imgui.TextColored(palette.dim, 'MeebSwap adds no sets of its own to this one.')
     elseif (#V.rows == 0) and (V.nMiss == 0) then
         imgui.TextColored(palette.dim, 'No set matches.')
     end
@@ -1309,10 +1309,10 @@ local function draw_over(set)
             tip[#tip + 1] = w.name .. ' (this set)'
         end
         if w.src == 'file' then
-            tip[#tip + 1] = 'In your file, named after ' .. w.parent .. ', but nothing GoomSwap or your job file names '
+            tip[#tip + 1] = 'In your file, named after ' .. w.parent .. ', but nothing MeebSwap or your job file names '
                 .. 'looks for it: your job file may build its name in code (see the note at the end).'
         elseif (w.parent ~= nil) and not w.parentHave then
-            tip[#tip + 1] = 'GoomSwap only looks for it when ' .. w.parent .. ' exists.'
+            tip[#tip + 1] = 'MeebSwap only looks for it when ' .. w.parent .. ' exists.'
         end
         if w.proc == 'engaged' then
             tip[#tip + 1] = '/proc while engaged: in place of every other set here (to proc a mob, not kill it); the '
@@ -1585,10 +1585,10 @@ local fill_list -- To fill's list (below): the picker's way back to it counts wh
 local function draw_picker(set)
     if (editorState.selection.slot == nil) or (set.code ~= nil) or set.extra then
         imgui.TextColored(palette.dim, 'Click a slot to pick gear for it.')
-        if editorState.selection.slot == nil then -- Goomy (or the theme's own: meeble), centred in the empty panel
-            local art = ctx.theme_art()
+        if editorState.selection.slot == nil then -- Meeble (or the theme's own picture), centred in the empty panel
+            local art = ctx.theme_art() or { body = 'meeble_sit.png', bodySize = { 150, 163 } }
             local w, h = 52, 68
-            if art ~= nil then w = h * art.bodySize[1] / art.bodySize[2] end
+            w = h * art.bodySize[1] / art.bodySize[2]
             if (imgui.GetContentRegionAvail ~= nil) and (imgui.GetCursorPosX ~= nil) and (imgui.SetCursorPosX ~= nil)
                 and (imgui.GetCursorPosY ~= nil) and (imgui.SetCursorPosY ~= nil) then
                 local aw, ah = xy(imgui.GetContentRegionAvail())
@@ -1597,7 +1597,7 @@ local function draw_picker(set)
                     imgui.SetCursorPosY(imgui.GetCursorPosY() + math.max(0, (ah - h) / 2))
                 end
             end
-            if not draw_png(art and art.body or 'goomy_wave.png', w, h) then imgui.Dummy({ w, h }) end
+            if not draw_png(art.body, w, h) then imgui.Dummy({ w, h }) end
         end
         return
     end
@@ -2479,7 +2479,7 @@ local function draw_context_menu()
                 imgui.Separator()
                 imgui.TextColored(palette.dim, 'In ' .. tostring(mv.bag) .. '. Move it to:')
                 local reach = gcmove.Available(mv.container)
-                local tip = reach and ('Moves this copy of ' .. mv.name .. '. Worn now? GoomSwap takes it off first and '
+                local tip = reach and ('Moves this copy of ' .. mv.name .. '. Worn now? MeebSwap takes it off first and '
                     .. 'keeps the slot empty; Put back (under the top bar) returns it to its bag and lets the slot swap.')
                     or (tostring(mv.bag) .. ' is out of reach here (Mog House or Nomad Moogle).')
                 if (mv.container ~= 0) and menu_button('Inventory (to trade it)##ctx_mv0', reach) then

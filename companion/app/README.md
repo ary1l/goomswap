@@ -1,11 +1,11 @@
-# GoomSwap companion app: the files
+# MeebSwap companion app: the files
 
 Run `GoomSuite.exe`; keep the other files beside it ([how to use it](../README.md)). Windows looks for an exe's DLLs
 next to it, and each one here is needed at start.
 
 | File | What it is | From |
 |---|---|---|
-| `GoomSuite.exe` | LÖVE 11.5's `love.exe`, with Goomy as its icon and the app (`../src`) inside it | built by [`../build/build.sh`](../build/build.sh) (reproducible) |
+| `GoomSuite.exe` | LÖVE 11.5's `love.exe`, with Meeble as its icon and the app (`../src`) inside it | built by [`../build/build.sh`](../build/build.sh) (reproducible) |
 | `love.dll` | the LÖVE game framework | [LÖVE 11.5](https://github.com/love2d/love/releases/tag/11.5), win64, unchanged |
 | `lua51.dll` | LuaJIT, the Lua the app runs on | LÖVE 11.5, unchanged |
 | `SDL2.dll` | window, keyboard and mouse | LÖVE 11.5, unchanged |

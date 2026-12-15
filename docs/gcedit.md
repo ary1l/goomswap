@@ -7,7 +7,7 @@ file; nothing is written until **Save + reload**. `/gcedit Savage Blade` opens t
 
 ## Layout
 
-- **Top bar:** character, job file (click: other job files, **New job file**), **GoomSwap settings**, **Editor**
+- **Top bar:** character, job file (click: other job files, **New job file**), **MeebSwap settings**, **Editor**
   (spacing and theme; in game only, the app has them on Home > Look), **Save + reload**.
 - **Left:** your sets by heading. **Middle:** the open set. **Right:** tabs **What goes on**, **Gear**, **Stats**,
   **Related**, **To fill**, **Bags**.
@@ -67,4 +67,4 @@ differ with it (`Tp_Mpu`, `Ws_Mpu`...), **Make**, Save. A `Weapon_` set only hol
 ## Save and backups
 
 **Save + reload** shows a review first. Every save keeps a dated backup (`backups` folder beside the file, newest 3:
-`EditorBackupKeep`). **GoomSwap settings → Home → Backups** to compare or restore.
+`EditorBackupKeep`). **MeebSwap settings → Home → Backups** to compare or restore.

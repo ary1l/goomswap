@@ -23,7 +23,7 @@ gchud.ToggleOrder = { 'DTset', 'MDTset', 'Aminon', 'SIR', 'TH', 'Kite' }
 local rowsKey = nil
 
 local function dir()
-    return string.format('%sconfig\\addons\\luashitacast\\goomswap\\hud\\', AshitaCore:GetInstallPath())
+    return string.format('%sconfig\\addons\\luashitacast\\meebswap\\hud\\', AshitaCore:GetInstallPath())
 end
 
 local listCache, listCacheUntil = nil, 0 -- read_all's last folder listing, kept 5s
@@ -218,7 +218,7 @@ local function read_all()
     rows = out
 end
 
--- Messages: every box keeps its last GoomSwap lines in hud\<Name>.msg, one "seq\tS|E\ttext" per line;
+-- Messages: every box keeps its last MeebSwap lines in hud\<Name>.msg, one "seq\tS|E\ttext" per line;
 -- the box with the HUD open prints the other boxes' new ones as [Name]. seq is time based, so it keeps rising
 -- across reloads; a box seen for the first time has its backlog skipped.
 local MSG_KEEP = 10

@@ -1,4 +1,4 @@
--- Ashita v4's imgui, as GoomSwap's editor calls it, on cimgui-love (Dear ImGui for LÖVE).
+-- Ashita v4's imgui, as MeebSwap's editor calls it, on cimgui-love (Dear ImGui for LÖVE).
 -- Ashita's binding takes and gives Lua values: vectors and colours as tables ({ x, y }, { r, g, b, a }), a checkbox's
 -- or window's open state as { true }, a text box as { 'text' } with its size; vector results come back as two
 -- numbers. cimgui-love takes FFI values (ImVec2, bool*, char[]) and names overloads (BeginChild_Str...). Each
@@ -40,7 +40,7 @@ return function(C, textures)
     -- A Begin whose title matches A.FillTitle (the set editor) fills the app's window: no title bar, no moving.
     A.FillTitle = nil
     A.FillRect = nil -- function() -> x, y, w, h
-    -- Another window the editor opens (GoomSwap settings) stays inside the app's: in game it floats over the game,
+    -- Another window the editor opens (MeebSwap settings) stays inside the app's: in game it floats over the game,
     -- here nothing past the app's edges shows it. Moved back in, and made to fit, every frame.
     local function keep_inside()
         local x, y, w, h = A.FillRect()

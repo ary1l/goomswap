@@ -1,6 +1,6 @@
--- /gchelp: GoomSwap's commands in a window (search box, one row per topic) instead of ~30 chat lines.
+-- /gchelp: MeebSwap's commands in a window (search box, one row per topic) instead of ~30 chat lines.
 -- /gchelp again closes it; /gchelp chat prints the list in chat as before. Loaded on first use (gcinclude.Help).
--- Topic colour: the bar's colour preset (gcdisplay.Theme), its MP shade; GoomSwap's own blue without one.
+-- Topic colour: the bar's colour preset (gcdisplay.Theme), its MP shade; MeebSwap's own blue without one.
 local gchelp = {}
 
 local imgui = require('imgui')
@@ -40,7 +40,7 @@ local function filtered()
 end
 
 local function body()
-    imgui.TextColored(TOPIC, 'GoomSwap ' .. tostring(inc.Version))
+    imgui.TextColored(TOPIC, 'MeebSwap ' .. tostring(inc.Version))
     imgui.SameLine()
     imgui.TextColored(DIM, 'docs: github.com/ary1l/goomswap')
     imgui.TextColored(DIM, 'Search')
@@ -79,7 +79,7 @@ local function render()
             ImGuiCond_FirstUseEver or 4, { 0.5, 0.5 })
     end
     local ok, why = true, nil
-    if imgui.Begin('GoomSwap help###gchelp', open, ImGuiWindowFlags_NoCollapse) then ok, why = pcall(body) end
+    if imgui.Begin('MeebSwap help###gchelp', open, ImGuiWindowFlags_NoCollapse) then ok, why = pcall(body) end
     imgui.End()
     if not ok then error(why, 0) end
 end

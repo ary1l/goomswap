@@ -1,21 +1,21 @@
 -- Shared gear engine and lifecycle.
 local gcinclude = T{}
-gcinclude.Version = '0.99.1' -- GoomSwap's release (tagged with this; a change on main releases it: .github/workflows/release.yml); /gchelp's first line
+gcinclude.Version = '0.99.1' -- MeebSwap's release (tagged with this; a change on main releases it: .github/workflows/release.yml); /gchelp's first line
 local enchantRuntime, equippedId
 function gcinclude.Relay(msg, isErr) -- also shown on the box with the HUD open (gchud)
     if (gchud ~= nil) and (gchud.Relay ~= nil) then pcall(gchud.Relay, msg, isErr) end
 end
-function gcinclude.Say(msg) print(chat.header('GoomSwap'):append(chat.message(msg))); gcinclude.Relay(msg, false) end
+function gcinclude.Say(msg) print(chat.header('MeebSwap'):append(chat.message(msg))); gcinclude.Relay(msg, false) end
 function gcinclude.Err(msg)
-    print(chat.header('GoomSwap'):append(chat.error(msg))); gcinclude.Relay(msg, true)
+    print(chat.header('MeebSwap'):append(chat.error(msg))); gcinclude.Relay(msg, true)
     -- the last errors, for /gcbug (a global: kept across /lac reload)
     GcRecentErrors = GcRecentErrors or {}
     table.insert(GcRecentErrors, 1, os.date('%H:%M:%S') .. ' ' .. tostring(msg))
     if #GcRecentErrors > 10 then GcRecentErrors[#GcRecentErrors] = nil end
 end
 -- A fault with its traceback (xpcall(fn, debug.traceback)): said once (where + its first line) like Err, and saved
--- with what /gcbug sends to luashitacast\goomswap\crash\goomswap-<date>-<time>.txt (the newest 10 kept), for when
--- /gcbug can't be used; GoomSwap's app offers to send new ones.
+-- with what /gcbug sends to luashitacast\meebswap\crash\meebswap-<date>-<time>.txt (the newest 10 kept), for when
+-- /gcbug can't be used; MeebSwap's app offers to send new ones.
 local crashSaid = {}
 function gcinclude.Crash(where, trace)
     trace = tostring(trace)
@@ -25,24 +25,24 @@ function gcinclude.Crash(where, trace)
     gcinclude.Err(where .. ': ' .. (string.gsub(first, '^.-[\\/]addons[\\/]', '')))
     local ok, name = pcall(function()
         if gcinclude.Bug == nil then gcinclude.Bug = gFunc.LoadFile('common\\gcbug.lua') end
-        local dir = AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\goomswap\\crash\\'
+        local dir = AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\meebswap\\crash\\'
         ashita.fs.create_directory(dir)
-        local name, n = os.date('goomswap-%Y%m%d-%H%M%S'), 1
-        while ashita.fs.exists(dir .. name .. '.txt') do n = n + 1; name = os.date('goomswap-%Y%m%d-%H%M%S-') .. n end
+        local name, n = os.date('meebswap-%Y%m%d-%H%M%S'), 1
+        while ashita.fs.exists(dir .. name .. '.txt') do n = n + 1; name = os.date('meebswap-%Y%m%d-%H%M%S-') .. n end
         local lines, k = {}, 0
         for l in string.gmatch(trace, '[^\n]+') do k = k + 1; if k > 12 then break end lines[k] = '  ' .. l end
         local f = io.open(dir .. name .. '.txt', 'w')
         f:write(gcinclude.Bug.Capture(gcinclude), '\n\n', where, ':\n', gcinclude.Bug.Scrub(table.concat(lines, '\n')), '\n')
         f:close()
-        local list = ashita.fs.get_directory(dir, '^goomswap-.*\\.txt$') or {}
+        local list = ashita.fs.get_directory(dir, '^meebswap-.*\\.txt$') or {}
         table.sort(list)
         for i = 1, #list - 10 do os.remove(dir .. list[i]) end
         local idx = io.open(dir .. 'list.txt', 'w') -- the kept names, for the app
         if idx then idx:write(table.concat(list, '\n', math.max(1, #list - 9)), '\n'); idx:close() end
         return name .. '.txt'
     end)
-    if ok then gcinclude.Say('Saved for the developer: config\\addons\\luashitacast\\goomswap\\crash\\' .. name
-        .. ' (/gcbug or the GoomSuite app sends it).') end
+    if ok then gcinclude.Say('Saved for the developer: config\\addons\\luashitacast\\meebswap\\crash\\' .. name
+        .. ' (/gcbug or the MeebSuite app sends it).') end
 end
 -- fn guarded for an event: a fault goes to Crash, the event goes on
 function gcinclude.Guard(where, fn)
@@ -54,26 +54,62 @@ function gcinclude.Guard(where, fn)
 end
 function gcinclude.Queue(cmd) AshitaCore:GetChatManager():QueueCommand(-1, cmd) end -- a chat command, as typed
 
--- A job file that isn't GoomSwap (/lac newlua's, your own) never sets /gcbuild, /gcimport, /gcedit. This listener
--- stays after GoomSwap unloads (LAC keeps a profile's events until the addon unloads) and, while no GoomSwap file
+-- A job file that isn't MeebSwap (/lac newlua's, your own) never sets /gcbuild, /gcimport, /gcedit. This listener
+-- stays after MeebSwap unloads (LAC keeps a profile's events until the addon unloads) and, while no MeebSwap file
 -- is loaded, takes those commands to common\gcfallback.lua. Globals only: this load's gcinclude may be gone by then.
 GoomSwapActive, GoomSwapReady = true, false
--- GoomSwap's own data in one folder, luashitacast\goomswap\ (bar, hud, icons, cache; the app's update backups:
--- backup). Folders from before (luashitacast\gcbar, hud, goomswap-icons, -cache, -backup) are moved in once, here,
--- before anything reads them; one that is in use or already has a new home stays where it is.
+-- MeebSwap's own data in one folder, luashitacast\meebswap\ (bar, hud, icons, cache; the app's update backups:
+-- backup). MeebSwap was GoomSwap (to 0.99.1): its folder luashitacast\goomswap\ is copied into meebswap\ once
+-- (backup and cache left out; files already there kept, as the app may have put a backup in first; then
+-- meebswap\carried_over.txt says it's done; the old folder stays, for going back), and goomswap-shared.lua into
+-- meebswap-shared.lua when that isn't there. Folders from before that (luashitacast\gcbar, hud, goomswap-icons, -cache,
+-- -backup) are moved in once, here, before anything reads them; one that is in use or already has a new home stays.
 do
     local lac = AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\'
-    pcall(ashita.fs.create_directory, lac .. 'goomswap')
+    local function copy_tree(from, to, depth, skip)
+        if depth > 12 then return 0 end
+        pcall(ashita.fs.create_directory, to)
+        local n = 0
+        for _, name in ipairs(ashita.fs.get_directory(from) or {}) do
+            if (name ~= '.') and (name ~= '..') and not (skip and skip[name]) then
+                local f = io.open(from .. name, 'rb')
+                if f then -- a file (a folder doesn't open)
+                    local data = f:read('*a')
+                    f:close()
+                    local o = data and not ashita.fs.exists(to .. name) and io.open(to .. name, 'wb')
+                    if o then o:write(data); o:close(); n = n + 1 end
+                else
+                    n = n + copy_tree(from .. name .. '\\', to .. name .. '\\', depth + 1)
+                end
+            end
+        end
+        return n
+    end
+    if ashita.fs.exists(lac .. 'goomswap') and not ashita.fs.exists(lac .. 'meebswap\\carried_over.txt') then
+        local ok, n = pcall(copy_tree, lac .. 'goomswap\\', lac .. 'meebswap\\', 0, { backup = true, cache = true })
+        local m = io.open(lac .. 'meebswap\\carried_over.txt', 'w')
+        if m then m:write('GoomSwap data copied here from luashitacast\\goomswap\\ ', os.date('%Y-%m-%d %H:%M'), '\n'); m:close() end
+        print(string.format('[MeebSwap] GoomSwap data carried over: %s file(s) from luashitacast\\goomswap\\ (the old folder is kept).',
+            ok and tostring(n) or ('error: ' .. tostring(n))))
+    end
+    if ashita.fs.exists(lac .. 'goomswap-shared.lua') and not ashita.fs.exists(lac .. 'meebswap-shared.lua') then
+        local f = io.open(lac .. 'goomswap-shared.lua', 'rb')
+        local data = f and f:read('*a')
+        if f then f:close() end
+        local o = data and io.open(lac .. 'meebswap-shared.lua', 'wb')
+        if o then o:write(data); o:close() end
+    end
+    pcall(ashita.fs.create_directory, lac .. 'meebswap')
     for _, m in ipairs({ { 'gcbar', 'bar' }, { 'hud', 'hud' }, { 'goomswap-icons', 'icons' },
         { 'goomswap-cache', 'cache' }, { 'goomswap-backup', 'backup' } }) do
-        local from, to = lac .. m[1], lac .. 'goomswap\\' .. m[2]
+        local from, to = lac .. m[1], lac .. 'meebswap\\' .. m[2]
         if ashita.fs.exists(from) and not ashita.fs.exists(to) then os.rename(from, to) end
     end
 end
 ashita.events.register('command', 'goomswap_fallback', function (e)
     if GoomSwapActive then return end
     local word = string.lower(string.match(e.command or '', '^(/%S+)') or '')
-    -- /gcbuild /gcimport /gcedit run (the example loaded); GoomSwap's other /gc... commands say why they can't. Its
+    -- /gcbuild /gcimport /gcedit run (the example loaded); MeebSwap's other /gc... commands say why they can't. Its
     -- short commands (/wm /th /dt /lock...) are left alone: other addons may use those names.
     local run = (word == '/gcbuild') or (word == '/gcimport') or (word == '/gcedit')
     if not run and ((type(GoomSwapCommands) ~= 'table') or not GoomSwapCommands[word]) then return end
@@ -86,7 +122,7 @@ ashita.events.register('command', 'goomswap_fallback', function (e)
             mod.NotLoaded(word)
         end
     else
-        print(chat.header('GoomSwap'):append(chat.error(word .. ': common\\gcfallback.lua failed to load')))
+        print(chat.header('MeebSwap'):append(chat.error(word .. ': common\\gcfallback.lua failed to load')))
     end
 end)
 
@@ -122,7 +158,7 @@ else
     gclink = nil
     gcinclude.Err('Companion link disabled: gclink.lua failed to load: ' .. tostring(linkModule))
 end
--- Get gear / Pack (no Packer plugin or Porter addon: GoomSwap's own, gcmoogle.lua): gcinclude.GetGear, gcinclude.Pack
+-- Get gear / Pack (no Packer plugin or Porter addon: MeebSwap's own, gcmoogle.lua): gcinclude.GetGear, gcinclude.Pack
 local moogleOk, moogleModule = pcall(gFunc.LoadFile, 'common\\gcmoogle.lua')
 if (moogleOk == true) and (type(moogleModule) == 'table') then
     gcmoogle = moogleModule
@@ -943,7 +979,7 @@ function gcinclude.AutoGearCommand(args)
         gcinclude.Err('usage: /autogear [on|off|regen N|refresh N|dt N|petdt N], 0 = never')
         return
     end
-    print(chat.header('GoomSwap'):append(chat.message(string.format('AutoGear %s | regen <%d%% hp, refresh <%d%% mp (both out of combat) | dt <%d%% hp | petdt <%d%% pet hp',
+    print(chat.header('MeebSwap'):append(chat.message(string.format('AutoGear %s | regen <%d%% hp, refresh <%d%% mp (both out of combat) | dt <%d%% hp | petdt <%d%% pet hp',
         (cfg.AutoGear ~= false) and 'on' or 'off', cfg.RegenGearHPP or 0, cfg.RefreshGearMPP or 0, cfg.DTGearHPP or 0,
             cfg.PetDTGearHPP or 0))))
 end
@@ -1035,7 +1071,7 @@ end
 gcinclude.CheckDaybreak = gcinclude.CheckSpellItem -- (its old name, for job files that call it)
 
 -- == Rules (gcinclude.Rules, gcrules.lua): the job file's "when this, wear that" as data. Compiled at Initialize and
--- run from the wrappers below: 'job' rules where a job file's own code goes (under GoomSwap's layers), 'top' rules
+-- run from the wrappers below: 'job' rules where a job file's own code goes (under MeebSwap's layers), 'top' rules
 -- over them. Each run reads the game once per value (gData, buffs from WithBuffs' list). ==
 gcinclude.RulesCompiled = nil
 gcinclude.RuleWhy = {} -- [the set or item a rule wore] = that rule in words, for /gcedit's Equip order
@@ -1076,7 +1112,7 @@ local rulesApi = {
     family = function(n) return gcinclude.Family(n) end,
     hasSet = function(n) return gcinclude.FindSet(n) ~= nil end, -- 'has a set named after it / its family'
     weaponPick = function() return gcinclude.IsWeaponValue(gcdisplay.GetCycle('Weapons')) == true end,
-    inList = function(list, name) -- "in GoomSwap's spell list": gcinclude.BluMagPhysical... (a job file's own too)
+    inList = function(list, name) -- "in MeebSwap's spell list": gcinclude.BluMagPhysical... (a job file's own too)
         local l = (type(list) == 'string') and rawget(gcinclude, list) or nil
         if (type(l) ~= 'table') then return false end
         for _, n in ipairs(l) do if (n == name) then return true end end
@@ -1208,7 +1244,7 @@ function gcinclude.WrapHoldHandlers()
                 elseif (name == 'HandlePrecast') then
                     gcinclude.CheckBuffSets('Buffs_Precast') -- Buffs_Precast['Spontaneity']: no fast cast needed
                 end
-                -- top rules: over GoomSwap's layers; SmartSwap's weapon keep and a spell's own item still win
+                -- top rules: over MeebSwap's layers; SmartSwap's weapon keep and a spell's own item still win
                 if gcinclude.RunRules(phase, 'top') then return result end
                 if (gcinclude.SmartKeep == true) and ((name == 'HandlePrecast') or (name == 'HandleMidcast')) then
                     gcinclude.StripWeaponSwaps()
@@ -1499,7 +1535,7 @@ function gcinclude.NoteSet(set)
 end
 
 -- LuAshitacast's Packer list (profile.Packer): with every set's gear, what Get gear fetches (gcmoogle.lua). Filled once per
--- load, in memory: the shared file's and char.lua's Packer lists, sets inside sets (Buffs), GoomSwap's own sets and the
+-- load, in memory: the shared file's and char.lua's Packer lists, sets inside sets (Buffs), MeebSwap's own sets and the
 -- items its commands and layers wear, the ones you own (gcpackerlist.lua). The job file itself is never written here.
 local PACKER_BAGS = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 } -- every container (gceditbags BAGS)
 function gcinclude.PackerItems()
@@ -1514,7 +1550,7 @@ function gcinclude.StackOf(name)
     local r = AshitaCore:GetResourceManager():GetItemByName(name, 0)
     return (r ~= nil) and (r.StackSize or 1) or 1
 end
--- The three Packer lists as loaded: { shared = goomswap-shared.lua's, own = char.lua's, job = the job file's }.
+-- The three Packer lists as loaded: { shared = meebswap-shared.lua's, own = char.lua's, job = the job file's }.
 function gcinclude.PackerLayers()
     local function top(t) return (type(t) == 'table') and (type(t.Packer) == 'table') and t.Packer or nil end
     local job = nil
@@ -1523,7 +1559,7 @@ function gcinclude.PackerLayers()
     end
     return { shared = top(gcinclude.SharedConfig), own = top(gcinclude.CharConfig), job = job }
 end
--- The Packer lists of char.lua and goomswap-shared.lua read again from disk, as data (no code run): the app's
+-- The Packer lists of char.lua and meebswap-shared.lua read again from disk, as data (no code run): the app's
 -- Settings wrote one. Only Packer is taken; everything else waits for the next load.
 function gcinclude.ReadPackerFiles()
     for _, layer in ipairs({ { 'CharConfig', gcinclude.CharConfigPath }, { 'SharedConfig', gcinclude.SharedConfigPath } }) do
@@ -1568,14 +1604,14 @@ function gcinclude.FillPacker(again) -- again: rebuild (Get gear: what you own n
         return owned[string.lower(name)] == true
     end
     gcinclude.FilePacker = gProfile.Packer -- as the job file has it
-    -- Three lists: goomswap-shared.lua's Packer (everyone), char.lua's (this character, every job), the job file's
+    -- Three lists: meebswap-shared.lua's Packer (everyone), char.lua's (this character, every job), the job file's
     -- (this job); an item's count comes from the most specific one that names it (gcpackerlist.Merged)
     gProfile.Packer = gcpackerlist.Build({ file = gcpackerlist.Merged(gcinclude.PackerLayers(), gcinclude.StackOf),
         sets = gProfile.Sets,
         engineSets = gcinclude.sets, items = gcinclude.PackerItems(), stackOf = gcinclude.StackOf, owns = owns })
     gProfile.GcPackerFilled = true
 end
--- Get gear and Pack (gcmoogle.lua): GoomSwap's own, gear only; nothing to load. false and why when it can't run.
+-- Get gear and Pack (gcmoogle.lua): MeebSwap's own, gear only; nothing to load. false and why when it can't run.
 function gcinclude.PackerReady()
     if (gcmoogle == nil) or (gcmove == nil) then return false, 'gcmoogle.lua and gcmove.lua (they failed to load)' end
     return true
@@ -2156,7 +2192,7 @@ local function wearHoxneCombos(name)
     end
 end
 
--- A Hoxne set, its /mset variant, then its combos (for a job file's own use; GoomSwap's own order below puts the
+-- A Hoxne set, its /mset variant, then its combos (for a job file's own use; MeebSwap's own order below puts the
 -- combos after the plain buff sets).
 function gcinclude.WearHoxne(name)
     gcinclude.ByName(name)
@@ -2536,7 +2572,7 @@ function gcinclude.CheckHoxne()
     gFunc.EquipSet(set)
 end
 
--- Keybinds: GoomSwap's default keys, settings.Keybinds, and /gckey.
+-- Keybinds: MeebSwap's default keys, settings.Keybinds, and /gckey.
 gcinclude.BoundKeys = T{}
 -- Every key bound here (settings.Keybinds, /gckey, the bar's Key menu) and what it runs, for the bar's pills: one
 -- entry per key however it is written (!f9 = !F9). KeyVer: bumped on every change, so the bar redraws its keys.
@@ -2555,7 +2591,7 @@ local function key_note(key, cmd) -- cmd nil: the key runs nothing of ours now
     gcinclude.KeyVer = gcinclude.KeyVer + 1
 end
 
--- What a key runs: a GoomSwap command, or a chat command as is when it starts with / (e.g. /lac reload).
+-- What a key runs: a MeebSwap command, or a chat command as is when it starts with / (e.g. /lac reload).
 function gcinclude.KeyTarget(cmd)
     cmd = tostring(cmd)
     if (string.sub(cmd, 1, 1) == '/') then return cmd end
@@ -2960,7 +2996,7 @@ function gcinclude.HelpRows()
         'gear   : /autogear [on|off|regen N|refresh N|dt N|petdt N], /gcbuild [JOB] (the example with your gear, as <JOB>.proposed.lua), /gcimport <file> [JOB] (a GearSwap file\'s sets, the same way), /gcedit [set|last [slot]] (set editor window, Ashita; last: the set your last action used)',
         'bugs   : /gcbug (something wrong? keeps this moment, you tell me what happened; no GitHub account or email)',
         'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
-        'grid   : /gcgrid [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off|settings] (worn gear 4x4: locks, holds, RP; settings: its page in GoomSwap settings)',
+        'grid   : /gcgrid [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off|settings] (worn gear 4x4: locks, holds, RP; settings: its page in MeebSwap settings)',
         'getgear: /gcgear [stop] (Get gear: this job\'s gear into your Wardrobes, Packer supplies into Inventory; off the slips first by a porter moogle)',
         'pack   : /gcpack [preview|stop] (by a porter moogle: gear this job doesn\'t use onto your storage slips)',
         'porter : /gcswap [preview|stop] (by a porter moogle: /gcpack then /gcgear; //po swap. preview: what it would do. stop: the escape), /gcswap auto [on|off|gear] (this character, after a job change: no word flips it)',
@@ -3001,10 +3037,10 @@ function gcinclude.Help(arg)
             return
         end
     end
-    print(chat.header('GoomSwap'):append(chat.message('GoomSwap ' .. gcinclude.Version
+    print(chat.header('MeebSwap'):append(chat.message('MeebSwap ' .. gcinclude.Version
         .. ': commands below; docs: github.com/ary1l/goomswap')))
     for _, r in ipairs(gcinclude.HelpRows()) do
-        print(chat.header('GoomSwap'):append(chat.message(r[1] .. ' : ' .. r[2])))
+        print(chat.header('MeebSwap'):append(chat.message(r[1] .. ' : ' .. r[2])))
     end
 end
 
@@ -3594,7 +3630,7 @@ function gcinclude.DoCORmsg(roll)
 
     for n = 1, #gcinclude.Rolls do
         if gcinclude.Rolls[n][1] == roll then
-            print(chat.header('GoomSwap'):append('[' .. chat.warning(roll) .. ']' .. '  [Lucky: '
+            print(chat.header('MeebSwap'):append('[' .. chat.warning(roll) .. ']' .. '  [Lucky: '
                 .. chat.success(gcinclude.Rolls[n][2]) .. ']  [Unlucky: ' .. chat.error(gcinclude.Rolls[n][3]) .. ']'))
             return
         end
@@ -3604,7 +3640,7 @@ end
 function gcinclude.DoSiphon()
     local recast = gcinclude.CheckAbilityRecast('Elemental Siphon')
     if recast ~= 0 then
-        print(chat.header('GoomSwap'):append(chat.warning('Elemental Siphon not available yet!')))
+        print(chat.header('MeebSwap'):append(chat.warning('Elemental Siphon not available yet!')))
         return
     end
     local pet = gData.GetPet()
@@ -4028,7 +4064,7 @@ function gcinclude.EditorDraft(job, proposed, dir, cmd, toApp)
     local now = gcinclude.JobName(AshitaCore:GetMemoryManager():GetPlayer():GetMainJob())
     local file = job .. '.proposed.lua'
     -- /gcimport for another job: opened now as that job's file (Save file writes <JOB>.lua; nothing is loaded).
-    -- On that job GoomSwap may not load at all (its <JOB>.lua still the GearSwap file, or none), so no /gcimport
+    -- On that job MeebSwap may not load at all (its <JOB>.lua still the GearSwap file, or none), so no /gcimport
     -- there. /gcbuild stays on its job: it reads the gear you carry for it.
     local otherId = nil
     if (now ~= job) and (cmd == '/gcimport') then
@@ -4154,7 +4190,7 @@ function gcinclude.InitStep(tries)
     if (gcgear ~= nil) then gcgear.Start() end
     if (gclink ~= nil) and (GcAppOn ~= false) then gclink.Start() end -- the app link: on unless /gcapp off
     if (GcEditReopen == nil) and (GoomSwapFallback == nil) and (gcinclude.UnchangedExample() ~= nil) then -- a new user's first load: say what to do
-        gcinclude.Say('This is GoomSwap\'s ' .. gcinclude.UnchangedExample()
+        gcinclude.Say('This is MeebSwap\'s ' .. gcinclude.UnchangedExample()
             .. ' example, as is: its sets name gear you may not own. '
             .. '/gcedit, then "Keep only my gear" (or /gcbuild), to start from what you own.')
     end
@@ -4232,7 +4268,7 @@ function gcinclude.OnSpellRefused()
     local a = gState.PlayerAction
     if (a ~= nil) and (a.Type == 'Spell') then a.GcSentAt = nil end
 end
--- A weapon skill or ability pressed while a spell of mine is casting (its start packet seen): GoomSwap doesn't
+-- A weapon skill or ability pressed while a spell of mine is casting (its start packet seen): MeebSwap doesn't
 -- cancel it or say anything (they have no cast of their own); it goes to the game as is, and no gear moves, so
 -- the spell keeps its midcast set.
 function gcinclude.MidCast()

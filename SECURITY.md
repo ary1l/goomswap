@@ -4,16 +4,16 @@
 
 - **The game and the app** talk only on `127.0.0.1` (port 24250), your own PC, after both prove they share a local key.
 - **Updates** come from GitHub: this project's releases (ary1l/goomswap, ary1l/goomui), Thorny's LuAshitacast, and,
-  if you turn them on, DecentWarp (ary1l/decentwarp) and Bryenne's Tourist pictures. LuAshitacast and goomui's
+  if you turn them on, DecentWarp (ary1l/decentwarp) and Bryenne's Tourist pictures. LuAshitacast and MeebUI's
   pictures and icons are pinned: each file is checked against a fixed hash before anything goes in. Files an update
   replaces are kept in backup folders.
 - **Signed releases**: public releases can be signed with the owner's key, which is kept off GitHub. Once the app
   carries that key, it puts in only a release whose every file matches the signed list. Dev and alpha builds (testers
   only) are not signed.
-- **Tester builds** (dev and alpha) come from GoomSuite's private repositories. The tester key you enter is kept in
+- **Tester builds** (dev and alpha) come from MeebSuite's private repositories. The tester key you enter is kept in
   the app's folder on your PC and sent only to `api.github.com`, for those repositories.
-- **Version info**, once a day, to GoomSuite's relay (`goomsuite-report.aryllcycle.workers.dev`): a random ID made
-  by the app, the app's, GoomSwap's and goomui's versions, which builds you get (stable, dev, alpha), and a name only
+- **Version info**, once a day, to MeebSuite's relay (`goomsuite-report.aryllcycle.workers.dev`): a random ID made
+  by the app, the app's, MeebSwap's and MeebUI's versions, which builds you get (stable, dev, alpha), and a name only
   if you typed one. No IP address is kept, and an ID is dropped 30 days after its last ping. It's on by default; turn
   it off at Home > Send version info.
 - **Bug reports** go only when you press Send: to the same relay, which posts them as a **public** issue on

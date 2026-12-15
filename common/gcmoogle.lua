@@ -1,4 +1,4 @@
--- Get gear and Pack without Thorny's Packer plugin or Porter addon: GoomSwap does both itself.
+-- Get gear and Pack without Thorny's Packer plugin or Porter addon: MeebSwap does both itself.
 --   Get gear: by a Porter Moogle, this job's pieces you don't own come off your storage slips first (Unpack); then
 --     the pieces this job uses are moved out of your other bags (Satchel, Sack, Case; Safe, Storage, Locker, Safe 2
 --     where in reach) into your gear bags, the first with room (settings.GearBags, in order: Wardrobe 1-8, then
@@ -74,7 +74,7 @@ function M.Bags(list, equip, default)
     return out, bad
 end
 local NEVER = { linkshell = true, linkpearl = true, pearlsack = true }
--- An item GoomSwap may move: gear, in no use (Flags 0: not worn, in a bazaar or an equipped linkshell), not a
+-- An item MeebSwap may move: gear, in no use (Flags 0: not worn, in a bazaar or an equipped linkshell), not a
 -- linkshell / linkpearl / pearlsack.
 function M.Movable(c) return c.gear and (c.flags == 0) and not NEVER[c.lname] end
 
@@ -119,7 +119,7 @@ local function integrate(base, orders)
         if not found then base[#base + 1] = o end
     end
 end
--- sets: profile.Sets; packer: profile.Packer (gcinclude.FillPacker's: the three Packer lists and GoomSwap's own;
+-- sets: profile.Sets; packer: profile.Packer (gcinclude.FillPacker's: the three Packer lists and MeebSwap's own;
 -- its orders are .supply: a non-gear one is kept in Inventory). Each set counts its own copies (two of a ring:
 -- 2); across sets the larger count wins.
 function M.Orders(sets, packer)

@@ -2,11 +2,11 @@
 
 [Back to README](../README.md)
 
-Easiest: `/gcedit` → **GoomSwap settings**. **Change for** picks where a change goes.
+Easiest: `/gcedit` → **MeebSwap settings**. **Change for** picks where a change goes.
 
 | Scope | Where |
 |---|---|
-| Every character | `luashitacast/goomswap-shared.lua` |
+| Every character | `luashitacast/meebswap-shared.lua` |
 | Every job on one character | `luashitacast/<Name>_<Id>/char.lua` (`/gcconfig init` makes it) |
 | One job | the job file: `gcinclude.settings.X = value` before `gcinclude.Initialize()` |
 
@@ -40,7 +40,7 @@ return {
 | `EditorBackupKeep` | 3 | editor backups kept per file; 0 all |
 | `AutoSwapOnJob` | `'off'` | on job change: `'gear'` Get gear, `'swap'` Pack then Get gear |
 
-Every setting is listed, with what it does, in **GoomSwap settings**.
+Every setting is listed, with what it does, in **MeebSwap settings**.
 
 ## Mode order, load on, skip
 
@@ -48,7 +48,7 @@ Each mode (`/wm` `/mw` `/subw` `/rw` `/ammoset` `/mset` `/wsset` `/idleset` `/nu
 `/pupmode`) can step in your order, load on a value of your choice, and skip values when cycled (a click or its
 key). A skipped value is still picked by name (`/tankset meva`) or from the bar's menu.
 
-- **Job file**: `/gcedit` → GoomSwap settings → **Modes** → **Cycling and load**: drag a tag to move it, click its
+- **Job file**: `/gcedit` → MeebSwap settings → **Modes** → **Cycling and load**: drag a tag to move it, click its
   dot to load on it, click its name to skip it. Written on Save:
 
 ```lua
@@ -75,5 +75,5 @@ A value no longer in its mode (a removed `Weapon_` set) is left out, with one ch
 
 ## LuAshitacast's own
 
-`defaults/settings.lua` is LuAshitacast's `gSettings`, not GoomSwap's. See the
+`defaults/settings.lua` is LuAshitacast's `gSettings`, not MeebSwap's. See the
 [gSettings reference](https://thornyffxi.github.io/LuAshitacast/gsettings.html).

@@ -855,14 +855,14 @@ local function call_cond(scope, e)
     end
     if (p == 'string.match') and (#e.args == 2) then return text_arg(e.args[1], e.args[2], false) end
     if e.method == 'contains' and (#e.args == 1) then
-        local lp = path_of(e.fn) -- gcinclude.BluMagPhysical:contains(spell.Name): GoomSwap's own spell list
+        local lp = path_of(e.fn) -- gcinclude.BluMagPhysical:contains(spell.Name): MeebSwap's own spell list
         local listName = lp and string.match(canon(scope, lp) or lp, '^gcinclude%.([%w_]+)$') or nil
         if listName ~= nil then
             local m = meaning(scope, e.args[1])
             if (m ~= nil) and (m.kind == 'field') and (m.base == 'action') and (m.field == 'Name') then
                 return { inlist = listName }
             end
-            return nil, 'It checks GoomSwap\'s ' .. listName .. ' list against something other than the action\'s name.'
+            return nil, 'It checks MeebSwap\'s ' .. listName .. ' list against something other than the action\'s name.'
         end
         local list = literal_list(scope, e.fn)
         if list ~= nil then -- T{'Cure', 'Cura'}:contains(family)
@@ -1027,7 +1027,7 @@ local CALL_SAYS = {
 }
 local function not_gear(p)
     if p == 'gcinclude.CheckTH' then
-        return 'It runs GoomSwap\'s TH step (CheckTH), which decides by itself whether to put on your TH set (/th, the '
+        return 'It runs MeebSwap\'s TH step (CheckTH), which decides by itself whether to put on your TH set (/th, the '
             .. 'target...). A rule puts on a set without those checks.'
     end
     local what = CALL_SAYS[p]
@@ -1300,7 +1300,7 @@ convert_if = function(scope, st, when, phase, out)
 end
 
 -- == The plan ==
--- Lines every GoomSwap job file has, which stay as they are (they are GoomSwap's steps, not your own logic).
+-- Lines every MeebSwap job file has, which stay as they are (they are MeebSwap's steps, not your own logic).
 -- An if's first line, trimmed: what the editor keys a choice about that if by (it survives other lines moving).
 function C.FirstLine(text, node)
     local code = string.sub(text, node.s, node.e)
@@ -1666,7 +1666,7 @@ function C.Plan(text, opts)
                         local item = { line = line_of(text, s.s), s = s.s, e = s.e, ok = (rules ~= nil), why = why,
                             rules = rules, keep = keep, oneKey = (why == C.ONE_WHY) and oneKey or nil,
                             oneIsUp = snapshot.up }
-                        if (rules == nil) and not keepFailed then -- GoomSwap's own steps every job file has: stay
+                        if (rules == nil) and not keepFailed then -- MeebSwap's own steps every job file has: stay
                             local code = string.sub(text, s.s, s.e)
                             for _, std in ipairs(C.STANDARD) do
                                 if string.find(code, std[1]) then item.standard, item.why = true, std[2] break end
@@ -2005,13 +2005,13 @@ function C.Removal(text, s, e)
     return { s, finish, '' }
 end
 
--- == Adopt: a plain LuAshitacast job file (no GoomSwap) made a GoomSwap one, its own code kept: GoomSwap loads at the
+-- == Adopt: a plain LuAshitacast job file (no MeebSwap) made a MeebSwap one, its own code kept: MeebSwap loads at the
 -- top, starts in OnLoad, stops in OnUnload, takes /lac fwd commands in HandleCommand and adds its layers at the end of
--- HandleDefault. Its sets keep their names; GoomSwap's own sets (Dt, TH, Idle_Regen...) work once you make them. ==
+-- HandleDefault. Its sets keep their names; MeebSwap's own sets (Dt, TH, Idle_Regen...) work once you make them. ==
 function C.IsGoomSwap(text) return string.find(text or '', 'gcinclude.lua', 1, true) ~= nil end
 -- The splices and what each does (lines); nil and why when it can't.
 function C.Adopt(text)
-    if C.IsGoomSwap(text) then return nil, 'it already loads GoomSwap' end
+    if C.IsGoomSwap(text) then return nil, 'it already loads MeebSwap' end
     local chunk, err = C.Parse(text)
     if chunk == nil then return nil, 'the file does not parse: ' .. tostring(err) end
     local splices, lines, profileAt, returnAt = {}, {}, nil, nil
@@ -2032,7 +2032,7 @@ function C.Adopt(text)
     end
     local at = line_after(profileAt)
     splices[#splices + 1] = { at, at, "gcinclude = gFunc.LoadFile('common\\\\gcinclude.lua');\n" }
-    lines[#lines + 1] = 'GoomSwap loaded at the top (gcinclude)'
+    lines[#lines + 1] = 'MeebSwap loaded at the top (gcinclude)'
     local function before_end(f, call)
         local endAt = f.e - 2 -- the function's closing `end`
         local ls = endAt
@@ -2046,9 +2046,9 @@ function C.Adopt(text)
     end
     local adds = {}
     local WANT = {
-        { 'OnLoad', 'gcinclude.Initialize();', 'OnLoad starts GoomSwap (gcinclude.Initialize)' },
+        { 'OnLoad', 'gcinclude.Initialize();', 'OnLoad starts MeebSwap (gcinclude.Initialize)' },
         { 'OnUnload', 'gcinclude.Unload();', 'OnUnload stops it (gcinclude.Unload)' },
-        { 'HandleDefault', 'gcinclude.CheckDefault();', "HandleDefault ends with GoomSwap's layers (gcinclude.CheckDefault)" },
+        { 'HandleDefault', 'gcinclude.CheckDefault();', "HandleDefault ends with MeebSwap's layers (gcinclude.CheckDefault)" },
     }
     for _, w in ipairs(WANT) do
         if funcs[w[1]] ~= nil then
@@ -2061,12 +2061,12 @@ function C.Adopt(text)
     local hc = funcs.HandleCommand
     if hc ~= nil then
         local param = string.match(text, '^function%s*%(%s*([%a_][%w_]*)', hc.s)
-        if param == nil then return nil, 'HandleCommand takes no arguments: GoomSwap\'s commands need them' end
+        if param == nil then return nil, 'HandleCommand takes no arguments: MeebSwap\'s commands need them' end
         before_end(hc, 'gcinclude.HandleCommands(' .. param .. ');')
     else
         adds[#adds + 1] = 'profile.HandleCommand = function(args)\n    gcinclude.HandleCommands(args);\nend\n'
     end
-    lines[#lines + 1] = "HandleCommand passes GoomSwap's commands on (/wm, /gcedit...)"
+    lines[#lines + 1] = "HandleCommand passes MeebSwap's commands on (/wm, /gcedit...)"
     if #adds > 0 then
         local ls = returnAt
         while (ls > 1) and (string.sub(text, ls - 1, ls - 1) ~= '\n') do ls = ls - 1 end

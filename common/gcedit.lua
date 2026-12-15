@@ -111,7 +111,7 @@ end
 
 
 -- Static editor palette: blue focus, amber edits, violet RP; no animated effects.
--- /gcedit: palette and its colour-preset recolouring (gctheme, shared with goomui).
+-- /gcedit: palette and its colour-preset recolouring (gctheme, shared with MeebUI).
 local palette = {
     bg = { 0.052, 0.064, 0.086, 0.97 },
     panel = { 0.064, 0.080, 0.108, 1.0 },
@@ -159,7 +159,7 @@ ctx.menu_item = function(label, enabled, keepOpen, color)
     if disabled then imgui.EndDisabled() end
     return clicked and not off
 end
--- A colour preset (gctheme, shared with goomui) recolours the state accents by meaning; base, text and button greys
+-- A colour preset (gctheme, shared with MeebUI) recolours the state accents by meaning; base, text and button greys
 -- stay. Own values are kept to restore.
 local THEMED = { sel = 'mp', ok = 'hp_full', warn = 'hp_25', bad = 'hp_0', rp = 'tp_rdy', aug = 'tp_rdy',
     armor = 'spell',
@@ -174,14 +174,14 @@ local SHADE = { save = 0.62, saveHi = 0.78 } -- button fills under white text
 -- mixed by amount into the backgrounds, panels, cards, edges, titles, buttons, headings and text (ctx: 200 locals)
 ctx.BG_TINT = { bg = 0.10, panel = 0.11, cell = 0.13, title = 0.18, btn = 0.14, btnHi = 0.17, edge = 0.24,
     chipBg = 0.11, grab = 0.18, grabHi = 0.18, section = 0.35, text = 0.04, dim = 0.10 }
--- The base a theme sits on (ctx.themeBase, the theme list's Base): Dark is GoomSwap's own; Darker, deeper and calmer.
+-- The base a theme sits on (ctx.themeBase, the theme list's Base): Dark is MeebSwap's own; Darker, deeper and calmer.
 ctx.THEME_BASES = {
     darker = { bg = { 0.024, 0.029, 0.041 }, panel = { 0.034, 0.042, 0.058 }, cell = { 0.053, 0.064, 0.083 },
         edge = { 0.128, 0.145, 0.180 }, title = { 0.056, 0.067, 0.094 }, btn = { 0.102, 0.117, 0.150 },
         btnHi = { 0.142, 0.164, 0.207 }, chipBg = { 0.056, 0.064, 0.080 }, grab = { 0.142, 0.164, 0.207 },
         grabHi = { 0.198, 0.228, 0.284 }, invBg = { 0.077, 0.116, 0.176 } },
 }
-local ownPalette = {} -- every colour as GoomSwap has it: each theme starts from these
+local ownPalette = {} -- every colour as MeebSwap has it: each theme starts from these
 for key, c in pairs(palette) do ownPalette[key] = { c[1], c[2], c[3] } end
 local themeMod = nil
 local function themes() -- gctheme, read once (nil if it failed to load)
@@ -198,7 +198,7 @@ local function apply_theme(name)
         local c = palette[key]
         c[1], c[2], c[3] = own[1], own[2], own[3]
     end
-    for key, c in pairs(ctx.THEME_BASES[ctx.themeBase or 'dark'] or {}) do -- (Dark: GoomSwap's own, as they are)
+    for key, c in pairs(ctx.THEME_BASES[ctx.themeBase or 'dark'] or {}) do -- (Dark: MeebSwap's own, as they are)
         palette[key][1], palette[key][2], palette[key][3] = c[1], c[2], c[3]
     end
     if name ~= nil then
@@ -206,7 +206,7 @@ local function apply_theme(name)
         for key, preset in pairs(THEMED) do
             local c, shade = gctheme.Color(name, preset), SHADE[key] or 1
             -- a state colour the preset gives as grey or white (Blood Moon's HP full and spells) would lose its
-            -- meaning (ok dots white): those keep GoomSwap's own
+            -- meaning (ok dots white): those keep MeebSwap's own
             if (MEANING[key] == nil) or (gctheme.Chroma(c) >= 10) then
                 palette[key][1], palette[key][2], palette[key][3] = c[1] * shade, c[2] * shade, c[3] * shade
             end
@@ -462,7 +462,7 @@ local settingsFiles = gFunc.LoadFile('common\\gceditsettings.lua')({
     state = function() return editorState end,
 })
 ctx.settingsFiles = settingsFiles -- the job file's own settings are written by Save (gceditsets)
--- The editor's spacing: GoomSwap settings' EditorSpacing (char.lua, else the shared file, else Compact); this
+-- The editor's spacing: MeebSwap settings' EditorSpacing (char.lua, else the shared file, else Compact); this
 -- session's pick when char.lua couldn't take it (GcEditSpacing).
 ctx.spacing = function()
     local v = GcEditSpacing or settingsFiles.Get('EditorSpacing')
@@ -540,7 +540,7 @@ local function save_prefs(changes, why)
     local ok, err = settingsFiles.SaveHeadings(changes)
     if not ok then feedback('Headings not saved: ' .. tostring(err) .. '.'); return false end
     regroup()
-    feedback((settingsFiles.HeadingSource() == 'shared') and 'Headings saved for every character (goomswap-shared.lua).'
+    feedback((settingsFiles.HeadingSource() == 'shared') and 'Headings saved for every character (meebswap-shared.lua).'
         or 'Headings saved in char.lua (every job on this character).')
     return true
 end
@@ -556,7 +556,7 @@ ctx.headings = {
         local ok, err = settingsFiles.ShareHeadings()
         if not ok then feedback('Headings not shared: ' .. tostring(err) .. '.'); return false end
         regroup()
-        feedback('Headings shared: every character without its own uses them (goomswap-shared.lua).')
+        feedback('Headings shared: every character without its own uses them (meebswap-shared.lua).')
         return true
     end,
     ownCopy = function() -- the shared headings copied into char.lua
@@ -568,7 +568,7 @@ ctx.headings = {
     end,
 }
 
--- A PNG beside this file (goomy.png, goomy_shiny.png) as an ImGui texture { id }, made once; nil when missing.
+-- A PNG beside this file (meeble.png, meeble_sit.png) as an ImGui texture { id }, made once; nil when missing.
 local HERE = string.match(
     string.gsub(
         ((debug ~= nil) and (debug.getinfo ~= nil)) and (debug.getinfo(1, 'S').source or '') or '', '^@', ''
@@ -586,9 +586,8 @@ local function png(name)
     local buf = ffi.new('uint8_t[?]', #data)
     ffi.copy(buf, data, #data)
     local ptr = ffi.new('IDirect3DTexture8*[1]')
-    local reward = name == 'goomy_shiny.png'
-    if ffi.C.D3DXCreateTextureFromFileInMemoryEx( device, buf, #data, reward and 256 or 0xFFFFFFFF,
-        reward and 256 or 0xFFFFFFFF, 1, 0, ffi.C.D3DFMT_A8R8G8B8, ffi.C.D3DPOOL_MANAGED, ffi.C.D3DX_DEFAULT,
+    if ffi.C.D3DXCreateTextureFromFileInMemoryEx( device, buf, #data, 0xFFFFFFFF,
+        0xFFFFFFFF, 1, 0, ffi.C.D3DFMT_A8R8G8B8, ffi.C.D3DPOOL_MANAGED, ffi.C.D3DX_DEFAULT,
         ffi.C.D3DX_DEFAULT, 0, nil, nil, ptr ) ~= ffi.C.S_OK then
         return nil
     end
@@ -616,7 +615,7 @@ local function load_model(document)
         -- a Windower GearSwap file (Mote's / Selindrile's init_gear_sets, get_sets): /gcimport makes a draft of it
         if string.find(text, 'function%s+init_gear_sets') or string.find(text, 'function%s+get_sets') then
             err = tostring(err) .. '. It looks like a GearSwap file: /gcimport '
-                .. (string.match(document.path or '', '([^\\/]+)$') or '<file>') .. ' makes a GoomSwap draft of it'
+                .. (string.match(document.path or '', '([^\\/]+)$') or '<file>') .. ' makes a MeebSwap draft of it'
         end
         return nil, err
     end
@@ -784,7 +783,7 @@ local function edit(set, slot, v) -- v: an owned piece { name, augs, path } or n
     editorState.history.revision = editorState.document.revision
 end
 
--- A slot's fallback (its item's When / Else: GoomSwap puts Else on when When doesn't hold): fb { when = text,
+-- A slot's fallback (its item's When / Else: MeebSwap puts Else on when When doesn't hold): fb { when = text,
 -- els = name } sets it, nil takes it out; the piece stays.
 ctx.set_fallback = function(set, slot, fb)
     local cur = current(set, slot)
@@ -962,7 +961,7 @@ function wm.draw(r)
     end
     for _, f in ipairs(r.flags) do
         imgui.TextColored(palette.warn, 'gcinclude.' .. f.list .. ' still names ' .. f.text
-            .. ': change it in GoomSwap settings (' .. tostring(editorState.document.file) .. ').')
+            .. ': change it in MeebSwap settings (' .. tostring(editorState.document.file) .. ').')
     end
 end
 
@@ -1158,7 +1157,7 @@ ctx.ignore_suggestion = function(name)
     local ok, err = settingsFiles.Write('own', { EditorIgnoreSuggestions = list })
     if not ok then feedback('Not hidden: ' .. tostring(err) .. '.'); return end
     editorState.cache.addable = nil
-    feedback(name .. ' hidden from the add list (GoomSwap settings, Hidden set suggestions, takes it back).')
+    feedback(name .. ' hidden from the add list (MeebSwap settings, Hidden set suggestions, takes it back).')
 end
 local m_gceditrelated = gFunc.LoadFile('common\\gceditrelated.lua')(
     LAC_WORDS, NONE, SCREEN, allItems, canDraw, cardText, choose_item, clip_begin, clip_drawn, clip_end, clip_skip,
@@ -1233,7 +1232,7 @@ local function draw_rename()
         end
         if (not child) and (by_name(set) or (ENGINE_SET[string.lower(set.name)] ~= nil)) then
             imgui.TextColored(palette.warn,
-                'GoomSwap finds ' .. set.name .. ' by its name: renamed, it is only worn where your code names it.')
+                'MeebSwap finds ' .. set.name .. ' by its name: renamed, it is only worn where your code names it.')
         end
         imgui.PopTextWrapPos()
         local from = set.name
@@ -1425,7 +1424,7 @@ local function job_files()
 end
 
 -- Unused gear (top bar): the gear in your equip bags (Inventory, Wardrobes: gSettings.EquipBags) that nothing of
--- this character names: no job file, char.lua, the shared settings file, GoomSwap's own sets or its code
+-- this character names: no job file, char.lua, the shared settings file, MeebSwap's own sets or its code
 -- (gcinclude, gcruntime: Moonshade, obis, Warp Ring). A piece is named when its name is a string in one of them
 -- ('Name', "Name", 'Chasseur\'s'), so code naming it counts, as do unsaved edits. Read only: moves nothing.
 ctx.cleanup_scan = function(C)
@@ -1436,7 +1435,7 @@ ctx.cleanup_scan = function(C)
         if type(t) == 'string' then texts[#texts + 1] = t end
     end
     local base = AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\'
-    for _, path in ipairs({ (char_dir() or base) .. 'char.lua', base .. 'goomswap-shared.lua',
+    for _, path in ipairs({ (char_dir() or base) .. 'char.lua', base .. 'meebswap-shared.lua',
         base .. 'common\\gcinclude.lua', base .. 'common\\gcruntime.lua' }) do
         local t = read_file(path)
         if type(t) == 'string' then texts[#texts + 1] = t end
@@ -1587,7 +1586,7 @@ ctx.packer_set = function(target, name, n)
     if not editable then feedback('This job\'s Packer is code in the file: edit it there.'); return end
     local ok, err = settingsFiles.SetPacker(target, ctx.packer_with(cur, 'list', name, n))
     local where = (target == 'job') and (settingsFiles.JobFile() .. ': written by Save')
-        or ((target == 'own') and 'char.lua, every job' or 'goomswap-shared.lua, every character')
+        or ((target == 'own') and 'char.lua, every job' or 'meebswap-shared.lua, every character')
     feedback(ok and (name .. ' ' .. said .. ' Packer (' .. where .. ').') or ('Packer not saved: ' .. tostring(err) .. '.'))
 end
 -- An item's count in Get gear's list (the three lists, the most specific wins): a number, 'all', or nil; and its list
@@ -1950,7 +1949,7 @@ ctx.draw_bags = function(set)
     local n = C.n or 0
     imgui.TextColored(palette.section, 'UNUSED GEAR: ' .. n .. ' in your equip bags nothing names')
     if imgui.IsItemHovered() then
-        set_tip('Checked: ' .. C.nFiles .. ' job files, char.lua, the shared settings, GoomSwap\'s own sets and code '
+        set_tip('Checked: ' .. C.nFiles .. ' job files, char.lua, the shared settings, MeebSwap\'s own sets and code '
             .. '(a name in code counts). A piece here may still be used by hand or a macro: tick only what to store.')
     end
     if n == 0 then
@@ -2377,7 +2376,7 @@ local function draw_job_files()
 end
 
 -- Editor colours, chosen here (the theme button) and kept per character in <Name>_<id>\gcedit-theme.txt: 'bar' (what
--- the bar uses; the default), 'goomui' (the preset goomui saved for this character), 'goomswap' (GoomSwap's own) or
+-- the bar uses; the default), 'meebui' (the preset MeebUI saved for this character), 'meebswap' (MeebSwap's own) or
 -- one of the presets. Hovering a choice in the menu previews it; the bar keeps its own (/gcbar theme, Theme).
 local themeChoice, themeTarget, themeApplied, themeLabel, goomuiFound = nil, nil, false, '', nil
 local THEME_SWATCH = { 'mp', 'hp_full', 'tp_rdy', 'hp_25', 'hp_0' } -- the editor's focus, ok, RP, warn and bad accents
@@ -2397,8 +2396,8 @@ local function theme_set(choice, persist)
     else themeTarget = bar_theme() end
     local shown = themeTarget or 'own'
     themeLabel = ((choice == 'bar') and ('Theme: bar (' .. shown .. ')')) or ((choice == 'goomui')
-        and ('Theme: goomui (' .. shown .. ')'))
-        or ((choice == 'goomswap') and 'Theme: GoomSwap') or ('Theme: ' .. choice)
+        and ('Theme: MeebUI (' .. shown .. ')'))
+        or ((choice == 'goomswap') and 'Theme: MeebSwap') or ('Theme: ' .. choice)
     if persist then
         local path = theme_path()
         local f = (path ~= nil) and io.open(path, 'w') or nil
@@ -2471,18 +2470,18 @@ ctx.theme_list = function(t)
     if (goomuiFound ~= nil) then
         imgui.PushStyleColor(ImGuiCol_Button, palette.save)
         imgui.PushStyleColor(ImGuiCol_ButtonHovered, palette.saveHi)
-        if imgui.Button('Match goomui (' .. goomuiFound .. ')##th_goomui') then choose('goomui') end
+        if imgui.Button('Match MeebUI (' .. goomuiFound .. ')##th_meebui') then choose('goomui') end
         imgui.PopStyleColor(2)
         hover(goomuiFound)
     else
-        imgui.TextColored(palette.dim, 'goomui: no saved theme for this character')
+        imgui.TextColored(palette.dim, 'meebui: no saved theme for this character')
     end
     if imgui.Selectable('Same as the bar (' .. (bar_theme() or 'own colours') .. ')##th_bar',
         themeChoice == 'bar') then
         choose('bar')
     end
     hover(bar_theme())
-    if imgui.Selectable("GoomSwap's own colours##th_own", themeChoice == 'goomswap') then choose('goomswap') end
+    if imgui.Selectable("MeebSwap's own colours##th_own", themeChoice == 'goomswap') then choose('goomswap') end
     hover(nil)
     imgui.TextColored(palette.dim, 'Base')
     for _, b in ipairs({ { 'dark', 'Dark' }, { 'darker', 'Darker' } }) do
@@ -2496,7 +2495,7 @@ ctx.theme_list = function(t)
         end
         if on then imgui.PopStyleColor() end
     end
-    if imgui.IsItemHovered() then set_tip('What a theme sits on: Dark (GoomSwap\'s own) or Darker.') end
+    if imgui.IsItemHovered() then set_tip('What a theme sits on: Dark (MeebSwap\'s own) or Darker.') end
     local tintBox = { ctx.themeTint ~= false }
     if imgui.Checkbox('Backgrounds take the theme\'s colour##th_tint', tintBox) then
         if tintBox[1] then ctx.themeTint = nil else ctx.themeTint = false end -- (not `x and false or nil`: always nil)
@@ -2586,8 +2585,8 @@ ctx.build_button = function(id)
     end
 end
 
--- == Getting started: the first steps for a job file new to GoomSwap (the example as is, or a /gcbuild draft), each
--- ticked from what GoomSwap can see, until every one is done or it is hidden. preferences.start: 'on' (shown),
+-- == Getting started: the first steps for a job file new to MeebSwap (the example as is, or a /gcbuild draft), each
+-- ticked from what MeebSwap can see, until every one is done or it is hidden. preferences.start: 'on' (shown),
 -- 'saved' (shown, saved once since), 'off' (done or hidden: not again for this job file). ==
 local function start_steps()
     local doc = editorState.document
@@ -2728,7 +2727,7 @@ local function body()
             AshitaCore:GetMemoryManager():GetPlayer():GetMainJobLevel()
         )
     local art = ctx.theme_art()
-    if draw_png(art and art.icon or 'goomy.png', art and 30 or 25, 30) then imgui.SameLine(0, 12) end
+    if draw_png(art and art.icon or 'meeble.png', 30, 30) then imgui.SameLine(0, 12) end
     pill(editorState.cache.head, palette.text, palette.chipBg)
     imgui.SameLine(0, 14)
     if draw_job_files() then return end
@@ -2779,9 +2778,9 @@ local function body()
     local d = editorPanels.Density(ctx.spacing())
     local saveLabel = editorState.document.inactive and 'Save file' or 'Save + reload'
     local inApp = (GcAppLook ~= nil) -- the companion app: no Editor menu (its look is on the app's Home)
-    -- in the app, Save only: GoomSwap settings is the strip's Settings (the same window, always there)
+    -- in the app, Save only: MeebSwap settings is the strip's Settings (the same window, always there)
     local need = inApp and (text_w(saveLabel) + 2 * d.padding[1])
-        or (text_w('GoomSwap settings') + text_w('Editor') + text_w(saveLabel) + 6 * d.padding[1] + 2 * d.spacing[1])
+        or (text_w('MeebSwap settings') + text_w('Editor') + text_w(saveLabel) + 6 * d.padding[1] + 2 * d.spacing[1])
     -- the last edit's message (a few seconds) between saved and the buttons, when it has room; else its own line below
     local message = editorState.ui.feedback and editorState.ui.feedback.text
     local messageShown = false
@@ -2805,9 +2804,9 @@ local function body()
     end
     -- the Rules page: the RULES row at the top of the set list
     if not inApp then -- (the app: the strip's Settings opens it)
-        if imgui.Button('GoomSwap settings##gcsettings') then editorState.ui.settingsOpen = { true } end
+        if imgui.Button('MeebSwap settings##gcsettings') then editorState.ui.settingsOpen = { true } end
         if imgui.IsItemHovered() then
-            set_tip('How GoomSwap behaves in game, for every job file that loads it: what an include file\'s settings are '
+            set_tip('How MeebSwap behaves in game, for every job file that loads it: what an include file\'s settings are '
                 .. 'in GearSwap or LuAshitacast (DT gear below HP, Moonshade TP, keys, the bar...). For you on every job, '
                 .. 'on this job, or for everyone. Its Home: Backups, Reload file, Rescan bags, Unused gear, Diagnostics.'
                 .. '\n\nThe editor\'s own spacing and theme: Editor.')
@@ -2819,7 +2818,7 @@ local function body()
         if imgui.Button('Editor##gcedit_more') then imgui.OpenPopup('##gcedit_tools') end
         if imgui.IsItemHovered() then
             set_tip('This editor itself: its spacing and theme. (Unused gear and moves: the Bags tab. This file\'s '
-                .. 'tools, Backups, Rescan bags, Diagnostics, and how GoomSwap behaves in game: GoomSwap settings.)')
+                .. 'tools, Backups, Rescan bags, Diagnostics, and how MeebSwap behaves in game: MeebSwap settings.)')
         end
     end
     if (not inApp) and imgui.BeginPopup('##gcedit_tools') then
@@ -2834,7 +2833,7 @@ local function body()
         }, dens)
         if (pickD ~= nil) and (GcSpacingPick ~= nil) then -- the companion app keeps its own (in game: nil)
             GcSpacingPick(pickD)
-        elseif pickD ~= nil then -- GoomSwap settings' EditorSpacing, in char.lua: every job, every session
+        elseif pickD ~= nil then -- MeebSwap settings' EditorSpacing, in char.lua: every job, every session
             local ok, err = settingsFiles.Write('own', { EditorSpacing = pickD })
             GcEditSpacing = (not ok) and pickD or nil
             if not ok then feedback('Spacing for this session only (not saved to char.lua: ' .. tostring(err) .. ').') end
@@ -2845,10 +2844,10 @@ local function body()
         imgui.Spacing()
         theme_menu()
         imgui.Separator()
-        imgui.TextColored(palette.dim, 'GoomSwap ' .. shown_version())
+        imgui.TextColored(palette.dim, 'MeebSwap ' .. shown_version())
         imgui.EndPopup()
     end
-    -- Diagnostics (the editor's own timings) and the version: on GoomSwap settings' Home, beside this file's tools
+    -- Diagnostics (the editor's own timings) and the version: on MeebSwap settings' Home, beside this file's tools
     editorState.ui.drawDiagnostics = editorState.ui.drawDiagnostics or function()
         if editorPanels.Section(imgui, palette, 'Diagnostics##gcedit_diagnostics') then
             if imgui.Button(profiler.enabled and 'Stop sampling' or 'Start fresh sample') then
@@ -2860,7 +2859,7 @@ local function body()
                 'Set stats build' }) do
                 imgui.TextUnformatted(profiler.Report(name))
             end
-            imgui.TextColored(palette.dim, 'GoomSwap ' .. shown_version())
+            imgui.TextColored(palette.dim, 'MeebSwap ' .. shown_version())
         end
     end
     -- the settings window's Home page asks for these too (its buttons): done here, where they live
@@ -3403,7 +3402,7 @@ local function render()
         editorState.ui.focusEditor = nil
         imgui.SetNextWindowFocus()
     end
-    if imgui.Begin('GoomSwap set editor###gcedit_w2', editorState.ui.open, ImGuiWindowFlags_NoCollapse) then
+    if imgui.Begin('MeebSwap set editor###gcedit_w2', editorState.ui.open, ImGuiWindowFlags_NoCollapse) then
         ok, err = guarded(body) -- an error must not skip End/PopStyleColor, nor leave a panel open
     end
     if editorState.open and (editorState.ui.drag ~= nil) then
@@ -3443,7 +3442,7 @@ local function render()
         for i = 1, 3 do ctx.panelSolid[i] = palette.panel[i] end
         imgui.PushStyleColor(ImGuiCol_WindowBg, ctx.popupBg)
         imgui.PushStyleColor(ImGuiCol_ChildBg, ctx.panelSolid)
-        if imgui.Begin('GoomSwap settings###gcedit_settings', editorState.ui.settingsOpen, 0) then
+        if imgui.Begin('MeebSwap settings###gcedit_settings', editorState.ui.settingsOpen, 0) then
             sok, serr = guarded(settingsPanel.Body)
         end
         imgui.End()
@@ -3661,7 +3660,7 @@ function gcedit.Request(kind) -- the bar's '+ new mode...' / '+ add...' (gcinclu
     end
 end
 
-function gcedit.OpenSettings() -- the companion app's strip and Home: GoomSwap settings, over the editor
+function gcedit.OpenSettings() -- the companion app's strip and Home: MeebSwap settings, over the editor
     if not editorState.open then return false end
     editorState.ui.settingsOpen = { true }
     return true
@@ -3720,7 +3719,7 @@ function gcedit.BugUI.render()
     if imgui.Begin('Bug report##gcbug', bugUI.open, bit.bor(ImGuiWindowFlags_NoCollapse, ImGuiWindowFlags_NoSavedSettings)) then
         -- the mascot, and what it says
         local art = ctx.theme_art()
-        if draw_png(art and art.icon or 'goomy.png', art and 40 or 34, 40) then imgui.SameLine(0, 12) end
+        if draw_png(art and art.icon or 'meeble.png', 40, 40) then imgui.SameLine(0, 12) end
         imgui.BeginGroup()
         imgui.TextColored(palette.text, 'Something went wrong?')
         imgui.TextColored(palette.ok, 'Data was collected (' .. tostring(bugUI.at) .. ').')
@@ -3778,7 +3777,7 @@ function gcedit.BugUI.render()
         end
         imgui.PopStyleColor(2)
         if imgui.IsItemHovered() then
-            set_tip('It goes to GoomSuite\'s private bug list, without your name or email.')
+            set_tip('It goes to MeebSuite\'s private bug list, without your name or email.')
         end
         if bugUI.show then
             imgui.BeginChild('##gcbug_prev', { 0, fs * 9 }, CHILD_BORDERS)
@@ -3822,10 +3821,10 @@ function gcedit.MinSize()
 end
 
 function gcedit.Palette() return palette end -- the editor's colours as themed (the companion app's strip)
--- The theme in use (a preset's name, nil: GoomSwap's own) and its pictures (art: meeble's), for the app's strip too
+-- The theme in use (a preset's name, nil: MeebSwap's own) and its pictures (art: meeble's), for the app's strip too
 function gcedit.ThemeName() return themeApplied or nil end
 function gcedit.ThemeArt() return ctx.theme_art() end
--- The companion app's theme button: the editor menu's theme list in the app's popup (opening: read goomui's again);
+-- The companion app's theme button: the editor menu's theme list in the app's popup (opening: read MeebUI's again);
 -- ThemeRestore when that popup closes, so a hovered preview doesn't stay.
 function gcedit.ThemeList(opening)
     local t = themes()

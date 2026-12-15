@@ -59,7 +59,7 @@ function V.ParseManifest(text)
             m.n = m.n + 1
         end
     end
-    if m.head['goomsuite-manifest'] ~= '1' then return nil, 'not a GoomSuite manifest' end
+    if m.head['goomsuite-manifest'] ~= '1' then return nil, 'not a MeebSuite manifest' end
     return m
 end
 
@@ -185,7 +185,7 @@ V._b64 = b64
 local TEST_KEY = '0b47cf16028e9491263f0251def89c197b024463effab2e597377c854cba33596b4a482cd8bcf09e084f35e93c38987d84a61b03263c54e4fccf0b63c397238a'
 local TEST_SIG = '3045022100f10729d6af69ae5e7992a0c7bbf5826a2eeb449b6e4660435de7147637ca8b4002203c5618bc775b1455186e51519d4cb15bbc5c8b09b2e2f6a7bee2210948f381a7'
 function V.SelfTest(dir)
-    local msg, der = 'goomsuite signature self-test\n', unhex(TEST_SIG)
+    local msg, der = 'meebsuite signature self-test\n', unhex(TEST_SIG)
     local ok, why = V.Verify(msg, der, TEST_KEY, dir)
     if not ok then return false, 'a good signature was refused (' .. tostring(why) .. ')' end
     if V.Verify(msg .. 'x', der, TEST_KEY, dir) then return false, 'a wrong signature was taken' end

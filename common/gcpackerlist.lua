@@ -1,8 +1,8 @@
 -- LuAshitacast's own Packer list (profile.Packer): what Get gear (gcmoogle.lua) fetches, with
 -- the gear of every set in profile.Sets. LAC only looks at those sets' own slots (integration.lua CreateOrderStruct),
--- so at load GoomSwap adds, in memory only (the file is never written), what that misses:
+-- so at load MeebSwap adds, in memory only (the file is never written), what that misses:
 --   - sets inside sets (Buffs = { ['Haste'] = {...} }, Buffs_Ws, Buffs_Precast, Buffs_Midcast);
---   - GoomSwap's own sets (Holy_Water, Sleeping, Doomed) and char.lua's `sets`, the pieces you own;
+--   - MeebSwap's own sets (Holy_Water, Sleeping, Doomed) and char.lua's `sets`, the pieces you own;
 --   - the items its commands and layers wear (Warp Ring, obis, Moonshade...), only the ones you own.
 -- LAC counts: a number or 'all'; 'stack' (or true) becomes the item's stack size. The larger count of two entries for
 -- the same item wins (LAC's IntegrateItems). Pure: lookups come in as functions.
@@ -79,7 +79,7 @@ function M.Names(v, out)
     return out
 end
 
--- == Three lists, one Packer: goomswap-shared.lua's (everyone), char.lua's (this character, every job) and the job
+-- == Three lists, one Packer: meebswap-shared.lua's (everyone), char.lua's (this character, every job) and the job
 -- file's profile.Packer (this character, this job). An item's count comes from the most specific list that names it;
 -- a count of 0 there means "not here" (the item is left out). Augmented entries are kept as they are, from each. ==
 -- A list (either form) as { [lname] = { name, n } } (n: a number, 'all' or 0) and its augmented entries.
@@ -160,7 +160,7 @@ function M.Build(o)
     for _, set in pairs((type(o.sets) == 'table') and o.sets or {}) do
         if type(set) == 'table' then nested(set, out, 1) end -- its own slots: LAC's scan has them
     end
-    if type(o.engineSets) == 'table' then -- GoomSwap's defaults (Doomed: Purity Ring...): only what you own
+    if type(o.engineSets) == 'table' then -- MeebSwap's defaults (Doomed: Purity Ring...): only what you own
         local mine = {}
         for _, set in pairs(o.engineSets) do
             if type(set) == 'table' then

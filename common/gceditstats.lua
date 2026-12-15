@@ -1023,7 +1023,7 @@ local function spell_kind(name)
     return (spell ~= nil) and SPELL_SKILL[spell.Skill] or nil
 end
 -- The kind, from the set's name, its built-in heading and its parent's name (Buffs_Ws['Aftermath: Lv.3']: a WS set).
--- elementalWS: GoomSwap settings' ElementalWS (Aeolian Edge: a magic WS). nil: no kind of its own (Midcast, Dt...).
+-- elementalWS: MeebSwap settings' ElementalWS (Aeolian Edge: a magic WS). nil: no kind of its own (Midcast, Dt...).
 local function focus_kind(set, elementalWS)
     local name = set.parentName or set.name
     local l, g = string.lower(name), set.builtin or set.group
@@ -1059,7 +1059,7 @@ local function focus_kind(set, elementalWS)
     return nil
 end
 -- { label, rows, caps, tp } for the set's kind (rows as Pinned's: each stat, else at 0), or nil (no kind, or a job
--- ability no stat names). settings: GoomSwap's.
+-- ability no stat names). settings: MeebSwap's.
 function stats.Focus(model, set, settings)
     local kind = (set ~= nil) and focus_kind(set, (type(settings) == 'table') and settings.ElementalWS or nil) or nil
     local cfg = (kind ~= nil) and FOCUS[kind] or nil

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the companion app into companion/app/: "GoomSuite.exe" (LÖVE 11.5, 64-bit, fused with the app in
-# companion/src/, Goomy as its icon) and the DLLs and licences it runs with, beside it. The build is reproducible:
+# companion/src/, Meeble as its icon) and the DLLs and licences it runs with, beside it. The build is reproducible:
 # with src/ unchanged the exe comes out the same, so commit whatever git shows changed. (app/README.md is not
 # built: it says what each file there is.)
 # Needs bash, curl, sha256sum, python3 and Node.js (Linux or WSL). Downloads are pinned by SHA-256.
@@ -29,9 +29,9 @@ fetch "$CIMGUI_URL" "$CIMGUI_SHA" "$D/cimgui-love-win64.zip"
 [ -d "$B/node_modules" ] || (cd "$B" && npm ci --silent)
 
 # the app (game.love): src/ and cimgui-love's Lua side; LÖVE's DLLs and licence and cimgui-love's beside the exe
-cp "$C"/src/main.lua "$C"/src/conf.lua "$C"/src/exe.lua "$C"/src/link.lua "$C"/src/hotbars.lua "$C"/src/hbshare.lua "$C"/src/update.lua "$C"/src/verify.lua "$C"/src/setup.lua "$C"/src/shorthand.lua "$C"/src/shxml.lua "$C"/src/goomy.png "$C"/src/goomy_wave.png "$C"/src/bg_meadow.jpg "$C"/src/bg_apple.jpg "$C"/src/bg_meeble.jpg "$C"/src/bg_grape.jpg "$C"/src/bg_forest.jpg "$C"/src/bg_rain.jpg "$W/game/"
+cp "$C"/src/main.lua "$C"/src/conf.lua "$C"/src/exe.lua "$C"/src/link.lua "$C"/src/hotbars.lua "$C"/src/hbshare.lua "$C"/src/update.lua "$C"/src/verify.lua "$C"/src/setup.lua "$C"/src/shorthand.lua "$C"/src/shxml.lua "$C"/src/bg_meadow.jpg "$C"/src/bg_apple.jpg "$C"/src/bg_meeble.jpg "$C"/src/bg_grape.jpg "$C"/src/bg_forest.jpg "$C"/src/bg_rain.jpg "$W/game/"
 # the mascots (Home): from common\, as the game has them
-for f in goomy_art.png goomy_shiny.png meeble.png meeble_sit.png daifuku.png daifuku_body.png; do cp "$(dirname "$C")/common/$f" "$W/game/"; done
+for f in meeble.png meeble_sit.png daifuku.png daifuku_body.png; do cp "$(dirname "$C")/common/$f" "$W/game/"; done
 # the release this app is (the updater compares it with GitHub's newest): common\gcinclude.lua's gcinclude.Version
 sed -n "s/^gcinclude\.Version = '\([^']*\)'.*/\1/p" "$(dirname "$C")"/common/gcinclude.lua > "$W/game/version.txt"
 [ -s "$W/game/version.txt" ] || { echo "No gcinclude.Version in common/gcinclude.lua" >&2; exit 1; }
@@ -74,9 +74,9 @@ for n in z.namelist():
         open(os.path.join(app, name), 'wb').write(z.read(n))
 EOF
 
-# the exe: Goomy as its icon, then the app inside it (a fused LÖVE game); all of it into companion/app/
-node "$B/seticon.mjs" "$W/love.exe" "$B/goomy.ico" "$W/love-goomy.exe" >/dev/null
-cat "$W/love-goomy.exe" "$W/game.love" > "$W/app/$APP.exe"
+# the exe: Meeble as its icon, then the app inside it (a fused LÖVE game); all of it into companion/app/
+node "$B/seticon.mjs" "$W/love.exe" "$B/meeble.ico" "$W/love-meeble.exe" >/dev/null
+cat "$W/love-meeble.exe" "$W/game.love" > "$W/app/$APP.exe"
 mkdir -p "$C/app"
 cp "$W/app/"* "$C/app/"
 rm -rf "$W"

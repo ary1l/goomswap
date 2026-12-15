@@ -1,4 +1,4 @@
-# GoomSwap
+# MeebSwap
 
 [![Downloads](https://img.shields.io/github/downloads/ary1l/goomswap/total?label=downloads)](https://github.com/ary1l/goomswap/releases)
 
@@ -21,8 +21,8 @@ editor needed.
 - **Rules:** "while Cover is up, wear Fealty" made in the editor ([Rules](docs/rules.md)).
 - **Bring sets in:** from a GearSwap file, or a starting file built from gear you own.
 - **Bar and HUD:** modes as clickable pills, every boxed character under it; worn-gear grid.
-- **GoomSuite app** ([details](companion/README.md)): the set editor outside the game, goomui's hotbars, every
-  character at once, and updates for GoomSwap, goomui, LuAshitacast and (opt in) DecentWarp.
+- **MeebSuite app** ([details](companion/README.md)): the set editor outside the game, MeebUI's hotbars, every
+  character at once, and updates for MeebSwap, MeebUI, LuAshitacast and (opt in) DecentWarp.
 
 ![The companion app](docs/companion.png)
 
@@ -52,7 +52,7 @@ Optional:
    /lac load
    ```
 
-5. Run `companion\app\GoomSuite.exe`. It finds the game by itself. (It deletes an old GoomSwap.exe beside it.)
+5. Run `companion\app\GoomSuite.exe`. It finds the game by itself. (It deletes an old MeebSwap.exe beside it.)
 
 Or run the app first: Home > **Set up** covers steps 2 to 4 for every game folder (it asks before changing your boot script).
 
@@ -97,7 +97,7 @@ Then fill empty slots (**To fill** tab) and click **Save + reload**.
 |---|---|
 | `Profile not found matching: <Name>_<JOB>` | No `<JOB>.lua` in your character folder. Install step 3. |
 | `File not found matching: common\gcinclude.lua` | `common` folder is in the wrong place. Install step 2. |
-| `/gchelp` does nothing | Your job file isn't a GoomSwap file. Copy the example over it, `/lac load`. |
+| `/gchelp` does nothing | Your job file isn't a MeebSwap file. Copy the example over it, `/lac load`. |
 | `/cancel ... did nothing` | `/addon load debuff` |
 | Crash on job change / zoning | In `config/boot/<yours>.ini`, under `[ashita.misc]`, set `aliases.silent = 1` |
 | A slot won't change | `/unlock`. Or a TP / Aftermath hold is keeping your weapons on purpose. |
@@ -117,4 +117,4 @@ and recent notes). Never character names or your Windows user name. **What gets 
 [Features](docs/features.md) · [Sets](docs/sets.md) · [Commands](docs/commands.md) · [Settings](docs/settings.md) ·
 [Companion app](companion/README.md) · [Editor](docs/gcedit.md) · [Rules](docs/rules.md) · [Bar and HUD](docs/bar.md)
 
-GoomSwap began as my own edits of [GetAwayCoxn's LuAshitacast profiles](https://github.com/GetAwayCoxn/Luashitacast-Profiles).
+MeebSwap began as my own edits of [GetAwayCoxn's LuAshitacast profiles](https://github.com/GetAwayCoxn/Luashitacast-Profiles).

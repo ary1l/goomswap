@@ -44,8 +44,8 @@ M.OnReport = nil -- fn(text, bad): how a run of moves went (the companion link)
 function M.SetEngine(include) inc = include end
 
 local function inventory() return AshitaCore:GetMemoryManager():GetInventory() end
-local function say(t) if inc ~= nil then inc.Say(t) else print('[GoomSwap] ' .. t) end end
-local function err(t) if inc ~= nil then inc.Err(t) else print('[GoomSwap] ' .. t) end end
+local function say(t) if inc ~= nil then inc.Say(t) else print('[MeebSwap] ' .. t) end end
+local function err(t) if inc ~= nil then inc.Err(t) else print('[MeebSwap] ' .. t) end end
 
 function M.Available(bag)
     if bag == 3 then return false end
@@ -154,7 +154,7 @@ local function slot_name(s) return (inc ~= nil) and inc.SlotName(s) or tostring(
 
 -- Take a worn piece off and keep its slot empty (lock owner 'move') until M.Release. False: someone else holds it.
 local function take_off(slot, leg)
-    if inc == nil then return false, 'GoomSwap is not loaded' end
+    if inc == nil then return false, 'MeebSwap is not loaded' end
     local owners = inc.LockedSlots[slot] or {}
     for o in pairs(owners) do
         if o ~= 'move' then
