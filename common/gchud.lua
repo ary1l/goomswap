@@ -16,7 +16,7 @@ local visible = false
 local STALE = 15
 
 -- Main/Sub/Range/Ammo, MeleeSet, WsSet fold into wpn (FOLDED)
-gchud.CycleOrder = { 'Weapons', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'IdleSet' }
+gchud.CycleOrder = { 'Weapons', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'RangedSet', 'IdleSet' }
 gchud.ToggleOrder = { 'DTset', 'MDTset', 'Aminon', 'SIR', 'TH', 'Kite' }
 
 -- read_all: the rows' content (not their timestamps); unchanged keeps rows (and the drop's built lines)
@@ -361,7 +361,7 @@ gchud.Send = send -- a click on a dropped line: that box runs the command
 -- Each box's weapon mode and pick lists, for the bar's right-click menu on its line: hud\<Name>.lists, written once
 -- per load (the lists only change with the job file), read when a menu opens.
 -- the bar's right-click menus
-local PICK_LISTS = { 'Weapons', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'IdleSet', 'NukeSet', 'Weapon',
+local PICK_LISTS = { 'Weapons', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'RangedSet', 'IdleSet', 'NukeSet', 'Weapon',
     'TankSet', 'PupMode' }
 local function write_lists()
     local player = me()

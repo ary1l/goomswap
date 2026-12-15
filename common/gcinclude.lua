@@ -138,7 +138,7 @@ else
     gcinclude.Err('Gear grid (/gcgrid) disabled: gcgear.lua failed to load: ' .. tostring(gearModule))
 end
 
-gcinclude.AliasList = T{'gcmessages','wsdistance','dt','mdt','th','kite','mset','wsset','nukeset','burst','weapon',
+gcinclude.AliasList = T{'gcmessages','wsdistance','dt','mdt','th','kite','mset','wsset','rset','nukeset','burst','weapon',
     'death','sir','tankset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','gchud','lock','unlock',
     'hoxne','gchelp','gckey','def','gce','checksets','gcperf','smartswap','autogear','gcbar','forcestring','songlock',
     'siphon','warpring','mea','holla','dem','capacity','jubilee','abyproc','dw','dynamisrp','gcbuild','gcimport','gcedit',
@@ -1295,9 +1295,18 @@ function gcinclude.WrapHoldHandlers()
                     end
                 end
                 local result
+                local shot = (name ~= 'HandleItem')
+                if shot then gcinclude.WornSets = {} end
                 if (type(original) == 'function') then result = original(...) end
                 local phase = RULE_PHASE[name]
-                if not gcinclude.RunRules(phase, 'job') then gcinclude.RunRules(phase, 'top') end
+                local worn = nil
+                if shot then worn, gcinclude.WornSets = gcinclude.WornSets, nil end
+                if gcinclude.RunRules(phase, 'job') then return result end
+                -- /rset: the ranged mode over the job's and job rules' shot gear, under the top rules
+                if shot and not ((gState.PlayerAction ~= nil) and (gState.PlayerAction.Block == true)) then
+                    gcinclude.WearRangedMode(phase, worn)
+                end
+                gcinclude.RunRules(phase, 'top')
                 return result
             end
         end
@@ -1816,9 +1825,56 @@ function gcinclude.EquipIdle()
     if (both ~= nil) then gFunc.EquipSet(both) end
 end
 
--- Ranged accuracy (/mset Acc, COR RNG PLD): the job's HandleMidshot wears Midshot_Acc when true.
+-- Ranged accuracy (/mset Acc, COR RNG PLD): the job's HandleMidshot wears Midshot_Acc when true. A job with ranged
+-- modes (gcinclude.RangedModes, /rset) goes by /rset acc instead, so melee and ranged accuracy are picked apart.
 function gcinclude.RangedAcc()
+    if gcinclude.HasRangedModes() then return gcdisplay.GetCycle('RangedSet') == 'Acc' end
     return gcdisplay.GetCycle('MeleeSet') == 'Acc'
+end
+
+-- /rset exists: the job file listed gcinclude.RangedModes (gcruntime makes the RangedSet cycle).
+function gcinclude.HasRangedModes()
+    return (gcdisplay ~= nil) and (gcdisplay.GetCycleValues('RangedSet') ~= nil)
+end
+
+-- A ranged-mode set's gear minus Main/Sub/Range/Ammo: /wm and the weapon picks own those slots.
+local RANGED_KEEP_OUT = { main = true, sub = true, range = true, ammo = true }
+local rangedGearCache = setmetatable({}, { __mode = 'k' })
+local function rangedGear(set, name)
+    local hit = rangedGearCache[set]
+    if (hit ~= nil) then return hit end
+    hit = {}
+    for slot, item in pairs(set) do
+        if not ((type(slot) == 'string') and RANGED_KEEP_OUT[string.lower(slot)]) then hit[slot] = item end
+    end
+    rangedGearCache[set] = hit
+    labelOf[hit] = name -- the /gcedit layer record names it (Midshot_Acc), not the copy
+    return hit
+end
+
+-- /rset <mode> (not Default): on a shot (phase 'Preshot' / 'Midshot'), <phase>_<mode> first, then each set the shot
+-- wore's <name>_<mode> (Midshot_Chango_Acc, Preshot_FlurryII_Acc), in the order they went on. Main/Sub/Range/Ammo
+-- left out of each. Nothing when the job has no ranged modes, so a job without RangedModes works as before.
+function gcinclude.WearRangedMode(phase, worn)
+    if not gcinclude.HasRangedModes() then return end
+    local mode = gcdisplay.GetCycle('RangedSet')
+    if (mode == nil) or (mode == 'Default') then return end
+    local names, done = { phase .. '_' .. mode }, {}
+    local suffix = '_' .. string.lower(mode)
+    for _, n in ipairs(worn or {}) do
+        local l = string.lower(n)
+        -- a set already of this mode (Midshot_Acc from RangedAcc) is not stacked again (Midshot_Acc_Acc)
+        if (string.sub(l, -#suffix) ~= suffix) and (l ~= string.lower(phase)) then
+            names[#names + 1] = n .. '_' .. mode
+        end
+    end
+    for _, cand in ipairs(names) do
+        local set = gcinclude.FindSet(cand)
+        if (type(set) == 'table') and not done[set] then
+            done[set] = true
+            gFunc.EquipSet(rangedGear(set, cand))
+        end
+    end
 end
 
 -- Wears the set named after an action (or Dt), then its weapon variant (Savage Blade_Naegling, Dt_Chango; else
@@ -1831,6 +1887,11 @@ function gcinclude.ByName(name)
     local w = weaponVariant(name, weapon)
     if (w ~= nil) then gFunc.EquipSet(w) end
     local mode = gcdisplay.GetCycle('MeleeSet')
+    -- a shot's set on a job with /rset: the ranged mode is worn after the handler (WearRangedMode), not /mset's
+    if gcinclude.HasRangedModes() then
+        local l = string.lower(name)
+        if (string.sub(l, 1, 7) == 'preshot') or (string.sub(l, 1, 7) == 'midshot') then mode = nil end
+    end
     if (mode ~= nil) and (mode ~= 'Default') then
         local v = gcinclude.FindSet(name .. '_' .. mode)
         if (v ~= nil) then gFunc.EquipSet(v) end
@@ -2747,6 +2808,7 @@ end
 -- The set a mode's value or a toggle wears, by its name in the job file (nil: none there). For the bar's menus.
 local VALUE_SET = { IdleSet = function(v) return (v == 'Default') and 'Idle' or ('Idle_' .. v) end,
     MeleeSet = function(v) return 'Tp_' .. v end,
+    RangedSet = function(v) return (v ~= 'Default') and ('Midshot_' .. v) or nil end,
     TankSet = function(v) return (v ~= 'None') and ('Tank_' .. v) or nil end,
     PupMode = function(v) return 'Pet_' .. v end,
     Weapons = function(v) return (v ~= 'None') and ('Weapon_' .. v) or nil end }
@@ -2887,7 +2949,7 @@ function gcinclude.HelpRows()
         'toggles: /th (TH gear until the target is tagged' .. ((#thskip > 0) and (', not on THSkip: '
             .. table.concat(thskip,
             ', ')) or '')
-            .. '; TH-set weapons while on), /kite, /mset [sb|acc|base] (no word: Base > SubtleBlow > Acc), /wsset [default|low|high|pdl|acc|sb] (low: <WS set>_LowBuff, high: <WS set>_HighBuff, pdl: <WS set>_PDL, acc: <WS set>_Acc, sb: <WS set>_SubtleBlow)',
+            .. '; TH-set weapons while on), /kite, /mset [sb|acc|base] (no word: Base > SubtleBlow > Acc), /wsset [default|low|high|pdl|acc|sb] (low: <WS set>_LowBuff, high: <WS set>_HighBuff, pdl: <WS set>_PDL, acc: <WS set>_Acc, sb: <WS set>_SubtleBlow), /rset [default|<mode>] (job files with gcinclude.RangedModes: Preshot_<mode> / Midshot_<mode> over shots, never Main/Sub/Range/Ammo)',
         'hud    : /gchud [on|off|debug] (the other boxes, dropped under the bar)',
         'checks : /checksets [all], /gcperf (timings in chat every 10s)',
         'ws     : /wsdistance [on|off|N] (no word: the check and your target\'s reach; N = the least reach)',

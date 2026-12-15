@@ -18,6 +18,7 @@
 | `/smartswap` | Light spells (Dia, Blink...) keep weapons at `SmartSwapTP`+ |
 | `/mset [sb\|acc\|base]` | Melee mode: `_Default` → `_SubtleBlow` → `_Acc` TP/WS sets; `acc` also wears `Midshot_Acc` (COR/RNG/PLD files) |
 | `/wsset [default\|low\|high\|pdl\|acc\|sb]` | WS sets add `_LowBuff` (attack not capped) / `_HighBuff` / `_PDL` / `_Acc` / `_SubtleBlow` |
+| `/rset [default\|<mode>]` | Ranged mode. Only on a job file with `gcinclude.RangedModes = { 'Acc', 'Crit' }` (OnLoad). Shots wear `Preshot_<mode>` / `Midshot_<mode>`, then `<each shot set worn>_<mode>` (`Midshot_<wm>_Acc`), with Main/Sub/Range/Ammo left out (`/wm` keeps them). With it, `/mset acc` no longer changes shot gear. Bar pill `ra` |
 | `/th` | `TH` until tagged (THF main: always) |
 | `/wsdistance [yalms\|on\|off]` | Cancel a WS out of reach; no word: state and target's distance |
 | `/tankset` `/proc` | PLD/RUN tank set / `Proc` set only (any job) |
