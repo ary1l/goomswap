@@ -111,11 +111,21 @@ local function wanted_addons(root)
     if U.SRC.decentwarp.present(root) then list[#list + 1] = 'decentwarp' end
     return list
 end
-local function missing_lines(text, list)
-    local have = {}
-    for line in string.gmatch((text or '') .. '\n', '([^\n]*)\n') do
-        local a = string.match(string.lower(line), '^%s*/addon%s+load%s+([%w_%-]+)%s*\r?$')
+-- (a line may load with arguments after the name; a script may /exec others in scripts\, followed 3 deep; a UTF-8
+-- BOM, as Notepad saves one, is skipped. aryl 12-14: flagged though every load line was there; cause not confirmed)
+local function missing_lines(text, list, root, depth, have)
+    have = have or {}
+    depth = depth or 0
+    text = string.gsub(text or '', '^\239\187\191', '')
+    for line in string.gmatch(text .. '\n', '([^\n]*)\n') do
+        local l = string.lower(line)
+        local a = string.match(l, '^%s*/addon%s+load%s+([%w_%-]+)')
         if a then have[a] = true end
+        local x = string.match(l, '^%s*/exec%s+"?([^"\r]-)"?%s*$')
+        if x and root and (depth < 3) then
+            if not string.match(x, '%.txt$') then x = x .. '.txt' end
+            missing_lines(read(root .. 'scripts/' .. x), list, root, depth + 1, have)
+        end
     end
     local out = {}
     for _, a in ipairs(list) do if not have[a] then out[#out + 1] = '/addon load ' .. a end end
@@ -274,8 +284,9 @@ local function draw_root(P, root)
     local list = scripts(root)
     if (st.script == nil) and (list[1] ~= nil) then st.script = list[1].name end
     local text = st.script and read(root .. 'scripts/' .. st.script) or nil
-    local need = missing_lines(text, wanted_addons(root))
+    local need = missing_lines(text, wanted_addons(root), root)
     step(P, (text ~= nil) and (#need == 0), 'Loaded at start (the startup script)')
+    if (text ~= nil) and (#need > 0) then detail('scripts\\' .. st.script .. ' has no ' .. table.concat(need, ', ') .. '.') end
     if #list == 0 then
         detail('No scripts\\*.txt here: type the /addon load lines in game each time instead.')
     else
