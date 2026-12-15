@@ -60,8 +60,8 @@ function gcinclude.Queue(cmd) AshitaCore:GetChatManager():QueueCommand(-1, cmd) 
 GoomSwapActive, GoomSwapReady = true, false
 -- MeebSwap's own data in one folder, luashitacast\meebswap\ (bar, hud, icons, cache; the app's update backups:
 -- backup). MeebSwap was GoomSwap (to 0.99.1): its folder luashitacast\goomswap\ is copied into meebswap\ once
--- (backup and cache left out; files already there kept, as the app may have put a backup in first; then
--- meebswap\carried_over.txt says it's done; the old folder stays, for going back), and goomswap-shared.lua into
+-- (backup and cache left out; over files already there; then
+-- meebswap\carried_over2.txt says it's done; the old folder stays, for going back), and goomswap-shared.lua into
 -- meebswap-shared.lua when that isn't there. Folders from before that (luashitacast\gcbar, hud, goomswap-icons, -cache,
 -- -backup) are moved in once, here, before anything reads them; one that is in use or already has a new home stays.
 do
@@ -76,7 +76,7 @@ do
                 if f then -- a file (a folder doesn't open)
                     local data = f:read('*a')
                     f:close()
-                    local o = data and not ashita.fs.exists(to .. name) and io.open(to .. name, 'wb')
+                    local o = data and io.open(to .. name, 'wb') -- (over what is there: carried_over2 below)
                     if o then o:write(data); o:close(); n = n + 1 end
                 else
                     n = n + copy_tree(from .. name .. '\\', to .. name .. '\\', depth + 1)
@@ -85,9 +85,12 @@ do
         end
         return n
     end
-    if ashita.fs.exists(lac .. 'goomswap') and not ashita.fs.exists(lac .. 'meebswap\\carried_over.txt') then
-        local ok, n = pcall(copy_tree, lac .. 'goomswap\\', lac .. 'meebswap\\', 0, { backup = true, cache = true })
-        local m = io.open(lac .. 'meebswap\\carried_over.txt', 'w')
+    -- (carried_over2: the first carry-over kept files already there, aryl 12-15; this one copies over them, once,
+    -- even after it)
+    if ashita.fs.exists(lac .. 'goomswap') and not ashita.fs.exists(lac .. 'meebswap\\carried_over2.txt') then
+        local ok, n = pcall(copy_tree, lac .. 'goomswap\\', lac .. 'meebswap\\', 0, { backup = true, cache = true, crash = true,
+            ['carried_over.txt'] = true, ['carried_over2.txt'] = true })
+        local m = io.open(lac .. 'meebswap\\carried_over2.txt', 'w')
         if m then m:write('GoomSwap data copied here from luashitacast\\goomswap\\ ', os.date('%Y-%m-%d %H:%M'), '\n'); m:close() end
         print(string.format('[MeebSwap] GoomSwap data carried over: %s file(s) from luashitacast\\goomswap\\ (the old folder is kept).',
             ok and tostring(n) or ('error: ' .. tostring(n))))
