@@ -2,27 +2,17 @@
 
 [![Downloads](https://img.shields.io/github/downloads/ary1l/goomswap/total?label=downloads)](https://github.com/ary1l/goomswap/releases)
 
-A LuAshitacast framework for FFXI on **Ashita v4**: one shared engine, a Lua job file for each of the 22 jobs, and a
-set editor (in game and as a desktop app). You build sets by picking gear you own; the editor writes the Lua, no text
-editor needed.
+A LuAshitacast framework for FFXI on **Ashita v4**: one engine, a job file for each of the 22 jobs, and a set editor
+in game and in the MeebSuite app. Pick gear you own; the editor writes the Lua.
 
-- **Pack, then Get gear:** one command (`/meeb swap`, at a Porter Moogle) packs what this job doesn't use onto storage slips,
-  then takes this job's gear off the slips and into your Wardrobes and tops up your Packer supplies (food, meds) in
-  Inventory. `/meeb pack` and `/meeb gear` do one part each; `/meeb swap auto` does it after every job change. Built in, no
-  Packer or Porter needed. `/meeb swap stop` stops it ([Items](docs/features.md#items)).
-- **Editor:** every slot shows if you own the piece and where it is; **To fill** lists empty slots; Stats totals the
-  set with the stats that matter for it first; drag gear between bags.
-- **Sets by name:** name a set after an action (`Savage Blade`, `Cure IV`, `Burst`) and it is worn. Sets stack slot by
-  slot: base → weapon mode → melee mode → the action's own set → buffs ([how](docs/sets.md#how-sets-stack)).
-- **Modes:** weapon modes with per-slot picks and `_1h` sets when you can't dual wield; melee, WS, defense, idle and
-  nuke modes; TP and Aftermath keep weapons on. `/autogear` swaps to regen/refresh/DT idle sets at set HP/MP.
-- **Done for you:** burst set when a nuke lands in a live skillchain of its element; obi/Orpheus; actions that can't
-  go off (silenced, KO, recast...) cancelled before gear moves; items some spells need equipped.
-- **Rules:** "while Cover is up, wear Fealty" made in the editor ([Rules](docs/rules.md)).
-- **Bring sets in:** from a GearSwap file, or a starting file built from gear you own.
-- **Bar and HUD:** modes as clickable pills, every boxed character under it; worn-gear grid.
-- **MeebSuite app** ([details](companion/README.md)): the set editor outside the game, MeebUI's hotbars, every
-  character at once, and updates for MeebSwap, MeebUI, LuAshitacast and (opt in) DecentWarp.
+- **Sets by name:** name a set after an action (`Savage Blade`, `Cure IV`, `Burst`) and it is worn; sets stack slot by
+  slot ([how](docs/sets.md#how-sets-stack)).
+- **Modes:** weapon, melee, WS, defense, idle, nuke, ranged and magic modes, cycled from the bar or keys.
+- **Done for you:** burst sets, obi / Orpheus, actions that can't go off cancelled before gear moves.
+- **Gear in and out:** `/meeb swap` at a Porter Moogle packs unused gear onto slips and takes this job's gear out
+  ([Items](docs/features.md#items)).
+- **Editor, rules, bar and HUD, gear grid**, and the **MeebSuite app** ([details](companion/README.md)): editor outside
+  the game, hotbars, every character at once, updates.
 
 ![The companion app](docs/companion.png)
 
@@ -52,9 +42,7 @@ Optional:
    /lac load
    ```
 
-5. Run `companion\app\GoomSuite.exe`. It finds the game by itself. (It deletes an old MeebSwap.exe beside it.)
-
-Or run the app first: Home > **Set up** covers steps 2 to 4 for every game folder (it asks before changing your boot script).
+5. Run `companion\app\GoomSuite.exe` (the MeebSuite app). Its Home > **Set up** can do steps 2 to 4 for you.
 
 Done when this works:
 
@@ -72,10 +60,7 @@ config/addons/luashitacast/
 - **Starting fresh:** `/meeb build` makes a job file from gear you own. ([details](docs/gcbuild.md))
 - **Own LuAshitacast file:** **Adopt** in the editor. ([details](docs/rules.md#adopt-a-plain-luashitacast-file))
 
-Then fill empty slots (**To fill** tab) and click **Save + reload**.
-
-**Stats** tab: the stats that matter for the set come first (WS: WSD, PDL; TP: Store TP; burst: MBD, MAB).
-([details](docs/gcedit.md))
+Then fill empty slots (**To fill** tab) and click **Save + reload** ([editor](docs/gcedit.md)).
 
 ## Main commands
 
@@ -106,11 +91,8 @@ Then fill empty slots (**To fill** tab) and click **Save + reload**.
 
 ## Report a bug
 
-`/meeb bug` in game, or the bug at the top right of the [app](companion/README.md). Pick what it's about, say what happened,
-press **Send report to dev**. No GitHub account or email. It's posted as a public issue on this repo.
-
-Sent: versions, zone and job, job file name, errors since load (the app adds its link, each character's job and file,
-and recent notes). Never character names or your Windows user name. **What gets sent** shows it before you send.
+`/meeb bug` in game, or the bug at the top right of the app. It's posted as a public issue on this repo with versions,
+zone, job and errors since load; never character names or your Windows user name. **What gets sent** shows it first.
 
 ## More
 
