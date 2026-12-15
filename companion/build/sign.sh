@@ -61,10 +61,13 @@ release|release-all)
         set -- $j
         [[ "$2" =~ ^[A-Za-z0-9._-]+$ ]] || die "the version: letters, digits, . _ - only"
         m="$dir/$1.txt"
+        # (the public repo under its goom name or its MeebSuite name: GitHub redirects the old one after a rename)
+        case "$1" in goomswap) new=meebswap ;; goomui) new=meebui ;; esac
         url="https://github.com/ary1l/$1/releases/download/$2/goomsuite-manifest.txt"
-        curl -fsSL -o "$m" "$url" || die "$1 $2: no goomsuite-manifest.txt on its release yet (not published, or still being made): nothing signed"
+        curl -fsSL -o "$m" "$url" || curl -fsSL -o "$m" "https://github.com/ary1l/$new/releases/download/$2/goomsuite-manifest.txt" || die "$1 $2: no goomsuite-manifest.txt on its release yet (not published, or still being made): nothing signed"
         [ "$(sed -n 1p "$m")" = "# goomsuite-manifest 1" ] || die "$1 $2: not a GoomSuite manifest: nothing signed"
-        [ "$(sed -n 2p "$m")" = "# repo ary1l/$1" ] || die "$1 $2: the manifest is for another project: nothing signed"
+        r2=$(sed -n 2p "$m")
+        [ "$r2" = "# repo ary1l/$1" ] || [ "$r2" = "# repo ary1l/$new" ] || die "$1 $2: the manifest is for another project: nothing signed"
         [ "$(sed -n 3p "$m")" = "# version $2" ] || die "$1 $2: the manifest is for another version: nothing signed"
         echo "$1 $2: $(grep -vc '^#' "$m") files."
     done
@@ -81,7 +84,7 @@ release|release-all)
         openssl dgst -sha256 -verify "$dir/pub.pem" -signature "$out/goomsuite-manifest.sig" "$m" >/dev/null \
             || die "$1 $2: the signature did not check"
         echo "Signed $1 $2: $PWD/$out/goomsuite-manifest.sig"
-        echo "  attach it at https://github.com/ary1l/$1/releases/edit/$2 (drop the file in, Update release)"
+        echo "  attach it at https://github.com/$(sed -n 's/^# repo //p' "$m")/releases/edit/$2 (drop the file in, Update release)"
     done
     unset GS_PASS
     echo "Players' apps offer each release once its .sig is attached."

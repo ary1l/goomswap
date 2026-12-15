@@ -129,28 +129,67 @@ local function has_goomui(root)
     return U.Wanted('goomui', root) or fs.exists(root .. 'addons/meebui/meebui.lua') or fs.exists(root .. 'addons/goomui/goomui.lua')
 end
 
+-- == GitHub names. Each list: the goom-era name first (what is there now, and what an app from before 0.99.8 knows),
+-- then MeebSuite's. The app asks the first and, when GitHub has no such repo (404), the next; links and signed lists
+-- may name any of them. So the org and repos can be renamed on GitHub (GoomSuite -> MeebSuite) with no new app:
+-- GitHub redirects a renamed repo's links and API, but after an org rename its old name's API answers 404 (GitHub
+-- docs, renaming an organization). Lower case (matched against lowered links). ==
+local NAMES = {
+    orgs = { 'goomsuite', 'meebsuite' }, -- (the private dev repos' owner)
+    goomswap = { 'ary1l/goomswap', 'ary1l/meebswap' }, goomui = { 'ary1l/goomui', 'ary1l/meebui' },
+    ['goomswap-dev'] = { 'goomswap-dev', 'meebswap-dev' }, ['goomui-dev'] = { 'goomui-dev', 'meebui-dev' },
+}
+U.NAMES = NAMES
+local function esc(s) return (string.gsub(s, '[%%%.%-%+%*%?%^%$%(%)%[%]]', '%%%0')) end
+-- every private dev repo name: 'org/repo', old first
+local function dev_repos(dev)
+    local t = {}
+    for _, o in ipairs(NAMES.orgs) do for _, r in ipairs(NAMES[dev]) do t[#t + 1] = o .. '/' .. r end end
+    return t
+end
+-- a release source's links, one per name: api (asked in order), signed / asset / page / devAsset / alphaAsset (any
+-- matches), archive / tree (the answering repo's)
+local function named(src, pub, dev, zip)
+    src.repos = NAMES[pub]
+    src.repo = src.repos[1]
+    src.api, src.signed, src.page, src.archives = {}, {}, {}, {}
+    if zip then src.asset = {} end
+    for _, r in ipairs(src.repos) do
+        local e = esc(r)
+        src.api[#src.api + 1] = 'https://api.github.com/repos/' .. r .. '/releases/latest'
+        src.signed[#src.signed + 1] = '^https://github%.com/' .. e .. '/releases/download/[%w%._%-]+/goomsuite%-manifest%.(%a+)$'
+        src.page[#src.page + 1] = '^https://github%.com/' .. e .. '/releases/tag/'
+        src.archives[#src.archives + 1] = 'https://github.com/' .. r .. '/archive/refs/tags/%s.zip'
+        if zip then src.asset[#src.asset + 1] = '^https://github%.com/' .. e .. '/releases/download/[%w%._%-]+/[%w%._%-]+%.zip$' end
+    end
+    src.devApi, src.alphaApi, src.devAsset, src.alphaAsset = {}, {}, {}, {}
+    for _, r in ipairs(dev_repos(dev)) do
+        local base = 'https://api.github.com/repos/' .. r .. '/contents/'
+        src.devApi[#src.devApi + 1] = base .. 'release.json?ref=builds'
+        src.alphaApi[#src.alphaApi + 1] = base .. 'release.json?ref=builds-alpha'
+        local e = '^https://api%.github%.com/repos/' .. esc(r) .. '/contents/' .. esc(zip or pub)
+        src.devAsset[#src.devAsset + 1] = e .. '%-dev%-[%w%.]+%.zip%?ref=builds$'
+        src.alphaAsset[#src.alphaAsset + 1] = e .. '%-alpha%-[%w%.]+%.zip%?ref=builds%-alpha$'
+    end
+    return src
+end
+-- the first capture of s against any pattern in list (a string: that one), or nil
+local function match_any(s, list)
+    if type(list) == 'string' then return string.match(s, list) end
+    for _, p in ipairs(list) do
+        local c = string.match(s, p)
+        if c ~= nil then return c end
+    end
+    return nil
+end
+
 local SOURCES = {
-    { key = 'goomswap', name = 'MeebSwap', app = true, reload = '/lac reload', repo = 'ary1l/goomswap',
-        signed = '^https://github%.com/ary1l/goomswap/releases/download/[%w%._%-]+/goomsuite%-manifest%.(%a+)$',
-        api = 'https://api.github.com/repos/ary1l/goomswap/releases/latest',
-        devApi = 'https://api.github.com/repos/GoomSuite/goomswap-dev/contents/release.json?ref=builds',
-        devAsset = '^https://api%.github%.com/repos/goomsuite/goomswap%-dev/contents/goomswap%-dev%-[%w%.]+%.zip%?ref=builds$',
-        alphaApi = 'https://api.github.com/repos/GoomSuite/goomswap-dev/contents/release.json?ref=builds-alpha',
-        alphaAsset = '^https://api%.github%.com/repos/goomsuite/goomswap%-dev/contents/goomswap%-alpha%-[%w%.]+%.zip%?ref=builds%-alpha$',
-        asset = '^https://github%.com/ary1l/goomswap/releases/download/[%w%._%-]+/[%w%._%-]+%.zip$',
-        page = '^https://github%.com/ary1l/goomswap/releases/tag/',
+    named({ key = 'goomswap', name = 'MeebSwap', app = true, reload = '/lac reload',
         present = function(root) return fs.exists(root .. 'addons') end, -- (every game the app knows runs MeebSwap; a moved or deleted one is skipped)
         installed = function(root) return gc_version(read(root .. 'config/addons/luashitacast/common/gcinclude.lua')) end },
+        'goomswap', 'goomswap-dev', 'goomswap'),
     -- (quiet: a failed check says nothing, as GitHub answers 404 while a project has no release; MeebSwap's says)
-    { key = 'goomui', name = 'MeebUI', reload = '/addon reload meebui', quiet = true, repo = 'ary1l/goomui',
-        signed = '^https://github%.com/ary1l/goomui/releases/download/[%w%._%-]+/goomsuite%-manifest%.(%a+)$',
-        api = 'https://api.github.com/repos/ary1l/goomui/releases/latest',
-        devApi = 'https://api.github.com/repos/GoomSuite/goomui-dev/contents/release.json?ref=builds',
-        devAsset = '^https://api%.github%.com/repos/goomsuite/goomui%-dev/contents/goomui%-dev%-[%w%.]+%.zip%?ref=builds$',
-        alphaApi = 'https://api.github.com/repos/GoomSuite/goomui-dev/contents/release.json?ref=builds-alpha',
-        alphaAsset = '^https://api%.github%.com/repos/goomsuite/goomui%-dev/contents/goomui%-alpha%-[%w%.]+%.zip%?ref=builds%-alpha$',
-        archive = 'https://github.com/ary1l/goomui/archive/refs/tags/%s.zip',
-        page = '^https://github%.com/ary1l/goomui/releases/tag/',
+    named({ key = 'goomui', name = 'MeebUI', reload = '/addon reload meebui', quiet = true,
         present = function(root) return has_goomui(root) end,
         -- (meebui's version, else the goomui it replaces: a newer MeebUI is put in beside it, in addons\meebui\. The app
         -- from before MeebUI puts MeebUI's files in addons\goomui\ (with its goomui.lua, only for that app): none
@@ -160,6 +199,7 @@ local SOURCES = {
             if (v ~= nil) or fs.exists(root .. 'addons/goomui/meebui.lua') then return v end
             return addon_version(read(root .. 'addons/goomui/goomui.lua'))
         end },
+        'goomui', 'goomui-dev'),
     -- MeebUI's pictures (minimap art, Sheol floors, icons: about 70 MB), kept apart from its code on MeebUI's 'assets'
     -- branch so an update of the code is a small download; pinned to that branch's commit, every file checked against
     -- the digest (a new set: the commit, the digest and this version raised, its assets/version.txt the same). Put in addons\meebui\assets\ where MeebUI is.
@@ -322,7 +362,11 @@ function U.SetKey(k)
     if key == '' then love.filesystem.remove('key.txt') else love.filesystem.write('key.txt', key .. '\n') end
 end
 local function keyed(url)
-    return (U.Key() ~= '') and (string.find(string.lower(url), '^https://api%.github%.com/repos/goomsuite/') ~= nil)
+    if U.Key() == '' then return false end
+    for _, o in ipairs(NAMES.orgs) do -- (GoomSuite, or MeebSuite once renamed)
+        if string.find(string.lower(url), '^https://api%.github%.com/repos/' .. esc(o) .. '/') then return true end
+    end
+    return false
 end
 
 local function start(q)
@@ -344,6 +388,22 @@ local function start(q)
     job = { thread = t, ch = ch, done = q.done }
 end
 local function fetch(url, name, done, soft) queue[#queue + 1] = { url = url, name = name, done = done, soft = soft } end
+-- urls (a list, or one): asked in order until one answers with something other than GitHub's Not Found (a repo under
+-- a name it no longer has); done(ok, err, i): the last one asked
+local function fetch_first(urls, name, done, soft)
+    if type(urls) == 'string' then urls = { urls } end
+    local i = 0
+    local function nxt()
+        i = i + 1
+        fetch(urls[i], name, function(ok, err)
+            local text = ok and love.filesystem.read('update/' .. name) or nil
+            local missing = (not ok) or ((text ~= nil) and (string.find(text, '"Not Found"', 1, true) ~= nil))
+            if missing and (urls[i + 1] ~= nil) then return nxt() end
+            done(ok, err, i)
+        end, soft)
+    end
+    nxt()
+end
 
 -- == bug reports: sent to MeebSuite's relay (a Cloudflare Worker: goomsuite-notes relay/bugreport), which opens a
 -- GitHub issue. No account, no email. '' until the relay is up (then Home's Report a problem opens GitHub instead) ==
@@ -449,12 +509,15 @@ function U.TestKey()
             U.Check()
             return
         end
-        fetch('https://api.github.com/repos/GoomSuite/' .. repo, 'keytest.json',
+        local urls = {}
+        for _, r in ipairs(dev_repos(repo)) do urls[#urls + 1] = 'https://api.github.com/repos/' .. r end
+        fetch_first(urls, 'keytest.json',
             function(ok, err)
                 local text = ok and love.filesystem.read('update/keytest.json') or nil
                 love.filesystem.remove('update/keytest.json')
-                if text and string.find(string.lower(text), '"full_name"%s*:%s*"goomsuite/' .. (string.gsub(repo, '%-', '%%-')) .. '"') then
-                    return step()
+                local full = text and string.match(string.lower(text), '"full_name"%s*:%s*"([^"]+)"')
+                for _, r in ipairs(dev_repos(repo)) do
+                    if full == r then return step() end
                 end
                 local why
                 if not ok then why = 'no answer from GitHub (' .. tostring(err) .. ')'
@@ -565,7 +628,7 @@ function U.Init(fsShim, helpers, version)
     end
 end
 function U.Auto() return auto end
--- dev builds: the branch 'builds' of GoomSuite/goomswap-dev and GoomSuite/goomui-dev (private: read with the tester
+-- dev builds: the branch 'builds' of GoomSuite/goomswap-dev and GoomSuite/goomui-dev (or their MeebSuite names, NAMES) (private: read with the tester
 -- key, U.Key; their dev branch, built on each push; .github/workflows/dev.yml): release.json, read as a release, and the zip it links; versioned <last release>.<build>: newer than that
 -- release, older than the next one
 function U.Dev() return dev end
@@ -670,7 +733,7 @@ function U.Check()
             if left == 0 then checked() end
             goto next_src
         end
-        fetch(isAlpha and src.alphaApi or (isDev and src.devApi or src.api), src.key .. '.json', function(ok, err)
+        fetch_first(isAlpha and src.alphaApi or (isDev and src.devApi or src.api), src.key .. '.json', function(ok, err, which)
             local text = ok and love.filesystem.read('update/' .. src.key .. '.json') or nil
             local tag = text and string.match(text, '"tag_name"%s*:%s*"([^"]+)"')
             -- a dev build's version is its release's title (the tag is always 'dev-build')
@@ -681,10 +744,11 @@ function U.Check()
             if asset then
                 for u in string.gmatch(text or '', '"browser_download_url"%s*:%s*"([^"]+)"') do
                     -- (lower case: GitHub names MeebUI's repository MeebUI in its links)
-                    if string.match(string.lower(u), asset) then url = u break end
+                    if match_any(string.lower(u), asset) then url = u break end
                 end
             elseif tag and string.match(tag, '^[%w%._%-]+$') then
-                url = string.format(src.archive, tag)
+                -- (the archive of the repo that answered: MeebUI's, under its old or new name)
+                url = string.format(src.archives and (src.archives[which] or src.archives[1]) or src.archive, tag)
             end
             if (tag == nil) or (url == nil) then
                 -- (a project with no release yet answers 404: nothing to update, not a problem)
@@ -698,14 +762,14 @@ function U.Check()
             else
                 local page
                 for p in string.gmatch(text, '"html_url"%s*:%s*"([^"]+)"') do
-                    if string.match(string.lower(p), src.page) then page = p break end
+                    if match_any(string.lower(p), src.page) then page = p break end
                 end
                 local l = { tag = tag, version = version or (string.gsub(tag, '^v', '')), url = url, page = page,
                     dev = isDev }
                 -- a release (not a dev or alpha build), once the owner's key is set: only with its signed file list
                 if (U.SIGN_KEY ~= '') and (not isDev) and src.signed then
                     for u in string.gmatch(text, '"browser_download_url"%s*:%s*"([^"]+)"') do
-                        local ext = string.match(string.lower(u), src.signed)
+                        local ext = match_any(string.lower(u), src.signed)
                         if ext == 'txt' then l.manifest = u elseif ext == 'sig' then l.sig = u end
                     end
                     if (l.manifest == nil) or (l.sig == nil) then
@@ -1244,7 +1308,9 @@ local function check(item)
         if not ok then error(src.name .. ' ' .. item.version .. ': ' .. tostring(why) .. ': nothing was put in', 0) end
         local m, e = verify.ParseManifest(text)
         if m == nil then error(src.name .. ': ' .. e .. ': nothing was put in', 0) end
-        if (string.lower(m.head.repo or '') ~= src.repo) or (m.head.version ~= item.version) then
+        local mine = false -- (the list names this source's repo, under any of its names)
+        for _, r in ipairs(src.repos or { src.repo }) do mine = mine or (string.lower(m.head.repo or '') == r) end
+        if (not mine) or (m.head.version ~= item.version) then
             error(src.name .. ': the signed list is for another release: nothing was put in', 0)
         end
         with_zip(name, 'gsu_check_' .. src.key, function()

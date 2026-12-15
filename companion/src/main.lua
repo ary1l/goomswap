@@ -2053,10 +2053,10 @@ local function home_builds(P, bw)
             end
             if homeKeyHow then
                 cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
-                cimgui.TextUnformatted('1. Accept the invite to the MeebSuite organization (GitHub email, or github.com/MeebSuite).\n'
+                cimgui.TextUnformatted('1. Accept the invite to MeebSuite\'s GitHub organization (GitHub email; github.com/GoomSuite, or github.com/MeebSuite once renamed).\n'
                     .. '2. Open github.com/settings/personal-access-tokens/new (Fine-grained tokens > Generate new token).\n'
-                    .. '3. Name: MeebSuite app. Resource owner: MeebSuite. Expiration: your pick.\n'
-                    .. '4. Repository access: Only select repositories > goomswap-dev and goomui-dev.\n'
+                    .. '3. Name: MeebSuite app. Resource owner: that organization. Expiration: your pick.\n'
+                    .. '4. Repository access: Only select repositories > goomswap-dev and goomui-dev (meebswap-dev and meebui-dev once renamed).\n'
                     .. '5. Permissions > Repository permissions > Contents: Read-only. Nothing else.\n'
                     .. '6. Generate token, copy it, paste it here, Save key.\n'
                     .. 'If MeebSuite asks an owner to approve tokens, it works once approved.')
