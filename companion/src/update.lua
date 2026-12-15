@@ -975,6 +975,36 @@ function INSTALL.goomswap(item, sentLac)
     end)
     return restartDir
 end
+-- goomui -> MeebUI: each startup script (scripts\*.txt) that loads goomui loads meebui instead, so the next start
+-- loads MeebUI and not the old goomui (the script kept first as <name>.meebswap-<date>). A script that already loads
+-- meebui keeps its line and the goomui one is turned off (a comment). n scripts changed.
+local function boot_swap(root)
+    local n = 0
+    for _, name in ipairs(fs.get_directory(root .. 'scripts/', '%.txt$')) do
+        local path = root .. 'scripts/' .. name
+        local text = read(path)
+        if text and string.find(string.lower(text), '/addon%s+load%s+goomui') then
+            local has = false
+            for line in string.gmatch(text .. '\n', '([^\n]*)\n') do
+                if string.match(string.lower(line), '^%s*/addon%s+load%s+meebui%s*\r?$') then has = true end
+            end
+            local changed = 0
+            local out = string.gsub(text, '([^\n]*)', function(line)
+                local lead, rest = string.match(line, '^(%s*)(/[Aa][Dd][Dd][Oo][Nn]%s+[Ll][Oo][Aa][Dd]%s+[Gg][Oo][Oo][Mm][Uu][Ii])%s*\r?$')
+                if lead == nil then return nil end
+                changed = changed + 1
+                local cr = string.find(line, '\r$') and '\r' or ''
+                if has then return '# (MeebUI now) ' .. line end
+                has = true
+                return lead .. '/addon load meebui' .. cr
+            end)
+            if (changed > 0) and write(path .. '.meebswap-' .. os.date('%Y%m%d-%H%M%S'), text) and write(path, out) then
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
 local GOOMUI_SKIP = { ['scripts'] = true }
 function INSTALL.goomui(item, sentLac)
     with_zip('goomui.zip', 'gsu_goomui', function()
@@ -1009,9 +1039,10 @@ function INSTALL.goomui(item, sentLac)
                 or mkdirs(r.root, 'config/addons/' .. name .. '/backup/' .. was)
             local n = copy_tree(top, r.root .. 'addons/' .. name .. '/', backup, skip)
             if moving then -- (once the game's new MeebSwap lets the app send them: goomui out, MeebUI in)
+                local sw = boot_swap(r.root)
                 H.note(string.format('%s: MeebUI %s put in (it was goomui: addons\\goomui stays, for going back). In'
-                    .. ' game: /addon unload goomui, then /addon load meebui. Set up changes the startup script\'s'
-                    .. ' goomui line to meebui.', r.root, item.version), false)
+                    .. ' game: /addon unload goomui, then /addon load meebui.%s', r.root, item.version,
+                    (sw > 0) and string.format(' Startup script%s: /addon load meebui now.', (sw == 1) and '' or 's') or ''), false)
                 reload_later(r.root, '/addon load meebui', sentLac[r.root] or 0)
                 reload_later(r.root, '/addon unload goomui', sentLac[r.root] or 0)
                 sentLac['meebui:' .. r.root] = true
@@ -1021,8 +1052,9 @@ function INSTALL.goomui(item, sentLac)
                 U.Want('goomui', r.root, false)
                 sentLac['meebui:' .. r.root] = true
             else
-                H.note(string.format('%s: MeebUI %s (%d files; the old ones in config\\addons\\%s\\backup\\%s).',
-                    r.root, item.version, n, name, was), false)
+                local sw = (name == 'meebui') and boot_swap(r.root) or 0   -- (a script still loading goomui)
+                H.note(string.format('%s: MeebUI %s (%d files; the old ones in config\\addons\\%s\\backup\\%s).%s',
+                    r.root, item.version, n, name, was, (sw > 0) and ' Startup script: /addon load meebui now.' or ''), false)
                 -- (after MeebSwap's reload, when that came too: the game's new MeebSwap lets the app send it)
                 reload_later(r.root, '/addon reload ' .. name, sentLac[r.root] or 0)
                 sentLac['meebui:' .. r.root] = true
