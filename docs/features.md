@@ -50,7 +50,7 @@ Twilight Cloak), Honor March (Marsyas), Aria of Passion (Loughnashade). List: `g
 - Built in: no Packer plugin or Porter addon. Never touched: worn, bazaar and linkshell items. Non-gear only moves
   into Inventory as a listed supply. Stacks are never split or merged.
 - Inventory full: you're told at the start. Anything that didn't fit is listed at the end.
-- `/mbu <item>`: equip, wait, use an enchanted item (`/mbu Warp Ring`). `/warpring` `/mea` `/holla` `/dem`.
+- `/mbu <item>`: equip, wait, use an enchanted item (`/mbu Nexus Cape`). Warp Ring and the Dim. Rings have their own: `/warpring` `/mea` `/holla` `/dem`.
 
 ## Action checks
 

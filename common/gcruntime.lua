@@ -1854,7 +1854,7 @@ do
                 words:append(args[i])
             end
             if #words == 0 then
-                gcinclude.Say('usage: /mbu Warp Ring')
+                gcinclude.Say('usage: /mbu Nexus Cape (Warp Ring and Dim. Rings: /warpring /mea /holla /dem)')
                 return
             end
             if (#words == 1) and (string.lower(words[1]) == 'cancel') then

@@ -2791,7 +2791,7 @@ end
 -- What a key runs: a MeebSwap command, or a chat command as is when it starts with / (e.g. /lac reload).
 function gcinclude.KeyTarget(cmd)
     cmd = tostring(cmd)
-    -- an old bind to /meeb edit, /mbu...: those names are gone (now /meeb edit, /mbu), the code still runs them
+    -- an old bind to /gcedit, /gce...: those names are gone (now /meeb edit, /mbu), the code still runs them
     local w, rest = string.match(cmd, '^/gc(%a*)(.*)$')
     if (w ~= nil) and ((w == 'e') or gcinclude.MeebWords:contains(string.lower(w))) then
         return '/lac fwd gc' .. string.lower(w) .. rest
@@ -3202,7 +3202,7 @@ function gcinclude.HelpRows()
         'ranged : /trueshot [on|off] (Midshot_TrueShot in the weapon\'s sweet spot; no word: weapon, kind, window, distance)',
         'swap   : /smartswap [on|off], /dw [on|off|auto] (dual wield: shows why; off = 1h weapon sets)',
         'holds  : /capacity /jubilee /dynamisrp /abyproc [on|off]',
-        'items  : /mbu <item> | cancel, /warpring /mea /holla /dem',
+        'items  : /mbu <item> | cancel (any enchanted item, e.g. /mbu Nexus Cape), /warpring /mea /holla /dem (Warp Ring, Dim. Rings)',
         'checks : failing actions cancel, reason in chat',
         'gear   : /autogear [on|off|regen N|refresh N|dt N|petdt N], /meeb build [JOB] (the example with your gear, as <JOB>.proposed.lua), /meeb import <file> [JOB] (a GearSwap file\'s sets, the same way), /meeb edit [set|last [slot]] (set editor window, Ashita; last: the set your last action used)',
         'bugs   : /meeb bug (something wrong? keeps this moment, you tell me what happened; no GitHub account or email)',

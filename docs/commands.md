@@ -5,7 +5,7 @@
 ## Commands
 
 - **MeebSwap's own commands** are `/meeb <word>`, or `/mb <word>` for short: `/meeb edit` = `/mb edit`, `/meeb help`.
-  They were `/gc<word>` before (`/meeb edit`); `/mbu` is now `/mbu`. A key still bound to an old `/gc...` name runs it.
+  They were `/gc<word>` before (`/gcedit`); `/gce` is now `/mbu`. A key still bound to an old `/gc...` name runs it.
 - **Toggles** take `on` / `off`; no word flips them.
 - **Modes** take a value in any case: no word = next; else its name, start, initials, part, number, or your `HUDAbbr`
   name (`/wm max`, `/mset sb`, `/wm 3`).
