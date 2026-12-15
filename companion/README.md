@@ -21,20 +21,24 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
   `/lac reload`. **Reload in game** appears when the game connects.
 - **Drop a GearSwap file** on the window: it is imported as a draft ([/gcimport](../docs/gcimport.md)). The character
   needs one login with MeebSwap loaded and the app open first.
-- **Home** (the mascot's face, top right): release notes, characters, updates, settings. **Copy diagnostics** copies
-  versions, game folders and recent notes, without character names or your Windows user name.
-- **Report a bug:** the bug at the top right (or Home > **Report a problem**) keeps that moment; pick what it's about,
+- **Home** (the mascot's face, top right): cards for **Characters**, **Updates** and **Open** (Set editor, MeebSwap
+  settings, Hotbars, Characters, Set up, Shorthand). The gear at the top right holds **Look**, **Copy diagnostics**
+  (versions, game folders and recent notes, without character names or your Windows user name) and **Report a problem**.
+- **Report a bug:** the bug at the top right (or Home > gear > **Report a problem**) keeps that moment; pick what it's about,
   say what happened, **Send report to dev**. Sent: app and addon versions, the link, each character's job and file,
   update status, recent notes (**What gets sent** shows it). No character names, GitHub account or email. It's posted as a public issue on the MeebSwap repo.
 - **Set up** (Home, or drop your Ashita folder on the window): checks debuff, puts LuAshitacast, MeebSwap (and
   MeebUI, if ticked) in, adds the missing `/addon load` lines to the startup script your boot config names (it asks
   first and keeps a copy beside it), and adds a job file from `examples` for each character folder (never over one).
 - **Characters** also shows each game folder's health: MeebSwap or MeebUI behind, MeebUI's pictures missing.
-- **Updates** (Home): checked every 15 minutes to 12 hours, or **Check for updates now**. **Update now** puts the
-  newest MeebSwap, [meebui](https://github.com/ary1l/goomui) and its pictures, and LuAshitacast in each game folder
-  the app knows, keeps the old files in `backup` folders and reloads connected games. Job files, settings and hotbars
-  are never touched. Tick **DecentWarp** to keep it up to date too.
-- **On top** keeps the window over a windowed / borderless game. Theme, font and **Scale**: Home > Look.
+- **Updates** (Home): the app's version, then a row per part (MeebSwap, MeebUI, LuAshitacast, DecentWarp, and
+  pictures or icons when they have an update): installed, newest, and its own **Update**. Checked every 15 minutes to
+  12 hours, or **Check now**. **Update all** puts the newest MeebSwap, [meebui](https://github.com/ary1l/goomui) and
+  its pictures, and LuAshitacast in each game folder the app knows, keeps the old files in `backup` folders and
+  reloads connected games. **Reload all** reloads MeebUI and MeebSwap in every connected game; LuAshitacast's row has
+  its own **Reload**. **What's new** (the update waiting, or the one just put in) is on the same card. Job files,
+  settings and hotbars are never touched. Tick **DecentWarp** (Updates > Settings) to keep it up to date too.
+- **On top** keeps the window over a windowed / borderless game. Theme, font and **Scale**: Home > gear > Look.
 - **Hotbars** (with MeebUI): drag actions onto that character's MeebUI bars, slot to slot to swap, right-click to
   clear. **Edits** picks the layer (palette, job, all jobs). MeebUI loads the change within 2 s. Pet slots and shared
   macros stay in game.
@@ -43,7 +47,7 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
 
 - Listens on `127.0.0.1:24250` only. It calls out to GitHub for updates, and to MeebSuite's relay for bug reports
   and version info. Nothing else is sent.
-- **Send version info** (Home, on by default): once a day, the app, MeebSwap and MeebUI versions, the channel, a
+- **Send version info** (Home > Updates > Settings, on by default): once a day, the app, MeebSwap and MeebUI versions, the channel, a
   random ID made on this PC and the optional name you type.
 - Game and app prove they share the link key (`%APPDATA%\goomswap-companion\link.key`, never sent) before anything
   else. Update the app and `common\` together.

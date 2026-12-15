@@ -284,8 +284,8 @@ if cfg ~= '' then -- the private dev repos: curl with the tester key's headers (
     code, err = curl(string.format('curl %s --max-time 300 -K "%s" -o "%s" "%s"', soft and '-sSL' or '-fsSL', cfg, out, url))
     ok = (code == 0)
     if (not ok) and (err == nil) then
-        err = (code == 22) and ('GitHub said no: the build was likely just replaced by a newer one (Check for updates '
-            .. 'now, then Update now), or the tester key can\'t read MeebSuite\'s dev builds')
+        err = (code == 22) and ('GitHub said no: the build was likely just replaced by a newer one (Check '
+            .. 'now, then Update all), or the tester key can\'t read MeebSuite\'s dev builds')
             or ('curl exit ' .. tostring(code))
     end
     love.thread.getChannel(ch):push({ ok = ok, err = err })
@@ -629,7 +629,7 @@ local function checked() -- every source answered: install on its own if asked t
     if retry ~= nil then -- (the build found before was replaced: this check found the new one; one more try)
         local again = retry
         retry, autoRun = nil, false
-        if (U.Pending() ~= nil) and (H.busy() == nil) then U.Update(again.auto, true) end
+        if (U.Pending() ~= nil) and (H.busy() == nil) then U.Update(again.auto, true, again.only) end
         return
     end
     local run = autoRun
@@ -692,7 +692,7 @@ function U.Check()
                 local gone = (not ok) and string.find(string.upper(tostring(err)), '800C0006', 1, true)
                 if not src.quiet and not (text and string.find(text, '"Not Found"', 1, true)) then
                     U.err = src.name .. ': ' .. (ok and 'the release page did not read'
-                        or ((isDev and gone) and 'a new dev build is being made: Check for updates now again in a minute'
+                        or ((isDev and gone) and 'a new dev build is being made: Check now again in a minute'
                         or ('no answer from GitHub (' .. tostring(err) .. ')')))
                 end
             else
@@ -1278,9 +1278,15 @@ local function install(items, auto)
     end
 end
 
--- again: the one retry after a failed Dev / Alpha download (see below)
-function U.Update(auto, again)
+-- again: the one retry after a failed Dev / Alpha download (see below). only: a source's key (Home > Updates, one
+-- row's Update): that one alone, else all that are waiting
+function U.Update(auto, again, only)
     local items = U.Pending()
+    if (items ~= nil) and (only ~= nil) then
+        local one = {}
+        for _, item in ipairs(items) do if item.src.key == only then one[1] = item end end
+        items = (#one > 0) and one or nil
+    end
     if (items == nil) or (job ~= nil) or (#queue > 0) then return end
     local why = H.busy()
     if why ~= nil then H.note(why, true) return end
@@ -1309,7 +1315,7 @@ function U.Update(auto, again)
                     if l and l.dev then devItem = true end
                 end
                 if devItem and not again then
-                    retry = { auto = auto }
+                    retry = { auto = auto, only = only }
                     U.state, U.err = 'idle', nil
                     U.Check()
                     return
@@ -1324,7 +1330,7 @@ function U.Update(auto, again)
             U.err = (not fine) and tostring(e) or nil
             -- (a dev build just made: GitHub serves the old zip for a minute or so)
             if (not fine) and dev and string.find(U.err, 'zip holds', 1, true) then
-                U.err = 'the new dev build is still on its way: Update now again in a minute'
+                U.err = 'the new dev build is still on its way: Update all again in a minute'
             end
             if not fine then H.note('Update: ' .. U.err, true) end
         end)

@@ -1913,97 +1913,6 @@ local function release_notes(P, key, version, page, title, id, w)
     end
 end
 
--- the update waiting, as a card: what it is and Update now, what changes (now > new), any error, then the notes
-local function update_panel(P, w)
-    local pad = 14
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, panel_a()))
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.ok))
-    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
-    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(pad, 12))
-    cimgui.BeginChild_Str('##updcard', cimgui.ImVec2_Float(w, 0),
-        bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
-    cimgui.PopStyleVar(2)
-    cimgui.PopStyleColor(2)
-    local inner = w - pad * 2
-    -- title, and the button beside it
-    cimgui.AlignTextToFramePadding()
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
-    cimgui.TextUnformatted('Update ready: ' .. pending_words())
-    cimgui.PopStyleColor(1)
-    cimgui.SameLine(0, 16)
-    local busy = (updater.state == 'downloading') or (updater.state == 'installing')
-    if busy then
-        app.animating = true
-        cimgui.TextUnformatted(((updater.state == 'downloading') and 'Downloading' or 'Installing')
-            .. string.rep('.', math.floor(love.timer.getTime() * 3) % 4))
-    else
-        if button('Update now##upd_go', P.save, nil, true) then updater.Update() end
-        tip('Downloads from GitHub. Files replaced are kept first (luashitacast\\meebswap\\backup,'
-            .. ' luashitacast\\luashitacast-backup, config\\addons\\meebui\\backup); connected games reload what'
-            .. ' changed, and the app starts again if it changed.\nJob files, settings, hotbars and icons already there'
-            .. ' are not touched (MeebUI\'s icon set: only where MeebUI has none, or an older one of it).')
-    end
-    -- what changes: where, now, new (versions in their own columns)
-    cimgui.Dummy(cimgui.ImVec2_Float(inner, 2))
-    local x0 = cimgui.GetCursorPosX()
-    -- the version columns as wide as their longest version (a dev build's is long), so they never run together
-    local vw = text_w('Now')
-    for _, it in ipairs(app.pending) do
-        vw = math.max(vw, text_w(tostring(it.version)), text_w(tostring(updater.appVersion or '?')))
-        for _, r in ipairs(it.roots) do vw = math.max(vw, text_w(tostring(r.version or '?'))) end
-    end
-    local cNew = x0 + inner - vw - 4
-    local cNow = math.max(x0 + 120, cNew - vw - 16)
-    local function vrow(where, now, new)
-        cimgui.TextDisabled('%s', fit(where, cNow - x0 - 12))
-        cimgui.SameLine(cNow, 0)
-        cimgui.TextUnformatted(tostring(now or '?'))
-        cimgui.SameLine(cNew, 0)
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
-        cimgui.TextUnformatted(tostring(new))
-        cimgui.PopStyleColor(1)
-    end
-    cimgui.TextDisabled('%s', '')
-    cimgui.SameLine(cNow, 0)
-    cimgui.TextDisabled('%s', 'Now')
-    cimgui.SameLine(cNew, 0)
-    cimgui.TextDisabled('%s', 'New')
-    for _, it in ipairs(app.pending) do
-        local folder = ({ goomswap = 'common', goomui = 'addons\\meebui', lac = 'addons\\luashitacast',
-            icons = 'config\\addons\\meebui\\icons' })[it.src.key] or ''
-        if it.app then vrow('This app', updater.appVersion, it.version) end
-        for _, r in ipairs(it.roots) do
-            vrow(it.src.name .. ' in ' .. r.root .. folder, r.version, it.version)
-        end
-    end
-    if #updater.installs() == 0 then cimgui.TextDisabled('No game folder known yet: a game connecting once adds it.') end
-    if updater.err and (updater.state == 'failed') then
-        cimgui.Spacing()
-        cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + inner)
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.bad))
-        cimgui.TextWrapped('%s', updater.err)
-        cimgui.PopStyleColor(1)
-        cimgui.PopTextWrapPos()
-    end
-    -- the notes: behind a button (the card stays short; the versions above say what changes)
-    cimgui.Spacing()
-    if button((homeUi.updNotes and 'Hide what\'s new' or 'What\'s new') .. '##upd_notes', P.btn, nil, true) then
-        homeUi.updNotes = not homeUi.updNotes
-    end
-    for i, it in ipairs(homeUi.updNotes and app.pending or {}) do
-        cimgui.Spacing()
-        if it.src.pinned then -- (LuAshitacast: no notes here; its page)
-            if it.page and button(it.src.name .. ' ' .. it.version .. ' on GitHub##notes_page' .. i, P.btn, nil, true) then
-                love.system.openURL(it.page)
-            end
-        else
-            release_notes(P, it.src.key, it.version, it.page,
-                ((#app.pending > 1) and (it.src.name .. ' ') or '') .. it.version, i, inner)
-        end
-    end
-    cimgui.EndChild()
-end
-
 -- Home, top: the mascot, bobbing (a hop when clicked), its speech bubble and the app's name and version under it.
 -- Returns the mascot, the top of its column and its height, and the bubble's left edge and width.
 local function home_mascot(P, t, x, y, h, cx, colW, dl)
@@ -2162,205 +2071,7 @@ local function home_builds(P, bw)
         tip('Builds from the alpha branch: new work before testers get it on dev. Off: back to dev builds.')
     end
 end
--- Home, beside the mascot: the update buttons and settings. Returns the bottom of the group.
-local function home_updates(P, bx, bw)
-    -- updates, beside the mascot under its name, on a card: Update now (or Check), Reload MeebUI + MeebSwap, when it
-    -- last checked and its Settings, what is reloading; the settings and the tester settings open under them
-    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(bx, cimgui.GetCursorScreenPos().y + 6))
-    cimgui.BeginGroup()
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, panel_a()))
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4((app.pending ~= nil) and P.ok or P.edge))
-    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
-    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
-    cimgui.BeginChild_Str('##home_updcard', cimgui.ImVec2_Float(bw, 0),
-        bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
-    cimgui.PopStyleVar(2)
-    cimgui.PopStyleColor(2)
-    bw = bw - 28 -- (inside the card's padding)
-    local fpad = cimgui.GetStyle().FramePadding
-    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_FramePadding, cimgui.ImVec2_Float(fpad.x * 2 + 6, fpad.y * 2 + 3))
-    -- an update found: the same button installs it
-    local busy = (updater.state == 'downloading') or (updater.state == 'installing')
-    local go = (app.pending ~= nil) and not busy
-    local chk = button(busy and (((updater.state == 'downloading') and 'Downloading' or 'Installing') .. '...##home_chk')
-        or (go and 'Update now##home_chk')
-        or ((updater.state == 'checking') and 'Checking for updates...##home_chk')
-        or 'Check for updates now##home_chk', go and P.okBg or P.save, go and P.ok or nil, true) -- (ok: a text colour)
-    cimgui.PopStyleVar(1)
-    if chk and not busy then if go then updater.ReleaseHeld(); updater.Update() else check_and_reload() end end
-    if go then
-        tip('Installs ' .. pending_words() .. ' (the card below says what changes). Files replaced are backed up first.')
-    else
-        tip('Asks GitHub now for the newest MeebSwap and MeebUI, and reloads in game what changed since a game loaded'
-            .. ' it. Once a day it also sends your versions, if Send version info is on.')
-    end
-    local nBusy, nOn = reloading_count()
-    if updater.Held() > 0 then -- an automatic install: its game reloads wait for you
-        cimgui.SameLine(0, 10)
-        if button('Reload in game now##home_held', P.ok, P.bg, true) then updater.ReleaseHeld() end
-        tip('An automatic update was installed; the games still run the old one. This sends /lac reload and'
-            .. ' /addon reload MeebUI to them, one game at a time (a second or two of reloading: not mid-fight).')
-    elseif nOn > 0 then -- MeebUI and MeebSwap, in every connected game (not LuAshitacast: Running has its own)
-        cimgui.SameLine(0, 10)
-        local wait = reload_wait(nil)
-        if (wait == nil) and (busy or go) then
-            wait = busy and 'An update is being installed: wait for it to finish.'
-                or 'Update now first: it installs the new files and reloads the games itself.'
-        end
-        if reload_button('Reload MeebUI + MeebSwap##home_rall', P.btn, nil, true, wait) then reload_everywhere() end
-        if wait == nil then
-            tip('Reloads MeebUI and MeebSwap (your job file) in every connected game, one after the other, a few'
-                .. ' seconds apart. LuAshitacast is not reloaded (Running, below, has its own button).')
-        end
-    end
-    -- the app's version and the last check, with Settings at the line's right
-    local setW = text_w('Hide settings') + 2 * cimgui.GetStyle().FramePadding.x
-    local x0 = cimgui.GetCursorPosX()
-    cimgui.AlignTextToFramePadding()
-    cimgui.TextDisabled('%s', 'MeebSuite ' .. tostring(updater.appVersion or '?')
-        .. (updater.checkedAt and (' - last checked ' .. os.date('%H:%M', updater.checkedAt)) or ''))
-    cimgui.SameLine(x0 + bw - setW, 0)
-    if button((homeUi.updSettings and 'Hide settings' or 'Settings') .. '##home_updset', P.btn, P.text) then
-        homeUi.updSettings = not homeUi.updSettings
-    end
-    tip('How the app checks for updates, version info, DecentWarp and Tourist pictures.')
-    if updater.err and (updater.state ~= 'failed') then
-        cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + bw - 8)
-        cimgui.TextDisabled('%s', 'Last check: ' .. updater.err)
-        cimgui.PopTextWrapPos()
-    end
-    local lock = updater.ReloadLock()
-    if (nBusy > 0) or (lock > 0) then
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.warn))
-        cimgui.TextUnformatted((nBusy > 0) and string.format('Reloading in game: %d of %d games...', nBusy, nOn)
-            or 'Reloading in game after the update...')
-        cimgui.PopStyleColor(1)
-        app.animating = true -- (keeps drawing until it is done)
-    end
-    if not homeUi.updSettings then
-        home_builds(P, bw)
-        cimgui.EndChild()
-        cimgui.EndGroup()
-        return cimgui.GetItemRectMax().y
-    end
-    cimgui.Separator()
-    local box = ffi.new('bool[1]', updater.Auto())
-    if cimgui.Checkbox('Check every##home_upd', box) then updater.SetAuto(box[0]) end
-    tip('At start and then every so often, while the app is open. Off: only when you press Check for updates now.')
-    cimgui.SameLine(0, 6)
-    cimgui.SetNextItemWidth(text_w('15 minutes') + cimgui.GetFrameHeight() + 12)
-    if cimgui.BeginCombo('##home_updh', updater.EveryWords(updater.Every()), 0) then
-        for _, h in ipairs(updater.EVERY) do
-            if cimgui.Selectable_Bool(updater.EveryWords(h), h == updater.Every(), 0, cimgui.ImVec2_Float(0, 0)) then
-                updater.SetEvery(h)
-            end
-        end
-        cimgui.EndCombo()
-    end
-    tip('How often to check (not under 15 minutes: GitHub allows about 60 checks an hour).')
-    local ibox = ffi.new('bool[1]', updater.AutoInstall())
-    if cimgui.Checkbox('Install updates automatically##home_updi', ibox) then updater.SetAutoInstall(ibox[0]) end
-    tip('Off (the default): a check only tells you; you press Update now.\nOn: what the timed check finds installs by'
-        .. ' itself (a backup is kept, the app starts again). Skipped while the set editor has unsaved edits.\nThe games'
-        .. ' are not reloaded mid-play: Reload in game now (beside the update button) does that when it suits you.')
-    -- version info: on by default; the name box only while it's on
-    local pbox = ffi.new('bool[1]', updater.PingOn())
-    if cimgui.Checkbox('Send version info##home_ping', pbox) then updater.SetPingOn(pbox[0]) end
-    tip('Once a day, after a check: which app, MeebSwap and MeebUI versions this PC runs, the channel (stable, dev or'
-        .. ' alpha), a random ID made on this PC and the name below if you typed one. No character names, account or'
-        .. ' address. Lets the owner see who is on what. Off: nothing is sent.')
-    if pbox[0] then
-        if homePingName == nil then
-            homePingName = ffi.new('char[32]')
-            ffi.copy(homePingName, updater.PingName())
-        end
-        cimgui.Indent(cimgui.GetFrameHeight() + 6)
-        cimgui.SetNextItemWidth(text_w('Name for the version list') + 16)
-        if cimgui.InputTextWithHint('##home_pingname', 'Name for the version list', homePingName, 25, 0, nil, nil) then
-            updater.SetPingName(ffi.string(homePingName))
-        end
-        tip('Optional: a name the owner sees beside your versions (letters, numbers, spaces, - _ . only). Blank: no name.')
-        cimgui.Unindent(cimgui.GetFrameHeight() + 6)
-    end
-    -- DecentWarp (ary1l/decentwarp): opt in; the update puts it in every game folder the app knows
-    local wbox = ffi.new('bool[1]', updater.HasAny('decentwarp'))
-    if cimgui.Checkbox('DecentWarp (warp addon)##home_dw', wbox) then
-        updater.WantAll('decentwarp', wbox[0])
-        if wbox[0] and (updater.latest.decentwarp == nil) then updater.Check() end
-    end
-    tip('On: Update now puts DecentWarp in addons\\decentwarp in each game folder, and keeps it up to date (load it'
-        .. ' in game with /addon load decentwarp, or add the line on Set up). Off: not put in where it isn\'t yet; a'
-        .. ' copy already there stays and keeps updating.')
-    if wbox[0] then -- its version in each game folder, against the newest
-        local st = updater.Status('decentwarp')
-        local have, old, none = {}, 0, 0
-        for _, r in ipairs(st.roots) do
-            if r.version == nil then none = none + 1
-            else
-                have[r.version] = true
-                if st.latest and updater.Newer(st.latest, r.version, 'decentwarp') then old = old + 1 end
-            end
-        end
-        local vs = {}
-        for v in pairs(have) do vs[#vs + 1] = v end
-        table.sort(vs)
-        local line = (#vs > 0) and ('Installed ' .. table.concat(vs, ', ')) or 'Not installed yet'
-        if st.latest == nil then line = line .. '; newest: not checked yet'
-        elseif (old > 0) or (none > 0) then line = line .. '; newest ' .. st.latest .. ': Update now'
-        else line = line .. ' (newest)' end
-        cimgui.Indent(cimgui.GetFrameHeight() + 6)
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(((old > 0) or (none > 0)) and (st.latest ~= nil) and P.ok or P.dim or P.text))
-        cimgui.TextUnformatted(line)
-        cimgui.PopStyleColor(1)
-        tip(string.format('%d game folder(s) have or want it (addons\\decentwarp). The version is the addon.version line of'
-            .. ' decentwarp.lua; the newest is its main branch on GitHub (ary1l/decentwarp).', #st.roots))
-        cimgui.Unindent(cimgui.GetFrameHeight() + 6)
-    end
-    -- Tourist pictures (Bryenne's, for MeebUI's Tourist): opt in; the update puts them in each game folder with meebui
-    local tbox = ffi.new('bool[1]', updater.HasAny('tourist'))
-    if cimgui.Checkbox('Tourist pictures (about 300 MB)##home_tourist', tbox) then
-        updater.WantAll('tourist', tbox[0])
-        if tbox[0] and (updater.latest.tourist == nil) then updater.Check() end
-    end
-    tip('On: Update now downloads the zone pictures for MeebUI\'s Tourist once, straight from their maker Bryenne\'s'
-        .. ' own page (github.com/Bryenne-Sylph/tourist), into addons\\meebui\\assets\\tourist in each game folder'
-        .. ' with MeebUI. Off: not put in where they aren\'t yet; pictures already there stay.')
-    if tbox[0] then
-        local st = updater.Status('tourist')
-        local none = 0
-        for _, r in ipairs(st.roots) do if r.version == nil then none = none + 1 end end
-        cimgui.Indent(cimgui.GetFrameHeight() + 6)
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((none > 0) and P.ok or P.dim))
-        cimgui.TextUnformatted((none > 0) and string.format('Not in %d game folder(s) yet: Update now', none) or 'Installed')
-        cimgui.PopStyleColor(1)
-        cimgui.Unindent(cimgui.GetFrameHeight() + 6)
-    end
-    -- dev builds: hidden unless on, or Ctrl + Alt + D held over Home
-    home_builds(P, bw)
-    cimgui.EndChild()
-    cimgui.EndGroup()
-    local updBottom = cimgui.GetItemRectMax().y
-    return updBottom
-end
 -- Home > Running: what each connected game runs now
--- LuAshitacast's reload in every connected game, from nothing (rarely needed: a MeebSwap update to its link). On
--- Home's More row, out of the way.
-local function home_lac(P)
-    local on = {}
-    for _, key in ipairs(L.order) do if L.chars[key].online then on[#on + 1] = L.chars[key] end end
-    if #on == 0 then return end
-    cimgui.SameLine(0, 8)
-    local wait = reload_wait(nil)
-    if reload_button('Reload LuAshitacast##home_rlaca', P.btn, nil, false, wait) then
-        local n = 0
-        for _, c in ipairs(on) do if queue_reload(c, '/addon reload luashitacast') then n = n + 1 end end
-        E.Note('LuAshitacast reload sent to ' .. n .. ((n == 1) and ' game.' or ' games.'), false)
-    end
-    if wait == nil then
-        tip('Rarely needed. Sends /addon reload luashitacast to every connected game: LuAshitacast and every file it'
-            .. ' loads, from nothing (what a MeebSwap update to its link needs). Not part of Reload MeebUI + MeebSwap.')
-    end
-end
 local function home_running(P, labW, row)
     -- what each connected game runs now, a column per addon (MeebSwap, MeebUI, LuAshitacast): its version, warn
     -- coloured when its folder holds another one (a reload is due); then the game's own Reload (MeebUI and MeebSwap,
@@ -2407,7 +2118,7 @@ local function home_running(P, labW, row)
             cimgui.GetWindowDrawList():AddCircleFilled(cimgui.ImVec2_Float(mn.x - 10, (mn.y + mx.y) / 2), 3.5, u32(col), 12)
             tip((v == nil) and what.unknown
                 or (due and ('Loaded: ' .. v .. (extra or '') .. '. Its folder holds ' .. folder .. ': Reload loads it.')
-                or (behind and ('Loaded: ' .. v .. (extra or '') .. '. Newest: ' .. newest .. ' (Update now, on the update card).')
+                or (behind and ('Loaded: ' .. v .. (extra or '') .. '. Newest: ' .. newest .. ' (Update all, on the Updates card).')
                 or (what.ok .. ' ' .. v .. (extra or '') .. ((v == newest) and ', the newest.' or '.')))))
             return due
         end
@@ -2445,8 +2156,8 @@ local function home_running(P, labW, row)
 end
 -- Home > Look: mascot, backdrop, theme and text
 local function home_look(P, row, labW, nW, fW, m, t)
-    -- the mascot and backdrop to show
-    row('Look', 6)
+    -- the mascot and backdrop to show (the card's title says Look)
+    row('', 2)
     -- two columns, each a dim name then its field: Mascot | Backdrop, and under them Picture | Panels
     local c1, c2 = labW, labW + nW + fW + 18
     local function named(name, x)
@@ -2533,42 +2244,461 @@ local function home_look(P, row, labW, nW, fW, m, t)
     end
     if app.look_editor ~= nil then app.look_editor(row, named, c1, c2, P) end
 end
--- Just updated: what's new, in a box of its own at Home's bottom right (it takes no room from Home's column);
--- Close (or a click on the mascot) puts it away until the next update
-local function draw_whats_new(P, x, y, w, h)
-    if not app.justUpdated then return end
-    local to = app.justUpdated.to
-    local l = updater.latest.goomswap
-    local page = (l ~= nil) and (l.version == to) and l.page or nil
-    local lines = notes_of('goomswap', to)
-    if (page == nil) and not (lines and (#lines > 0)) then return end
-    local tw = math.min(460, w - 40)
-    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(x + w - 20, y + h - 20), cimgui.ImGuiCond_Always, cimgui.ImVec2_Float(1, 1))
+local HC = {} -- Home's cards and their helpers (one local: main.lua is near Lua's 200 locals)
+-- == Home's cards: a panel with a border, the column's width (Characters, Updates, Open, Look) ==
+function HC.card(P, id, w, edge, fn)
+    local a = (home.text == 'panel') and math.max(0.8, panel_a()) or panel_a() -- (Look > Text: bright on a panel)
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, a))
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(edge or P.edge))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
-    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowRounding, 10)
-    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_WindowBorderSize, 1)
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(P.panel))
-    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.ok))
-    if cimgui.Begin('##whatsnew', nil, flags(cimgui.ImGuiWindowFlags_NoDecoration,
-        cimgui.ImGuiWindowFlags_AlwaysAutoResize, cimgui.ImGuiWindowFlags_NoFocusOnAppearing,
-        cimgui.ImGuiWindowFlags_NoMove, cimgui.ImGuiWindowFlags_NoSavedSettings)) then
-        cimgui.Dummy(cimgui.ImVec2_Float(tw - 28, 0)) -- (its width)
-        cimgui.AlignTextToFramePadding()
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
-        cimgui.TextUnformatted('Updated to ' .. to)
-        cimgui.PopStyleColor(1)
-        local cw = text_w('Close') + 2 * cimgui.GetStyle().FramePadding.x
-        cimgui.SameLine(tw - 14 - cw, 0)
-        if button('Close##whatsnew_x', P.btn, nil, false) then app.justUpdated = nil end
-        tip('Puts this away (until the next update). The notes are also on the release page on GitHub.')
-        cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + tw - 28)
-        release_notes(P, 'goomswap', to, page, to, 'ju', tw - 28)
-        cimgui.PopTextWrapPos()
-    end
-    cimgui.End()
+    cimgui.BeginChild_Str(id, cimgui.ImVec2_Float(w, 0),
+        bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
+    cimgui.PopStyleVar(2)
     cimgui.PopStyleColor(2)
-    cimgui.PopStyleVar(3)
+    cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + w - 28)
+    fn(w - 28) -- (its inner width)
+    cimgui.PopTextWrapPos()
+    cimgui.EndChild()
 end
+-- a card's title in the theme's accent, a dim word or two after it
+function HC.card_title(P, title, sub)
+    cimgui.AlignTextToFramePadding()
+    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.sel))
+    cimgui.TextUnformatted(title)
+    cimgui.PopStyleColor(1)
+    if sub ~= nil then
+        cimgui.SameLine(0, 10)
+        cimgui.TextDisabled('%s', sub)
+    end
+end
+-- a small button's width (its label without the ## id)
+function HC.small_w(label)
+    return text_w((string.gsub(label, '##.*$', ''))) + 2 * cimgui.GetStyle().FramePadding.x
+end
+-- an arrow (installed > new) drawn in the room of a Dummy, so no font needs the glyph
+function HC.arrow_here(P, col)
+    local lh = cimgui.GetFrameHeight()
+    cimgui.Dummy(cimgui.ImVec2_Float(14, lh))
+    local mn = cimgui.GetItemRectMin()
+    local dl, y = cimgui.GetWindowDrawList(), mn.y + lh / 2
+    local c = u32(col or P.dim)
+    dl:AddLine(cimgui.ImVec2_Float(mn.x + 1, y), cimgui.ImVec2_Float(mn.x + 12, y), c, 1.5)
+    dl:AddLine(cimgui.ImVec2_Float(mn.x + 8, y - 3.5), cimgui.ImVec2_Float(mn.x + 12, y), c, 1.5)
+    dl:AddLine(cimgui.ImVec2_Float(mn.x + 8, y + 3.5), cimgui.ImVec2_Float(mn.x + 12, y), c, 1.5)
+end
+
+-- Home > Updates > Settings: how it checks, version info, DecentWarp and Tourist pictures
+function HC.upd_settings(P, bw)
+    local box = ffi.new('bool[1]', updater.Auto())
+    if cimgui.Checkbox('Check every##home_upd', box) then updater.SetAuto(box[0]) end
+    tip('At start and then every so often, while the app is open. Off: only when you press Check now.')
+    cimgui.SameLine(0, 6)
+    cimgui.SetNextItemWidth(text_w('15 minutes') + cimgui.GetFrameHeight() + 12)
+    if cimgui.BeginCombo('##home_updh', updater.EveryWords(updater.Every()), 0) then
+        for _, h in ipairs(updater.EVERY) do
+            if cimgui.Selectable_Bool(updater.EveryWords(h), h == updater.Every(), 0, cimgui.ImVec2_Float(0, 0)) then
+                updater.SetEvery(h)
+            end
+        end
+        cimgui.EndCombo()
+    end
+    tip('How often to check (not under 15 minutes: GitHub allows about 60 checks an hour).')
+    local ibox = ffi.new('bool[1]', updater.AutoInstall())
+    if cimgui.Checkbox('Install updates automatically##home_updi', ibox) then updater.SetAutoInstall(ibox[0]) end
+    tip('Off (the default): a check only tells you; you press Update all.\nOn: what the timed check finds installs by'
+        .. ' itself (a backup is kept, the app starts again). Skipped while the set editor has unsaved edits.\nThe games'
+        .. ' are not reloaded mid-play: Reload in game now (beside the update button) does that when it suits you.')
+    -- version info: on by default; the name box only while it's on
+    local pbox = ffi.new('bool[1]', updater.PingOn())
+    if cimgui.Checkbox('Send version info##home_ping', pbox) then updater.SetPingOn(pbox[0]) end
+    tip('Once a day, after a check: which app, MeebSwap and MeebUI versions this PC runs, the channel (stable, dev or'
+        .. ' alpha), a random ID made on this PC and the name below if you typed one. No character names, account or'
+        .. ' address. Lets the owner see who is on what. Off: nothing is sent.')
+    if pbox[0] then
+        if homePingName == nil then
+            homePingName = ffi.new('char[32]')
+            ffi.copy(homePingName, updater.PingName())
+        end
+        cimgui.Indent(cimgui.GetFrameHeight() + 6)
+        cimgui.SetNextItemWidth(text_w('Name for the version list') + 16)
+        if cimgui.InputTextWithHint('##home_pingname', 'Name for the version list', homePingName, 25, 0, nil, nil) then
+            updater.SetPingName(ffi.string(homePingName))
+        end
+        tip('Optional: a name the owner sees beside your versions (letters, numbers, spaces, - _ . only). Blank: no name.')
+        cimgui.Unindent(cimgui.GetFrameHeight() + 6)
+    end
+    -- DecentWarp (ary1l/decentwarp): opt in; the update puts it in every game folder the app knows
+    local wbox = ffi.new('bool[1]', updater.HasAny('decentwarp'))
+    if cimgui.Checkbox('DecentWarp (warp addon)##home_dw', wbox) then
+        updater.WantAll('decentwarp', wbox[0])
+        if wbox[0] and (updater.latest.decentwarp == nil) then updater.Check() end
+    end
+    tip('On: Update all puts DecentWarp in addons\\decentwarp in each game folder, and keeps it up to date (load it'
+        .. ' in game with /addon load decentwarp, or add the line on Set up). Off: not put in where it isn\'t yet; a'
+        .. ' copy already there stays and keeps updating.')
+    if wbox[0] then -- its version in each game folder, against the newest
+        local st = updater.Status('decentwarp')
+        local have, old, none = {}, 0, 0
+        for _, r in ipairs(st.roots) do
+            if r.version == nil then none = none + 1
+            else
+                have[r.version] = true
+                if st.latest and updater.Newer(st.latest, r.version, 'decentwarp') then old = old + 1 end
+            end
+        end
+        local vs = {}
+        for v in pairs(have) do vs[#vs + 1] = v end
+        table.sort(vs)
+        local line = (#vs > 0) and ('Installed ' .. table.concat(vs, ', ')) or 'Not installed yet'
+        if st.latest == nil then line = line .. '; newest: not checked yet'
+        elseif (old > 0) or (none > 0) then line = line .. '; newest ' .. st.latest .. ': Update all'
+        else line = line .. ' (newest)' end
+        cimgui.Indent(cimgui.GetFrameHeight() + 6)
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(((old > 0) or (none > 0)) and (st.latest ~= nil) and P.ok or P.dim or P.text))
+        cimgui.TextUnformatted(line)
+        cimgui.PopStyleColor(1)
+        tip(string.format('%d game folder(s) have or want it (addons\\decentwarp). The version is the addon.version line of'
+            .. ' decentwarp.lua; the newest is its main branch on GitHub (ary1l/decentwarp).', #st.roots))
+        cimgui.Unindent(cimgui.GetFrameHeight() + 6)
+    end
+    -- Tourist pictures (Bryenne's, for MeebUI's Tourist): opt in; the update puts them in each game folder with meebui
+    local tbox = ffi.new('bool[1]', updater.HasAny('tourist'))
+    if cimgui.Checkbox('Tourist pictures (about 300 MB)##home_tourist', tbox) then
+        updater.WantAll('tourist', tbox[0])
+        if tbox[0] and (updater.latest.tourist == nil) then updater.Check() end
+    end
+    tip('On: Update all downloads the zone pictures for MeebUI\'s Tourist once, straight from their maker Bryenne\'s'
+        .. ' own page (github.com/Bryenne-Sylph/tourist), into addons\\meebui\\assets\\tourist in each game folder'
+        .. ' with MeebUI. Off: not put in where they aren\'t yet; pictures already there stay.')
+    if tbox[0] then
+        local st = updater.Status('tourist')
+        local none = 0
+        for _, r in ipairs(st.roots) do if r.version == nil then none = none + 1 end end
+        cimgui.Indent(cimgui.GetFrameHeight() + 6)
+        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((none > 0) and P.ok or P.dim))
+        cimgui.TextUnformatted((none > 0) and string.format('Not in %d game folder(s) yet: Update all', none) or 'Installed')
+        cimgui.PopStyleColor(1)
+        cimgui.Unindent(cimgui.GetFrameHeight() + 6)
+    end
+end
+
+-- the Updates card's rows: these always (where some game folder has them), the rest only when an update waits
+HC.UPD_ROWS = { 'goomswap', 'goomui', 'lac', 'decentwarp', 'assets', 'icons', 'tourist' }
+HC.UPD_ALWAYS = { goomswap = true, goomui = true, lac = true, decentwarp = true }
+HC.UPD_FOLDER = { goomswap = 'common', goomui = 'addons\\meebui', lac = 'addons\\luashitacast',
+    icons = 'config\\addons\\meebui\\icons', decentwarp = 'addons\\decentwarp' }
+-- installed versions of one source in the game folders (r.version nil: not there yet), short: "0.99.0" or
+-- "0.98.2 +1"; and one line a folder, for its hover
+function HC.have_words(st)
+    local vs, seen, none = {}, {}, 0
+    for _, r in ipairs(st.roots) do
+        if r.version == nil then none = none + 1
+        elseif not seen[r.version] then seen[r.version] = true; vs[#vs + 1] = r.version end
+    end
+    table.sort(vs)
+    local short = (#vs == 0) and ((none > 0) and 'not in yet' or '-') or vs[1]
+    if #vs > 1 then short = short .. ' +' .. (#vs - 1) end
+    return short, (#vs > 1) or (none > 0 and #vs > 0)
+end
+function HC.have_tip(name, key, st)
+    local lines = {}
+    for _, r in ipairs(st.roots) do
+        lines[#lines + 1] = r.root .. (HC.UPD_FOLDER[key] or '') .. ': ' .. tostring(r.version or 'not in yet')
+    end
+    if #lines == 0 then return name .. ': no game folder known yet.' end
+    return name .. ' in each game folder:\n' .. table.concat(lines, '\n')
+end
+
+-- Home > Updates: the app's version, Update all / Check now and Reload all, a row a part (name, installed > new, its
+-- own Update), what's new (the update waiting, or the one just put in), and the settings under it
+local function updates_card(P, w)
+    HC.card(P, '##home_updcard', w, (app.pending ~= nil) and P.ok or P.edge, function(iw)
+        local x0 = cimgui.GetCursorPosX()
+        local busy = (updater.state == 'downloading') or (updater.state == 'installing')
+        local go = (app.pending ~= nil) and not busy
+        -- title: Updates, the app's version (always), Settings at the right
+        HC.card_title(P, 'Updates', 'MeebSuite ' .. tostring(updater.appVersion or '?'))
+        tip('This app\'s version.' .. (updater.checkedAt and (' Last checked ' .. os.date('%H:%M', updater.checkedAt) .. '.') or ''))
+        local setL = (homeUi.updSettings and 'Hide settings' or 'Settings') .. '##home_updset'
+        cimgui.SameLine(x0 + iw - HC.small_w('Hide settings'), 0)
+        if button(setL, P.btn, P.text) then homeUi.updSettings = not homeUi.updSettings end
+        tip('How the app checks for updates, version info, DecentWarp and Tourist pictures.')
+        -- Update all (or Check now), and Reload all beside it
+        cimgui.Dummy(cimgui.ImVec2_Float(iw, 2))
+        local fpad = cimgui.GetStyle().FramePadding
+        cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_FramePadding, cimgui.ImVec2_Float(fpad.x * 2 + 6, fpad.y * 2 + 3))
+        local chk = button(busy and (((updater.state == 'downloading') and 'Downloading' or 'Installing') .. '...##home_chk')
+            or (go and 'Update all##home_chk')
+            or ((updater.state == 'checking') and 'Checking...##home_chk')
+            or 'Check now##home_chk', go and P.okBg or P.save, go and P.ok or nil, true) -- (ok: a text colour)
+        cimgui.PopStyleVar(1)
+        if busy then app.animating = true end
+        if chk and not busy then if go then updater.ReleaseHeld(); updater.Update() else check_and_reload() end end
+        if go then
+            tip('Installs every update below (' .. pending_words() .. '). Files replaced are kept first'
+                .. ' (luashitacast\\meebswap\\backup, luashitacast\\luashitacast-backup, config\\addons\\meebui\\backup);'
+                .. ' connected games reload what changed, and the app starts again if it changed.\nJob files, settings,'
+                .. ' hotbars and icons already there are not touched.')
+        elseif not busy then
+            tip('Asks GitHub now for the newest MeebSwap and MeebUI, and reloads in game what changed since a game loaded'
+                .. ' it. Once a day it also sends your versions, if Send version info is on.')
+        end
+        local nBusy, nOn = reloading_count()
+        if updater.Held() > 0 then -- an automatic install: its game reloads wait for you
+            cimgui.SameLine(0, 10)
+            if button('Reload in game now##home_held', P.ok, P.bg, true) then updater.ReleaseHeld() end
+            tip('An automatic update was installed; the games still run the old one. This sends /lac reload and'
+                .. ' /addon reload MeebUI to them, one game at a time (a second or two of reloading: not mid-fight).')
+        elseif nOn > 0 then -- MeebUI and MeebSwap, in every connected game (LuAshitacast: its row's Reload)
+            cimgui.SameLine(0, 10)
+            local wait = reload_wait(nil)
+            if (wait == nil) and (busy or go) then
+                wait = busy and 'An update is being installed: wait for it to finish.'
+                    or 'Update all first: it installs the new files and reloads the games itself.'
+            end
+            if reload_button('Reload all##home_rall', P.btn, nil, true, wait) then reload_everywhere() end
+            if wait == nil then
+                tip('Reloads MeebUI and MeebSwap (your job file) in every connected game, one after the other, a few'
+                    .. ' seconds apart. LuAshitacast: its own Reload, on its row.')
+            end
+        end
+        -- the rows: name, installed > new, and its own button
+        local rows = {}
+        for _, key in ipairs(HC.UPD_ROWS) do
+            local src = updater.SRC[key]
+            local p = nil
+            for _, it in ipairs(app.pending or {}) do if it.src.key == key then p = it end end
+            local st = updater.Status(key)
+            if (src ~= nil) and ((p ~= nil) or (HC.UPD_ALWAYS[key] and (#st.roots > 0))) then
+                local have, mixed = HC.have_words(st)
+                rows[#rows + 1] = { key = key, name = src.name, p = p, have = have, mixed = mixed,
+                    haveTip = HC.have_tip(src.name, key, st), latest = st.latest }
+                if (key == 'goomswap') and (p ~= nil) and p.app then -- (the app comes with MeebSwap's update)
+                    rows[#rows + 1] = { key = 'app', name = 'This app', p = p, have = tostring(updater.appVersion or '?'),
+                        haveTip = 'This app (GoomSuite.exe). It comes with MeebSwap\'s update and starts again after it.',
+                        with = true }
+                end
+            end
+        end
+        if #rows > 0 then
+            cimgui.Dummy(cimgui.ImVec2_Float(iw, 4))
+            local nameW, haveW, newW = text_w('This app'), text_w('Installed'), text_w('up to date')
+            for _, r in ipairs(rows) do
+                nameW = math.max(nameW, text_w(r.name))
+                haveW = math.max(haveW, text_w(r.have))
+                newW = math.max(newW, text_w(tostring(r.p and r.p.version or r.latest or '')))
+            end
+            local actW = math.max(HC.small_w('Update'), HC.small_w('Reload'))
+            local cHave = x0 + nameW + 18
+            local cArrow = cHave + haveW + 10
+            local cNew = cArrow + 14 + 10
+            local cAct = x0 + iw - actW
+            -- the heads
+            cimgui.TextDisabled('%s', '')
+            cimgui.SameLine(cHave, 0)
+            cimgui.TextDisabled('%s', 'Installed')
+            cimgui.SameLine(cNew, 0)
+            cimgui.TextDisabled('%s', 'Newest')
+            for i, r in ipairs(rows) do
+                cimgui.AlignTextToFramePadding()
+                if r.with then cimgui.TextDisabled('%s', r.name) else cimgui.TextUnformatted(r.name) end
+                tip(r.haveTip)
+                cimgui.SameLine(cHave, 0)
+                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((r.p ~= nil) and P.warn or P.text))
+                cimgui.TextUnformatted(r.have)
+                cimgui.PopStyleColor(1)
+                tip(r.haveTip)
+                cimgui.SameLine(cArrow, 0)
+                HC.arrow_here(P, (r.p ~= nil) and P.ok or P.dim)
+                cimgui.SameLine(cNew, 0)
+                if r.p ~= nil then
+                    cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
+                    cimgui.TextUnformatted(tostring(r.p.version))
+                    cimgui.PopStyleColor(1)
+                elseif r.latest ~= nil then
+                    cimgui.TextDisabled('%s', r.mixed and tostring(r.latest) or 'up to date')
+                    tip('Newest: ' .. tostring(r.latest) .. '.')
+                else
+                    cimgui.TextDisabled('%s', 'not checked')
+                    tip('Not known until a check (Check now).')
+                end
+                -- its own button: Update (that part alone), or LuAshitacast's Reload
+                if (r.p ~= nil) and not r.with and not busy then
+                    cimgui.SameLine(cAct, 0)
+                    if button('Update##home_upd_' .. r.key, P.okBg, P.ok) then
+                        updater.ReleaseHeld()
+                        updater.Update(nil, nil, r.key)
+                    end
+                    tip('Installs ' .. r.name .. ' ' .. tostring(r.p.version) .. ' alone'
+                        .. ((r.key == 'goomswap') and r.p.app and ' (and this app, which starts again)' or '')
+                        .. '. Update all puts in every waiting update together.')
+                elseif (r.key == 'lac') and (nOn > 0) then
+                    cimgui.SameLine(cAct, 0)
+                    local wait = reload_wait(nil)
+                    if reload_button('Reload##home_rlaca', P.btn, nil, false, wait) then
+                        local n = 0
+                        for _, key in ipairs(L.order) do
+                            local c = L.chars[key]
+                            if c.online and queue_reload(c, '/addon reload luashitacast') then n = n + 1 end
+                        end
+                        E.Note('LuAshitacast reload sent to ' .. n .. ((n == 1) and ' game.' or ' games.'), false)
+                    end
+                    if wait == nil then
+                        tip('Sends /addon reload luashitacast to every connected game: LuAshitacast and every file it'
+                            .. ' loads, from nothing (what a MeebSwap update to its link needs). Rarely needed.')
+                    end
+                end
+            end
+        end
+        if #updater.installs() == 0 then cimgui.TextDisabled('No game folder known yet: a game connecting once adds it.') end
+        -- what went wrong, and what is reloading
+        if updater.err then
+            cimgui.Spacing()
+            if updater.state == 'failed' then
+                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.bad))
+                cimgui.TextWrapped('%s', updater.err)
+                cimgui.PopStyleColor(1)
+            else
+                cimgui.TextDisabled('%s', 'Last check: ' .. updater.err)
+            end
+        end
+        local lock = updater.ReloadLock()
+        if (nBusy > 0) or (lock > 0) then
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.warn))
+            cimgui.TextUnformatted((nBusy > 0) and string.format('Reloading in game: %d of %d games...', nBusy, nOn)
+                or 'Reloading in game after the update...')
+            cimgui.PopStyleColor(1)
+            app.animating = true -- (keeps drawing until it is done)
+        end
+        -- what's new: the update just put in (until Close, or a click on the mascot)
+        local ju = app.justUpdated
+        if ju then
+            local l = updater.latest.goomswap
+            local page = (l ~= nil) and (l.version == ju.to) and l.page or nil
+            local lines = notes_of('goomswap', ju.to)
+            if (page ~= nil) or (lines and (#lines > 0)) then
+                cimgui.Separator()
+                cimgui.AlignTextToFramePadding()
+                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
+                cimgui.TextUnformatted('Updated to ' .. ju.to)
+                cimgui.PopStyleColor(1)
+                cimgui.SameLine(x0 + iw - HC.small_w('Close'), 0)
+                if button('Close##whatsnew_x', P.btn) then app.justUpdated = nil end
+                tip('Puts this away (until the next update). The notes are also on the release page on GitHub.')
+                release_notes(P, 'goomswap', ju.to, page, ju.to, 'ju', iw)
+            end
+        end
+        -- what's new: the updates waiting (behind a button: the rows above say what changes)
+        if app.pending then
+            cimgui.Spacing()
+            if button((homeUi.updNotes and 'Hide what\'s new' or 'What\'s new') .. '##upd_notes', P.btn, nil, true) then
+                homeUi.updNotes = not homeUi.updNotes
+            end
+            for i, it in ipairs(homeUi.updNotes and app.pending or {}) do
+                cimgui.Spacing()
+                if it.src.pinned then -- (LuAshitacast and the pinned files: no notes here; its page)
+                    if it.page and button(it.src.name .. ' ' .. it.version .. ' on GitHub##notes_page' .. i, P.btn, nil, true) then
+                        love.system.openURL(it.page)
+                    end
+                else
+                    release_notes(P, it.src.key, it.version, it.page,
+                        ((#app.pending > 1) and (it.src.name .. ' ') or '') .. it.version, i, iw)
+                end
+            end
+        end
+        if homeUi.updSettings then
+            cimgui.Separator()
+            HC.upd_settings(P, iw)
+        end
+        home_builds(P, iw) -- (dev and alpha builds: hidden unless on, or Ctrl + Alt + D / A held over Home)
+    end)
+end
+
+-- Home > the gear (top right of Home's column): Look, Copy diagnostics, Report a problem
+function HC.gear(P, dl, gx, gy)
+    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(gx, gy))
+    local open = cimgui.InvisibleButton('##home_gear', cimgui.ImVec2_Float(30, 30), 0)
+    local lit = ease_to(hov['##home_gear'] or 0, cimgui.IsItemHovered(0) and 1 or 0, 18)
+    hov['##home_gear'] = lit
+    local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
+    dl:AddRectFilled(mn, mx, u32(homeUi.look and P.save or mixc(P.btn, P.btnHi, lit)), 6, 0)
+    icon(dl, 'gear', P)
+    tip('More: Look (mascot, backdrop, theme, text), Copy diagnostics, Report a problem.')
+    if open then cimgui.OpenPopup_Str('##home_gearmenu', 0) end
+    local cols = { { cimgui.ImGuiCol_PopupBg, P.panel }, { cimgui.ImGuiCol_Border, P.edge },
+        { cimgui.ImGuiCol_Header, P.selBg }, { cimgui.ImGuiCol_HeaderHovered, P.btnHi },
+        { cimgui.ImGuiCol_HeaderActive, P.selBg }, { cimgui.ImGuiCol_Text, P.text } }
+    for _, kc in ipairs(cols) do cimgui.PushStyleColor_Vec4(kc[1], v4(kc[2], 1)) end
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(10, 8))
+    cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_PopupRounding, 8)
+    if cimgui.BeginPopup('##home_gearmenu', 0) then
+        if cimgui.Selectable_Bool((homeUi.look and 'Hide look' or 'Look') .. '##home_lookbtn', homeUi.look == true, 0,
+            cimgui.ImVec2_Float(0, 0)) then
+            homeUi.look = not homeUi.look
+        end
+        tip('The mascot, the backdrop picture, the theme and the text (a card at Home\'s bottom).')
+        if cimgui.Selectable_Bool('Copy diagnostics##home_diag', false, 0, cimgui.ImVec2_Float(0, 0)) then
+            love.system.setClipboardText(diagnostics())
+            E.Note('Diagnostics copied: paste them where you ask for help.')
+        end
+        tip('Versions, game folders, the link, and recent notes, ready to paste.\nCharacter names and your Windows user'
+            .. ' name are left out.')
+        if cimgui.Selectable_Bool('Report a problem##home_report', false, 0, cimgui.ImVec2_Float(0, 0)) then
+            if updater.REPORT_URL == '' then report_problem() else report_open() end
+        end
+        tip((updater.REPORT_URL == '') and ('Opens a new GitHub issue with the diagnostics filled in (you need a GitHub'
+            .. ' login). Nothing is sent until you press Submit there.') or ('Something wrong? Keeps this moment and asks'
+            .. ' what happened. No GitHub account or email needed.\nThe bug at the top right does the same from anywhere.'))
+        cimgui.EndPopup()
+    end
+    cimgui.PopStyleVar(2)
+    cimgui.PopStyleColor(#cols)
+end
+
+-- Home > Open: a tile a page (icon, name, a dim line), as many to a line as fit
+function HC.tiles(P, iw)
+    local tiles = {
+        { 'ed', 'Set editor', 'Your job files\' sets', 'sets', false, function() home_open(false) end, primary = true,
+            tip = 'The open character\'s job file: its sets, in the editor.' },
+        { 'gsset', 'MeebSwap settings', 'Keys, modes, the bar', 'gear', true, settings_open,
+            tip = 'How MeebSwap behaves in game, keys, modes, the bar, this file\'s tools and backups.' },
+        { 'hb', 'Hotbars', 'MeebUI\'s bars', 'bars', true,
+            function() home_open(false); hotbars.Toggle(); app.backHome = true end,
+            tip = 'MeebUI\'s hotbars for this character: drag actions onto them.' },
+        { 'chars', 'Characters', 'Saved and connected', 'chars', false, function() chars_open(true) end,
+            tip = 'Every character the app knows: open, forget, where its data is from.' },
+        { 'setup', 'Set up', 'A game folder, working', 'update', false, setup_open,
+            tip = 'A game folder from nothing to working: MeebSwap (and MeebUI) put in, the load lines, job files.' },
+        { 'sh', 'Shorthand', 'Names and commands', 'log', false, shorthand_open,
+            tip = 'View and edit the names and commands of Thorny\'s Shorthand plugin, and its settings.' },
+    }
+    local lh = cimgui.GetTextLineHeight()
+    local tileH = math.floor(lh * 2 + 18)
+    local minW = 30 + math.max(text_w('MeebSwap settings'), text_w('A game folder, working')) + 14
+    local per = math.max(1, math.min(3, math.floor((iw + 8) / (minW + 8))))
+    local tileW = math.floor((iw - (per - 1) * 8) / per)
+    local dl = cimgui.GetWindowDrawList()
+    for i, tl in ipairs(tiles) do
+        if (i - 1) % per ~= 0 then cimgui.SameLine(0, 8) elseif i > 1 then cimgui.Dummy(cimgui.ImVec2_Float(1, 2)) end
+        local off = tl[5] and (app.active == nil) -- (needs a character open)
+        local id = '##home_' .. tl[1]
+        local hit = cimgui.InvisibleButton(id, cimgui.ImVec2_Float(tileW, tileH), 0)
+        local lit = ease_to(hov[id] or 0, (cimgui.IsItemHovered(0) and not off) and 1 or 0, 18)
+        hov[id] = lit
+        local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
+        local base = tl.primary and P.save or P.btn
+        dl:AddRectFilled(mn, mx, u32(mixc(base, lighten(base, 0.12), lit), off and 0.45 or 1), 8, 0)
+        if not off then icon(dl, tl[4], P) end
+        local tx = mn.x + 30
+        dl:AddText_Vec2(cimgui.ImVec2_Float(tx, mn.y + 8), u32(off and P.dim or P.text), fit(tl[2], tileW - 38), nil)
+        dl:AddText_Vec2(cimgui.ImVec2_Float(tx, mn.y + 8 + lh + 2), u32(tl.primary and P.text or P.dim, 0.8),
+            fit(off and 'Open a character first' or tl[3], tileW - 38), nil)
+        tip(off and 'Open a character first (Characters, above).' or tl.tip)
+        if hit and not off then tl[6]() end
+    end
+end
+
 local function draw_home()
     if not app.showHome then return end
     local P, t = pal(), love.timer.getTime()
@@ -2580,7 +2710,6 @@ local function draw_home()
     cimgui.Begin('##home', nil, flags(cimgui.ImGuiWindowFlags_NoTitleBar, cimgui.ImGuiWindowFlags_NoResize,
         cimgui.ImGuiWindowFlags_NoCollapse, cimgui.ImGuiWindowFlags_NoMove,
         cimgui.ImGuiWindowFlags_NoBackground, cimgui.ImGuiWindowFlags_NoBringToFrontOnFocus))
-    local y0 = y
     y = y - cimgui.GetScrollY() -- (everything below is placed from y: it moves with the scroll)
     -- the rows' columns, from the font: a dim label, then two columns of a name and its field (a field as wide as its
     -- longest choice, Bright on a panel, plus the arrow), and the column as wide as they need (at least 640)
@@ -2595,117 +2724,75 @@ local function draw_home()
             .. ((job ~= nil) and ('  ' .. job) or '') .. '##home_ch' .. i
     end
     -- wide enough for every character's button on one line, when the window has the room
-    local charsW = labW
+    local charsW = 0
     for i, key in ipairs(L.order) do
         charsW = charsW + ((i > 1) and 6 or 0) + text_w((string.gsub(ch_label(i, L.chars[key]), '##.*$', ''))) + 2 * fp
     end
-    local colW = math.min(math.max(640, labW + 2 * (nW + fW) + 18 + 8, charsW + 4), w - 48)
-    local cx = (w - colW) / 2
+    local colW = math.min(math.max(640, labW + 2 * (nW + fW) + 18 + 8, charsW + 4), w - 76)
+    local cardW = colW + 28 -- (a card: the column and its padding)
+    local cx = (w - cardW) / 2
     local dl = cimgui.GetWindowDrawList()
-    local m, top, mh, bx, bw = home_mascot(P, t, x, y, h, cx, colW, dl)
-    local updBottom = home_updates(P, bx, bw)
-    -- below: the update (when there is one), the characters, the way back
-    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(x + cx, math.max(top + mh + 30, updBottom + 16)))
+    -- top: the mascot, its bubble, its name; the gear at the column's right
+    local m, top, mh = home_mascot(P, t, x, y, h, cx, colW - 38, dl) -- (room for the gear)
+    local nameBottom = cimgui.GetCursorScreenPos().y
+    HC.gear(P, dl, x + cx + cardW - 30, y + 8)
+    -- the cards, one under the other: Characters, Updates, Open, then Look (when open from the gear)
+    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(x + cx, math.max(top + mh + 24, nameBottom + 12)))
     cimgui.BeginGroup()
-    cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + colW)
-    if app.pending then
-        update_panel(P, colW)
-        cimgui.Dummy(cimgui.ImVec2_Float(colW, 10))
-    end -- (just updated: what's new is a box of its own at the bottom right, with Close: draw_whats_new)
-    -- rows: a dim label in its own column, then that row's buttons (Characters, Open, Look, Updates, Help)
-    local onPanel = (home.text == 'panel')
-    if onPanel then -- (Home > Look > Text: on a panel, as the update card)
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ChildBg, v4(P.panel, math.max(0.8, panel_a())))
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
-        cimgui.PushStyleVar_Float(cimgui.ImGuiStyleVar_ChildRounding, 10)
-        cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(14, 12))
-        cimgui.BeginChild_Str('##homerows', cimgui.ImVec2_Float(colW + 28, 0),
-            bit.bor(cimgui.ImGuiChildFlags_Borders, cimgui.ImGuiChildFlags_AutoResizeY), 0)
-        cimgui.PopStyleVar(2)
-        cimgui.PopStyleColor(2)
-        cimgui.PushTextWrapPos(cimgui.GetCursorPosX() + colW)
-    end
     local function row(label, gap)
         if gap then cimgui.Dummy(cimgui.ImVec2_Float(colW, gap)) end
         cimgui.AlignTextToFramePadding()
         cimgui.TextDisabled('%s', label)
         cimgui.SameLine(labW, 0)
     end
-    if #L.order > 0 then
-        row('Characters')
-        -- as many to a line as fit the column; the rest on more lines under them
-        local rightX = cimgui.GetCursorScreenPos().x - labW + colW
+    HC.card(P, '##home_chcard', cardW, nil, function(iw)
+        HC.card_title(P, 'Characters', (#L.order == 0) and 'none yet' or nil)
+        if #L.order == 0 then
+            cimgui.TextDisabled('%s', 'A game with MeebSwap connecting adds its character here. New game folder: Set up, below.')
+            return
+        end
+        -- as many to a line as fit the card; the rest on more lines under them
+        local rightX = cimgui.GetCursorScreenPos().x + iw
         local padX = cimgui.GetStyle().FramePadding.x
         for i, key in ipairs(L.order) do
             local c = L.chars[key]
             local label = ch_label(i, c)
             if i > 1 then
                 local bw = text_w((string.gsub(label, '##.*$', ''))) + 2 * padX
-                if cimgui.GetItemRectMax().x + 6 + bw <= rightX then cimgui.SameLine(0, 6) else row('', 4) end
+                if cimgui.GetItemRectMax().x + 6 + bw <= rightX then cimgui.SameLine(0, 6) else cimgui.Dummy(cimgui.ImVec2_Float(1, 2)) end
             end
             if button(label, (app.active == c) and P.save or P.btn, nil, true) then
                 switch_to(c)
                 if app.active == c then sets_open() end -- (not switched: Home stays, the Log says why)
             end
             local mn, mx2 = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
-            dl:AddCircleFilled(cimgui.ImVec2_Float(mn.x + 12, (mn.y + mx2.y) / 2), 3.5,
+            cimgui.GetWindowDrawList():AddCircleFilled(cimgui.ImVec2_Float(mn.x + 12, (mn.y + mx2.y) / 2), 3.5,
                 u32(quiet(c) and P.warn or (c.online and P.ok or P.dim)), 12)
             tip(c.online and 'Connected: open its file.' or ('Offline (its data from ' .. when(c.savedAt) .. ').'))
         end
+        home_running(P, labW, row) -- (what each connected game runs now, and its Reload)
+    end)
+    cimgui.Dummy(cimgui.ImVec2_Float(cardW, 6))
+    updates_card(P, cardW)
+    cimgui.Dummy(cimgui.ImVec2_Float(cardW, 6))
+    HC.card(P, '##home_opencard', cardW, nil, function(iw)
+        HC.card_title(P, 'Open')
+        HC.tiles(P, iw)
+    end)
+    if homeUi.look then
+        cimgui.Dummy(cimgui.ImVec2_Float(cardW, 6))
+        HC.card(P, '##home_lookcard', cardW, nil, function(iw)
+            local x0 = cimgui.GetCursorPosX()
+            HC.card_title(P, 'Look')
+            cimgui.SameLine(x0 + iw - HC.small_w('Close'), 0)
+            if button('Close##home_lookx', P.btn) then homeUi.look = false end
+            home_look(P, row, labW, nW, fW, m, t)
+        end)
     end
-    home_running(P, labW, row)
-    row('Open', (#L.order > 0) and 6 or nil)
-    if button('Set editor##home_ed', P.save, nil, true) then home_open(false) end
-    if app.active ~= nil then
-        cimgui.SameLine()
-        if button('MeebSwap settings##home_gsset', P.btn, nil, true) then settings_open() end
-        tip('How MeebSwap behaves in game, keys, modes, the bar, this file\'s tools and backups.')
-    end
-    if app.active ~= nil then
-        cimgui.SameLine()
-        if button('Hotbars##home_hb', P.btn, nil, true) then home_open(false); hotbars.Toggle(); app.backHome = true end
-    end
-    cimgui.SameLine()
-    if button('Characters##home_chars', P.btn, nil, true) then chars_open(true) end
-    cimgui.SameLine()
-    if button('Set up##home_setup', P.btn, nil, true) then setup_open() end
-    tip('A game folder from nothing to working: MeebSwap (and MeebUI) put in, the load lines, job files.')
-    cimgui.SameLine()
-    if button('Shorthand##home_sh', P.btn, nil, true) then shorthand_open() end
-    tip('View and edit the names and commands of Thorny\'s Shorthand plugin, and its settings.')
-    -- Look (mascot, backdrop, theme, text) opens under this row; Help's two buttons sit beside it
-    row('More', 6)
-    if button((homeUi.look and 'Hide look' or 'Look') .. '##home_lookbtn', homeUi.look and P.save or P.btn, nil, true) then
-        homeUi.look = not homeUi.look
-    end
-    tip('The mascot, the backdrop picture, the theme and the text.')
-    cimgui.SameLine(0, 8)
-    if button('Copy diagnostics##home_diag', P.btn, nil, true) then
-        love.system.setClipboardText(diagnostics())
-        E.Note('Diagnostics copied: paste them where you ask for help.')
-    end
-    tip('Versions, game folders, the link, and recent notes, ready to paste.\nCharacter names and your Windows user name are left out.')
-    cimgui.SameLine(0, 8)
-    if updater.REPORT_URL == '' then
-        if button('Report a problem##home_report', P.btn, nil, true) then report_problem() end
-        tip('Opens a new GitHub issue with the diagnostics filled in (you need a GitHub login). Nothing is sent until you press Submit there.')
-    else
-        if button('Report a problem##home_report', P.btn, nil, true) then report_open() end
-        tip('Something wrong? Keeps this moment and asks what happened. No GitHub account or email needed.\n'
-            .. 'The bug at the top right does the same from anywhere.')
-    end
-    home_lac(P)
-    if homeUi.look then home_look(P, row, labW, nW, fW, m, t) end
-    if onPanel then
-        cimgui.PopTextWrapPos()
-        cimgui.EndChild()
-    end
-    cimgui.PopTextWrapPos()
     cimgui.EndGroup()
-    cimgui.Dummy(cimgui.ImVec2_Float(1, 24)) -- (room under the last row when it scrolls)
+    cimgui.Dummy(cimgui.ImVec2_Float(1, 24)) -- (room under the last card when it scrolls)
     cimgui.End()
     cimgui.PopStyleVar(1)
-    draw_whats_new(P, x, y0, w, h)
 end
 
 -- the notes on screen, in the middle of the window (aryl 12-14), newest first, each fading out at its end

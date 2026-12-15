@@ -8,7 +8,7 @@ file; nothing is written until **Save + reload**. `/gcedit Savage Blade` opens t
 ## Layout
 
 - **Top bar:** character, job file (click: other job files, **New job file**), **MeebSwap settings**, **Editor**
-  (spacing and theme; in game only, the app has them on Home > Look), **Save + reload**.
+  (spacing and theme; in game only, the app has them on Home > gear > Look), **Save + reload**.
 - **Left:** your sets by heading. **Middle:** the open set. **Right:** tabs **What goes on**, **Gear**, **Stats**,
   **Related**, **To fill**, **Bags**.
 - **Spacing:** Compact (icon cards, hover for names) or Comfortable (named cards).
