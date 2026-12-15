@@ -1085,8 +1085,12 @@ local function copy_icons(from, dir, over, rel, n)
 end
 function INSTALL.icons(item, sentLac)
     with_zip('icons.zip', 'gsu_icons', function()
-        local top = 'gsu_icons/meebui/icons/'
-        if not love.filesystem.getInfo(top .. 'spells') then error('the icons zip has no meebui/icons/spells') end
+        -- (the pinned set on the 'icons' release was made under goomui: goomui/icons/; a later one may be meebui/icons/)
+        local top
+        for _, n in ipairs({ 'meebui', 'goomui' }) do
+            if (top == nil) and love.filesystem.getInfo('gsu_icons/' .. n .. '/icons/spells') then top = 'gsu_icons/' .. n .. '/icons/' end
+        end
+        if top == nil then error('the icons zip has no meebui/icons/spells or goomui/icons/spells') end
         for _, r in ipairs(item.roots) do
             local dir = mkdirs(r.root, 'config/addons/' .. ui_name(r.root) .. '/icons')
             -- (none there: never over a stray file; an older set of these: replaced)
