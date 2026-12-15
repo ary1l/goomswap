@@ -935,6 +935,7 @@ local function menu_body()
     menu_choices('Icon opacity', MENU_ALPHAS, cfg.alpha, 'alpha', function (v) return tostring(math.floor(v * 100 + 0.5)) .. '%' end)
     if imgui.Selectable(cfg.bg and 'Background off' or 'Background on') then bg.cmd = { 'bg', cfg.bg and 'off' or 'on' } end
     if imgui.Selectable('Reset position, scale, opacity') then bg.cmd = { 'reset' } end
+    if imgui.Selectable('All grid settings...') then bg.cmd = { 'settings' } end
     imgui.Separator()
     if imgui.Selectable('Hide grid (/gcgrid shows it)') then bg.cmd = { 'off' } end
 end
@@ -1070,10 +1071,13 @@ end
 
 function gcgear.Config() return cfg end -- /gcedit Settings reads it; its changes go through HandleCommand
 
--- /gcgrid [on|off] | pos x y | reset | scale N | alpha N | bg [on|off] | lock [on|off]
+-- /gcgrid [on|off] | pos x y | reset | scale N | alpha N | bg [on|off] | lock [on|off] | settings
 function gcgear.HandleCommand(args)
     local arg = (args[2] ~= nil) and string.lower(args[2]) or nil
-    if (arg == 'pos') and (tonumber(args[3]) ~= nil) and (tonumber(args[4]) ~= nil) then
+    if (arg == 'settings') or (arg == 'config') then -- GoomSwap settings, Gear grid page (/gcedit opened for it)
+        if (inc ~= nil) and (inc.EditorRequest ~= nil) then inc.EditorRequest('page:Gear grid') end
+        return
+    elseif (arg == 'pos') and (tonumber(args[3]) ~= nil) and (tonumber(args[4]) ~= nil) then
         cfg.x, cfg.y, placed = math.floor(tonumber(args[3])), math.floor(tonumber(args[4])), false
         gl.moved = os.time()
         save_cfg()
@@ -1124,7 +1128,7 @@ function gcgear.HandleCommand(args)
     elseif (arg == 'off') then cfg.on = false
     elseif (arg == nil) then cfg.on = not cfg.on
     else
-        inc.Err('usage: /gcgrid [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off]')
+        inc.Err('usage: /gcgrid [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off|settings]')
         return
     end
     save_cfg()

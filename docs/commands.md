@@ -73,6 +73,7 @@
 | `/gcbar scale <0.5-3>` `/gcbar keys [on\|off]` | Bar size / keys on pills |
 | `/gcgrid [on\|off]` | Worn-gear grid ([Gear grid](bar.md#gear-grid-gcgrid)) |
 | `/gcgrid scale` `alpha` `bg` `reset` | Its size, opacity, panel, spot |
+| `/gcgrid settings` | GoomSwap settings, Gear grid page (also: right-click around the grid's icons, All grid settings...) |
 | `/gcgrid lock [on\|off]` | Keep the grid from moving when clicked |
 | `/gcapp [on\|off\|drop]` | Companion app link ([Companion](../companion/README.md)) |
 | `/gcconfig [init]` | Settings file paths; `init` makes `char.lua` ([Settings](settings.md)) |

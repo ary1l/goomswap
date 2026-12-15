@@ -34,6 +34,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         Weapons = { 0.941, 0.659, 0.376, 1.0 }, Casting = { 0.773, 0.702, 1.0, 1.0 },
         ['Weapon skills'] = { 0.867, 0.784, 0.478, 1.0 }, ['Items & Packer'] = { 0.435, 0.812, 0.557, 1.0 },
         Keys = { 0.937, 0.604, 0.773, 1.0 }, ['Bar & HUD'] = { 0.459, 0.839, 0.949, 1.0 },
+        ['Gear grid'] = { 0.459, 0.839, 0.949, 1.0 },
         Editor = { 0.525, 0.635, 0.796, 1.0 } }
     local function name_cell(text, color) -- color: a setting set somewhere shows in its source's colour
         if imgui.PushTextWrapPos ~= nil then imgui.PushTextWrapPos(LABEL_W - 14) end
@@ -1171,8 +1172,6 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         return (have == true) == want
     end
     local function gear_grid_section()
-        imgui.Spacing()
-        imgui.TextColored(palette.section, 'GEAR GRID (/GCGRID)')
         local g = gcgear -- loaded in game by gcinclude; not in the companion app
         if (GcAppLook ~= nil) or (type(g) ~= 'table') or (g.Config == nil) or (g.HandleCommand == nil) then
             imgui.TextColored(palette.dim, 'In game: /gcgrid on|off, lock, bg, scale 0.5-3, alpha 0.2-1, reset.')
@@ -1308,6 +1307,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         ['Weapon skills'] = 'WS range check, Moonshade',
         ['Items & Packer'] = 'Packer, enchanted items, warp rings, capacity capes',
         Keys = 'keybinds', ['Bar & HUD'] = 'the bar, hidden pills, HUD owners, theme',
+        ['Gear grid'] = '/gcgrid, the worn-gear window: shown, locked, background, scale, opacity',
         Editor = "this editor's spacing, backups kept, hidden suggestions",
         Modes = 'every mode list for this job: /wm and its shortcuts, picks, /mset, the built-in ones' }
     local HOME_TOOLS = {
@@ -1947,7 +1947,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                             line(key, target)
                         end
                     end
-                    if c[1] == 'Bar & HUD' then gear_grid_section() end
+                    if c[1] == 'Gear grid' then gear_grid_section() end
                 end
             end
         end

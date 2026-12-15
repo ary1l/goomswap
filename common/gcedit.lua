@@ -3655,6 +3655,9 @@ function gcedit.Request(kind) -- the bar's '+ new mode...' / '+ add...' (gcinclu
         editorState.ui.settingsOpen, editorState.ui.settingsFind = { true }, { string.sub(kind, 9) }
     elseif (type(kind) == 'string') and string.match(kind, '^%a+Modes$') then -- MainModes...: Settings, found
         editorState.ui.settingsOpen, editorState.ui.settingsFind = { true }, { kind }
+    elseif (type(kind) == 'string') and string.match(kind, '^page:') then -- /gcgrid settings: Settings on a page
+        editorState.ui.settingsOpen, editorState.ui.settingsFind = { true }, { '' }
+        editorState.ui.settingsCat = string.sub(kind, 6)
     end
 end
 

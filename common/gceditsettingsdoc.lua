@@ -217,6 +217,8 @@ local categories = {
     { 'Keys', { 'Keybinds', 'BarKeys' } },
     { 'Bar & HUD', { 'DisplayBar', 'BarKeys', 'BarHide', 'BarMenuHover', 'DisplayBarX', 'DisplayBarY', 'HUDOwners', 'HUDAbbr', 'WeaponClass',
         'Theme' } },
+    -- the worn-gear grid's options (gcgear, saved per character, not in a settings file): drawn by gceditsettingsui
+    { 'Gear grid', {} },
     -- EditorGroups / EditorHidden / EditorSort / EditorOrder: the set list's own (its headings' menus): All (advanced)
     { 'Editor', { 'EditorSpacing', 'EditorKeepSize', 'EditorBackupKeep', 'EditorIgnoreSuggestions' } },
 }
