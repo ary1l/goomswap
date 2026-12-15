@@ -30,6 +30,11 @@ do
             -- the least reach (yalms, center to center) for a WS while WScheck is on; a big mob gets more:
             -- its range (3; bows and guns 20) + your and its hitbox (gcinclude.WsReach)
             WSdistance = 5,
+            -- /trueshot on: on a shot in the weapon's sweet spot, Midshot_TrueShot over the shot's gear (gcinclude
+            -- WearTrueShot); /trueshot alone shows the weapon's kind and window. TrueShotWeapons names a weapon's kind
+            -- when the game data doesn't: { ['Gandiva'] = 'longbow' } (longbow shortbow crossbow gun cannon throwing)
+            AutoTrueShot = false,
+            TrueShotWeapons = {},
             RegenGearHPP = 60, -- Idle_Regen below this HPP, out of combat only, 0 = never
             RefreshGearMPP = 60, -- Idle_Refresh below this MPP, out of combat only, 0 = never
             DTGearHPP = 50, -- Dt below this HPP, any status (engaged, idle, in or out of combat), 0 = never
@@ -457,6 +462,15 @@ do
                     gcinclude.settings.Messages = not gcinclude.settings.Messages
                 end
                 gcinclude.Say('Chat messages ' .. (gcinclude.settings.Messages and 'on' or 'off'))
+            elseif args[1] == 'trueshot' then
+                local w = (args[2] ~= nil) and string.lower(args[2]) or nil
+                if (w == 'on') or (w == 'off') then
+                    gcinclude.settings.AutoTrueShot = (w == 'on')
+                    local ok, said = gcinclude.SetCharSetting('AutoTrueShot', w == 'on')
+                    gcinclude.Say('Auto True Shot ' .. w .. (ok and ' (saved in char.lua)' or ('; ' .. tostring(said))))
+                else
+                    gcinclude.TrueShotStatus()
+                end
             elseif args[1] == 'wsdistance' then
                 local w, n = (args[2] ~= nil) and string.lower(args[2]) or nil, tonumber(args[2])
                 if (w == 'on') or (w == 'off') then

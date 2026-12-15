@@ -12,6 +12,12 @@ local settings = {
         .. 'Not checked: Myrkr, Dagan, Moonlight, Starlight (on you).' },
     WSdistance = { 'The least reach in yalms (center to center) a weapon skill gets, while WScheck is on; '
         .. 'a big mob gets more.', '5' },
+    AutoTrueShot = { "On a ranged attack in your weapon's True Shot sweet spot, Midshot_TrueShot goes on over the shot's "
+        .. 'gear (never Main/Sub/Range/Ammo). Sweet spot past both bodies, center to center: gun 3-4.1, shortbow '
+        .. '4-6.3, crossbow 5-8.4, longbow 6-9.4, throwing 0-1.3 yalms; a big mob moves it out. /trueshot shows your '
+        .. 'weapon, its kind and the target\'s distance. Untested.' },
+    TrueShotWeapons = { 'A weapon\'s kind when the game data doesn\'t give it (or a window of your own, in yalms past '
+        .. 'both bodies): longbow, shortbow, crossbow, gun, cannon or throwing.', "{ ['Gandiva'] = 'longbow' }" },
     RegenGearHPP = { 'Idle_Regen below this HP %, out of combat only. 0 = never.', '60' },
     RefreshGearMPP = { 'Idle_Refresh below this MP %, out of combat only. 0 = never.', '60' },
     DTGearHPP = { 'Dt below this HP %, in any status. 0 = never.', '50' },
@@ -174,7 +180,7 @@ local jobOnly = {
 -- Plain names the Settings panel shows (the real key on hover), and the category each setting sits in.
 local names = {
     Messages = 'Chat line on mode changes', AutoGear = 'Auto idle sets', WScheck = 'WS range check',
-    WSdistance = 'WS range (yalms)', RegenGearHPP = 'Regen gear below HP %', RefreshGearMPP = 'Refresh gear below MP %',
+    WSdistance = 'WS range (yalms)', AutoTrueShot = 'Auto True Shot set', TrueShotWeapons = 'True Shot weapon kinds', RegenGearHPP = 'Regen gear below HP %', RefreshGearMPP = 'Refresh gear below MP %',
     DTGearHPP = 'DT gear below HP %', PetDTGearHPP = 'Pet DT gear below pet HP %', MoonshadeTP = 'Moonshade below TP',
     MoonshadeSlot = 'Moonshade ear', MoonshadeSkip = 'Weapon skills without Moonshade', DisplayBar = 'Bar on load', BarKeys = "Keys in the bar's pills",
     DisplayBarX = 'Bar position X', DisplayBarY = 'Bar position Y', warp_Ring = '/warpring ring', mea_Ring = '/mea ring',
@@ -212,7 +218,7 @@ local categories = {
     -- OrpheusPoints: BG-Wiki's measured curve, not a preference: All (advanced)
     { 'Casting', { 'SIRSkip', 'THSkip', 'ElementGear', 'ElementSkills', 'MBWindow', 'MBSkills',
         'ElementReport', 'ReceivedSets', 'ReceivedWindow', 'MyBoxes' } },
-    { 'Weapon skills', { 'WScheck', 'WSdistance', 'MoonshadeTP', 'MoonshadeSlot', 'MoonshadeSkip' } },
+    { 'Weapon skills', { 'WScheck', 'WSdistance', 'MoonshadeTP', 'MoonshadeSlot', 'MoonshadeSkip', '#Ranged', 'AutoTrueShot', 'TrueShotWeapons' } },
     -- '#Name': a heading inside the page
     { 'Items & Packer', { '#Packer', 'Packer', '#Get gear & Pack', 'AutoSwapOnJob', 'GearBags', 'PutAwayBags', 'PackExclude',
         '#Warp rings', 'warp_Ring', 'mea_Ring', 'dem_Ring', 'holla_Ring',

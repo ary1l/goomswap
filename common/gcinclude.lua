@@ -217,7 +217,7 @@ gcinclude.AliasList = T{'gcmessages','wsdistance','dt','mdt','th','kite','mset',
     'death','sir','tankset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','gchud','lock','unlock',
     'hoxne','gchelp','gckey','def','gce','checksets','gcperf','smartswap','autogear','gcbar','forcestring','songlock',
     'siphon','warpring','mea','holla','dem','capacity','jubilee','abyproc','dw','dynamisrp','gcbuild','gcimport','gcedit',
-    'gcconfig','idleset','gcgear','gcgrid','gcpack','gcmove','gcapp','gcswap','gcbug'}
+    'gcconfig','idleset','gcgear','gcgrid','gcpack','gcmove','gcapp','gcswap','gcbug','trueshot'}
 GoomSwapCommands = {} -- the /gc... ones, for the fallback listener above
 for _, v in ipairs(gcinclude.AliasList) do
     if (string.sub(v, 1, 2) == 'gc') then GoomSwapCommands['/' .. v] = true end
@@ -1387,6 +1387,7 @@ function gcinclude.WrapHoldHandlers()
                 -- /rset: the ranged mode over the job's and job rules' shot gear, under the top rules
                 if shot and not ((gState.PlayerAction ~= nil) and (gState.PlayerAction.Block == true)) then
                     gcinclude.WearRangedMode(phase, worn)
+                    gcinclude.WearTrueShot(phase)
                 end
                 gcinclude.RunRules(phase, 'top')
                 return result
@@ -1958,6 +1959,94 @@ function gcinclude.WearRangedMode(phase, worn)
             gFunc.EquipSet(rangedGear(set, cand))
         end
     end
+end
+
+-- Auto True Shot (opt-in: settings.AutoTrueShot, /trueshot on|off, off by default; untested in game 12-15). On a
+-- ranged attack's Midshot, in the weapon's sweet spot, Midshot_TrueShot goes on over the shot's gear (and the /rset
+-- mode's), Main/Sub/Range/Ammo left out; no such set, nothing changes. Distance is center to center (as LAC's
+-- target.Distance and /wsdistance), the window lies past both hitboxes: LandSandBoat ranged_utilities.lua
+-- (attackDistancePenalty: sweetSpot + defender hitbox + attacker hitbox), so a big mob moves it out.
+-- The window per kind, in yalms past both hitboxes: LandSandBoat's sweetSpotDefaults starts (throwing 0, gun 3,
+-- shortbow 4, crossbow 5, longbow 6); ends the nearer of theirs and a tester's retail measurement (12-15, Raging
+-- Monkey, center to center: crossbow 6.5-10, gun 4.5-5.6, longbow 7.5-10.9, shortbow 5.5-7.8, every start = theirs
+-- + 1.5 of hitboxes, so ends - 1.5). Cannon as gun (LSB: "needs re-verification"), throwing LSB's.
+gcinclude.TrueShotSpots = { throwing = { 0.0, 1.3 }, gun = { 3.0, 4.1 }, cannon = { 3.0, 4.1 },
+    shortbow = { 4.0, 6.3 }, crossbow = { 5.0, 8.4 }, longbow = { 6.0, 9.4 } }
+-- The kind, from the item's resource: Skill 25 Archery / 26 Marksmanship / 27 Throwing, and the sub kind LandSandBoat
+-- keeps per weapon (item_weapon.sql subskill: Archery 4 longbow, 0 shortbow; Marksmanship 0 crossbow, 1 gun, 2
+-- cannon). Ashita's IItem.WeaponUnknown0000 ("0-5 and 255") is read as that sub kind: NOT verified; /trueshot shows
+-- the value for a test with a plain Longbow (should read 4) and Shortbow (0). A weapon named in
+-- settings.TrueShotWeapons wins: { ['Gandiva'] = 'longbow', ['Failnaught'] = { 6.0, 9.4 } } (a kind or a window).
+local TS_SUB = { [25] = { [4] = 'longbow', [0] = 'shortbow' }, [26] = { [0] = 'crossbow', [1] = 'gun', [2] = 'cannon' } }
+local function trueShotWeapon()
+    local r, name = nil, nil
+    for _, slot in ipairs({ 3, 4 }) do -- LAC slots: 3 Range, 4 Ammo (a throwing weapon can sit in either)
+        local e = gEquip.GetCurrentEquip(slot)
+        local id = (e ~= nil) and (e.Item ~= nil) and e.Item.Id or nil
+        local res = (id ~= nil) and (id > 0) and AshitaCore:GetResourceManager():GetItemById(id) or nil
+        if (res ~= nil) and ((res.Skill == 25) or (res.Skill == 26) or (res.Skill == 27)) then
+            r, name = res, res.Name[1]
+            break
+        end
+    end
+    if (r == nil) then return nil end
+    local sub = tonumber(r.WeaponUnknown0000)
+    local kind, from = nil, 'resource'
+    local over = (type(gcinclude.settings.TrueShotWeapons) == 'table') and name and gcinclude.settings.TrueShotWeapons[name]
+    if (over ~= nil) then
+        kind, from = over, 'TrueShotWeapons'
+    elseif (r.Skill == 27) then
+        kind = 'throwing'
+    elseif (TS_SUB[r.Skill] ~= nil) then
+        kind = TS_SUB[r.Skill][sub]
+    end
+    local spot = (type(kind) == 'table') and kind or gcinclude.TrueShotSpots[kind or '']
+    if (type(kind) == 'table') then kind = 'own window' end
+    return { name = name, skill = r.Skill, sub = sub, kind = kind, from = from, spot = spot }
+end
+-- in: the target is in the window; also the parts, for /trueshot
+function gcinclude.TrueShotCheck(target)
+    local w = trueShotWeapon()
+    local d = (target ~= nil) and tonumber(target.Distance) or nil
+    if (w == nil) or (w.spot == nil) or (d == nil) or (target.Index == nil) then return false, w, d end
+    local me, mob = 0, 0
+    pcall(function()
+        local mm = AshitaCore:GetMemoryManager()
+        local ent = mm:GetEntity()
+        me = tonumber(ent:GetModelHitboxSize(mm:GetParty():GetMemberTargetIndex(0))) or 0
+        mob = tonumber(ent:GetModelHitboxSize(target.Index)) or 0
+    end)
+    local lo, hi = w.spot[1] + me + mob, w.spot[2] + me + mob
+    return (d >= lo) and (d <= hi), w, d, lo, hi, me, mob
+end
+function gcinclude.WearTrueShot(phase)
+    if (phase ~= 'Midshot') or (gcinclude.settings.AutoTrueShot ~= true) then return end
+    local set = gcinclude.FindSet('Midshot_TrueShot')
+    if (type(set) ~= 'table') then return end
+    if gcinclude.TrueShotCheck(gData.GetActionTarget()) then gFunc.EquipSet(rangedGear(set, 'Midshot_TrueShot')) end
+end
+-- /trueshot with no word: on/off, the weapon's kind and window, the target's distance (nothing changes)
+function gcinclude.TrueShotStatus()
+    local t = gData.GetTarget()
+    local inside, w, d, lo, hi, me, mob = gcinclude.TrueShotCheck(t)
+    local line = 'Auto True Shot ' .. ((gcinclude.settings.AutoTrueShot == true) and 'on' or 'off')
+    if (w == nil) then
+        line = line .. '; no bow, gun, crossbow or throwing weapon worn'
+    else
+        line = line .. string.format('; %s: skill %s, sub kind %s -> %s (%s)', tostring(w.name), tostring(w.skill),
+            tostring(w.sub), tostring(w.kind or 'unknown'), w.from)
+        if (w.spot == nil) then
+            line = line .. "; kind unknown: name it in TrueShotWeapons ({ ['" .. tostring(w.name) .. "'] = 'longbow' })"
+        elseif (lo ~= nil) then
+            line = line .. string.format('; %s %.1f yalms, window %.1f-%.1f (%.1f-%.1f + you %.1f + mob %.1f): %s',
+                tostring(t.Name or 'target'), d, lo, hi, w.spot[1], w.spot[2], me, mob, inside and 'IN' or 'out')
+        else
+            line = line .. string.format('; window %.1f-%.1f past both hitboxes (target something to see yours)',
+                w.spot[1], w.spot[2])
+        end
+    end
+    if (gcinclude.FindSet('Midshot_TrueShot') == nil) then line = line .. '; no Midshot_TrueShot set' end
+    gcinclude.Say(line .. '. /trueshot on|off')
 end
 
 -- /magset exists: the job file listed gcinclude.MagicModes (gcruntime makes the MagicSet cycle).
@@ -3083,6 +3172,7 @@ function gcinclude.HelpRows()
         'hud    : /gchud [on|off|debug] (the other boxes, dropped under the bar)',
         'checks : /checksets [all], /gcperf (timings in chat every 10s)',
         'ws     : /wsdistance [on|off|N] (no word: the check and your target\'s reach; N = the least reach)',
+        'ranged : /trueshot [on|off] (Midshot_TrueShot in the weapon\'s sweet spot; no word: weapon, kind, window, distance)',
         'swap   : /smartswap [on|off], /dw [on|off|auto] (dual wield: shows why; off = 1h weapon sets)',
         'holds  : /capacity /jubilee /dynamisrp /abyproc [on|off]',
         'items  : /gce <item> | cancel, /warpring /mea /holla /dem',

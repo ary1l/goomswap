@@ -1787,6 +1787,8 @@ function actionModel.New(context)
                     end
                 end
             end
+            -- /trueshot on (gcinclude.WearTrueShot): Midshot_TrueShot in the weapon's sweet spot, no weapons
+            if ev == 'Midshot' then add('Midshot_TrueShot', { 'True Shot range (/trueshot on)' }) end
         elseif ev == 'Midcast' then
             -- /magset <mode> (a file with gcinclude.MagicModes; gcinclude.WearMagicMode): Midcast_<mode>, then each
             -- midcast set worn's <name>_<mode> (Nuke_OA). Their own children (Nuke_OA_Burst) are worn too but not listed.
