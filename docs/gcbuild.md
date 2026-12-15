@@ -1,12 +1,12 @@
-# A job file from the gear you own: `/gcbuild`
+# A job file from the gear you own: `/meeb build`
 
 [← Back to the README](../README.md)
 
-`/gcbuild` (or `/gcbuild RDM`) takes the job's example and keeps only the gear you have. It writes
+`/meeb build` (or `/meeb build RDM`) takes the job's example and keeps only the gear you have. It writes
 `<JOB>.proposed.lua` in your character folder; on your current job it opens in the editor.
 
 1. Load a MeebSwap job file first ([Install](../README.md#install)).
-2. `/gcbuild`.
+2. `/meeb build`.
 3. In the editor, **To fill** lists the slots left out: pick gear you own, **Save + reload**. Close instead and only
    the `.proposed.lua` is written.
 

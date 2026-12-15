@@ -1,4 +1,4 @@
--- /gcedit: item details, inspection, stats and Compare, set actions and melee modes.
+-- /meeb edit: item details, inspection, stats and Compare, set actions and melee modes.
 return function(
     BASE, CHILD_BORDERS, ELEM_ICON, NONE, SCREEN, SJIS, ago, augmentInfo, by_name, cardText, ctx, current,
     descs, draw_icon, drop_new, edit, editorInspect, editorPanels, editorPreferences, editorState, empty_armor,
@@ -459,7 +459,7 @@ local function draw_cell(set, slot, compact)
         imgui.SameLine(badgeX)
         draw_badge()
     end
-    local gh = (v == nil) and ghost_of(set, slot) or nil -- commented out in the file (/gcbuild)
+    local gh = (v == nil) and ghost_of(set, slot) or nil -- commented out in the file (/meeb build)
     -- not in this set: the piece an earlier set puts here, faint, with that set's name below
     local inh = ((v == nil) and (gh == nil) and not changed) and inherited_of(set, slot) or nil
     local faded = ((gh ~= nil) or (inh ~= nil)) and (ImGuiStyleVar_Alpha ~= nil) -- not worn: its icon faint
@@ -664,7 +664,7 @@ end
 
 -- Equipped result: the recorded actions (gcaction.Rec*) that used this set; for the one picked, each slot's
 -- final piece and the set (or engine rule) it came from, then the order the sets went on, then sets it looked for.
--- /gcedit: the What goes on tables (what an action wore, layer by layer).
+-- /meeb edit: the What goes on tables (what an action wore, layer by layer).
 local TABLE_FLAGS =
     bit.bor(ImGuiTableFlags_RowBg or 0, ImGuiTableFlags_Borders or 0, ImGuiTableFlags_SizingStretchProp or 0)
 
@@ -1588,16 +1588,16 @@ local function draw_set(set)
         if (engine == nil) or (engine.GetGear == nil) then
             feedback('Get gear needs a MeebSwap job file loaded (/lac load).')
         elseif engine.GetGear() then
-            feedback('Get gear: fetching your sets\' gear and the Packer lists\' supplies (/gcswap stop to stop).')
+            feedback('Get gear: fetching your sets\' gear and the Packer lists\' supplies (/meeb swap stop to stop).')
         end
     end
     if imgui.IsItemHovered() then
-        set_tip('/gcgear: this job file\'s gear, its Packer list and the items MeebSwap '
+        set_tip('/meeb gear: this job file\'s gear, its Packer list and the items MeebSwap '
             .. 'wears, from your other bags into your GearBags (gear) and Inventory (supplies, up to their counts). '
             .. 'Gear there this job does not use moves to your PutAwayBags only when there is no room.\n\nBy a Porter '
             .. 'Moogle, pieces you own nowhere come off your storage slips first.\n\nGear only, plus the Packer '
             .. 'supplies; worn, bazaar and linkshell items are never moved; stacks are never split.\n\n'
-            .. 'It reads the loaded job file: Save first. /gcswap stop stops it.')
+            .. 'It reads the loaded job file: Save first. /meeb swap stop stops it.')
     end
     editorPanels.SameLineIfFits(imgui, 140)
     if sbutton('Pack##gcedit_pack', 'plain') then
@@ -1605,13 +1605,13 @@ local function draw_set(set)
         if (engine == nil) or (engine.Pack == nil) then
             feedback('Pack needs a MeebSwap job file loaded (/lac load).')
         elseif engine.Pack() then
-            feedback('Pack: storing the gear this job file does not use on your slips (/gcswap stop to stop).')
+            feedback('Pack: storing the gear this job file does not use on your slips (/meeb swap stop to stop).')
         end
     end
     if imgui.IsItemHovered() then
-        set_tip('/gcpack, by a Porter Moogle: gear this job file does not use that one of your storage slips can '
+        set_tip('/meeb pack, by a Porter Moogle: gear this job file does not use that one of your storage slips can '
             .. 'hold goes into Inventory with its slip, then onto the slip. The safe and locker are only reached in '
-            .. 'your Mog House or by a Nomad Moogle.\n\nIt reads the loaded job file: Save first. /gcswap stop '
+            .. 'your Mog House or by a Nomad Moogle.\n\nIt reads the loaded job file: Save first. /meeb swap stop '
             .. 'stops it.')
     end
     editorPanels.SameLineIfFits(imgui, 140)
@@ -1655,8 +1655,8 @@ local function draw_set(set)
             imgui.TextColored(palette.dim, 'On job change')
             if imgui.IsItemHovered() then
                 set_tip('After a job change (not a reload), about 6s in.\n\noff: nothing.\ngear: Get gear.\nswap: by a Porter '
-                    .. 'Moogle Pack, then Get gear (/gcswap); away from one, Get gear only.\n\nSaved in char.lua (every '
-                    .. 'job). Key: AutoSwapOnJob. In chat: /gcswap auto [on|off|gear].')
+                    .. 'Moogle Pack, then Get gear (/meeb swap); away from one, Get gear only.\n\nSaved in char.lua (every '
+                    .. 'job). Key: AutoSwapOnJob. In chat: /meeb swap auto [on|off|gear].')
             end
             for _, o in ipairs({ { 'off', 'Nothing' }, { 'gear', 'Get gear' }, { 'swap', 'Pack, then Get gear' } }) do
                 if imgui.Selectable(o[2] .. '##gcedit_autoswap_' .. o[1], mode == o[1]) and (o[1] ~= mode) then

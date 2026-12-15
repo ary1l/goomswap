@@ -984,7 +984,7 @@ local function set_name_of(scope, arg)
         local name = string.match(p, '^sets%.(.+)$') or string.match(p, '^profile%.Sets%.(.+)$')
         if (name ~= nil) and not string.find(name, '.', 1, true) then return name end
     end
-    if (arg.k == 'index') and (arg.key.k == 'str') then -- sets.Buffs.Boost / sets.Buffs['Boost']: Buffs['Boost'], as /gcedit names it
+    if (arg.k == 'index') and (arg.key.k == 'str') then -- sets.Buffs.Boost / sets.Buffs['Boost']: Buffs['Boost'], as /meeb edit names it
         local holder = path_of(unparen(arg.obj))
         local parent = (holder ~= nil) and (string.match(holder, '^sets%.([%w_]+)$') or string.match(holder, '^profile%.Sets%.([%w_]+)$')) or nil
         if (parent ~= nil) and not string.find(arg.key.v, "'", 1, true) then return parent .. "['" .. arg.key.v .. "']" end
@@ -2066,7 +2066,7 @@ function C.Adopt(text)
     else
         adds[#adds + 1] = 'profile.HandleCommand = function(args)\n    gcinclude.HandleCommands(args);\nend\n'
     end
-    lines[#lines + 1] = "HandleCommand passes MeebSwap's commands on (/wm, /gcedit...)"
+    lines[#lines + 1] = "HandleCommand passes MeebSwap's commands on (/wm, /meeb edit...)"
     if #adds > 0 then
         local ls = returnAt
         while (ls > 1) and (string.sub(text, ls - 1, ls - 1) ~= '\n') do ls = ls - 1 end

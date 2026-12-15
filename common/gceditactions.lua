@@ -1,4 +1,4 @@
--- /gcedit: action, replacement and related-set models (no drawing).
+-- /meeb edit: action, replacement and related-set models (no drawing).
 -- Build action, replacement, and related-set data. No ImGui calls or palette values.
 -- The document and inventory are snapshots owned by the editor; callbacks read slots
 -- and host resources. Drawing code consumes the returned view data.

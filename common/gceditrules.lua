@@ -1,4 +1,4 @@
--- /gcedit's Rules page: the job file's gcinclude.Rules (gcrules.lua) as a list, and a builder for one rule: when
+-- /meeb edit's Rules page: the job file's gcinclude.Rules (gcrules.lua) as a list, and a builder for one rule: when
 -- (phase), if (conditions from a menu), wear (a set, items), layer, stop. Edits are staged like set edits and
 -- written by the editor's Save as `gcinclude.Rules = {...}` (one rule a line). The middle pane shows it while
 -- editorState.selection.rules is on (the RULES row at the top of the set list).
@@ -919,7 +919,7 @@ return function(o)
                     or 'its conditions do not hold now')
             end
         else
-            imgui.TextColored(palette.dim, 'checked when you act: /gcedit last shows what went on, rule layers included')
+            imgui.TextColored(palette.dim, 'checked when you act: /meeb edit last shows what went on, rule layers included')
         end
         -- save
         local off = (rule == nil) and (imgui.BeginDisabled ~= nil)

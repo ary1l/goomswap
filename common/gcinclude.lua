@@ -1,6 +1,6 @@
 -- Shared gear engine and lifecycle.
 local gcinclude = T{}
-gcinclude.Version = '0.99.1' -- MeebSwap's release (tagged with this; a change on main releases it: .github/workflows/release.yml); /gchelp's first line
+gcinclude.Version = '0.99.1' -- MeebSwap's release (tagged with this; a change on main releases it: .github/workflows/release.yml); /meeb help's first line
 local enchantRuntime, equippedId
 function gcinclude.Relay(msg, isErr) -- also shown on the box with the HUD open (gchud)
     if (gchud ~= nil) and (gchud.Relay ~= nil) then pcall(gchud.Relay, msg, isErr) end
@@ -8,14 +8,14 @@ end
 function gcinclude.Say(msg) print(chat.header('MeebSwap'):append(chat.message(msg))); gcinclude.Relay(msg, false) end
 function gcinclude.Err(msg)
     print(chat.header('MeebSwap'):append(chat.error(msg))); gcinclude.Relay(msg, true)
-    -- the last errors, for /gcbug (a global: kept across /lac reload)
+    -- the last errors, for /meeb bug (a global: kept across /lac reload)
     GcRecentErrors = GcRecentErrors or {}
     table.insert(GcRecentErrors, 1, os.date('%H:%M:%S') .. ' ' .. tostring(msg))
     if #GcRecentErrors > 10 then GcRecentErrors[#GcRecentErrors] = nil end
 end
 -- A fault with its traceback (xpcall(fn, debug.traceback)): said once (where + its first line) like Err, and saved
--- with what /gcbug sends to luashitacast\meebswap\crash\meebswap-<date>-<time>.txt (the newest 10 kept), for when
--- /gcbug can't be used; MeebSwap's app offers to send new ones.
+-- with what /meeb bug sends to luashitacast\meebswap\crash\meebswap-<date>-<time>.txt (the newest 10 kept), for when
+-- /meeb bug can't be used; MeebSwap's app offers to send new ones.
 local crashSaid = {}
 function gcinclude.Crash(where, trace)
     trace = tostring(trace)
@@ -42,7 +42,7 @@ function gcinclude.Crash(where, trace)
         return name .. '.txt'
     end)
     if ok then gcinclude.Say('Saved for the developer: config\\addons\\luashitacast\\meebswap\\crash\\' .. name
-        .. ' (/gcbug or the MeebSuite app sends it).') end
+        .. ' (/meeb bug or the MeebSuite app sends it).') end
 end
 -- fn guarded for an event: a fault goes to Crash, the event goes on
 function gcinclude.Guard(where, fn)
@@ -54,7 +54,7 @@ function gcinclude.Guard(where, fn)
 end
 function gcinclude.Queue(cmd) AshitaCore:GetChatManager():QueueCommand(-1, cmd) end -- a chat command, as typed
 
--- A job file that isn't MeebSwap (/lac newlua's, your own) never sets /gcbuild, /gcimport, /gcedit. This listener
+-- A job file that isn't MeebSwap (/lac newlua's, your own) never sets /meeb build, /meeb import, /meeb edit. This listener
 -- stays after MeebSwap unloads (LAC keeps a profile's events until the addon unloads) and, while no MeebSwap file
 -- is loaded, takes those commands to common\gcfallback.lua. Globals only: this load's gcinclude may be gone by then.
 GoomSwapActive, GoomSwapReady = true, false
@@ -147,11 +147,12 @@ do
 end
 ashita.events.register('command', 'goomswap_fallback', function (e)
     if GoomSwapActive then return end
-    local word = string.lower(string.match(e.command or '', '^(/%S+)') or '')
-    -- /gcbuild /gcimport /gcedit run (the example loaded); MeebSwap's other /gc... commands say why they can't. Its
-    -- short commands (/wm /th /dt /lock...) are left alone: other addons may use those names.
-    local run = (word == '/gcbuild') or (word == '/gcimport') or (word == '/gcedit')
-    if not run and ((type(GoomSwapCommands) ~= 'table') or not GoomSwapCommands[word]) then return end
+    local word, sub = string.match(string.lower(e.command or ''), '^(/%S+)%s*(%S*)')
+    -- /meeb build, import, edit (or /mb ...) run (the example loaded); MeebSwap's other /meeb, /mb and /mbu commands
+    -- say why they can't. Its short commands (/wm /th /dt /lock...) are left alone: other addons may use those names.
+    local run = ((word == '/meeb') or (word == '/mb')) and ((sub == 'build') or (sub == 'import') or (sub == 'edit'))
+    if not run and ((type(GoomSwapCommands) ~= 'table') or not GoomSwapCommands[word or '']) then return end
+    if (word ~= '/mbu') and (sub ~= nil) and (sub ~= '') then word = word .. ' ' .. sub end
     e.blocked = true
     local ok, mod = pcall(gFunc.LoadFile, 'common\\gcfallback.lua')
     if ok and (type(mod) == 'table') then
@@ -181,7 +182,7 @@ else
     gchud = nil
     gcinclude.Err('HUD disabled: gchud.lua failed to load.')
 end
-local moveOk, moveModule = pcall(gFunc.LoadFile, 'common\\gcmove.lua') -- moving gear between bags (/gcmove, /gcedit)
+local moveOk, moveModule = pcall(gFunc.LoadFile, 'common\\gcmove.lua') -- moving gear between bags (/meeb move, /meeb edit)
 if (moveOk == true) and (type(moveModule) == 'table') then
     gcmove = moveModule
     gcmove.SetEngine(gcinclude)
@@ -189,7 +190,7 @@ else
     gcmove = nil
     gcinclude.Err('Bag moves disabled: gcmove.lua failed to load: ' .. tostring(moveModule))
 end
-local linkOk, linkModule = pcall(gFunc.LoadFile, 'common\\gclink.lua') -- /gcapp: the companion app's link
+local linkOk, linkModule = pcall(gFunc.LoadFile, 'common\\gclink.lua') -- /meeb app: the companion app's link
 if (linkOk == true) and (type(linkModule) == 'table') then
     gclink = linkModule
     gclink.SetEngine(gcinclude)
@@ -205,23 +206,40 @@ else
     gcmoogle = nil
     gcinclude.Err('Get gear / Pack disabled: gcmoogle.lua failed to load: ' .. tostring(moogleModule))
 end
-local gearOk, gearModule = pcall(gFunc.LoadFile, 'common\\gcgear.lua') -- /gcgrid, the worn-gear grid
+local gearOk, gearModule = pcall(gFunc.LoadFile, 'common\\gcgear.lua') -- /meeb grid, the worn-gear grid
 if (gearOk == true) and (type(gearModule) == 'table') then
     gcgear = gearModule
 else
     gcgear = nil
-    gcinclude.Err('Gear grid (/gcgrid) disabled: gcgear.lua failed to load: ' .. tostring(gearModule))
+    gcinclude.Err('Gear grid (/meeb grid) disabled: gcgear.lua failed to load: ' .. tostring(gearModule))
 end
 
-gcinclude.AliasList = T{'gcmessages','wsdistance','dt','mdt','th','kite','mset','wsset','rset','magset','nukeset','burst','weapon',
-    'death','sir','tankset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','gchud','lock','unlock',
-    'hoxne','gchelp','gckey','def','gce','checksets','gcperf','smartswap','autogear','gcbar','forcestring','songlock',
-    'siphon','warpring','mea','holla','dem','capacity','jubilee','abyproc','dw','dynamisrp','gcbuild','gcimport','gcedit',
-    'gcconfig','idleset','gcgear','gcgrid','gcpack','gcmove','gcapp','gcswap','gcbug','trueshot'}
-GoomSwapCommands = {} -- the /gc... ones, for the fallback listener above
+-- MeebSwap's own commands: /meeb <word> or /mb <word> (/meeb edit, /mb grid); /mbu <item> uses an enchanted item.
+-- Inside they run as gc<word> and gce (/lac fwd gcedit still works: the bar, HUD, app and keys send those).
+gcinclude.MeebWords = T{'messages','hud','help','key','perf','bar','build','import','edit','config','gear','grid',
+    'pack','move','app','swap','bug'}
+gcinclude.AliasList = T{'meeb','mb','mbu','wsdistance','dt','mdt','th','kite','mset','wsset','rset','magset','nukeset',
+    'burst','weapon','death','sir','tankset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','lock','unlock',
+    'hoxne','def','checksets','smartswap','autogear','forcestring','songlock','siphon','warpring','mea','holla','dem',
+    'capacity','jubilee','abyproc','dw','dynamisrp','idleset','trueshot'}
+gcinclude.CommandList = T{'gce'} -- what HandleCommands runs: the short ones above, gce and gc<word>
 for _, v in ipairs(gcinclude.AliasList) do
-    if (string.sub(v, 1, 2) == 'gc') then GoomSwapCommands['/' .. v] = true end
+    if (v ~= 'meeb') and (v ~= 'mb') and (v ~= 'mbu') then table.insert(gcinclude.CommandList, v) end
 end
+for _, w in ipairs(gcinclude.MeebWords) do table.insert(gcinclude.CommandList, 'gc' .. w) end
+-- /meeb <word>, /mb <word>, /mbu <item> -> gc<word>, gce (args: the words after the slash command, changed in place);
+-- false: /meeb with a word it doesn't have
+function gcinclude.MeebArgs(args)
+    local first = string.lower(tostring(args[1] or ''))
+    if (first == 'mbu') then args[1] = 'gce'; return true end
+    if (first ~= 'meeb') and (first ~= 'mb') then return true end
+    table.remove(args, 1)
+    local w = string.lower(tostring(args[1] or 'help'))
+    if not gcinclude.MeebWords:contains(w) then return false, w end
+    args[1] = 'gc' .. w
+    return true
+end
+GoomSwapCommands = { ['/meeb'] = true, ['/mb'] = true, ['/mbu'] = true } -- for the fallback listener above
 gcinclude.Towns = T{'Tavnazian Safehold','Aht Urhgan Whitegate','Nashmau','Southern San d\'Oria [S]',
     'Bastok Markets [S]','Windurst Waters [S]','San d\'Oria-Jeuno Airship','Bastok-Jeuno Airship',
     'Windurst-Jeuno Airship','Kazham-Jeuno Airship','Southern San d\'Oria','Northern San d\'Oria','Port San d\'Oria',
@@ -406,8 +424,8 @@ end
 function gcinclude.LockOwnerFix(owner, slot)
     if (owner == 'user') then return '/unlock ' .. string.lower(gcinclude.SlotName(slot)) end
     if (owner == 'hoxne') or (owner == 'aminon') or (owner == 'proc') then return '/' .. owner .. ' off' end
-    if (owner == 'enchant') then return 'its /gce use' end
-    if (owner == 'move') then return '/gcmove release' end
+    if (owner == 'enchant') then return 'its /mbu use' end
+    if (owner == 'move') then return '/meeb move release' end
     local key = string.match(owner, '^hold:(.+)$')
     if (key ~= nil) then return '/' .. key .. ' off' end
     return owner
@@ -718,7 +736,7 @@ function gcinclude.UpdateHold()
     end
 end
 
--- /gcperf: times the idle/engaged handler, the bar and the engine tick; a chat line every 10s until off.
+-- /meeb perf: times the idle/engaged handler, the bar and the engine tick; a chat line every 10s until off.
 -- ashita.time.qpc/qpf (QueryPerformanceCounter, Ashita's time table); os.clock where this Ashita has neither.
 local perfFreq = nil
 local function perfNow()
@@ -732,7 +750,7 @@ local function perfNow()
     end
     return os.clock()
 end
-gcinclude.Perf = nil -- { since, nextReport, [name] = { n, total, max } } while /gcperf is on
+gcinclude.Perf = nil -- { since, nextReport, [name] = { n, total, max } } while /meeb perf is on
 gcinclude.PerfNow = perfNow
 function gcinclude.PerfAdd(name, t0)
     local p = gcinclude.Perf
@@ -774,7 +792,7 @@ function gcinclude.PerfCommand(arg)
     gcinclude.Perf = { since = now, nextReport = now + 10 }
     perfNow()
     gcinclude.Say('perf: on, a line every 10s (' .. (perfFreq and 'performance counter' or 'os.clock, ~1 ms steps')
-        .. '); /gcperf off')
+        .. '); /meeb perf off')
 end
 
 -- One per-frame hook for the engine's timed work: gcauto (TH tags, burst windows) and the HUD's files, each
@@ -1113,11 +1131,11 @@ gcinclude.CheckDaybreak = gcinclude.CheckSpellItem -- (its old name, for job fil
 -- run from the wrappers below: 'job' rules where a job file's own code goes (under MeebSwap's layers), 'top' rules
 -- over them. Each run reads the game once per value (gData, buffs from WithBuffs' list). ==
 gcinclude.RulesCompiled = nil
-gcinclude.RuleWhy = {} -- [the set or item a rule wore] = that rule in words, for /gcedit's Equip order
+gcinclude.RuleWhy = {} -- [the set or item a rule wore] = that rule in words, for /meeb edit's Equip order
 local function ruleNote(entry, label)
     if (label ~= nil) and (entry ~= nil) then gcinclude.RuleWhy[label] = entry.note or entry.words end
 end
--- Named so /gcedit's layer record says a rule put it on (gceditactions: ruleWear, ruleEquip).
+-- Named so /meeb edit's layer record says a rule put it on (gceditactions: ruleWear, ruleEquip).
 local function ruleWear(name, exact, entry)
     ruleNote(entry, name)
     if exact then
@@ -1191,7 +1209,7 @@ function gcinclude.CompileRules()
     for _, m in ipairs(missing_spots(compiled)) do
         gcinclude.Err('gcinclude.Rules: ' .. m.n .. ((m.n == 1) and ' rule goes' or ' rules go') .. " on at code spot '"
             .. m.spot .. "', but the job file has no gcinclude.RulesAt('" .. m.spot .. "') line: "
-            .. ((m.n == 1) and 'it never goes' or 'they never go') .. ' on. /gcedit, Rules: Edit, More, Use a layer instead.')
+            .. ((m.n == 1) and 'it never goes' or 'they never go') .. ' on. /meeb edit, Rules: Edit, More, Use a layer instead.')
     end
 end
 function gcinclude.HasRules(phase) return gcrules.Count(gcinclude.RulesCompiled, phase) > 0 end
@@ -1210,7 +1228,7 @@ function gcinclude.RunRules(phase, layer)
     gcinclude.PerfAdd('rules', t0)
     return stopped, n
 end
--- The rules at a spot in the job file's code (/gcedit's Convert leaves `gcinclude.RulesAt('Midcast 1')` where the
+-- The rules at a spot in the job file's code (/meeb edit's Convert leaves `gcinclude.RulesAt('Midcast 1')` where the
 -- `if`s it turned into rules were): they go on right there. true when one stopped the action.
 function gcinclude.RulesAt(at)
     local c = gcinclude.RulesCompiled
@@ -1415,7 +1433,7 @@ function gcinclude.WrapHoldHandlers()
         end
         gProfile.HandleDefault = function(...)
             if (gcinclude.Perf == nil) then gcinclude.WithBuffs(run, ...); return end
-            local t0 = perfNow() -- /gcperf
+            local t0 = perfNow() -- /meeb perf
             gcinclude.WithBuffs(run, ...)
             gcinclude.PerfAdd('default', t0)
         end
@@ -1488,7 +1506,7 @@ function gcinclude.FindSet(name)
         end
     end
     local hit = setIndex[string.lower(name)]
-    if (hit == nil) then -- a set inside a set, by the name /gcedit gives it: Buffs['Boost']
+    if (hit == nil) then -- a set inside a set, by the name /meeb edit gives it: Buffs['Boost']
         local parent, key = string.match(name, "^(.-)%['(.+)'%]$")
         local holder = (parent ~= nil) and setIndex[string.lower(parent)] or nil
         if (type(holder) == 'table') then
@@ -1502,7 +1520,7 @@ function gcinclude.FindSet(name)
             if (type(hit) ~= 'table') then hit = nil end
         end
     end
-    -- a set looked for and not there, during an action: /gcedit lists it (gcaction.RecMiss)
+    -- a set looked for and not there, during an action: /meeb edit lists it (gcaction.RecMiss)
     if (hit == nil) and (name ~= '') and (gcaction ~= nil) and (gcaction.RecMiss ~= nil) then gcaction.RecMiss(name) end
     return hit
 end
@@ -1523,7 +1541,7 @@ end
 gcinclude.WornSets = nil -- the names, while a handler runs
 -- /wsset mode: the child key it wears over each WS set
 gcinclude.WsSetKeys = { Low = 'LowBuff', High = 'HighBuff', PDL = 'PDL', Acc = 'Acc', SubtleBlow = 'SubtleBlow' }
--- A set's name for the /gcedit layer record: its key in the job file's sets (or a set inside one, as
+-- A set's name for the /meeb edit layer record: its key in the job file's sets (or a set inside one, as
 -- Buffs['Aftermath: Lv.3']), gcinclude.sets.<key> for the engine's own, else nil (a table built in code).
 local labelOf = setmetatable({}, { __mode = 'k' })
 function gcinclude.SetLabel(set)
@@ -1559,7 +1577,7 @@ function gcinclude.CallerLabel(level)
     return ((info ~= nil) and (type(info.name) == 'string')) and (info.name .. '()') or 'code'
 end
 
--- The functions on the stack above the one asking, closest first (for the /gcedit "why" of a layer).
+-- The functions on the stack above the one asking, closest first (for the /meeb edit "why" of a layer).
 function gcinclude.CallChain(level)
     if (debug == nil) or (debug.getinfo == nil) then return nil end
     local out = {}
@@ -1697,10 +1715,10 @@ function gcinclude.GetGear(thenPack)
     steps[#steps + 1] = 'fill'
     return runner.Start(thenPack and near and 'Swap' or 'Get gear', steps)
 end
--- /gcswap (Windower PorterPacker's //po swap): by a Porter Moogle, what this job does not use onto the slips first
+-- /meeb swap (Windower PorterPacker's //po swap): by a Porter Moogle, what this job does not use onto the slips first
 -- (room for what comes next), then this job's pieces off its slips, into your bags: Pack then Get gear, as the job
--- change's swap does. /gcswap preview: what it would do; /gcswap stop: stop a run; /gcswap auto: the job change's
--- swap for this character. /gcswap gear and /gcswap pack (/gcgear and /gcpack now) still work.
+-- change's swap does. /meeb swap preview: what it would do; /meeb swap stop: stop a run; /meeb swap auto: the job change's
+-- swap for this character. /meeb swap gear and /meeb swap pack (/meeb gear and /meeb pack now) still work.
 function gcinclude.SwapCommand(word, arg)
     word = string.lower(tostring(word or ''))
     if word == 'gear' then return gcinclude.GetGear() end
@@ -1713,34 +1731,34 @@ function gcinclude.SwapCommand(word, arg)
         gcinclude.Say('Stop: ' .. ((#did > 0) and table.concat(did, ', ') or 'nothing was running') .. '.')
         return true
     end
-    if word ~= '' then gcinclude.Err('/gcswap [preview|stop|auto [on|off|gear]]'); return false end
+    if word ~= '' then gcinclude.Err('/meeb swap [preview|stop|auto [on|off|gear]]'); return false end
     if (gcmoogle == nil) or not gcmoogle.PorterNear() then
-        gcinclude.Err('/gcswap: stand by a Porter Moogle. /gcgear: Get gear alone.')
+        gcinclude.Err('/meeb swap: stand by a Porter Moogle. /meeb gear: Get gear alone.')
         return false
     end
     return gcinclude.GetGear(true)
 end
--- /gcgear: Get gear (this job's gear into your Wardrobes, Packer supplies into Inventory; off the slips first by a
--- Porter Moogle). /gcgear stop: stop a run. The gear grid's words (it was /gcgear before /gcgrid) get a pointer.
+-- /meeb gear: Get gear (this job's gear into your Wardrobes, Packer supplies into Inventory; off the slips first by a
+-- Porter Moogle). /meeb gear stop: stop a run. The gear grid's words (it was /meeb gear before /meeb grid) get a pointer.
 function gcinclude.GearCommand(word)
     word = string.lower(tostring(word or ''))
     if word == '' then return gcinclude.GetGear() end
     if (word == 'stop') or (word == 'cancel') then return gcinclude.SwapCommand('stop') end
     local grid = { on = true, off = true, pos = true, scale = true, alpha = true, bg = true, lock = true, reset = true }
     if grid[word] then
-        gcinclude.Err('The gear grid is /gcgrid now: /gcgrid ' .. word .. '. /gcgear is Get gear.')
+        gcinclude.Err('The gear grid is /meeb grid now: /meeb grid ' .. word .. '. /meeb gear is Get gear.')
     else
-        gcinclude.Err('/gcgear [stop] (Get gear). The gear grid: /gcgrid.')
+        gcinclude.Err('/meeb gear [stop] (Get gear). The gear grid: /meeb grid.')
     end
     return false
 end
--- /gcpack: Pack, by a Porter Moogle. /gcpack preview: what /gcswap would do; /gcpack stop: stop a run.
+-- /meeb pack: Pack, by a Porter Moogle. /meeb pack preview: what /meeb swap would do; /meeb pack stop: stop a run.
 function gcinclude.PackCommand(word)
     word = string.lower(tostring(word or ''))
     if word == '' then return gcinclude.Pack() end
     if word == 'preview' then return gcinclude.PackPreview() end
     if (word == 'stop') or (word == 'cancel') then return gcinclude.SwapCommand('stop') end
-    gcinclude.Err('/gcpack [preview|stop]')
+    gcinclude.Err('/meeb pack [preview|stop]')
     return false
 end
 -- After a job change: 'off', 'gear' (Get gear) or 'swap' (Pack, then Get gear, by a Porter Moogle). AutoSwapOnJob,
@@ -1767,7 +1785,7 @@ function gcinclude.Pack(quiet)
     return runner.Start('Pack', { 'pack' })
 end
 
--- /gcswap preview: what /gcswap would do now, in a run's order (Pack, off the slips, into your bags), moving and
+-- /meeb swap preview: what /meeb swap would do now, in a run's order (Pack, off the slips, into your bags), moving and
 -- trading nothing. Works away from a Porter Moogle; only slips you carry in a bag you can open there count.
 function gcinclude.PackPreview()
     local ok, why = gcinclude.PackerReady()
@@ -1932,7 +1950,7 @@ local function rangedGear(set, name)
         if not ((type(slot) == 'string') and RANGED_KEEP_OUT[string.lower(slot)]) then hit[slot] = item end
     end
     rangedGearCache[set] = hit
-    labelOf[hit] = name -- the /gcedit layer record names it (Midshot_Acc), not the copy
+    labelOf[hit] = name -- the /meeb edit layer record names it (Midshot_Acc), not the copy
     return hit
 end
 
@@ -2470,7 +2488,7 @@ end
 function gcinclude.WrapEquip()
     if (gFunc.GcRawEquipSet ~= nil) then return end
     gFunc.GcRawEquipSet, gFunc.GcRawEquip = gFunc.EquipSet, gFunc.Equip
-    -- Each also tags the buffer writes it makes for the /gcedit layer record (gcaction.RecLabel), only while a
+    -- Each also tags the buffer writes it makes for the /meeb edit layer record (gcaction.RecLabel), only while a
     -- handler is being recorded (gcaction.Recording): the tag's reason walks the call stack.
     local function recording()
         return (gcaction ~= nil) and (gcaction.RecLabel ~= nil) and (gcinclude ~= nil) and (gcinclude.CallChain ~= nil)
@@ -2643,7 +2661,7 @@ function gcinclude.WrapBuffer()
     local shadow = {}
     gcinclude.ShadowItem = function(slot) return shadow[slot] end
     local fallback = {} -- [slot index] = the set entry with When / Else that put its piece there (fallbackPending)
-    -- gcaction.Rec*: the /gcedit layer record (each write, who made it, the final gear).
+    -- gcaction.Rec*: the /meeb edit layer record (each write, who made it, the final gear).
     local function rec(name,
         ...) if (gcaction ~= nil) and (gcaction[name] ~= nil) then pcall(gcaction[name], ...) end end
     gEquip.ClearBuffer = function(...)
@@ -2751,9 +2769,9 @@ function gcinclude.CheckHoxne()
     gFunc.EquipSet(set)
 end
 
--- Keybinds: MeebSwap's default keys, settings.Keybinds, and /gckey.
+-- Keybinds: MeebSwap's default keys, settings.Keybinds, and /meeb key.
 gcinclude.BoundKeys = T{}
--- Every key bound here (settings.Keybinds, /gckey, the bar's Key menu) and what it runs, for the bar's pills: one
+-- Every key bound here (settings.Keybinds, /meeb key, the bar's Key menu) and what it runs, for the bar's pills: one
 -- entry per key however it is written (!f9 = !F9). KeyVer: bumped on every change, so the bar redraws its keys.
 gcinclude.KeyMap, gcinclude.KeyVer = {}, 0
 function gcinclude.KeyId(key) -- a key as one string: its modifiers (^ ! + @ #) in that order, the rest upper case
@@ -2773,6 +2791,11 @@ end
 -- What a key runs: a MeebSwap command, or a chat command as is when it starts with / (e.g. /lac reload).
 function gcinclude.KeyTarget(cmd)
     cmd = tostring(cmd)
+    -- an old bind to /meeb edit, /mbu...: those names are gone (now /meeb edit, /mbu), the code still runs them
+    local w, rest = string.match(cmd, '^/gc(%a*)(.*)$')
+    if (w ~= nil) and ((w == 'e') or gcinclude.MeebWords:contains(string.lower(w))) then
+        return '/lac fwd gc' .. string.lower(w) .. rest
+    end
     if (string.sub(cmd, 1, 1) == '/') then return cmd end
     return '/lac fwd ' .. cmd
 end
@@ -2797,7 +2820,7 @@ function gcinclude.ClearKeybinds()
     gcinclude.KeyMap, gcinclude.KeyVer = {}, gcinclude.KeyVer + 1
 end
 
--- /gckey's command from its args: an action's name goes back in quotes, '/ma Cure IV <stpc>' -> '/ma "Cure IV" <stpc>'.
+-- /meeb key's command from its args: an action's name goes back in quotes, '/ma Cure IV <stpc>' -> '/ma "Cure IV" <stpc>'.
 -- Not /ms: with Multisend loaded that is its command (/ms sendto <name> ...), and quoting would break it.
 local KEY_ACTIONS = T{'/ma', '/magic', '/ja', '/jobability', '/ws', '/weaponskill', '/pet', '/item',
     '/monsterskill', '/song', '/ninjutsu', '/nin'}
@@ -2822,7 +2845,7 @@ end
 
 function gcinclude.KeyCommand(args)
     if (args[2] == nil) or (args[3] == nil) then
-        gcinclude.Say('usage: /gckey <key> <command>  (key uses Ashita names and ! ^ + @ # modifiers)')
+        gcinclude.Say('usage: /meeb key <key> <command>  (key uses Ashita names and ! ^ + @ # modifiers)')
         return
     end
     local cmd = gcinclude.KeyArgs(args, 3)
@@ -2859,7 +2882,7 @@ local function key_files()
     keyFiles.Reset() -- char.lua as it is now (the editor may have written it)
     return keyFiles
 end
--- /gcswap auto [on|off|gear]: what this character does by itself after a job change (AutoSwapOnJob in char.lua,
+-- /meeb swap auto [on|off|gear]: what this character does by itself after a job change (AutoSwapOnJob in char.lua,
 -- every job, as the editor's On job change writes it). No word: off <-> on (Pack, then Get gear by a Porter
 -- Moogle); gear: Get gear only. In use at once; a job file's own AutoSwapOnJob still wins on its load.
 function gcinclude.AutoSwapCommand(word)
@@ -2868,14 +2891,14 @@ function gcinclude.AutoSwapCommand(word)
     if word == '' then pick = (gcinclude.AutoSwapMode() == 'off') and 'swap' or 'off'
     elseif (word == 'on') or (word == 'swap') then pick = 'swap'
     elseif (word == 'off') or (word == 'gear') then pick = word
-    else gcinclude.Err('/gcswap auto [on|off|gear]'); return false end
+    else gcinclude.Err('/meeb swap auto [on|off|gear]'); return false end
     local okF, files = pcall(key_files)
-    if not okF then gcinclude.Err('/gcswap auto: the settings writer failed to load: ' .. tostring(files)); return false end
+    if not okF then gcinclude.Err('/meeb swap auto: the settings writer failed to load: ' .. tostring(files)); return false end
     local ok, err = files.Write('own', { AutoSwapOnJob = pick, AutoGearOnJob = files.REMOVE, AutoPackOnJob = files.REMOVE })
-    if not ok then gcinclude.Err('/gcswap auto: not saved: ' .. tostring(err)); return false end
+    if not ok then gcinclude.Err('/meeb swap auto: not saved: ' .. tostring(err)); return false end
     gcinclude.Say('Swap on job change (this character): ' .. ((pick == 'off') and 'off'
         or ((pick == 'gear') and 'on, Get gear only' or 'on, Pack then Get gear by a Porter Moogle (Get gear away from one)'))
-        .. '. /gcswap auto flips it.')
+        .. '. /meeb swap auto flips it.')
     return true
 end
 function gcinclude.SetKey(cmd, oldKey, newKey)
@@ -2912,7 +2935,7 @@ function gcinclude.SetKey(cmd, oldKey, newKey)
     if (was ~= nil) and (string.lower(was) ~= string.lower(tostring(cmd))) then say = say .. ' (was ' .. was .. ')' end
     if not ok then return false, say .. '. Not saved: ' .. tostring(err) .. ' (works until reload)' end
     say = say .. '. Saved in char.lua'
-    if jobOwn then say = say .. '; this job file sets its own Keybinds, which come back on reload (/gcedit Settings, this job)' end
+    if jobOwn then say = say .. '; this job file sets its own Keybinds, which come back on reload (/meeb edit Settings, this job)' end
     return true, say
 end
 
@@ -3158,11 +3181,12 @@ function gcinclude.SkipList(key)
     return out
 end
 
--- /gchelp's rows: { topic, commands }. The window shows them as a table (common/gchelp.lua); /gchelp chat prints them.
+-- /meeb help's rows: { topic, commands }. The window shows them as a table (common/gchelp.lua); /meeb help chat prints them.
 function gcinclude.HelpRows()
     local skip, thskip = gcinclude.SkipList('SIRSkip'), gcinclude.SkipList('THSkip')
     local lines = T{
-        'gcconfig : character settings path; /gcconfig init creates a missing char.lua',
+        'meeb   : MeebSwap\'s own commands are /meeb <word> or /mb <word> (/meeb edit = /mb edit); /mbu uses an enchanted item',
+        'config : character settings path; /meeb config init creates a missing char.lua',
         'weapons: /wm [name|N|none|default|role] [force], /mw /subw /rw /ammoset [name|N|none] [force]',
         'defense: /def (cycle DT > MDT > Aminon > none), /dt /mdt /aminon (also locks main/sub, range/ammo if in the set; turns /sir off), /lock [slots|all] /unlock [slots|all]',
         'casting: /sir (SIR set over every midcast' .. ((#skip > 0) and (' except SIRSkip: ' .. table.concat(skip,
@@ -3172,28 +3196,28 @@ function gcinclude.HelpRows()
             .. table.concat(thskip,
             ', ')) or '')
             .. '; TH-set weapons while on), /kite, /mset [sb|acc|base] (no word: Base > SubtleBlow > Acc), /wsset [default|low|high|pdl|acc|sb] (low: <WS set>_LowBuff, high: <WS set>_HighBuff, pdl: <WS set>_PDL, acc: <WS set>_Acc, sb: <WS set>_SubtleBlow), /rset [default|<mode>] (job files with gcinclude.RangedModes: Preshot_<mode> / Midshot_<mode> over shots, never Main/Sub/Range/Ammo), /magset [default|<mode>] (job files with gcinclude.MagicModes: Midcast_<mode>, then <each midcast set worn>_<mode>, on every spell)',
-        'hud    : /gchud [on|off|debug] (the other boxes, dropped under the bar)',
-        'checks : /checksets [all], /gcperf (timings in chat every 10s)',
+        'hud    : /meeb hud [on|off|debug] (the other boxes, dropped under the bar)',
+        'checks : /checksets [all], /meeb perf (timings in chat every 10s)',
         'ws     : /wsdistance [on|off|N] (no word: the check and your target\'s reach; N = the least reach)',
         'ranged : /trueshot [on|off] (Midshot_TrueShot in the weapon\'s sweet spot; no word: weapon, kind, window, distance)',
         'swap   : /smartswap [on|off], /dw [on|off|auto] (dual wield: shows why; off = 1h weapon sets)',
         'holds  : /capacity /jubilee /dynamisrp /abyproc [on|off]',
-        'items  : /gce <item> | cancel, /warpring /mea /holla /dem',
+        'items  : /mbu <item> | cancel, /warpring /mea /holla /dem',
         'checks : failing actions cancel, reason in chat',
-        'gear   : /autogear [on|off|regen N|refresh N|dt N|petdt N], /gcbuild [JOB] (the example with your gear, as <JOB>.proposed.lua), /gcimport <file> [JOB] (a GearSwap file\'s sets, the same way), /gcedit [set|last [slot]] (set editor window, Ashita; last: the set your last action used)',
-        'bugs   : /gcbug (something wrong? keeps this moment, you tell me what happened; no GitHub account or email)',
-        'bar    : /gcbar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
-        'grid   : /gcgrid [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off|settings] (worn gear 4x4: locks, holds, RP; settings: its page in MeebSwap settings)',
-        'getgear: /gcgear [stop] (Get gear: this job\'s gear into your Wardrobes, Packer supplies into Inventory; off the slips first by a porter moogle)',
-        'pack   : /gcpack [preview|stop] (by a porter moogle: gear this job doesn\'t use onto your storage slips)',
-        'porter : /gcswap [preview|stop] (by a porter moogle: /gcpack then /gcgear; //po swap. preview: what it would do. stop: the escape), /gcswap auto [on|off|gear] (this character, after a job change: no word flips it)',
-        'moves  : /gcmove [release|cancel] (bag moves from /gcedit: put taken-off pieces back and let their slots swap, or stop moving)',
-        'app    : /gcapp [on|off|drop] (the companion app\'s link, on by itself: off for this game session or on again; drop: confirm the app\'s Drop; no word: its state)',
+        'gear   : /autogear [on|off|regen N|refresh N|dt N|petdt N], /meeb build [JOB] (the example with your gear, as <JOB>.proposed.lua), /meeb import <file> [JOB] (a GearSwap file\'s sets, the same way), /meeb edit [set|last [slot]] (set editor window, Ashita; last: the set your last action used)',
+        'bugs   : /meeb bug (something wrong? keeps this moment, you tell me what happened; no GitHub account or email)',
+        'bar    : /meeb bar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
+        'grid   : /meeb grid [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off|settings] (worn gear 4x4: locks, holds, RP; settings: its page in MeebSwap settings)',
+        'getgear: /meeb gear [stop] (Get gear: this job\'s gear into your Wardrobes, Packer supplies into Inventory; off the slips first by a porter moogle)',
+        'pack   : /meeb pack [preview|stop] (by a porter moogle: gear this job doesn\'t use onto your storage slips)',
+        'porter : /meeb swap [preview|stop] (by a porter moogle: /meeb pack then /meeb gear; //po swap. preview: what it would do. stop: the escape), /meeb swap auto [on|off|gear] (this character, after a job change: no word flips it)',
+        'moves  : /meeb move [release|cancel] (bag moves from /meeb edit: put taken-off pieces back and let their slots swap, or stop moving)',
+        'app    : /meeb app [on|off|drop] (the companion app\'s link, on by itself: off for this game session or on again; drop: confirm the app\'s Drop; no word: its state)',
         'on/off : every toggle takes on|off (no arg flips it, but /wsdistance shows); /def off|dt|mdt|aminon',
         'nuke   : Burst set is automatic on a nuke landing in a live skillchain; /burst = Burst set on every nuke (HUD: * on the nuke cell)',
         'keys   : F7 wm, Shift+F7 wm default, F9 mset, Ctrl+F9 tankset, Alt+F9 wsset, F10 def, Alt+F10 kite,',
         '         Win+F10 hoxne, Shift+F11 nukeset, Ctrl+F11 magset, Alt+F11 burst, Shift+F12 idleset, Alt+F12 def off, Ctrl+Win+Alt+F12 reload',
-        '         /gckey <key> <command or /chat command>, e.g. /gckey ^F1 /ma "Cure IV" <stpc>',
+        '         /meeb key <key> <command or /chat command>, e.g. /meeb key ^F1 /ma "Cure IV" <stpc>',
         'idle   : /idleset [default|refresh|regen|regain|reraise] (Idle_<mode> over Idle while idle); /mset acc also wears Midshot_Acc (COR RNG PLD)',
         'every box: /mss /<command> (Multisend), one box: /ms sendto <name> /<command>',
     }
@@ -3210,14 +3234,14 @@ function gcinclude.HelpRows()
     return rows
 end
 
--- /gchelp: the help window (common/gchelp.lua, loaded on use); again closes it. /gchelp chat: the rows in chat.
+-- /meeb help: the help window (common/gchelp.lua, loaded on use); again closes it. /meeb help chat: the rows in chat.
 local helpWindow = nil
 function gcinclude.Help(arg)
     if (string.lower(tostring(arg or '')) ~= 'chat') then
         if (helpWindow == nil) then
             local ok, mod = pcall(gFunc.LoadFile, 'common\\gchelp.lua')
             helpWindow = (ok and (type(mod) == 'table')) and mod or false
-            if not helpWindow then gcinclude.Err('/gchelp: common\\gchelp.lua failed to load: ' .. tostring(mod)) end
+            if not helpWindow then gcinclude.Err('/meeb help: common\\gchelp.lua failed to load: ' .. tostring(mod)) end
         end
         if helpWindow then
             if helpWindow.IsOpen() then helpWindow.Stop() else helpWindow.Open(gcinclude) end
@@ -3799,7 +3823,7 @@ end
 
 gcinclude.TeleRings = T{ warpring = 'warp_Ring', mea = 'mea_Ring', holla = 'holla_Ring', dem = 'dem_Ring' }
 
--- Same path as /gce: equipped directly (no '/lac equip' chat round trip), Ring2 held through the equip delay,
+-- Same path as /mbu: equipped directly (no '/lac equip' chat round trip), Ring2 held through the equip delay,
 -- used when the extdata
 -- says so, retried if no use is seen, let go after the use. Past your /lock on Ring2, as before.
 function gcinclude.UseTeleRing(key)
@@ -4043,7 +4067,7 @@ end
 
 function gcinclude.Unload()
     gcinclude.Stopped = true -- a pending InitStep retry of this load does nothing now
-    GoomSwapActive, GoomSwapReady = false, false -- /gcbuild, /gcimport, /gcedit now go to common\gcfallback.lua
+    GoomSwapActive, GoomSwapReady = false, false -- /meeb build, /meeb import, /meeb edit now go to common\gcfallback.lua
     gcinclude.ClearKeybinds()
     gcauto.Stop()
     ashita.events.unregister('d3d_present', 'gcinclude_tick')
@@ -4084,27 +4108,27 @@ local function loadEditor()
     if (gcinclude.Editor == nil) then
         local ok, mod = pcall(gFunc.LoadFile, 'common\\gcedit.lua')
         if not ok or (type(mod) ~= 'table') then
-            gcinclude.Err('/gcedit: common\\gcedit.lua failed to load: ' .. tostring(mod)) return false
+            gcinclude.Err('/meeb edit: common\\gcedit.lua failed to load: ' .. tostring(mod)) return false
         end
         gcinclude.Editor = mod
     end
     return true
 end
 
--- /gcbug: the moment captured now (common/gcbug.lua), then the report window (the set editor's look)
+-- /meeb bug: the moment captured now (common/gcbug.lua), then the report window (the set editor's look)
 function gcinclude.BugCommand()
     if not loadEditor() then return end
     if gcinclude.Bug == nil then
         local ok, bug = pcall(gFunc.LoadFile, 'common\\gcbug.lua')
-        if not ok or (type(bug) ~= 'table') then gcinclude.Err('/gcbug: common\\gcbug.lua failed to load: ' .. tostring(bug)) return end
+        if not ok or (type(bug) ~= 'table') then gcinclude.Err('/meeb bug: common\\gcbug.lua failed to load: ' .. tostring(bug)) return end
         gcinclude.Bug = bug
     end
     gcinclude.Editor.Bug(gcinclude, gcinclude.Bug)
 end
 
--- /gcedit [set]: open the set editor on that set, or close it. Saving reloads the job file; GcEditReopen (a
+-- /meeb edit [set]: open the set editor on that set, or close it. Saving reloads the job file; GcEditReopen (a
 -- global, so it outlives the reload) brings the editor back on the same set (InitStep).
--- The bar's '+ new mode...' / '+ add...': /gcedit opened (if it isn't) on what was asked. kind: 'wm'
+-- The bar's '+ new mode...' / '+ add...': /meeb edit opened (if it isn't) on what was asked. kind: 'wm'
 -- (New weapon mode), 'mset' (a /mset mode and its sets) or a pick list's setting ('MainModes': Settings, found).
 function gcinclude.EditorRequest(kind)
     if not loadEditor() then return end
@@ -4112,7 +4136,7 @@ function gcinclude.EditorRequest(kind)
     if gcinclude.Editor.IsOpen() and (gcinclude.Editor.Request ~= nil) then gcinclude.Editor.Request(kind) end
 end
 
--- The bar's menus: /gcedit on that set, made first (empty, unsaved) when the job file has none.
+-- The bar's menus: /meeb edit on that set, made first (empty, unsaved) when the job file has none.
 function gcinclude.EditorMake(setName)
     if (gcinclude.FindSet(setName) ~= nil) then return gcinclude.EditorCommand(setName) end
     gcinclude.EditorRequest('make:' .. setName)
@@ -4125,21 +4149,21 @@ function gcinclude.EditorCommand(setName, slot)
         local job = gcinclude.JobName(AshitaCore:GetMemoryManager():GetPlayer():GetMainJob())
         if (job ~= nil) then
             gcinclude.EditorDraft(job, gProfile.FilePath, string.format('%sconfig\\addons\\luashitacast\\%s_%u\\',
-                AshitaCore:GetInstallPath(), gState.PlayerName, gState.PlayerId), '/gcedit')
+                AshitaCore:GetInstallPath(), gState.PlayerName, gState.PlayerId), '/meeb edit')
             return
         end
     end
     if gcinclude.Editor.IsOpen() then
-        -- open: /gcedit asks before dropping unsaved changes; /gcedit <set> goes to that set, keeping them
+        -- open: /meeb edit asks before dropping unsaved changes; /meeb edit <set> goes to that set, keeping them
         if (setName == nil) then gcinclude.Editor.RequestClose() else gcinclude.Editor.Show(setName, slot) end
         return
     end
     gcinclude.Editor.Open(gcinclude, setName, slot)
 end
 
--- /gcedit last [slot]: the editor on the set your last action used, its Result tab on that use: the set named after
+-- /meeb edit last [slot]: the editor on the set your last action used, its Result tab on that use: the set named after
 -- the action (Leaden Salute), else the last set it wore. With a slot (ear2): the set that last put that slot on, as
--- /gcgrid's right-click. From gcaction's records (GcRecords, GcWornBy); idle/engaged only when nothing else was.
+-- /meeb grid's right-click. From gcaction's records (GcRecords, GcWornBy); idle/engaged only when nothing else was.
 gcinclude.EditorLastSlots = { main = 1, sub = 2, range = 3, ammo = 4, head = 5, body = 6, hands = 7, legs = 8,
     feet = 9, neck = 10, waist = 11, ear1 = 12, ear2 = 13, ring1 = 14, ring2 = 15, back = 16 } -- LAC's slot numbers
 local LAST_NAME = { 'Main', 'Sub', 'Range', 'Ammo', 'Head', 'Body', 'Hands', 'Legs', 'Feet', 'Neck', 'Waist', 'Ear1',
@@ -4158,7 +4182,7 @@ function gcinclude.EditorLast(slotWord)
     if slotWord ~= nil then
         local n = gcinclude.EditorLastSlots[string.lower(slotWord)]
         if n == nil then
-            gcinclude.Err('/gcedit last <slot>: a slot (head, ear2, ring1...), not ' .. tostring(slotWord))
+            gcinclude.Err('/meeb edit last <slot>: a slot (head, ear2, ring1...), not ' .. tostring(slotWord))
             return
         end
         local w = (type(GcWornBy) == 'table') and GcWornBy[n] or nil
@@ -4188,7 +4212,7 @@ function gcinclude.EditorLast(slotWord)
     end
     local r = best or idle
     if r == nil then
-        gcinclude.Say('/gcedit last: nothing recorded since LuAshitacast loaded')
+        gcinclude.Say('/meeb edit last: nothing recorded since LuAshitacast loaded')
         return
     end
     local set = nil -- the set named after the action, else the last set it wore
@@ -4201,7 +4225,7 @@ function gcinclude.EditorLast(slotWord)
         set = last_set(r.writes[i].by)
     end
     if set == nil then
-        gcinclude.Say('/gcedit last: ' .. tostring(r.key) .. ' wore no set of your file')
+        gcinclude.Say('/meeb edit last: ' .. tostring(r.key) .. ' wore no set of your file')
         return
     end
     gcinclude.EditorCommand(set)
@@ -4238,10 +4262,10 @@ function gcinclude.LoadedFromExamples()
     return string.sub(path, 1, #ex) == ex
 end
 
--- After /gcbuild: the draft opens in the set editor; its Save writes it as this job's file (the old one
+-- After /meeb build: the draft opens in the set editor; its Save writes it as this job's file (the old one
 -- backed up) and reloads. Another job's draft is only written: LAC loads that job's file on the job change.
 function gcinclude.EditorDraft(job, proposed, dir, cmd, toApp)
-    cmd = cmd or '/gcbuild'
+    cmd = cmd or '/meeb build'
     -- toApp (the companion app's drop, "In the app"): the app opens the draft, and hears what is said here
     toApp = (toApp == true) and (gclink ~= nil) and (gclink.Draft ~= nil) and gclink.Connected()
     local function say(t)
@@ -4250,11 +4274,11 @@ function gcinclude.EditorDraft(job, proposed, dir, cmd, toApp)
     end
     local now = gcinclude.JobName(AshitaCore:GetMemoryManager():GetPlayer():GetMainJob())
     local file = job .. '.proposed.lua'
-    -- /gcimport for another job: opened now as that job's file (Save file writes <JOB>.lua; nothing is loaded).
-    -- On that job MeebSwap may not load at all (its <JOB>.lua still the GearSwap file, or none), so no /gcimport
-    -- there. /gcbuild stays on its job: it reads the gear you carry for it.
+    -- /meeb import for another job: opened now as that job's file (Save file writes <JOB>.lua; nothing is loaded).
+    -- On that job MeebSwap may not load at all (its <JOB>.lua still the GearSwap file, or none), so no /meeb import
+    -- there. /meeb build stays on its job: it reads the gear you carry for it.
     local otherId = nil
-    if (now ~= job) and (cmd == '/gcimport') then
+    if (now ~= job) and (cmd == '/meeb import') then
         for id = 1, 22 do
             if gcinclude.JobName(id) == job then otherId = id end
         end
@@ -4299,7 +4323,7 @@ function gcinclude.EditorDraft(job, proposed, dir, cmd, toApp)
         return
     end
     gcinclude.Editor.Open(gcinclude, nil, nil, { src = proposed, target = target, reload = reload })
-    if (GoomSwapNextShown == nil) and (cmd ~= '/gcedit') then -- once a game session: what to do in the editor now
+    if (GoomSwapNextShown == nil) and (cmd ~= '/meeb edit') then -- once a game session: what to do in the editor now
         GoomSwapNextShown = true
         gcinclude.Say('Next, in the set editor: the To fill tab lists empty slots (click one, pick an item), then '
             .. 'Save + reload makes it your ' .. job .. '.lua.')
@@ -4375,11 +4399,11 @@ function gcinclude.InitStep(tries)
     if job ~= nil then GcLastJob = job end
     if (gchud ~= nil) then gchud.Start() end
     if (gcgear ~= nil) then gcgear.Start() end
-    if (gclink ~= nil) and (GcAppOn ~= false) then gclink.Start() end -- the app link: on unless /gcapp off
+    if (gclink ~= nil) and (GcAppOn ~= false) then gclink.Start() end -- the app link: on unless /meeb app off
     if (GcEditReopen == nil) and (GoomSwapFallback == nil) and (gcinclude.UnchangedExample() ~= nil) then -- a new user's first load: say what to do
         gcinclude.Say('This is MeebSwap\'s ' .. gcinclude.UnchangedExample()
             .. ' example, as is: its sets name gear you may not own. '
-            .. '/gcedit, then "Keep only my gear" (or /gcbuild), to start from what you own.')
+            .. '/meeb edit, then "Keep only my gear" (or /meeb build), to start from what you own.')
     end
     GoomSwapFallback = nil
     -- A job with no <JOB>.lua: LuAshitacast loads its DefaultProfile (LAC state.lua AutoLoadProfile). Set once to
@@ -4401,7 +4425,7 @@ function gcinclude.InitStep(tries)
             end
         end
     end
-    if (GcEditReopen ~= nil) then -- saved from /gcedit: open it again where it was
+    if (GcEditReopen ~= nil) then -- saved from /meeb edit: open it again where it was
         local again = GcEditReopen
         GcEditReopen = nil
         pcall(gcinclude.EditorCommand, again.set, again.slot)

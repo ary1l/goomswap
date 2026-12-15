@@ -20,7 +20,7 @@ do
             Sleeping = {},
         }
         gcinclude.settings = {
-            -- Personal settings belong in char.lua, outside common/. Use /gcconfig
+            -- Personal settings belong in char.lua, outside common/. Use /meeb config
             -- to find the exact path. A job may override settings before Initialize().
             -- set to true if you want chat log messages to appear on any /gc command used such as DT, TH, or KITE gear
             -- toggles, certain messages will always appear
@@ -52,15 +52,15 @@ do
             -- TP Bonus does raise a little: take them out to keep it there
             MoonshadeSkip = T{ 'Wildfire', 'Coronach', 'Decimation', 'Shijin Spiral', 'Victory Smite',
                 "Jishnu's Radiance" },
-            -- the status bar (job, atk/def, modes and toggles as pills), /gcbar to toggle; the HUD drops under it
+            -- the status bar (job, atk/def, modes and toggles as pills), /meeb bar to toggle; the HUD drops under it
             DisplayBar = false,
             -- each mode's key (Keybinds) in its pill on the bar, short and smaller (the pill grows for it): F9 in
-            -- melee...; /gcbar keys on|off saves this character's own, which wins
+            -- melee...; /meeb bar keys on|off saves this character's own, which wins
             BarKeys = true,
             -- DisplayBarX unset: the bar sits centred at the top, or flush right with the HUD on; dragged, it stays
-            -- there (saved per character; /gcbar reset)
+            -- there (saved per character; /meeb bar reset)
             DisplayBarY = 0,
-            -- /warpring, /mea, /holla, /dem: held in Ring2, used once its equip delay is up (as /gce), let go after the
+            -- /warpring, /mea, /holla, /dem: held in Ring2, used once its equip delay is up (as /mbu), let go after the
             -- use (normal ring back)
             warp_Ring = 'Warp Ring',
             mea_Ring = 'Dim. Ring (Mea)',
@@ -89,14 +89,14 @@ do
                 'Dia', 'Dia II', 'Dia III', 'Diaga', 'Blink', 'Ice Spikes', 'Blaze Spikes', 'Shock Spikes',
                 { Spells = T{ 'Cure', 'Cura' }, Worn = T{ 'Daybreak', "Bunzi's Rod" } },
             },
-            -- set names hidden from /gcedit's Related tab, e.g. T{'Singing'}
+            -- set names hidden from /meeb edit's Related tab, e.g. T{'Singing'}
             EditorIgnoreSuggestions = T{},
-            -- newest dated /gcedit backups kept per job file, after a successful save; 0 = keep all
+            -- newest dated /meeb edit backups kept per job file, after a successful save; 0 = keep all
             EditorBackupKeep = 3,
-            -- /gcedit spacing: 'Compact' or 'Comfortable' (its Editor menu sets it here)
+            -- /meeb edit spacing: 'Compact' or 'Comfortable' (its Editor menu sets it here)
             EditorSpacing = 'Compact',
             EditorKeepSize = false, -- the editor and settings windows: true opens them as you left them
-            -- /gcedit heading order and your own headings ({ 'Weapons', 'Idle', { 'Two-handed', 'Tp_Chango' } }); the
+            -- /meeb edit heading order and your own headings ({ 'Weapons', 'Idle', { 'Two-handed', 'Tp_Chango' } }); the
             -- editor's right-click menus write it to char.lua (docs/gcedit.md, Headings)
             EditorGroups = nil,
             EnchantWindow = 12, -- fallback wait when the item resource has no equip delay
@@ -228,10 +228,10 @@ do
                 { '^@!F12', '/lac reload' },
             },
             XIRollSet = T{ Ring2 = "Roller's Ring" }, -- used when a job file has no XIRoll set of its own
-            -- your main(s), e.g. T{'YourMain'}: the HUD (the other boxes, dropped under /gcbar on hover) on with every
-            -- load; others: /gchud
+            -- your main(s), e.g. T{'YourMain'}: the HUD (the other boxes, dropped under /meeb bar on hover) on with every
+            -- load; others: /meeb hud
             HUDOwners = T{},
-            -- colour preset shared with MeebUI (/gcbar theme lists them): false follows MeebUI's, else MeebSwap's own;
+            -- colour preset shared with MeebUI (/meeb bar theme lists them): false follows MeebUI's, else MeebSwap's own;
             -- 'ocean' picks one; 'meebswap' keeps MeebSwap's own
             Theme = false,
             HUDAbbr = {}, -- extra short names you can type for a value, e.g. { ['Carnwenhan'] = 'Carn' } (/wm carn)
@@ -242,7 +242,7 @@ do
             LockstyleSet = nil,
             -- 'off' no macro swap; '8/2': /macro book 8, then /macro set 2, at load and job change ('8' the book alone,
             -- '/2' the page alone; gcinclude.MacroPair). Mostly per job: gcinclude.settings.Macros = '8/2' in OnLoad
-            -- (/gcedit Settings); 'off' there keeps that job out of a char.lua or shared one
+            -- (/meeb edit Settings); 'off' there keeps that job out of a char.lua or shared one
             Macros = 'off',
             -- /capacity wears the carried one worth most (Mecisto by its augment)
             CapacityCapes = T{ 'Aptitude Mantle +1', 'Aptitude Mantle', 'Mecisto. Mantle' },
@@ -250,7 +250,7 @@ do
             -- asleep with Stoneskin up: /cancel Stoneskin so damage can wake you (FFXIclopedia Sleep)
             SleepCancelStoneskin = true,
             -- after a job change: 'gear' Get gear (gcmoogle.lua; by a porter moogle, off your slips first);
-            -- 'swap' by a porter moogle Pack what the job does not use, then Get gear (/gcswap); 'off' neither.
+            -- 'swap' by a porter moogle Pack what the job does not use, then Get gear (/meeb swap); 'off' neither.
             -- Replaces AutoGearOnJob / AutoPackOnJob, still read while this is off (gcinclude.AutoSwapMode).
             AutoSwapOnJob = 'off',
             -- Get gear's bags (gcmoogle.lua), in order. GearBags: where this job's gear goes, the first with room
@@ -259,7 +259,7 @@ do
             GearBags = T{ 'Wardrobe', 'Wardrobe 2', 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe 5', 'Wardrobe 6',
                 'Wardrobe 7', 'Wardrobe 8', 'Inventory' },
             PutAwayBags = T{ 'Satchel', 'Sack', 'Case', 'Safe', 'Safe 2' }, -- Locker / Storage: add them if you want
-            -- Pack never stores these on a slip (item names, any capitals), on any job; /gcedit's Bags tab, Unused
+            -- Pack never stores these on a slip (item names, any capitals), on any job; /meeb edit's Bags tab, Unused
             -- gear: right-click a piece, Never pack. Set it for one character (char.lua) or every one (shared)
             PackExclude = T{},
             HoxneAutoUse = true, -- Hoxne Locked: use the Ampulla when it is in ammo and Enchantment isn't up
@@ -448,7 +448,12 @@ do
                 clicked = true
                 if type(args[1]) == 'string' then args[1] = string.lower(args[1]) end
             end
-            if not gcinclude.AliasList:contains(args[1]) then return end
+            local known, bad = gcinclude.MeebArgs(args) -- /meeb edit, /mb edit -> gcedit; /mbu -> gce
+            if not known then
+                gcinclude.Err('/meeb ' .. tostring(bad) .. ': no such command. /meeb help lists them.')
+                return
+            end
+            if not gcinclude.CommandList:contains(args[1]) then return end
 
             local player = gData.GetPlayer()
             local toggle = nil
@@ -569,7 +574,7 @@ do
                 local ok, mod = pcall(gFunc.LoadFile, 'common\\gcgsimport.lua')
                 local okF, setFile = pcall(gFunc.LoadFile, 'common\\gcsetfile.lua')
                 if not ok or (type(mod) ~= 'table') or not okF then
-                    gcinclude.Err('/gcimport: common\\gcgsimport.lua failed to load')
+                    gcinclude.Err('/meeb import: common\\gcgsimport.lua failed to load')
                 else
                     local rest = {}
                     for i = 2, #args do rest[#rest + 1] = args[i] end
@@ -583,7 +588,7 @@ do
                         err = function(t) gcinclude.Err(t); gclink.Report(t, true) end
                     end
                     local job, proposed, dir = mod.Run(rest, say, err, setFile)
-                    if (job ~= nil) then gcinclude.EditorDraft(job, proposed, dir, '/gcimport', toApp) end
+                    if (job ~= nil) then gcinclude.EditorDraft(job, proposed, dir, '/meeb import', toApp) end
                 end
             elseif args[1] == 'gcedit' then -- the set editor window (common/gcedit.lua, Ashita, loaded on use)
                 local words = {}
@@ -593,14 +598,14 @@ do
                 local w1, w2 = string.lower(words[1] or ''), string.lower(words[2] or '')
                 if (w1 == 'last') and ((#words == 1)
                     or ((#words == 2) and (gcinclude.EditorLastSlots[w2] ~= nil))) then
-                    gcinclude.EditorLast(words[2]) -- /gcedit last [slot] ('/gcedit Last Stand' is the set)
+                    gcinclude.EditorLast(words[2]) -- /meeb edit last [slot] ('/meeb edit Last Stand' is the set)
                 else
-                    gcinclude.EditorCommand((#words > 0) and table.concat(words, ' ') or nil) -- /gcedit Savage Blade
+                    gcinclude.EditorCommand((#words > 0) and table.concat(words, ' ') or nil) -- /meeb edit Savage Blade
                 end
             elseif args[1] == 'gce' then
                 gcinclude.EnchantCommand(args)
             elseif args[1] == 'gchelp' then
-                gcinclude.Help(args[2]) -- /gchelp: the window; /gchelp chat: the list in chat
+                gcinclude.Help(args[2]) -- /meeb help: the window; /meeb help chat: the list in chat
             elseif args[1] == 'gckey' then
                 gcinclude.KeyCommand(args)
             elseif args[1] == 'aminon' then
@@ -626,7 +631,7 @@ do
                 gcinclude.BugCommand()
             elseif args[1] == 'gcswap' then
                 gcinclude.SwapCommand(args[2], args[3])
-            elseif args[1] == 'gcgear' then -- Get gear (the gear grid is /gcgrid)
+            elseif args[1] == 'gcgear' then -- Get gear (the gear grid is /meeb grid)
                 gcinclude.GearCommand(args[2])
             elseif args[1] == 'gcpack' then
                 gcinclude.PackCommand(args[2])
@@ -640,8 +645,8 @@ do
                 else
                     local kept = gcmove.Kept()
                     gcinclude.Say('Moves: ' .. gcmove.Pending() .. ' waiting' .. ((#kept > 0)
-                        and ('; kept off: ' .. table.concat(kept, ', ') .. ' (/gcmove release)') or '')
-                        .. '. Move gear from /gcedit (a slot\'s menu, More..., Unused gear).')
+                        and ('; kept off: ' .. table.concat(kept, ', ') .. ' (/meeb move release)') or '')
+                        .. '. Move gear from /meeb edit (a slot\'s menu, More..., Unused gear).')
                 end
             elseif args[1] == 'gcgrid' then
                 if gcgear ~= nil then
@@ -965,7 +970,7 @@ do
             end
             if load and (#bad > 0) then
                 gcinclude.Err('Modes: no such value, left out: ' .. table.concat(bad, ', ')
-                    .. ' (/gcedit Settings, Modes; or right-click its pill on the bar)')
+                    .. ' (/meeb edit Settings, Modes; or right-click its pill on the bar)')
             end
         end
 
@@ -1159,7 +1164,7 @@ do
             local arg = (#words > 0) and table.concat(words, ' ') or nil
             local list = gcinclude.WeaponCycleList(cname)
             if (cname == 'Weapons') and ((type(list) ~= 'table') or (#list == 0)) then
-                gcinclude.Err('No weapon modes: add Weapon_<Name> sets and gcinclude.WeaponModes (/gcedit + New set does both)')
+                gcinclude.Err('No weapon modes: add Weapon_<Name> sets and gcinclude.WeaponModes (/meeb edit + New set does both)')
                 return
             end
             local before = gcinclude.WeaponLayerKey()
@@ -1803,7 +1808,7 @@ do
             end
             local delay, source = gcinclude.EnchantDelay(typed, res)
             local index = slotOf(slot)
-            gcinclude.ReleaseEnchant(index) -- a new /gce on the same slot replaces the old one
+            gcinclude.ReleaseEnchant(index) -- a new /mbu on the same slot replaces the old one
             -- Already in the slot: using it swaps nothing, so another owner's lock doesn't matter. Else /hoxne use may
             -- use Hoxne's own lock, never your /lock or another feature's.
             if (equippedId(index) ~= res.Id) and gcinclude.LockedByOther(index, allowOwner) then
@@ -1849,7 +1854,7 @@ do
                 words:append(args[i])
             end
             if #words == 0 then
-                gcinclude.Say('usage: /gce Warp Ring')
+                gcinclude.Say('usage: /mbu Warp Ring')
                 return
             end
             if (#words == 1) and (string.lower(words[1]) == 'cancel') then
@@ -1858,7 +1863,7 @@ do
                     gcinclude.ReleaseEnchant(index)
                     n = n + 1
                 end
-                gcinclude.Say('gce: ' .. ((n > 0) and 'cancelled' or 'nothing running'))
+                gcinclude.Say('mbu: ' .. ((n > 0) and 'cancelled' or 'nothing running'))
                 return
             end
             local name = table.concat(words, ' ')
@@ -1877,10 +1882,10 @@ do
     local config = {}
 
     local TEMPLATE = [[-- char.lua (singular): preferences shared by every job on this character.
--- Run /gcconfig to find the exact folder, or /gcconfig init to create this file.
+-- Run /meeb config to find the exact folder, or /meeb config init to create this file.
 -- Ashita: config/addons/luashitacast/<CharacterName>_<CharacterId>/char.lua
 -- Keep this file outside common/ when updating. Reload the job after editing.
--- Settings for every character: meebswap-shared.lua (same layout); this file wins. /gcedit Settings edits both.
+-- Settings for every character: meebswap-shared.lua (same layout); this file wins. /meeb edit Settings edits both.
 --
 -- Existing char.lua? Merge your choices into its existing tables. Keep ONE
 -- return table and ONE settings table; do not paste a second return at the end.
@@ -1893,7 +1898,7 @@ return {
         -- HUDOwners = { 'YourMain' }, -- replace YourMain with the actual name
         -- Keybinds = {},             -- disable all MeebSwap keybinds
         -- EditorBackupKeep = 3,      -- newest editor backups per job file; 0 = keep all
-        -- EditorGroups = { 'Weapons', 'Idle' }, -- /gcedit heading order; its right-click menus write this
+        -- EditorGroups = { 'Weapons', 'Idle' }, -- /meeb edit heading order; its right-click menus write this
 
         -- For custom binds, use this INSTEAD of Keybinds = {} above.
         -- This list replaces the default bindings; it does not add to them.
@@ -1901,7 +1906,7 @@ return {
     },
 
     -- Packer: supplies (food, meds) Get gear keeps in Inventory, for every job of this character; a job file's
-    -- profile.Packer wins for its job (/gcedit Settings, Items & Packer).
+    -- profile.Packer wins for its job (/meeb edit Settings, Items & Packer).
     -- Packer = { { Name = 'Grape Daifuku', Quantity = 12 } },
 
     -- Optional common fallback sets (not your job's gear table).
@@ -1987,25 +1992,25 @@ return {
             elseif err == 'exists' then engine.Say('Kept existing ' .. path)
             else engine.Err('Could not create char.lua: ' .. tostring(err)); return end
         elseif action ~= nil and action ~= '' then
-            engine.Err('Use /gcconfig to show the path, or /gcconfig init to create a template.'); return
+            engine.Err('Use /meeb config to show the path, or /meeb config init to create a template.'); return
         end
         engine.Say('Character config: ' .. path)
         engine.Say('Shared by every character: ' .. config.SharedPath()
-            .. (exists(config.SharedPath()) and '' or ' (none yet; /gcedit, MeebSwap settings makes it)'))
+            .. (exists(config.SharedPath()) and '' or ' (none yet; /meeb edit, MeebSwap settings makes it)'))
         local owners = engine.settings.HUDOwners
         local binds = engine.settings.Keybinds
         engine.Say('Effective HUDOwners: ' .. (type(owners) == 'table' and #owners > 0
             and table.concat(owners, ', ') or '(none)') .. '; MeebSwap keybinds: '
             .. (type(binds) == 'table' and #binds or 0))
-        engine.Say(exists(path) and 'Edit its settings table (or /gcedit, MeebSwap settings), then reload the job. char.lua wins over the shared file; job files win over both.'
-            or 'Run /gcconfig init to create it. Put personal preferences here, outside common/.')
+        engine.Say(exists(path) and 'Edit its settings table (or /meeb edit, MeebSwap settings), then reload the job. char.lua wins over the shared file; job files win over both.'
+            or 'Run /meeb config init to create it. Put personal preferences here, outside common/.')
     end
 
     -- The defaults, then meebswap-shared.lua (every character), then char.lua (this one). The editor reads each layer
     -- (SharedConfig, CharConfig) and the defaults (DefaultSettings) to show where a value comes from.
     function config.Install(engine)
         engine.ConfigCommand = function(action) return config.Command(engine, action) end
-        engine.CharConfigPath, engine.CharConfigTemplate = config.Path, TEMPLATE -- /gcedit writes settings there
+        engine.CharConfigPath, engine.CharConfigTemplate = config.Path, TEMPLATE -- /meeb edit writes settings there
         engine.SharedConfigPath, engine.CheckConfig = config.SharedPath, config.Check
         engine.DefaultSettings = {}
         for k, v in pairs(engine.settings) do engine.DefaultSettings[k] = v end

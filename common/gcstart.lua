@@ -1,6 +1,6 @@
 -- A job with no <JOB>.lua in the character folder: LuAshitacast loads its DefaultProfile (state.lua AutoLoadProfile),
 -- which MeebSwap sets to this file (gcinclude, once per character). It loads MeebSwap's example for the job, so
--- /gcbuild, /gcimport and /gcedit work from login on, and says what to do. The editor treats it as the example:
+-- /meeb build, /meeb import and /meeb edit work from login on, and says what to do. The editor treats it as the example:
 -- its Save writes <Name>_<ID>\<JOB>.lua, never examples\ (gcinclude.LoadedFromExamples).
 
 local install = AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\'
@@ -33,8 +33,8 @@ profile.OnLoad = function()
         end
     end
     say('No ' .. job .. '.lua in your character folder: MeebSwap\'s ' .. job .. ' example is loaded. '
-        .. ((gs ~= nil) and ('/gcimport ' .. gs .. ' brings your GearSwap sets in') or
-            '/gcbuild keeps only the gear you own; /gcimport <file> brings a GearSwap file\'s sets in')
+        .. ((gs ~= nil) and ('/meeb import ' .. gs .. ' brings your GearSwap sets in') or
+            '/meeb build keeps only the gear you own; /meeb import <file> brings a GearSwap file\'s sets in')
         .. '. Save in the set editor makes it your ' .. job .. '.lua.')
 end
 return profile

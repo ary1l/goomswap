@@ -240,7 +240,7 @@ local function step(ind)
     return string.find(ind, '\t', 1, true) and '\t' or '    '
 end -- one more level, as the file indents
 
--- Slots commented out inside a set (`--Ear1 = 'Ishvara Earring', -- not owned`, as /gcbuild leaves them): { [Slot] =
+-- Slots commented out inside a set (`--Ear1 = 'Ishvara Earring', -- not owned`, as /meeb build leaves them): { [Slot] =
 -- { ls, le (the line), ind, name, why } } for slots the set does not have. Filling one rewrites that line.
 local function ghosts_of(text, vstart, close, slots)
     local out, p = nil, line_end(text, vstart)
@@ -264,7 +264,7 @@ local function ghosts_of(text, vstart, close, slots)
                 le = le,
                 ind = ind,
                 name = name,
-                -- the last comment: /gcbuild adds its note after the line's own (--5 -- not owned)
+                -- the last comment: /meeb build adds its note after the line's own (--5 -- not owned)
                 why = string.match(string.sub(rest, after), '.*%-%-%s*(.-)%s*$'),
             }
         end
@@ -398,7 +398,7 @@ local function with_fallback(raw, when, els)
 end
 
 -- The set's value from scratch, LAC style (only for a set whose entries share lines).
--- A slot commented out, as /gcbuild leaves gear you lack: --Range = 'Annihilator', -- note
+-- A slot commented out, as /meeb build leaves gear you lack: --Range = 'Annihilator', -- note
 local function comment_line(slot, raw, why)
     return '--'
         .. slot
@@ -584,7 +584,7 @@ local function modes_splice(s, base, adds, out)
         local all = {}
         for _, m in ipairs(base) do all[#all + 1] = m end
         for _, m in ipairs(adds) do all[#all + 1] = m end
-        return list_before_initialize(s, 'MeleeModes', all, '/mset modes (added by /gcedit)', out)
+        return list_before_initialize(s, 'MeleeModes', all, '/mset modes (added by /meeb edit)', out)
     end
     for _, m in ipairs(adds) do
         if not seen[string.lower(m)] then names[#names + 1] = m end
@@ -628,8 +628,8 @@ end
 
 -- Whether name is one of Weapon_<mode>'s own sets, worn in its place: _1h (no dual wield), _<mset> or <mset>
 -- (Weapon_Mpu_Acc, Weapon_MpuAcc: the engine reads both), each with _1h too. msets: the /mset modes.
--- /gcbuild's notes in a job file: its header (the comment lines at the top, when the first says "Proposed by
--- /gcbuild": a snapshot of that day) and its note after a slot ("-- example: X", "-- in Slip 23: move it to a
+-- /meeb build's notes in a job file: its header (the comment lines at the top, when the first says "Proposed by
+-- /meeb build": a snapshot of that day) and its note after a slot ("-- example: X", "-- in Slip 23: move it to a
 -- wardrobe", "-- your augments differ from the example's: ..."). The slots it commented out (-- not owned) stay: the
 -- editor's To fill reads them. Returns how many, and the text without them.
 local BUILD_NOTE = { "^example: ", ": move it to a wardrobe", "your augments differ from the example's" }
@@ -640,7 +640,7 @@ local function build_notes(text)
         if (line == '') and (nl == '') then break end
         local drop = false
         if head then
-            if first and string.match(line, '^%-%- Proposed by /gcbuild') then
+            if first and string.match(line, '^%-%- Proposed by /meeb build') then
                 n, drop = n + 1, true
             elseif (not first) and (n > 0) and string.match(line, '^%-%-') then
                 drop = true
@@ -704,7 +704,7 @@ local function weapon_modes_splice(s, newSets, out, newModes)
     end
     if #adds == 0 then return true, {} end
     if p == nil then
-        return list_before_initialize(s, 'WeaponModes', names, '/wm modes (added by /gcedit)', out), adds
+        return list_before_initialize(s, 'WeaponModes', names, '/wm modes (added by /meeb edit)', out), adds
     end
     -- the list's own text (comments, quoting, layout) is kept: the new modes go before its closing brace
     local at, inside = p + #pre, string.sub(list, 2, -2)

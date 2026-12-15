@@ -1,4 +1,4 @@
--- MeebSwap's companion app (GoomSuite.exe, before: MeebSwap.exe): the set editor (/gcedit) in its own window, outside the game.
+-- MeebSwap's companion app (GoomSuite.exe, before: MeebSwap.exe): the set editor (/meeb edit) in its own window, outside the game.
 -- It runs MeebSwap's own editor files (luashitacast\common\gcedit*.lua, from the game's folder) through stand-ins
 -- for the game (shim\): an Ashita-style imgui on cimgui-love, and Ashita / LuaAshitacast / MeebSwap read from what
 -- each character's game sends over the link (link.lua; the game connects by itself). Bag moves, Save's reload and other
@@ -210,7 +210,7 @@ local function activate(c)
     E.Refresh()
 end
 
--- MeebSwap's own gcedit.Open on its job file, as /gcedit does; or on a draft (src read, target written by Save)
+-- MeebSwap's own gcedit.Open on its job file, as /meeb edit does; or on a draft (src read, target written by Save)
 local function open_editor(c, setName, slot, draft)
     activate(c)
     if app.editor == nil then
@@ -388,7 +388,7 @@ L.On.report = function(c, text, bad)
         if gcmove.OnChange ~= nil then pcall(gcmove.OnChange) end -- the editor reads the bags again
     end
 end
-L.On.draft = function(c, d) -- /gcimport @app: its draft, made by its game
+L.On.draft = function(c, d) -- /meeb import @app: its draft, made by its game
     if type(d) ~= 'table' or (type(d.src) ~= 'string') then return end
     if (app.active ~= c) and (app.editor ~= nil) and app.editor.IsOpen() and app.editor.Dirty() then
         E.Note('Save or undo your edits first, then import again.', true)
@@ -1373,8 +1373,8 @@ local function draw_welcome()
         end
         step(seen, 'Start the game with a MeebSwap job file loaded (copy examples\\<JOB>.lua into your character'
             .. ' folder, then /lac load).')
-        step(online, 'It connects by itself within a few seconds. In game, /gcapp says whether it is connected'
-            .. ' (/gcapp on if you turned it off); /lac reload after updating MeebSwap\'s common folder.')
+        step(online, 'It connects by itself within a few seconds. In game, /meeb app says whether it is connected'
+            .. ' (/meeb app on if you turned it off); /lac reload after updating MeebSwap\'s common folder.')
         step(app.db ~= nil, 'The game writes its item data once (a few seconds); then the job file opens here.')
         cimgui.Spacing()
         if button('Set up a game folder##wel_setup', P.btn, nil, true) then setup_open() end
@@ -1477,15 +1477,15 @@ local function draw_chars()
         end
         cimgui.Spacing()
         cimgui.PushTextWrapPos(0)
-        cimgui.TextDisabled('Drop a GearSwap job file on this window: /gcimport makes a draft of it for the open'
+        cimgui.TextDisabled('Drop a GearSwap job file on this window: /meeb import makes a draft of it for the open'
             .. ' character, here or in its game (no game: here).')
         cimgui.PopTextWrapPos()
     end)
 end
 
 -- A GearSwap job file dropped on the window: checked, then the app asks where its draft opens (here or in the
--- game's set editor); then it goes into the open character's folder as <Name>_<JOB>.lua (as /gcimport's steps say)
--- and /gcimport runs in its game ('@app': the draft comes back here). No game: /gcimport's own code runs here.
+-- game's set editor); then it goes into the open character's folder as <Name>_<JOB>.lua (as /meeb import's steps say)
+-- and /meeb import runs in its game ('@app': the draft comes back here). No game: /meeb import's own code runs here.
 local import_go
 local function import_dropped(path)
     local c = app.active
@@ -1496,7 +1496,7 @@ local function import_dropped(path)
     if f == nil then E.Note('Cannot read ' .. base .. '.', true) return end
     local text = f:read('*a') or ''
     f:close()
-    -- /gcimport reads any file that sets sets (a job file's get_sets, Mote's / Selindrile's init_gear_sets in a
+    -- /meeb import reads any file that sets sets (a job file's get_sets, Mote's / Selindrile's init_gear_sets in a
     -- _Gear.lua...): one that never names them is not a GearSwap file
     if string.find(text, '%f[%w_]sets%f[^%w_]') == nil then
         E.Note(base .. ' has no GearSwap sets in it.', true)
@@ -1515,18 +1515,18 @@ local function import_dropped(path)
     if c.online then app.importAsk = ask else import_go(ask, true) end -- no game: only here
 end
 
--- No game: /gcimport's own code (common\gcgsimport.lua) runs here, on the item data its game wrote last
+-- No game: /meeb import's own code (common\gcgsimport.lua) runs here, on the item data its game wrote last
 local function import_here(c, name, job)
     if app.db == nil then E.Note('No item data yet: start the game once with this app open.', true) return end
     local okG, G = pcall(gFunc.LoadFile, 'common\\gcgsimport.lua')
     local okF, setFile = pcall(gFunc.LoadFile, 'common\\gcsetfile.lua')
     if (not okG) or (type(G) ~= 'table') or (not okF) or (type(setFile) ~= 'table') then
-        E.Note('/gcimport did not load: ' .. tostring(okG and setFile or G), true)
+        E.Note('/meeb import did not load: ' .. tostring(okG and setFile or G), true)
         return
     end
     local ok, job2, proposed = pcall(G.Run, { name, job }, function(t) E.Note(t, false) end,
         function(t) E.Note(t, true) end, setFile)
-    if not ok then E.Note('/gcimport: ' .. tostring(job2), true) return end
+    if not ok then E.Note('/meeb import: ' .. tostring(job2), true) return end
     if job2 == nil then return end -- (it said why)
     local d, why = draft_spec(c, job2, proposed, true)
     if d == nil then E.Note(why, true) return end
@@ -1536,7 +1536,7 @@ local function import_here(c, name, job)
 end
 
 -- Selindrile's <Name>-Items.lua (its gear.X), from beside the dropped file into the character's folder, where
--- /gcimport reads it (G.ItemsFile: <Name>-Items.lua beside the file). One there already is kept.
+-- /meeb import reads it (G.ItemsFile: <Name>-Items.lua beside the file). One there already is kept.
 local function copy_items_file(ask, dir, char)
     if ask.dir == nil then return end
     local prefix = string.match(ask.base, '^([^_]+)_')
@@ -1583,7 +1583,7 @@ import_go = function(ask, here)
     copy_items_file(ask, dir, h.char)
     if not c.online then import_here(c, name, ask.job) return end
     if c.Send({ t = 'cmd', text = '/lac fwd gcimport ' .. (here and '@app ' or '') .. name .. ' ' .. ask.job }) then
-        E.Note(name .. ' is in ' .. name_of(c) .. '\'s folder; /gcimport runs in its game: its draft opens '
+        E.Note(name .. ' is in ' .. name_of(c) .. '\'s folder; /meeb import runs in its game: its draft opens '
             .. (here and 'here.' or 'in the game\'s set editor.'), false)
     end
 end

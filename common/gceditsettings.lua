@@ -1,4 +1,4 @@
--- /gcedit: the settings files. This character's char.lua, and meebswap-shared.lua that every character uses under
+-- /meeb edit: the settings files. This character's char.lua, and meebswap-shared.lua that every character uses under
 -- its own (the engine reads the defaults, then the shared file, then char.lua; job files after). Both are
 -- `return { settings = {...} }`: a change rewrites only its key, after a backup (once per editor session), and only
 -- when the file still loads. Heading prefs and folded headings ride on it. No drawing.
@@ -6,7 +6,7 @@ return function(o) -- o: { engine() -> gcinclude, setFile, groups (gceditgroups)
     local S = {}
     local F, G = o.setFile, o.groups
     local SHARED_TEMPLATE = [[-- meebswap-shared.lua: MeebSwap settings for every character on this PC.
--- A character's char.lua wins over these, and a job file over both. /gcedit's Settings writes here.
+-- A character's char.lua wins over these, and a job file over both. /meeb edit's Settings writes here.
 return {
     settings = {
     },

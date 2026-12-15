@@ -1,4 +1,4 @@
--- /gcbug: the bug report's capture and send. Capture: MeebSwap's version, the job file's name, zone and job, the last
+-- /meeb bug: the bug report's capture and send. Capture: MeebSwap's version, the job file's name, zone and job, the last
 -- errors (GcRecentErrors), with character names, the Windows user name and the Ashita folder left out. Send: to
 -- MeebSuite's report relay (a Cloudflare Worker that opens an issue on GitHub: no account, no email), by Windows' own
 -- curl.exe with no window, checked each frame (Poll). The window is the set editor's (gcedit.Bug).

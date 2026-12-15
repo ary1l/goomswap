@@ -1,4 +1,4 @@
--- /gcedit's controls for table values, so a list or a table is never typed as Lua: names as chips (x takes one out,
+-- /meeb edit's controls for table values, so a list or a table is never typed as Lua: names as chips (x takes one out,
 -- a box adds one), name -> value rows, Packer counts (a number, a stack, all) and keybinds (modifier ticks, a key, a
 -- command). Each returns the whole new value when it changed this frame, else nil; the caller saves it. Values are
 -- copied, never changed in place. No file access.
@@ -672,7 +672,7 @@ return function(imgui, palette, set_tip)
     local KEYS = {}
     for i = 1, 12 do KEYS[#KEYS + 1] = 'F' .. i end
     for c in string.gmatch('ABCDEFGHIJKLMNOPQRSTUVWXYZ', '.') do KEYS[#KEYS + 1] = c end
-    for i = 0, 9 do KEYS[#KEYS + 1] = tostring(i) end -- the keys MeebSwap's own binds use; others: /gckey
+    for i = 0, 9 do KEYS[#KEYS + 1] = tostring(i) end -- the keys MeebSwap's own binds use; others: /meeb key
     W.KEYS = KEYS
     function W.KeyText(key) -- '^!F1' -> 'Ctrl+Alt+F1'
         local mods, rest = string.match(key or '', '^([%^!%+@#]*)(.*)$')

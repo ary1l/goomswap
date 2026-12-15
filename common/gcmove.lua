@@ -337,7 +337,7 @@ end
 
 -- Queue moves. pieces: { { bag, index, id, name, extra? } } (extra: the copy's Extra, to know it again);
 -- to: a bag id. Each piece goes through Inventory when neither end is Inventory. opts.takeOff: a worn piece is taken
--- off first and its slot kept empty (lock owner 'move', /gcmove release); else a worn piece isn't moved.
+-- off first and its slot kept empty (lock owner 'move', /meeb move release); else a worn piece isn't moved.
 -- Returns how many were queued and why any were not.
 function M.Move(pieces, to, opts)
     local queued, skipped = 0, {}

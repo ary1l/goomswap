@@ -130,7 +130,7 @@ local function handle(conn, m)
         fire('icons', c, m.ids, m.bad)
     elseif m.t == 'report' then
         fire('report', c, m.text, m.bad)
-    elseif m.t == 'draft' then -- a draft its game made for the app's editor (/gcimport @app)
+    elseif m.t == 'draft' then -- a draft its game made for the app's editor (/meeb import @app)
         fire('draft', c, m.value)
     end
     if (c.incoming ~= nil) and complete(c.incoming) then

@@ -211,7 +211,7 @@ end
 -- gcinclude, as the editor uses it (gearEngine): one object per character, which the editor keeps; the game's data
 -- (every plain field of gcinclude: settings, DefaultSettings, sets, lists, Rules...) replaced in it, in place, as
 -- it arrives; what the engine answers about now (dual wield...) from the game; what it would do in game sent back.
-local function check_config(values) -- gcruntime's config.Check: what /gcedit's settings writes must pass
+local function check_config(values) -- gcruntime's config.Check: what /meeb edit's settings writes must pass
     if type(values) ~= 'table' then return nil, 'must return a table' end
     if values.settings ~= nil and type(values.settings) ~= 'table' then return nil, 'settings must be a table' end
     if values.sets ~= nil and type(values.sets) ~= 'table' then return nil, 'sets must be a table' end

@@ -1,11 +1,11 @@
--- Ashita /gcedit window. gcinclude loads this module on demand and closes it on unload.
+-- Ashita /meeb edit window. gcinclude loads this module on demand and closes it on unload.
 -- File patches, navigation, panels, and inspection views live in separate helpers.
 -- Job handlers are inspected as text, never executed by the editor.
 -- Icons use game item bitmaps; texture loading follows Thorny's tHotBar (MIT).
 
 local gcedit = {}
 gcedit.VERSION = '?' -- (without gcinclude: the app sets its own version here)
--- the version shown in the Editor menu and Settings' Home page: the engine's (gcinclude.Version), as the app and /gchelp
+-- the version shown in the Editor menu and Settings' Home page: the engine's (gcinclude.Version), as the app and /meeb help
 local function shown_version()
     local g = (type(gcinclude) == 'table') and gcinclude or nil
     return (g ~= nil and type(g.Version) == 'string') and g.Version or gcedit.VERSION
@@ -111,7 +111,7 @@ end
 
 
 -- Static editor palette: blue focus, amber edits, violet RP; no animated effects.
--- /gcedit: palette and its colour-preset recolouring (gctheme, shared with MeebUI).
+-- /meeb edit: palette and its colour-preset recolouring (gctheme, shared with MeebUI).
 local palette = {
     bg = { 0.052, 0.064, 0.086, 0.97 },
     panel = { 0.064, 0.080, 0.108, 1.0 },
@@ -608,13 +608,13 @@ ctx.draw_png = draw_png -- (the set list's theme picture)
 
 local function load_model(document)
     document = document or editorState.document
-    local text = read_file(document.sourcePath or document.path) -- a /gcbuild draft is read from <JOB>.proposed.lua
+    local text = read_file(document.sourcePath or document.path) -- a /meeb build draft is read from <JOB>.proposed.lua
     if text == nil then return nil, 'cannot read ' .. (document.sourcePath or document.path) end
     local model, err = setFile.Parse(text)
     if model == nil then
-        -- a Windower GearSwap file (Mote's / Selindrile's init_gear_sets, get_sets): /gcimport makes a draft of it
+        -- a Windower GearSwap file (Mote's / Selindrile's init_gear_sets, get_sets): /meeb import makes a draft of it
         if string.find(text, 'function%s+init_gear_sets') or string.find(text, 'function%s+get_sets') then
-            err = tostring(err) .. '. It looks like a GearSwap file: /gcimport '
+            err = tostring(err) .. '. It looks like a GearSwap file: /meeb import '
                 .. (string.match(document.path or '', '([^\\/]+)$') or '<file>') .. ' makes a MeebSwap draft of it'
         end
         return nil, err
@@ -1667,7 +1667,7 @@ ctx.draw_packer_menu = function(B)
             if mine ~= nil then pick('Take out of this list', nil) end
         end
     end
-    -- Pack (/gcpack): this character's PackExclude, saved at once in char.lua (any job)
+    -- Pack (/meeb pack): this character's PackExclude, saved at once in char.lua (any job)
     imgui.Separator()
     local cur = settingsFiles.Get('PackExclude')
     local list, at = {}, nil
@@ -1686,7 +1686,7 @@ ctx.draw_packer_menu = function(B)
         imgui.CloseCurrentPopup()
     end
     if imgui.IsItemHovered() then
-        set_tip('/gcpack never stores this on a slip. Saved in char.lua (PackExclude), so this character only. '
+        set_tip('/meeb pack never stores this on a slip. Saved in char.lua (PackExclude), so this character only. '
             .. 'All of the list: Settings, Items & Packer.')
     end
     imgui.EndPopup()
@@ -1865,7 +1865,7 @@ ctx.draw_all_bags = function()
             imgui.OpenPopup('##gcb_packer')
         end
         if (editorState.ui.bagDrag == nil) and imgui.IsItemHovered() then
-            set_tip('Right-click: how many Packer keeps (Get gear), or Never pack (/gcpack).')
+            set_tip('Right-click: how many Packer keeps (Get gear), or Never pack (/meeb pack).')
         end
     end
     ctx.draw_packer_menu(B)
@@ -2051,7 +2051,7 @@ ctx.restore_backup = function(b) -- true when written
         ui.notice, ui.noticeBad = 'Restored ' .. editorState.document.file .. ' from ' .. b.when .. '.', false
         return true
     end
-    gearEngine.Say('/gcedit: restored ' .. editorState.document.file .. ' from ' .. b.when .. '; reloading')
+    gearEngine.Say('/meeb edit: restored ' .. editorState.document.file .. ' from ' .. b.when .. '; reloading')
     ui.saving, ui.notice, ui.noticeBad = true, 'Restored: reloading the job file...', false
     GcEditReopen = nil
     fileWriter.Write(path .. '.gcedit-reopen', tostring(os.time()) .. '\n' .. (editorState.selection.setName or '')
@@ -2377,7 +2377,7 @@ end
 
 -- Editor colours, chosen here (the theme button) and kept per character in <Name>_<id>\gcedit-theme.txt: 'bar' (what
 -- the bar uses; the default), 'meebui' (the preset MeebUI saved for this character), 'meebswap' (MeebSwap's own) or
--- one of the presets. Hovering a choice in the menu previews it; the bar keeps its own (/gcbar theme, Theme).
+-- one of the presets. Hovering a choice in the menu previews it; the bar keeps its own (/meeb bar theme, Theme).
 local themeChoice, themeTarget, themeApplied, themeLabel, goomuiFound = nil, nil, false, '', nil
 local THEME_SWATCH = { 'mp', 'hp_full', 'tp_rdy', 'hp_25', 'hp_0' } -- the editor's focus, ok, RP, warn and bad accents
 local THEME_CELL = { 128, 0 }
@@ -2542,7 +2542,7 @@ ctx.theme_list = function(t)
     return previewing, preview
 end
 local function theme_menu()
-    -- /gcbar theme changed it
+    -- /meeb bar theme changed it
     if (themeChoice == 'bar') and (bar_theme() ~= themeTarget) then theme_set('bar', false) end
     local t = themes()
     local previewing, preview = false, nil
@@ -2551,7 +2551,7 @@ local function theme_menu()
         imgui.OpenPopup('##theme_options')
     end
     if imgui.IsItemHovered() then
-        set_tip('Editor colours (hover a choice to preview). The bar keeps its own: /gcbar theme, or Theme in char.lua.')
+        set_tip('Editor colours (hover a choice to preview). The bar keeps its own: /meeb bar theme, or Theme in char.lua.')
     end
     if (t ~= nil) and imgui.BeginPopup('##theme_options') then
         previewing, preview = ctx.theme_list(t)
@@ -2561,11 +2561,11 @@ local function theme_menu()
 end
 
 do -- (in a block: the main chunk is at Lua's 200 locals)
--- "Keep only my gear": /gcbuild on the live job, after the changes are saved or dropped (the draft replaces this view).
+-- "Keep only my gear": /meeb build on the live job, after the changes are saved or dropped (the draft replaces this view).
 ctx.build_button = function(id)
     imgui.PushStyleColor(ImGuiCol_Button, palette.save)
     imgui.PushStyleColor(ImGuiCol_ButtonHovered, palette.saveHi)
-    local go = imgui.SmallButton('Keep only my gear (/gcbuild)##' .. id)
+    local go = imgui.SmallButton('Keep only my gear (/meeb build)##' .. id)
     imgui.PopStyleColor(2)
     if imgui.IsItemHovered() then
         set_tip(
@@ -2585,7 +2585,7 @@ ctx.build_button = function(id)
     end
 end
 
--- == Getting started: the first steps for a job file new to MeebSwap (the example as is, or a /gcbuild draft), each
+-- == Getting started: the first steps for a job file new to MeebSwap (the example as is, or a /meeb build draft), each
 -- ticked from what MeebSwap can see, until every one is done or it is hidden. preferences.start: 'on' (shown),
 -- 'saved' (shown, saved once since), 'off' (done or hidden: not again for this job file). ==
 local function start_steps()
@@ -2609,7 +2609,7 @@ local function start_steps()
             and not string.find(string.lower(doc.path), '\\examples\\', 1, true)), act = 'save',
             text = 'Saved once: Save + reload writes your file (the old one kept as a backup)' },
         { done = (type(settings) == 'table') and (settings.DisplayBar == true), act = 'bar',
-            text = 'The status bar on (/gcbar)' },
+            text = 'The status bar on (/meeb bar)' },
     }
 end
 local function start_dot(col, filled) -- a status dot at the line's start, then room for it
@@ -2676,7 +2676,7 @@ ctx.draw_start = function()
         imgui.TextColored(st.done and palette.dim or palette.text, st.text)
         if not st.done then
             if st.act == 'build' then
-                start_right('Keep only my gear (/gcbuild)')
+                start_right('Keep only my gear (/meeb build)')
                 ctx.build_button('gcstart_build')
             elseif st.act == 'fill' then
                 start_right('To fill')
@@ -2753,7 +2753,7 @@ local function body()
                 .. 'Live modes, settings and action history are left out.')
         end
     end
-    -- /gcbuild's notes (its header, a slot's "example: / move it to a wardrobe"), when the file has any: a button
+    -- /meeb build's notes (its header, a slot's "example: / move it to a wardrobe"), when the file has any: a button
     -- here (it was in the Editor menu, out of sight). Counted again only when the file's text changes
     local doc = editorState.document
     if (doc.model ~= nil) and (doc.notesText ~= doc.model.text) then
@@ -2761,16 +2761,16 @@ local function body()
     end
     if doc.dropNotes then
         imgui.SameLine(0, 10)
-        if imgui.SmallButton('Keep /gcbuild notes##gct_n') then doc.dropNotes, doc.revision = nil, doc.revision + 1 end
+        if imgui.SmallButton('Keep /meeb build notes##gct_n') then doc.dropNotes, doc.revision = nil, doc.revision + 1 end
         if imgui.IsItemHovered() then set_tip('They go on Save. Click to keep them.') end
     elseif (doc.notesN or 0) > 0 then
         imgui.SameLine(0, 10)
-        if imgui.SmallButton('Remove /gcbuild notes (' .. doc.notesN .. ')##gct_n') then
+        if imgui.SmallButton('Remove /meeb build notes (' .. doc.notesN .. ')##gct_n') then
             doc.dropNotes, doc.revision = true, doc.revision + 1
-            feedback('/gcbuild notes go on Save (' .. doc.notesN .. ').')
+            feedback('/meeb build notes go on Save (' .. doc.notesN .. ').')
         end
         if imgui.IsItemHovered() then
-            set_tip("What /gcbuild wrote that day: the header at the top, and notes after slots (\"example: ...\", "
+            set_tip("What /meeb build wrote that day: the header at the top, and notes after slots (\"example: ...\", "
                 .. "\"move it to a wardrobe\", \"your augments differ\"). The slots it left out (-- not owned) "
                 .. 'stay: To fill lists them.')
         end
@@ -2944,7 +2944,7 @@ local function body()
         imgui.PopTextWrapPos()
     end
     local starting = ctx.draw_start() -- Getting started: the example line below is then its first step
-    if editorState.document.example and not editorState.document.inactive and not starting then -- /gcbuild: live job
+    if editorState.document.example and not editorState.document.inactive and not starting then -- /meeb build: live job
         imgui.TextColored(
             palette.blue,
             'This is the '
@@ -2977,7 +2977,7 @@ local function body()
                 .. ' left')
             imgui.SameLine()
             if imgui.SmallButton('Stop##gcmv_stop') then gcmove.Cancel() end
-            if imgui.IsItemHovered() then set_tip('Stop after the move in flight (/gcmove cancel).') end
+            if imgui.IsItemHovered() then set_tip('Stop after the move in flight (/meeb move cancel).') end
         end
         if #kept > 0 then
             if pending > 0 then imgui.SameLine(0, 16) end
@@ -2986,7 +2986,7 @@ local function body()
             if imgui.SmallButton('Put back##gcmv_rel') then gcmove.Release() end
             if imgui.IsItemHovered() then
                 set_tip('The piece goes back to the bag it came from (augmented since or not), then sets swap '
-                    .. table.concat(kept, ', ') .. ' again (/gcmove release). Kept empty till then so a set doesn\'t '
+                    .. table.concat(kept, ', ') .. ' again (/meeb move release). Kept empty till then so a set doesn\'t '
                     .. 'put it back on while you trade it.')
             end
         end
@@ -3245,7 +3245,7 @@ local function theme()
 end
 
 -- Restore ImGui windows and style stacks if a draw callback fails.
--- /gcedit: ImGui begin/end pairing guard (a draw error must not leave windows or styles open).
+-- /meeb edit: ImGui begin/end pairing guard (a draw error must not leave windows or styles open).
 local OPENERS = {
     BeginChild = 'EndChild',
     BeginPopup = 'EndPopup',
@@ -3456,7 +3456,7 @@ local function render()
     imgui.PopStyleColor(n)
     profiler.Finish('Render', timing)
     if not ok then
-        -- unsaved edits survive the error: the next /gcedit on the same file reopens them
+        -- unsaved edits survive the error: the next /meeb edit on the same file reopens them
         local kept = editorState.open and (dirty_count() > 0)
         if kept then
             local copy = {}
@@ -3464,8 +3464,8 @@ local function render()
             rescued = { path = editorState.document.path, state = copy }
         end
         gcedit.Close()
-        gearEngine.Err('/gcedit closed after an error: ' .. tostring(err)
-            .. (kept and ' Unsaved edits kept: /gcedit to reopen them.' or ''))
+        gearEngine.Err('/meeb edit closed after an error: ' .. tostring(err)
+            .. (kept and ' Unsaved edits kept: /meeb edit to reopen them.' or ''))
     elseif editorState.open and (editorState.ui.open[1] == false) then
         -- X again while asked: close, dropping them
         if editorState.ui.force or (dirty_count() == 0) or (editorState.ui.confirm == 'close') then
@@ -3478,7 +3478,7 @@ end
 
 ---------------------------------------------------------------------------------------------------------------------
 
--- draft (from /gcbuild): { src = <JOB>.proposed.lua (read), target = the job file Save writes, reload = the command
+-- draft (from /meeb build): { src = <JOB>.proposed.lua (read), target = the job file Save writes, reload = the command
 -- after Save ('/lac reload' when target is the loaded file, else '/lac load') }.
 function gcedit.Open(include, setName, slot, draft)
     gearEngine = include
@@ -3488,7 +3488,7 @@ function gcedit.Open(include, setName, slot, draft)
     if (themeChoice == nil) then theme_load() else theme_set(themeChoice, false) end -- the editor's own colours
     use_theme(themeTarget)
     if (draft == nil) and ((gProfile == nil) or (type(gProfile.FilePath) ~= 'string')) then
-        gearEngine.Err('/gcedit: no job file loaded (/lac load).')
+        gearEngine.Err('/meeb edit: no job file loaded (/lac load).')
         return
     end
     local player = AshitaCore:GetMemoryManager():GetPlayer()
@@ -3504,13 +3504,13 @@ function gcedit.Open(include, setName, slot, draft)
             editorState.cache = {}
             bind_actions()
             rescan()
-            gearEngine.Say('/gcedit: unsaved edits restored.')
+            gearEngine.Say('/meeb edit: unsaved edits restored.')
             ashita.events.register('d3d_present', 'gcedit_render', (gearEngine.Guard or function(_, f) return f end)('Set editor', render))
             ctx.watch_bags(true)
             return
         end
         if draft ~= nil then
-            gearEngine.Say('/gcedit: unsaved edits from the last error are kept; /gcedit on the job file reopens them.')
+            gearEngine.Say('/meeb edit: unsaved edits from the last error are kept; /meeb edit on the job file reopens them.')
         else
             rescued = nil -- another job's file: the old edits do not apply
         end
@@ -3521,7 +3521,7 @@ function gcedit.Open(include, setName, slot, draft)
         sourcePath = draft and draft.src,
         reloadCommand = draft and draft.reload,
         draft = draft ~= nil,
-        job = fileJob, -- draft.job: another job's (/gcimport), not loaded
+        job = fileJob, -- draft.job: another job's (/meeb import), not loaded
         level = not (draft and draft.inactive) and (fileJob == player:GetMainJob()) and player:GetMainJobLevel() or nil,
         preferences = editorPreferences.Load(path),
         fold = GcEditFold or {}, -- folded headings: this game session's
@@ -3536,7 +3536,7 @@ function gcedit.Open(include, setName, slot, draft)
     editorState.document.inactive = (draft ~= nil) and (draft.inactive == true) -- Save file, the active job kept
     local model, err = load_model()
     if model == nil then
-        gearEngine.Err('/gcedit: ' .. tostring(err))
+        gearEngine.Err('/meeb edit: ' .. tostring(err))
         set_state(nil)
         return
     end
@@ -3558,7 +3558,7 @@ function gcedit.Open(include, setName, slot, draft)
             end
         end
         if want == nil then
-            gearEngine.Say('/gcedit: no set named ' .. setName .. ' in ' .. editorState.document.file)
+            gearEngine.Say('/meeb edit: no set named ' .. setName .. ' in ' .. editorState.document.file)
         end
     end
     editorState.selection.setName = want or (model.byName.Idle and 'Idle') or (model.list[1] and model.list[1].name)
@@ -3633,7 +3633,7 @@ function gcedit.Reload()
     rescan()
 end
 
--- /gcedit while open: with unsaved changes, ask in the window first.
+-- /meeb edit while open: with unsaved changes, ask in the window first.
 function gcedit.RequestClose()
     if not editorState.open then return end
     if dirty_count() == 0 then
@@ -3643,7 +3643,7 @@ function gcedit.RequestClose()
     end
 end
 
--- /gcedit <set> while open: go to that set, keeping the changes.
+-- /meeb edit <set> while open: go to that set, keeping the changes.
 function gcedit.Request(kind) -- the bar's '+ new mode...' / '+ add...' (gcinclude.EditorRequest), on the next frame
     if not editorState.open then return end
     if (kind == 'wm') then editorState.ui.requestNewWm = true
@@ -3654,7 +3654,7 @@ function gcedit.Request(kind) -- the bar's '+ new mode...' / '+ add...' (gcinclu
         editorState.ui.settingsOpen, editorState.ui.settingsFind = { true }, { string.sub(kind, 9) }
     elseif (type(kind) == 'string') and string.match(kind, '^%a+Modes$') then -- MainModes...: Settings, found
         editorState.ui.settingsOpen, editorState.ui.settingsFind = { true }, { kind }
-    elseif (type(kind) == 'string') and string.match(kind, '^page:') then -- /gcgrid settings: Settings on a page
+    elseif (type(kind) == 'string') and string.match(kind, '^page:') then -- /meeb grid settings: Settings on a page
         editorState.ui.settingsOpen, editorState.ui.settingsFind = { true }, { '' }
         editorState.ui.settingsCat = string.sub(kind, 6)
     end
@@ -3666,17 +3666,17 @@ function gcedit.OpenSettings() -- the companion app's strip and Home: MeebSwap s
     return true
 end
 
-function gcedit.Show(setName, slot) -- slot: select it too (the /gcgrid right-click)
+function gcedit.Show(setName, slot) -- slot: select it too (the /meeb grid right-click)
     if (not editorState.open) or (setName == nil) then return end
     local hit = editorState.document.model.byLower[string.lower(setName)]
     if hit == nil then
-        gearEngine.Say('/gcedit: no set named ' .. setName .. ' in ' .. editorState.document.file)
+        gearEngine.Say('/meeb edit: no set named ' .. setName .. ' in ' .. editorState.document.file)
         return
     end
     go_to(hit.name, slot, 'action')
 end
 
--- /gcedit last: the What goes on tab on that use of the set (a gcaction record's key: 'Weaponskill Leaden Salute').
+-- /meeb edit last: the What goes on tab on that use of the set (a gcaction record's key: 'Weaponskill Leaden Salute').
 function gcedit.PickRecord(setName, key)
     if (not editorState.open) or (setName == nil) or (key == nil) then return end
     local hit = editorState.document.model.byLower[string.lower(setName)]
@@ -3684,7 +3684,7 @@ function gcedit.PickRecord(setName, key)
     editorState.cache.recKey, editorState.cache.recFor, editorState.selection.tab = key, hit.name, 'action'
 end
 
--- /gcbug: the report window, in the editor's look (the theme's colours and mascot), open with or without the editor.
+-- /meeb bug: the report window, in the editor's look (the theme's colours and mascot), open with or without the editor.
 -- The data is collected when it opens (bug.Capture); Cancel or the window's x closes it; Send posts it (bug.Send, checked each frame by bug.Poll).
 gcedit.BugUI = { open = { false }, cat = 1, text = { '' } }
 function gcedit.BugUI.render()

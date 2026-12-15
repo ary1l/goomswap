@@ -2,15 +2,15 @@
 
 [Back to README](../README.md)
 
-Easiest: `/gcedit` → **MeebSwap settings**. **Change for** picks where a change goes.
+Easiest: `/meeb edit` → **MeebSwap settings**. **Change for** picks where a change goes.
 
 | Scope | Where |
 |---|---|
 | Every character | `luashitacast/meebswap-shared.lua` |
-| Every job on one character | `luashitacast/<Name>_<Id>/char.lua` (`/gcconfig init` makes it) |
+| Every job on one character | `luashitacast/<Name>_<Id>/char.lua` (`/meeb config init` makes it) |
 | One job | the job file: `gcinclude.settings.X = value` before `gcinclude.Initialize()` |
 
-Later wins: shared file, then `char.lua`, then the job file. `/gcconfig` prints the paths.
+Later wins: shared file, then `char.lua`, then the job file. `/meeb config` prints the paths.
 
 ```lua
 -- char.lua
@@ -48,7 +48,7 @@ Each mode (`/wm` `/mw` `/subw` `/rw` `/ammoset` `/mset` `/wsset` `/idleset` `/nu
 `/pupmode`) can step in your order, load on a value of your choice, and skip values when cycled (a click or its
 key). A skipped value is still picked by name (`/tankset meva`) or from the bar's menu.
 
-- **Job file**: `/gcedit` → MeebSwap settings → **Modes** → **Cycling and load**: drag a tag to move it, click its
+- **Job file**: `/meeb edit` → MeebSwap settings → **Modes** → **Cycling and load**: drag a tag to move it, click its
   dot to load on it, click its name to skip it. Written on Save:
 
 ```lua

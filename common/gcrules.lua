@@ -15,9 +15,9 @@
 -- wear: a set by name, with its weapon and /mset versions as gcinclude.ByName wears them (exact = true: that set
 -- only, as gFunc.EquipSet). item: slot -> item. layer: 'job' (the default: where a job file's own `if` goes, under
 -- MeebSwap's layers) or 'top' (over them; still under /lock, holds, Incapacitated, Sleeping, Doomed, SmartSwap and
--- the item a spell needs, as Dispelga's Daybreak). at: a spot in the job file's code (`gcinclude.RulesAt('Midcast 1')`, left by /gcedit's
+-- the item a spell needs, as Dispelga's Daybreak). at: a spot in the job file's code (`gcinclude.RulesAt('Midcast 1')`, left by /meeb edit's
 -- Convert where `if`s were), so the rule goes on exactly there; layer is then not used. stop: cancel the action (Precast, Ability, Weaponskill, Item, Preshot only: LAC's
--- CancelAction). off: kept, not used. note: your words, shown in /gcedit.
+-- CancelAction). off: kept, not used. note: your words, shown in /meeb edit.
 --
 -- Values: a text key takes 'Exact', { 'A', 'B' } (any of them), or { is = .., isnt = .., has = .., hasall = .., start = ..,
 -- ends = .. } (each a text or a list; has/start/ends match case as written, like string.find). A number key takes
@@ -54,7 +54,7 @@ R.TOGGLES = { dt = 'DTset', mdt = 'MDTset', kite = 'Kite', th = 'TH', sir = 'SIR
     aminon = 'Aminon', death = 'Death', songlock = 'SongLock', forcestring = 'String' }
 
 -- Each condition: what it reads (from the api), its kind, the phases it means something in (nil: every phase), and
--- what /gcedit's builder offers. LAC's gData fields (docs/gdata.html): Player Status HPP MPP TP IsMoving SubJob
+-- what /meeb edit's builder offers. LAC's gData fields (docs/gdata.html): Player Status HPP MPP TP IsMoving SubJob
 -- MainJobSync; Action Name Skill Element Type; ActionTarget Name Type HPP Distance; Environment DayElement
 -- WeatherElement Area Time; Pet HPP TP Name; PetAction Name Element.
 R.KEYS = {

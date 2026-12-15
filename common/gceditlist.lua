@@ -1,4 +1,4 @@
--- /gcedit: the set list, navigation, set status and RP.
+-- /meeb edit: the set list, navigation, set status and RP.
 return function(
     BASE, CHILD_BORDERS, GROUPS, SCREEN, SLOT_BIT, current, editorData, editorPanels, editorPreferences,
     editorState, empty_armor, help, imgui, left_bar, make_set, owned_for, palette, pill, profiler, request_context,
@@ -1033,7 +1033,7 @@ local function draw_sets()
             end -- '(by name)' left off: it fits
         end
     end
-    -- the set was picked elsewhere (a have link, /gcedit <set>): scroll the list to it once
+    -- the set was picked elsewhere (a have link, /meeb edit <set>): scroll the list to it once
     local scroll = (editorState.cache.listSel ~= editorState.selection.setName)
     editorState.cache.listSel = editorState.selection.setName
     imgui.BeginChild('##gcedit_setlist', { 0, 0 }, 0)

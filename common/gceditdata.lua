@@ -1,4 +1,4 @@
--- /gcedit constants: slot bits, set groups, engine set names, text and icon codes. Data only.
+-- /meeb edit constants: slot bits, set groups, engine set names, text and icon codes. Data only.
 local data = {}
 
 data.SLOT_BIT = {

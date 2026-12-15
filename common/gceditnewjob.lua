@@ -1,4 +1,4 @@
--- /gcedit's file menu: a new job file for any job, without a text editor. From your gear (/gcbuild: the example
+-- /meeb edit's file menu: a new job file for any job, without a text editor. From your gear (/meeb build: the example
 -- with only what you own, as a draft to fill), the example as it is, or the example's sets emptied (its set names,
 -- handlers and rules, no gear). The last two are written as <JOB>.lua in the character's folder, only when it has
 -- none; LuAshitacast loads it on that job (on this job: now).
@@ -76,7 +76,7 @@ return function(o)
         end
         if imgui.IsItemHovered() then
             set_tip('The ' .. pick .. ' example with only the gear you own, as ' .. pick .. '.proposed.lua: it opens here '
-                .. 'to fill (on ' .. pick .. '), and its Save makes it your ' .. pick .. '.lua (/gcbuild).')
+                .. 'to fill (on ' .. pick .. '), and its Save makes it your ' .. pick .. '.lua (/meeb build).')
         end
         imgui.SameLine()
         local off = exists and (imgui.BeginDisabled ~= nil)

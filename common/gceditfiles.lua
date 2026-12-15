@@ -1,4 +1,4 @@
--- /gcedit: this character's other job files: copy a set's pieces into them, find an item in them. No drawing.
+-- /meeb edit: this character's other job files: copy a set's pieces into them, find an item in them. No drawing.
 local files = {}
 
 -- Can job (an id: 1 WAR .. 22 RUN) wear item resource r at level (0 or nil: not known)? As LuAshitacast's

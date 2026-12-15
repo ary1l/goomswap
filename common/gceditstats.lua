@@ -1,4 +1,4 @@
--- /gcedit: additive listed equipment bonuses; conditional and unknown effects stay separate.
+-- /meeb edit: additive listed equipment bonuses; conditional and unknown effects stay separate.
 local stats = {}
 local aliases, definitions = {}, {}
 local groups = { Core = 1, Attributes = 2, Physical = 3, Magic = 4, Defense = 5, Utility = 6, Skills = 7, Weapons = 8,

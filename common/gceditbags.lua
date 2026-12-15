@@ -1,4 +1,4 @@
--- /gcedit's bag scans: every piece of gear you own (bags and Storage Slips), and every equippable item in the game
+-- /meeb edit's bag scans: every piece of gear you own (bags and Storage Slips), and every equippable item in the game
 -- for the picker's search (3+ letters also finds items you don't own). No editor state: the editor keeps what these
 -- return.
 local bags = {}

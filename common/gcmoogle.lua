@@ -714,7 +714,7 @@ function M.New(g, orders)
 
     function r.Busy() return run ~= nil end
     function r.Cancel() stop('stopped.', true) end
-    -- The escape (/gcswap stop): end the run, drop queued bag moves, and back out of the moogle's menu if you are
+    -- The escape (/meeb swap stop): end the run, drop queued bag moves, and back out of the moogle's menu if you are
     -- still in it. Works with no run going too. Returns what it did.
     function r.Reset()
         local did = {}
@@ -728,7 +728,7 @@ function M.New(g, orders)
         g.listen(false)
         return did
     end
-    -- What /gcswap would do now, in a run's order, moving and trading nothing. Each part: { { name, items = { names } } },
+    -- What /meeb swap would do now, in a run's order, moving and trading nothing. Each part: { { name, items = { names } } },
     -- sorted by name. pack: by slip; unpack: by slip; fill: by the bag each piece goes to. short: pieces fill finds no
     -- room for. Only slips you carry in a bag you can open here count, as in a run. Fill is planned on your bags as
     -- they are now: pieces unpack would take off a slip are not in it yet.

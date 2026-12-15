@@ -1,4 +1,4 @@
--- /gcedit headings: their order and your own headings, from settings.EditorGroups (char.lua). Pure: no game calls.
+-- /meeb edit headings: their order and your own headings, from settings.EditorGroups (char.lua). Pure: no game calls.
 --
 -- settings.EditorGroups = {
 --     { 'Weapons', 'Weapon_*' }, -- a heading and the set names it takes ('*': any text; any case)

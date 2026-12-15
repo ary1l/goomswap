@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, nothing to install.
+The set editor (`/meeb edit`) in its own window, outside the game. Windows 64-bit, nothing to install.
 
 ![The companion app](../docs/companion.png)
 
@@ -10,16 +10,16 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
 
 1. Run `companion\app\GoomSuite.exe` (or copy the `app` folder anywhere).
 2. Have the same release's `common\` in your game ([Install](../README.md#install)), then `/lac reload`.
-3. Game and app find each other within a few seconds, in either order. `/gcapp` says if connected; `/gcapp off` /
+3. Game and app find each other within a few seconds, in either order. `/meeb app` says if connected; `/meeb app off` /
    `on` stops / starts the link.
 
 ## Use
 
 - One button per character on the top strip (green dot: connected). Ctrl+Tab: next.
-- Everything works as in `/gcedit`. **Save** (Ctrl+S) writes the file; the game reloads it.
+- Everything works as in `/meeb edit`. **Save** (Ctrl+S) writes the file; the game reloads it.
 - **No game running:** edit and save from the last data the app kept; the game uses the file from its next
   `/lac reload`. **Reload in game** appears when the game connects.
-- **Drop a GearSwap file** on the window: it is imported as a draft ([/gcimport](../docs/gcimport.md)). The character
+- **Drop a GearSwap file** on the window: it is imported as a draft ([/meeb import](../docs/gcimport.md)). The character
   needs one login with MeebSwap loaded and the app open first.
 - **Home** (the mascot's face, top right): cards for **Characters**, **Updates** and **Open** (Set editor, MeebSwap
   settings, Hotbars, Characters, Set up, Shorthand). The gear at the top right holds **Look**, **Copy diagnostics**
@@ -51,8 +51,8 @@ The set editor (`/gcedit`) in its own window, outside the game. Windows 64-bit, 
   random ID made on this PC and the optional name you type.
 - Game and app prove they share the link key (`%APPDATA%\goomswap-companion\link.key`, never sent) before anything
   else. Update the app and `common\` together.
-- The game runs only the app's own commands (`/lac reload`, `/lac load`, `/lac pack` (run as Pack), `/gcbuild`, `/gcbar`,
-  `/gcimport`, and `/addon reload meebui` / `luashitacast` after an update). A **Drop** waits for your OK in game (60 s).
+- The game runs only the app's own commands (`/lac reload`, `/lac load`, `/lac pack` (run as Pack), `/meeb build`, `/meeb bar`,
+  `/meeb import`, and `/addon reload meebui` / `luashitacast` after an update). A **Drop** waits for your OK in game (60 s).
 - Built with [LÖVE](https://love2d.org) 11.5 (zlib: `app\LOVE-license.txt`) and
   [cimgui-love](https://codeberg.org/apicici/cimgui-love) (MIT: `app\cimgui-love-LICENSE.md`).
 

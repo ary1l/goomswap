@@ -2,8 +2,8 @@
 
 [Back to README](../README.md)
 
-The [companion app](../companion/README.md) and `/gcedit` (in game) are the same editor. It edits your loaded job
-file; nothing is written until **Save + reload**. `/gcedit Savage Blade` opens that set.
+The [companion app](../companion/README.md) and `/meeb edit` (in game) are the same editor. It edits your loaded job
+file; nothing is written until **Save + reload**. `/meeb edit Savage Blade` opens that set.
 
 ## Layout
 

@@ -1,4 +1,4 @@
--- /gcedit Settings: what each setting does and an example in the form its box takes (a number as is, text without
+-- /meeb edit Settings: what each setting does and an example in the form its box takes (a number as is, text without
 -- quotes, a table as Lua; nil for a checkbox). From the comments beside the defaults (gcruntime.lua, Settings) and
 -- docs/settings.md, docs/commands.md (Keys). job: the job file's own options (docs/sets.md Job file, gcinclude.lua).
 local settings = {
@@ -28,11 +28,11 @@ local settings = {
         .. 'earring there that works in that ear only. A WS set with Moonshade in an ear keeps it in that ear.',
         'Ear1' },
     MoonshadeSkip = { 'Weapon skills that never get Moonshade. The default: ones whose TP changes little or no damage (Wildfire, Coronach, Decimation, Shijin Spiral; Victory Smite and Jishnu\'s Radiance, crit rate). Replaces the whole list.', "{ 'Wildfire', 'Myrkr' }" },
-    DisplayBar = { "The status bar on load. Once /gcbar or a drag saved this character's bar (meebswap\\bar\\<name>.txt), its on/off wins." },
-    BarKeys = { "Each mode's key (from Keys) in its pill on the bar, in a small keycap: F7 in the weapon, A+F9 (Alt+F9)... The pill grows to fit its key beside the whole value. Its hover lists every key in full; right-click a pill to change or clear its key. Once /gcbar keys saved this character's choice (meebswap\\bar\\<name>.txt), it wins." },
-    DisplayBarX = { "The bar's x position on screen. Not set: centred at the top, or flush right with the HUD on. A drag or /gcbar pos saves a spot that wins; /gcbar reset.", '400' },
-    DisplayBarY = { "The bar's y position on screen. A drag or /gcbar pos saves a spot that wins; /gcbar reset.", '0' },
-    AutoSwapOnJob = { 'After a job change (not a reload), about 6s in. off: nothing. gear: Get gear (the new job\'s gear into your Wardrobes and its Packer supplies into Inventory; by a Porter Moogle, pieces you own nowhere come off your storage slips first). swap: by a Porter Moogle Pack what the new job does not use, then Get gear (/gcswap); away from one, Get gear only. Replaces Get gear on job change and Pack on job change. In chat: /gcswap auto [on|off|gear].' },
+    DisplayBar = { "The status bar on load. Once /meeb bar or a drag saved this character's bar (meebswap\\bar\\<name>.txt), its on/off wins." },
+    BarKeys = { "Each mode's key (from Keys) in its pill on the bar, in a small keycap: F7 in the weapon, A+F9 (Alt+F9)... The pill grows to fit its key beside the whole value. Its hover lists every key in full; right-click a pill to change or clear its key. Once /meeb bar keys saved this character's choice (meebswap\\bar\\<name>.txt), it wins." },
+    DisplayBarX = { "The bar's x position on screen. Not set: centred at the top, or flush right with the HUD on. A drag or /meeb bar pos saves a spot that wins; /meeb bar reset.", '400' },
+    DisplayBarY = { "The bar's y position on screen. A drag or /meeb bar pos saves a spot that wins; /meeb bar reset.", '0' },
+    AutoSwapOnJob = { 'After a job change (not a reload), about 6s in. off: nothing. gear: Get gear (the new job\'s gear into your Wardrobes and its Packer supplies into Inventory; by a Porter Moogle, pieces you own nowhere come off your storage slips first). swap: by a Porter Moogle Pack what the new job does not use, then Get gear (/meeb swap); away from one, Get gear only. Replaces Get gear on job change and Pack on job change. In chat: /meeb swap auto [on|off|gear].' },
     warp_Ring = { '/warpring: held in Ring2, used once its equip delay is up, then your normal ring comes back.', 'Warp Ring' },
     mea_Ring = { '/mea: held in Ring2, used once its equip delay is up, then your normal ring comes back.', 'Dim. Ring (Mea)' },
     dem_Ring = { '/dem: held in Ring2, used once its equip delay is up, then your normal ring comes back.', 'Dim. Ring (Dem)' },
@@ -54,10 +54,10 @@ local settings = {
     EditorKeepSize = { 'Off: the editor and MeebSwap settings open at their usual spot and size each time. On: they '
         .. 'open where and as big as you left them.' },
     EditorSpacing = { "The set editor's slot cards: Compact (icons; name and stats on hover) or Comfortable (each piece named). Its Editor menu sets it too.", 'Comfortable' },
-    EditorIgnoreSuggestions = { 'Exact set names /gcedit no longer suggests (the add list, Related tab), any case.', "{ 'Singing' }" },
-    EditorBackupKeep = { 'Newest dated /gcedit backups kept per job file after a save. 0 = keep all.', '3' },
-    EditorGroups = { 'Your /gcedit headings and their order; the heading menus write it.', "{ 'Weapons', 'Idle', { 'Two-handed', 'Tp_Chango' } }" },
-    EditorHidden = { 'Headings /gcedit hides: on every job (all) or on one job.', "{ all = { 'Received' }, WAR = { 'Hoxne' } }" },
+    EditorIgnoreSuggestions = { 'Exact set names /meeb edit no longer suggests (the add list, Related tab), any case.', "{ 'Singing' }" },
+    EditorBackupKeep = { 'Newest dated /meeb edit backups kept per job file after a save. 0 = keep all.', '3' },
+    EditorGroups = { 'Your /meeb edit headings and their order; the heading menus write it.', "{ 'Weapons', 'Idle', { 'Two-handed', 'Tp_Chango' } }" },
+    EditorHidden = { 'Headings /meeb edit hides: on every job (all) or on one job.', "{ all = { 'Received' }, WAR = { 'Hoxne' } }" },
     EditorSort = { "How a heading sorts its sets: 'file' (the default), 'az' or 'own'.", "{ Melee = 'own', Casting = 'az' }" },
     EditorOrder = { "A heading's sets in your order (EditorSort 'own'); the rest follow in file order.", "{ Melee = { 'Tp_Default', 'Tp_Chango' } }" },
     EnchantWindow = { 'Seconds to wait when an enchanted item has no equip delay in its data.', '12' },
@@ -82,8 +82,8 @@ local settings = {
     HoxneAutoUse = { "Hoxne Locked: uses the Ampulla when it is in ammo and Enchantment isn't up." },
     Keybinds = { 'Your keys, the whole list: { key, command }. ^ Ctrl, ! Alt, + Shift, @ Win, # Apps. A command starting with / is bound as is. {} = none.', "{ { 'F7', 'wm' }, { '^F1', '/ja \"Provoke\" <t>' } }" },
     XIRollSet = { 'Worn idle while a Corsair roll sits at 11, when the job file has no XIRoll set.', "{ Ring2 = \"Roller's Ring\" }" },
-    HUDOwners = { 'Your main(s): the HUD (the other boxes, under /gcbar) on with every load; others: /gchud.', "{ 'YourMain' }" },
-    Theme = { "Colour preset shared with MeebUI: false = MeebUI's; a preset name (/gcbar theme lists them); 'meebswap' = MeebSwap's own. Typed as Lua.", "'ocean'" },
+    HUDOwners = { 'Your main(s): the HUD (the other boxes, under /meeb bar) on with every load; others: /meeb hud.', "{ 'YourMain' }" },
+    Theme = { "Colour preset shared with MeebUI: false = MeebUI's; a preset name (/meeb bar theme lists them); 'meebswap' = MeebSwap's own. Typed as Lua.", "'ocean'" },
     HUDAbbr = { 'Extra short names you can type for a value (/wm carn).', "{ ['Carnwenhan'] = 'Carn' }" },
     WeaponClass = { "The bar's weapon colour for items it doesn't know: relic, mythic, empyrean, prime, aeonic or tpbonus.", "{ ['Item Name'] = 'tpbonus' }" },
     LockstyleSet = { '/lockstyleset N 4s after load and job change; a job file can set its own.', '3' },
@@ -95,7 +95,7 @@ local settings = {
         .. 'Wardrobe 1-8 only; leave Inventory out to keep gear out of it. Wardrobes not listed are never touched.',
         "{ 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe' }" },
     PackExclude = { 'Pack never stores these on your storage slips, on any job. Item names, any capitals. Change '
-        .. 'for: all jobs saves it for this character only. /gcswap preview shows what Pack would store. In the Bags tab, '
+        .. 'for: all jobs saves it for this character only. /meeb swap preview shows what Pack would store. In the Bags tab, '
         .. 'Unused gear: right-click a piece, Never pack.', "{ 'Nyame Helm', 'Malignance Boots' }" },
     PutAwayBags = { 'Where Get gear moves gear this job does not use, in this order, only when a gear bag needs room. '
         .. 'Satchel, Sack, Case, Safe, Safe 2, Locker, Storage only (Safe, Safe 2, Locker, Storage in your Mog House or by a Nomad '

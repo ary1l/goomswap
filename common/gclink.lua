@@ -1,5 +1,5 @@
 -- MeebSwap's link to its companion app (the set editor in its own window, outside the game). On by itself: it
--- connects whenever the app is open; /gcapp off stops it for this game session.
+-- connects whenever the app is open; /meeb app off stops it for this game session.
 --
 -- The app listens on 127.0.0.1:PORT; this side connects to it without ever blocking the game: a non-blocking
 -- winsock socket over LuaJIT FFI, connect completion polled with getpeername, reads only what FIONREAD says is
@@ -47,7 +47,7 @@ local TX_MAX = 16 * 1048576 -- an app that stopped reading: drop it rather than 
 local RX_FRAME = 262144 -- bytes read a frame at most (the app sends little: commands, moves, icon asks)
 local RX_MAX = 1048576 -- a line this long without its end isn't the app's: the line is dropped
 local AUTH_WAIT = 5 -- s for the app to answer the handshake
-local DROP_WAIT = 60 -- s for /gcapp drop to confirm what the app asked to drop
+local DROP_WAIT = 60 -- s for /meeb app drop to confirm what the app asked to drop
 
 local ws2 = nil
 local rxbuf = ffi.new('char[16384]')
@@ -60,7 +60,7 @@ local state = {
     on = false,
     sock = nil, pending = false, connected = false, pendingSince = 0, greeted = false, peekAt = 0,
     key = nil, auth = nil, authAt = 0, -- the link key and the handshake under way (gclinkauth); greeted once it passed
-    dropAsk = nil, -- what the app asked to drop: { pieces, untilT }, until /gcapp drop
+    dropAsk = nil, -- what the app asked to drop: { pieces, untilT }, until /meeb app drop
     retry = RETRY_MIN, nextTry = 0,
     rx = '',
     -- what goes to the app: whole lines, sent from txq[txHead] at txOff (a big part is never copied again for each
@@ -199,7 +199,7 @@ end
 local function lac_dir() return AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\' end
 local function icon_dir() return lac_dir() .. 'meebswap\\icons\\' end
 local function cache_path() return lac_dir() .. 'meebswap\\cache\\resources.txt' end
--- the item data's layout: 2 added equipment's log names (the app's /gcimport matches names as the game does); 3 the
+-- the item data's layout: 2 added equipment's log names (the app's /meeb import matches names as the game does); 3 the
 -- targets, costs and recast ids of abilities, spells and items (the app's Hotbars: MeebUI's slots)
 local DB_V = 3
 local EQUIP_BAGS = { 0, 8, 10, 11, 12, 13, 14, 15, 16 } -- LAC's default gSettings.EquipBags
@@ -584,7 +584,7 @@ end
 
 -- == What the app asks ==
 -- The chat commands the app sends (Save's /lac reload or load; an older app's Pack: /lac pack, run as Pack) and the MeebSwap
--- commands its buttons forward (/gcbuild, /gcbar on, /gcimport): those exactly, never another /lac command (/lac exec
+-- commands its buttons forward (/meeb build, /meeb bar on, /meeb import): those exactly, never another /lac command (/lac exec
 -- runs any Lua it is given), another addon's or the game's; /addon reload MeebUI, luashitacast and decentwarp after the
 -- app's updater wrote their files; /shh reload after the app's Shorthand page saved Shorthand's file.
 local APP_CMDS = { ['/lac reload'] = true, ['/lac load'] = true, ['/lac pack'] = true, ['/addon reload meebui'] = true,
@@ -600,7 +600,7 @@ function M.AppMayRun(text)
 end
 
 -- == A drop the app asked for: dropped gear is gone for good, so it waits here for DROP_WAIT seconds, for Drop in
--- its window (drop_window) or /gcapp drop ==
+-- its window (drop_window) or /meeb app drop ==
 local function drop_now(pieces)
     local n, skipped = gcmove.Drop(pieces)
     if #skipped > 0 then send({ t = 'report', text = 'Not dropped: ' .. table.concat(skipped, '; '), bad = true }) end
@@ -618,9 +618,9 @@ local function ask_drop(pieces)
     state.dropAsk = { pieces = pieces, names = names, untilT = now() + DROP_WAIT }
     if inc ~= nil then
         inc.Err('Companion asks to drop from Inventory: ' .. table.concat(names, ', ') .. '. Drop in its window (or '
-            .. '/gcapp drop) within ' .. DROP_WAIT .. 's drops them for good.')
+            .. '/meeb app drop) within ' .. DROP_WAIT .. 's drops them for good.')
     end
-    send({ t = 'report', text = 'Confirm the drop in game: its window, or /gcapp drop (' .. DROP_WAIT .. ' s).' })
+    send({ t = 'report', text = 'Confirm the drop in game: its window, or /meeb app drop (' .. DROP_WAIT .. ' s).' })
 end
 
 -- Settles the ask: go drops what it named, else it is kept. Returns what to say.
@@ -869,7 +869,7 @@ function M.Start()
     if state.on then return end
     state.on, state.retry, state.nextTry = true, RETRY_MIN, 0
     ashita.events.register('d3d_present', 'gclink_pump', function()
-        local t0 = ((inc ~= nil) and (inc.Perf ~= nil)) and inc.PerfNow() or nil -- /gcperf: 'app link'
+        local t0 = ((inc ~= nil) and (inc.Perf ~= nil)) and inc.PerfNow() or nil -- /meeb perf: 'app link'
         local ok, e = xpcall(pump, debug.traceback)
         if t0 ~= nil then inc.PerfAdd('link', t0) end
         if not ok then
@@ -906,7 +906,7 @@ function M.Report(text, bad) send({ t = 'report', text = tostring(text), bad = b
 function M.Draft(d) send({ t = 'draft', value = d }) end -- a draft for the app's editor: { src, target, reload... }
 function M.Connected() return state.on and state.greeted end -- (the handshake passed)
 
--- /gcapp [on|off]: off for this game session (GcAppOn, a global: it outlives reloads and job changes), on again
+-- /meeb app [on|off]: off for this game session (GcAppOn, a global: it outlives reloads and job changes), on again
 function M.Command(args)
     local say = (inc ~= nil) and inc.Say or print
     if args[2] == 'on' then
@@ -918,9 +918,9 @@ function M.Command(args)
     elseif args[2] == 'off' then
         GcAppOn = false
         M.Stop()
-        say('Companion: off until /gcapp on or the next game session.')
+        say('Companion: off until /meeb app on or the next game session.')
     else
-        say('Companion: ' .. (not state.on and 'off (/gcapp on)' or (M.Connected() and 'connected'
+        say('Companion: ' .. (not state.on and 'off (/meeb app on)' or (M.Connected() and 'connected'
             or 'on, the app is not open')) .. '.')
     end
 end

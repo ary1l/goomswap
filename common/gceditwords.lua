@@ -1,4 +1,4 @@
--- /gcedit: what a set is for, in plain words (Tp_Default: Fighting), shown when you hover a set in the list.
+-- /meeb edit: what a set is for, in plain words (Tp_Default: Fighting), shown when you hover a set in the list.
 return function(editorState)
     local M = {}
     local NAMES = {

@@ -1,4 +1,4 @@
--- /gcbuild [JOB]: a proposed job file for this character. Takes the job's example (examples/<JOB>.lua)
+-- /meeb build [JOB]: a proposed job file for this character. Takes the job's example (examples/<JOB>.lua)
 -- and keeps, set by set, the gear the character owns:
 --   owned as the example names it            the line stays
 --   owned, but with other augments           the name alone stays (LAC needs every listed augment on the item)
@@ -411,7 +411,7 @@ function gcbuild.Build(templateText, owned, info)
     end
     local job = tostring(info.job or '<JOB>')
     local h = {
-        '-- Proposed by /gcbuild for ' .. tostring(info.name or 'this character') .. ': MeebSwap examples/' .. job
+        '-- Proposed by /meeb build for ' .. tostring(info.name or 'this character') .. ': MeebSwap examples/' .. job
             .. '.lua with the gear you own' .. ((info.date ~= nil) and (' (' .. info.date .. ')') or '') .. '.',
         string.format('-- %d of %d set slots kept; %d left out (not owned, or fewer copies than the set wears): commented out where', rep.kept, rep.slots, rep.dropped),
         '-- they stood, so the set under shows through.',
@@ -456,7 +456,7 @@ local function folders()
         gState.PlayerName, 'luashitacast\\examples\\'
 end
 
--- args: the command's words after /gcbuild: a job.
+-- args: the command's words after /meeb build: a job.
 -- say / err: gcinclude's chat lines. Returns the job when the file was written.
 function gcbuild.Run(args, say, err)
     local job = nil
@@ -467,25 +467,25 @@ function gcbuild.Run(args, say, err)
             for _, j in ipairs(JOBS) do
                 if (j == word) then found = j end
             end
-            if (found == nil) then err('/gcbuild: no job ' .. tostring(a) .. ' (usage: /gcbuild [JOB])'); return end
+            if (found == nil) then err('/meeb build: no job ' .. tostring(a) .. ' (usage: /meeb build [JOB])'); return end
             job = found
         end
     end
     job = job or JOBS[AshitaCore:GetMemoryManager():GetPlayer():GetMainJob()]
-    if (job == nil) then err('/gcbuild: no job yet'); return end
+    if (job == nil) then err('/meeb build: no job yet'); return end
     local examples, dir, name, shown = folders()
     local f = io.open(examples .. job .. '.lua', 'rb')
     if (f == nil) then
-        err('/gcbuild: no ' .. shown .. job .. '.lua: copy MeebSwap\'s examples folder there.')
+        err('/meeb build: no ' .. shown .. job .. '.lua: copy MeebSwap\'s examples folder there.')
         return
     end
     local template = f:read('*a')
     f:close()
     local text, rep = gcbuild.Build(template, owned_gear(), { name = name, job = job, date = os.date('%Y-%m-%d') })
-    if (text == nil) then err('/gcbuild: ' .. tostring(rep)); return end
+    if (text == nil) then err('/meeb build: ' .. tostring(rep)); return end
     local file = job .. '.proposed.lua'
     local out = io.open(dir .. file, 'wb')
-    if (out == nil) then err('/gcbuild: cannot write ' .. file); return end
+    if (out == nil) then err('/meeb build: cannot write ' .. file); return end
     out:write(text)
     out:close()
     local own = {}
@@ -602,7 +602,7 @@ function gcbuild.CheckSets(sets, modes, say, err, most)
     local function lines(kind, label, text)
         for i, e in ipairs(res[kind]) do
             if (i > most) then
-                say('... and ' .. (#res[kind] - most) .. ' more ' .. label .. ' (/checksets all lists them; /gcedit: the Missing filter)')
+                say('... and ' .. (#res[kind] - most) .. ' more ' .. label .. ' (/checksets all lists them; /meeb edit: the Missing filter)')
                 break
             end
             local where = table.concat(e.where, ', ', 1,

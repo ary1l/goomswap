@@ -272,7 +272,7 @@ function gcdisplay.ApplyTheme(name)
     return name
 end
 
--- Following MeebUI (Theme unset or false, no /gcbar theme <preset> this session): MeebUI's saved preset is read
+-- Following MeebUI (Theme unset or false, no /meeb bar theme <preset> this session): MeebUI's saved preset is read
 -- again every MEEBUI_POLL s, so a preset picked in MeebUI (Look page, /meebui look, Apply to all) shows here without
 -- a reload. MeebUI saves bar.lua as soon as the preset changes.
 local GOOMUI_POLL = 2
@@ -508,7 +508,7 @@ local function bar_path()
     return string.format('%sconfig\\addons\\luashitacast\\meebswap\\bar\\', AshitaCore:GetInstallPath()), p.Name .. '.txt'
 end
 
-local keysSaved = nil -- 'on' / 'off' once /gcbar keys saved this character's choice (it wins over settings.BarKeys)
+local keysSaved = nil -- 'on' / 'off' once /meeb bar keys saved this character's choice (it wins over settings.BarKeys)
 local function bar_save()
     local dir, file = bar_path()
     if (dir == nil) then return end
@@ -551,14 +551,14 @@ local function track_drag(ownDy) -- ownDy: px from the window's top to this box'
     bar_save()
 end
 
--- Lines: this box's (the bar) and, hovered with /gchud on, one per other box dropped under it (gchud's rows), every
+-- Lines: this box's (the bar) and, hovered with /meeb hud on, one per other box dropped under it (gchud's rows), every
 -- pill in its column: as wide as its widest text so far, blank where a line's job has no such mode.
 local hud = nil -- gchud: the other boxes' modes, and sending them a click
 local menuFor = nil -- the box whose pill menu is open (nil: this one)
 local keyFor = nil -- this box's pill whose menu is open: { cmd, title, picking, mods } (its Key row)
 local menuKey = nil -- that menu: 'wpn' (weapon modes and picks) or a mode's cycle name
 local menuCol = nil -- the right-clicked pill's colour: the current weapon mode drawn as on the bar
--- the frame being drawn; s: /gcbar scale
+-- the frame being drawn; s: /meeb bar scale
 local B = { dl = nil, lh = 0, wx = nil, first = true, gapNext = nil, extra = 0, s = 1, menu = false }
 -- Hover text: each pill's name, before its full value.
 local TIP_NAME = { Weapons = 'Weapon mode', Main = 'Main pick', Sub = 'Sub pick', Range = 'Range pick',
@@ -823,11 +823,11 @@ local function job_box(a, aCol, mid, b, bCol)
 end
 -- Hovered pill: what it is, its full value and what each click does (built with the line, shown only on hover).
 local TIP_PAD = { 8, 5 }
--- == Keys on the modes: every key bound here (gcinclude.KeyMap: settings.Keybinds, /gckey, the bar's Key menu; else
+-- == Keys on the modes: every key bound here (gcinclude.KeyMap: settings.Keybinds, /meeb key, the bar's Key menu; else
 -- settings.Keybinds alone) by the command each pill runs (F7 'wm': the weapon pill), named as you press them
 -- (Ashita's ^ Ctrl, ! Alt, + Shift, @ Win, # Apps). A key's command in any form: 'mset acc', '/mset acc' or
 -- '/lac fwd mset acc'. Each pill's hover lists them; the first (a plain one if bound) sits in the pill, short, in a
--- keycap (settings.BarKeys, /gcbar keys). The def pill shows /dt /mdt /aminon keys after its own. B.keys: { src,
+-- keycap (settings.BarKeys, /meeb bar keys). The def pill shows /dt /mdt /aminon keys after its own. B.keys: { src,
 -- ver, by = cmd -> { { key, short, bind, word, what, plain } } } ==
 local KEY_MODS = { ['^'] = 'Ctrl+', ['!'] = 'Alt+', ['+'] = 'Shift+', ['@'] = 'Win+', ['#'] = 'Apps+' }
 local KEY_SHORT = { ['^'] = 'C+', ['!'] = 'A+', ['+'] = 'S+', ['@'] = 'W+', ['#'] = 'Ap+' } -- in the pills
@@ -898,7 +898,7 @@ local function key_runs(key) -- what key runs now (gcinclude's map), or nil
     return (b ~= nil) and b.cmd or nil
 end
 
-local function key_font(fn, ...) -- fn run with the keys' smaller text (as /gcbar scale sizes it); full size if neither way
+local function key_font(fn, ...) -- fn run with the keys' smaller text (as /meeb bar scale sizes it); full size if neither way
     local s = B.s * KEY_SCALE
     if (imgui.SetWindowFontScale ~= nil) then
         imgui.SetWindowFontScale(s)
@@ -1022,7 +1022,7 @@ local function alt_row(L, drop, i)
     -- first half of the letters in the main job's colour, the rest the sub's, outlined the same
     job_box(string.sub(short, 1, half), job_col(mj), nil, string.sub(short, half + 1), job_col(sj or mj))
     put(tostring(r.Job or ''), COL_KEY, 13)
-    if (gear ~= nil) and (x0 ~= nil) and (y0 ~= nil) then -- its name and job hovered: that box's gear (/gcgrid)
+    if (gear ~= nil) and (x0 ~= nil) and (y0 ~= nil) then -- its name and job hovered: that box's gear (/meeb grid)
         local x1, y1 = xy(imgui.GetItemRectMax())
         if (x1 ~= nil) and (y1 ~= nil) and imgui.IsWindowHovered() and imgui.IsMouseHoveringRect(va(x0, y0), vb(x1, y1))
             then gear.AltTip(r.Name, r.Job) end
@@ -1036,7 +1036,7 @@ local L = { ver = -1, drop = false, unit = nil, keys = nil, lines = nil, names =
 local function layout(drop)
     local unit = textw('M')
     local keysOn = (cfg ~= nil) and (cfg.BarKeys ~= false)
-    local ksrc, kver = key_source() -- a bind changed (/gckey, the Key menu, a reload): the pills' keys again
+    local ksrc, kver = key_source() -- a bind changed (/meeb key, the Key menu, a reload): the pills' keys again
     if (L.ver ~= version) or (L.drop ~= (drop or false)) or (L.unit ~= unit) or (L.keys ~= keysOn)
         or (L.ksrc ~= ksrc) or (L.kver ~= kver) or (L.cols == nil) then
         local lines, names = { own_line() }, { '' }
@@ -1112,20 +1112,20 @@ local function menu_item(id, text, w, lead, current, kind, col, dim)
     end
     return clicked
 end
--- This box's menus end with '+ new mode...': /gcedit opens on the new mode (gcinclude.EditorRequest). Not on another
+-- This box's menus end with '+ new mode...': /meeb edit opens on the new mode (gcinclude.EditorRequest). Not on another
 -- box's line: its editor would open on that box's screen.
 local NEW_MODE, ADD_PICK = '+ new mode...', '+ add...'
--- each column's last row on this box's weapon menu: what it asks /gcedit for, and its hover text
+-- each column's last row on this box's weapon menu: what it asks /meeb edit for, and its hover text
 local MENU_ADD = {
-    Weapons = { NEW_MODE, 'wm', 'A /wm mode: /gcedit opens on New set, Weapon_ typed (as its WEAPONS heading\'s '
+    Weapons = { NEW_MODE, 'wm', 'A /wm mode: /meeb edit opens on New set, Weapon_ typed (as its WEAPONS heading\'s '
         .. '+ /wm mode).' },
-    Main = { ADD_PICK, 'MainModes', '/mw picks: /gcedit Settings opens on MainModes. Every Main in a Weapon_ set is '
+    Main = { ADD_PICK, 'MainModes', '/mw picks: /meeb edit Settings opens on MainModes. Every Main in a Weapon_ set is '
         .. 'one already.' },
-    Sub = { ADD_PICK, 'SubModes', '/subw picks: /gcedit Settings opens on SubModes. Every Sub in a Weapon_ set is one '
+    Sub = { ADD_PICK, 'SubModes', '/subw picks: /meeb edit Settings opens on SubModes. Every Sub in a Weapon_ set is one '
         .. 'already.' },
-    Range = { ADD_PICK, 'RangeModes', '/rw picks: /gcedit Settings opens on RangeModes. Every Range in a Weapon_ set '
+    Range = { ADD_PICK, 'RangeModes', '/rw picks: /meeb edit Settings opens on RangeModes. Every Range in a Weapon_ set '
         .. 'is one already.' },
-    Ammo = { ADD_PICK, 'AmmoModes', '/ammoset picks: /gcedit Settings opens on AmmoModes.' },
+    Ammo = { ADD_PICK, 'AmmoModes', '/ammoset picks: /meeb edit Settings opens on AmmoModes.' },
 }
 local function ctrl_down()
     local ok, io = pcall(imgui.GetIO)
@@ -1330,7 +1330,7 @@ local function number_row(key, text, step, lo, hi)
     label(text .. ': ' .. ((v > 0) and tostring(v) or 'off') .. (job and '*' or ''))
     if job and imgui.IsItemHovered() then
         menu_tip((inc.JobName(inc.ActiveJobId) or 'This job') .. "'s job file sets " .. key .. ' itself: a change here '
-            .. 'lasts until the next load. To keep one: /gcedit Settings, This job (or take that line out)')
+            .. 'lasts until the next load. To keep one: /meeb edit Settings, This job (or take that line out)')
     end
     for i, d in ipairs({ { '-', -step }, { '+', step } }) do
         imgui.SameLine()
@@ -1349,7 +1349,7 @@ local function number_row(key, text, step, lo, hi)
         menu_tip((v > 0) and ('Click: never (' .. key .. ' 0)') or ('Click: on again at ' .. back .. ' %'))
     end
 end
--- A list setting: how many, and a link to it in /gcedit Settings.
+-- A list setting: how many, and a link to it in /meeb edit Settings.
 local function list_row(key, text)
     local v = (cfg ~= nil) and cfg[key] or nil
     local n = (type(v) == 'table') and #v or 0
@@ -1361,7 +1361,7 @@ local function list_row(key, text)
         local names = {}
         for i, x in ipairs((type(v) == 'table') and v or {}) do if (i <= 8) then names[#names + 1] = tostring(x) end end
         menu_tip(((n > 0) and (table.concat(names, ', ') .. ((n > 8) and ', ...' or '') .. '\n') or '')
-            .. 'Click: edit it in /gcedit Settings (' .. key .. ')')
+            .. 'Click: edit it in /meeb edit Settings (' .. key .. ')')
     end
 end
 -- Each pill's own settings in its menu
@@ -1403,7 +1403,7 @@ local function back_to_load()
     return n
 end
 -- The end of this box's menus: let go of a drag anywhere; per name its char.lua choices forgotten; the set it wears
--- in /gcedit; off the bar; everything back to its load values.
+-- in /meeb edit; off the bar; everything back to its load values.
 menu_footer = function(prefs, names, id, setName)
     if (barDrag ~= nil) and (imgui.IsMouseDown ~= nil) and not imgui.IsMouseDown(0) then barDrag = nil end
     if (prefs == nil) then return end
@@ -1445,7 +1445,7 @@ menu_footer = function(prefs, names, id, setName)
             imgui.CloseCurrentPopup()
         end
         if imgui.IsItemHovered() then
-            menu_tip(have and ('/gcedit on ' .. setName) or ('No ' .. setName .. ' set yet: /gcedit makes it (empty, unsaved) and opens it'))
+            menu_tip(have and ('/meeb edit on ' .. setName) or ('No ' .. setName .. ' set yet: /meeb edit makes it (empty, unsaved) and opens it'))
         end
     end
     local word = hide_word(id)
@@ -1455,7 +1455,7 @@ menu_footer = function(prefs, names, id, setName)
             pref_said(inc.SetBarHide(word, true))
             imgui.CloseCurrentPopup()
         end
-        if imgui.IsItemHovered() then menu_tip('Leaves the ' .. word .. ' pill off the bar; its command and key still work. Back: /gcedit Settings, Bar & HUD (BarHide)') end
+        if imgui.IsItemHovered() then menu_tip('Leaves the ' .. word .. ' pill off the bar; its command and key still work. Back: /meeb edit Settings, Bar & HUD (BarHide)') end
     end
     next_item()
     if line_item('##gcbar_back', 'all back to load values', true) then
@@ -1544,7 +1544,7 @@ local function weapon_menu(drop)
             label((menuFor ~= nil) and (menuFor .. ': no weapon lists shared yet') or 'No weapon modes or picks')
             if (menuFor == nil) then
                 new_mode_item('##gcbar_newwm', nil, math.floor(textw(NEW_MODE) + 12 * B.s), 'wm',
-                    'A /wm mode: /gcedit opens on New set, Weapon_ typed.')
+                    'A /wm mode: /meeb edit opens on New set, Weapon_ typed.')
             end
         else
             local prefs = own_prefs()
@@ -1567,14 +1567,14 @@ local function weapon_menu(drop)
                             (v == 'None') or pref_skipped(prefs, c.key, v)) and not dragging() then
                             if (c.key == 'Weapons') and (menuFor == nil) and (v ~= 'None') and ctrl_down()
                                 and (inc ~= nil) and (inc.EditorCommand ~= nil) then
-                                inc.EditorCommand('Weapon_' .. v) -- ctrl+click: its set in /gcedit
+                                inc.EditorCommand('Weapon_' .. v) -- ctrl+click: its set in /meeb edit
                             else
                                 run(menuFor, BAR_CMD[c.key] .. ' ' .. r)
                             end
                             imgui.CloseCurrentPopup()
                         end
                         local wtip = ((c.key == 'Weapons') and (menuFor == nil) and (v ~= 'None'))
-                            and ('Click: /wm ' .. string.lower(tostring(v)) .. '\nCtrl+click: edit Weapon_' .. v .. ' in /gcedit')
+                            and ('Click: /wm ' .. string.lower(tostring(v)) .. '\nCtrl+click: edit Weapon_' .. v .. ' in /meeb edit')
                             or nil
                         if (prefs == nil) and (wtip ~= nil) and imgui.IsItemHovered() then menu_tip(wtip) end
                         pref_row(prefs, c.key, v, r, #c.list, wtip)
@@ -1621,7 +1621,7 @@ local function mode_menu(drop)
             scope_row(prefs)
             for i, v in ipairs(list) do
                 local kind, col = gcdisplay.ModeKind(k, v)
-                -- the set it wears (this box): missing ones say so; ctrl+click opens or makes it in /gcedit
+                -- the set it wears (this box): missing ones say so; ctrl+click opens or makes it in /meeb edit
                 local setName, set = nil, nil
                 if (prefs ~= nil) and (inc.SetFor ~= nil) then setName, set = inc.SetFor(k, v) end
                 local text = tostring(v) .. (((setName ~= nil) and (set == nil)) and ' (no set)' or '')
@@ -1635,12 +1635,12 @@ local function mode_menu(drop)
                     imgui.CloseCurrentPopup()
                 end
                 pref_row(prefs, k, v, i, #list, (setName ~= nil)
-                    and ('Click: pick\nCtrl+click: ' .. ((set ~= nil) and 'edit ' or 'make ') .. setName .. ' in /gcedit') or nil)
+                    and ('Click: pick\nCtrl+click: ' .. ((set ~= nil) and 'edit ' or 'make ') .. setName .. ' in /meeb edit') or nil)
             end
             menu_footer(prefs, { k }, k, nil)
             if own then
                 new_mode_item('##gcbar_newms', nil, w, 'mset',
-                    'A /mset mode of your own: /gcedit opens on its popup (the name, then the sets to make for it).')
+                    'A /mset mode of your own: /meeb edit opens on its popup (the name, then the sets to make for it).')
             end
         end
         key_row()
@@ -1683,7 +1683,7 @@ local function bar_body(drop, open, up) -- drop: the other boxes (their columns 
     track_drag((up and (barH ~= nil)) and ((select(2, xy(imgui.GetWindowSize())) or barH) - barH) or 0)
 end
 
--- Hovered with /gchud on: the other boxes drop in; in the screen's bottom half they rise above the bar instead.
+-- Hovered with /meeb hud on: the other boxes drop in; in the screen's bottom half they rise above the bar instead.
 local hoverUntil, closedFrames, dropUp, barW = 0, 0, false, nil
 local function viewport_h() return imgui.GetMainViewport().Size.y end
 local function viewport_w() return imgui.GetMainViewport().Size.x end
@@ -1721,19 +1721,19 @@ local function ui_hidden()
     if (AshitaCore:GetMemoryManager():GetParty():GetMemberTargetIndex(0) == 0) then return true end -- zoning
     return (AshitaCore:GetGuiManager():GetVisible() == false)
 end
-function gcdisplay.UiHidden() -- for /gcgrid's window: hidden when the bar is
+function gcdisplay.UiHidden() -- for /meeb grid's window: hidden when the bar is
     local ok, hidden = pcall(ui_hidden)
     return ok and (hidden == true)
 end
 
--- /gcbar scale: Ashita's ImGui (1.92) sizes a font when it is pushed (PushFont(font, size)); an older one has
+-- /meeb bar scale: Ashita's ImGui (1.92) sizes a font when it is pushed (PushFont(font, size)); an older one has
 -- SetWindowFontScale. True when a font was pushed (popped before End).
 local function scale_font(s)
     if (imgui.SetWindowFontScale ~= nil) then imgui.SetWindowFontScale(s); return false end
     return pcall(function() imgui.PushFont(imgui.GetFont(), imgui.GetStyle().FontSizeBase * s) end) == true
 end
 
--- Hovered with /gchud on: the other boxes drop in; in the screen's bottom half they rise above the bar instead.
+-- Hovered with /meeb hud on: the other boxes drop in; in the screen's bottom half they rise above the bar instead.
 local function render_bar()
     if (cfg == nil) or (cfg.DisplayBar ~= true) then return end
     local okHidden, hidden = pcall(ui_hidden) -- a failed read never costs the bar
@@ -1743,7 +1743,7 @@ local function render_bar()
     local open = (drop ~= nil) and (#drop > 0) and ((now < hoverUntil) or B.menu) -- B.menu: a menu shown last frame
     local held = imgui.IsMouseDown(0)
     if held then heldSeen = true end
-    -- Not dragged yet (DisplayBarX unset, or /gcbar pos auto): centred at the top, or with the drop on (/gchud,
+    -- Not dragged yet (DisplayBarX unset, or /meeb bar pos auto): centred at the top, or with the drop on (/meeb hud,
     -- HUDOwners) at the right, leaving room for the open drop (shut, it ends short of the edge); re-placed when that
     -- width changes.
     local tx, ty = tonumber(cfg.DisplayBarX), cfg.DisplayBarY or 0
@@ -1835,17 +1835,17 @@ function gcdisplay.BarCommand(args)
         barPlaced = false
         bar_save()
         return
-    elseif (arg == 'scale') then -- /gcbar scale [0.5-3]: text and pills, saved per character
+    elseif (arg == 'scale') then -- /meeb bar scale [0.5-3]: text and pills, saved per character
         local n = tonumber(args[3])
         if (n == nil) then
-            say('Bar scale: ' .. tostring(tonumber(cfg.DisplayBarScale) or 1) .. ' (/gcbar scale 0.5-3)'); return
+            say('Bar scale: ' .. tostring(tonumber(cfg.DisplayBarScale) or 1) .. ' (/meeb bar scale 0.5-3)'); return
         end
         cfg.DisplayBarScale = math.max(0.5, math.min(3, n))
         barPlaced = false
         bar_save()
         say('Bar scale: ' .. tostring(cfg.DisplayBarScale))
         return
-    -- /gcbar theme [name|meebui|meebswap]: try a preset until reload (Theme in char.lua keeps one)
+    -- /meeb bar theme [name|meebui|meebswap]: try a preset until reload (Theme in char.lua keeps one)
     elseif (arg == 'theme') then
         local presets = gctheme()
         local want = (args[3] ~= nil) and string.lower(args[3]) or nil
@@ -1856,16 +1856,16 @@ function gcdisplay.BarCommand(args)
         end
         local name = (want == 'goomui') and presets.Resolve(nil, presets.GoomuiText()) or presets.Resolve(want)
         if (name == nil) and (want ~= 'goomswap') and (want ~= 'goomui') then
-            err('No theme ' .. want .. ' (/gcbar theme lists them)')
+            err('No theme ' .. want .. ' (/meeb bar theme lists them)')
             return
         end
         followGoomui = (want == 'goomui')
         gcdisplay.ApplyTheme(name)
         say('Theme: ' .. (name or 'goomswap'))
         return
-    elseif (arg == 'keys') then -- /gcbar keys [on|off]: each mode's key in its pill; saved per character (it wins)
+    elseif (arg == 'keys') then -- /meeb bar keys [on|off]: each mode's key in its pill; saved per character (it wins)
         local v = (args[3] ~= nil) and string.lower(args[3]) or nil
-        if (v ~= nil) and (v ~= 'on') and (v ~= 'off') then err('usage: /gcbar keys [on|off]'); return end
+        if (v ~= nil) and (v ~= 'on') and (v ~= 'off') then err('usage: /meeb bar keys [on|off]'); return end
         local on = (v == 'on') or ((v == nil) and (cfg.BarKeys == false))
         cfg.BarKeys, keysSaved = on, on and 'on' or 'off'
         bar_save()
@@ -1875,7 +1875,7 @@ function gcdisplay.BarCommand(args)
     elseif (arg == 'off') then cfg.DisplayBar = false
     elseif (arg == nil) then cfg.DisplayBar = (cfg.DisplayBar ~= true)
     else
-        err('usage: /gcbar [on|off|pos x y|reset|scale N|theme name|keys on|off]')
+        err('usage: /meeb bar [on|off|pos x y|reset|scale N|theme name|keys on|off]')
         return
     end
     gcdisplay.Update()
@@ -1897,7 +1897,7 @@ function gcdisplay.Initialize(settings, include)
     followGoomui, goomuiNext = (type(settings.Theme) ~= 'string'), 0
     gcdisplay.Update()
     ashita.events.register('d3d_present', 'gcdisplay_bar', function ()
-        local t0 = (inc ~= nil) and (inc.Perf ~= nil) and inc.PerfNow() or nil -- /gcperf
+        local t0 = (inc ~= nil) and (inc.Perf ~= nil) and inc.PerfNow() or nil -- /meeb perf
         if followGoomui then pcall(follow_goomui) end
         local ok, why = xpcall(render_bar, debug.traceback)
         if (t0 ~= nil) then inc.PerfAdd('bar', t0) end

@@ -109,7 +109,7 @@ function gcaction.Check()
     return false
 end
 
--- Recorded layers, for /gcedit: each handler's writes to LAC's equip buffer, in order, each tagged with the set or
+-- Recorded layers, for /meeb edit: each handler's writes to LAC's equip buffer, in order, each tagged with the set or
 -- function that made it. LAC runs every event as ClearBuffer -> handler -> ProcessBuffer (ProcessImmediateBuffer for
 -- a delayed midcast) (LuAshitacast state.lua HandleEquipEvent); gcinclude.WrapBuffer calls RecClear, RecWrite and
 -- RecEnd from those, gcinclude.WrapEquip sets the tag (RecLabel). A cancelled action never reaches ProcessBuffer, so
@@ -159,7 +159,7 @@ function gcaction.RecMiss(name)
     if (rec.misses[l] == nil) and (#rec.misses < 40) then
         rec.misses[l] = true
         rec.misses[#rec.misses + 1] = name
-        -- the job file line that looked for it (/gcedit shows it): the first call on the stack from that file
+        -- the job file line that looked for it (/meeb edit shows it): the first call on the stack from that file
         local path = (gProfile ~= nil) and gProfile.FilePath or nil
         if (type(path) == 'string') and (debug ~= nil) and (debug.getinfo ~= nil) then
             path = string.lower((string.gsub(path, '/', '\\')))
@@ -195,7 +195,7 @@ function gcaction.RecWrite(slot, item, immediate, blocked, by)
         immediate = (immediate == true), blocked = (blocked == true), why = (by == nil) and why or nil, off = off }
 end
 
--- What was on when the action ran: modes, toggles, HP/MP/TP, buffs (ids), for the reasons /gcedit gives.
+-- What was on when the action ran: modes, toggles, HP/MP/TP, buffs (ids), for the reasons /meeb edit gives.
 local function snapshot(player)
     local st = { status = player.Status, tp = player.TP, hpp = player.HPP, mpp = player.MPP, moving = player.IsMoving }
     if (gcdisplay ~= nil) then
@@ -246,10 +246,10 @@ function gcaction.RecEnd()
         if (#GcRecords.order > 300) then GcRecords.byKey[table.remove(GcRecords.order, 1)] = nil end
     end
     GcRecords.byKey[key] = r
-    GcRecords.n = (GcRecords.n or 0) + 1 -- bumped on every record: /gcedit rebuilds its views only when it changes
-    r.seq = GcRecords.n -- which came last (/gcedit last), finer than r.time's seconds
-    -- Each slot's last write that went on, for /gcgrid's hover (the set that put it on); the same piece again keeps
-    -- the earlier layer, as /gcedit's layers do. A global, like GcRecords.
+    GcRecords.n = (GcRecords.n or 0) + 1 -- bumped on every record: /meeb edit rebuilds its views only when it changes
+    r.seq = GcRecords.n -- which came last (/meeb edit last), finer than r.time's seconds
+    -- Each slot's last write that went on, for /meeb grid's hover (the set that put it on); the same piece again keeps
+    -- the earlier layer, as /meeb edit's layers do. A global, like GcRecords.
     GcWornBy = GcWornBy or {}
     local last = {}
     for _, w in ipairs(r.writes) do

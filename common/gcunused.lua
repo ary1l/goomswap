@@ -1,4 +1,4 @@
--- Gear nothing names: shared by /gcedit's Bags tab (ctx.cleanup_scan) and the companion link (gclink.lua).
+-- Gear nothing names: shared by /meeb edit's Bags tab (ctx.cleanup_scan) and the companion link (gclink.lua).
 -- A piece is named when its name is a string in one of the texts ('Name', "Name", 'Chasseur\'s'), so code naming it
 -- counts, or is in the extra names (unsaved edits, MeebSwap's own sets). Read only: moves nothing.
 local unused = {}

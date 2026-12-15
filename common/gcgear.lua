@@ -1,10 +1,10 @@
--- /gcgrid: the gear you have on, 4x4 in the game's equipment-window order (as atom0s' equipmon): icons, the ammo
+-- /meeb grid: the gear you have on, 4x4 in the game's equipment-window order (as atom0s' equipmon): icons, the ammo
 -- count, a red X on a slot the game has encumbered. A padlock (bottom left) says what keeps it: red your /lock, purple
--- Aminon, Hoxne, /proc, an item use (/gce) or a hold (/capacity...); an amber dot (bottom right): the TP hold (weapon
+-- Aminon, Hoxne, /proc, an item use (/mbu) or a hold (/capacity...); an amber dot (bottom right): the TP hold (weapon
 -- commands still swap); a pink corner: it still needs RP; '!' (top left): a swap that didn't go on. No borders: some
 -- item icons have their own coloured frame.
 -- Hover a slot: the item, the set that put it on, who holds it. Colours: the bar's colour preset (gcdisplay.Theme).
--- Every box also shares its slots (luashitacast\meebswap\hud\<Name>.gear): in the /gchud drop, hover a box's name for its
+-- Every box also shares its slots (luashitacast\meebswap\hud\<Name>.gear): in the /meeb hud drop, hover a box's name for its
 -- grid (gcgear.AltTip).
 local gcgear = {}
 
@@ -17,11 +17,11 @@ local inc, disp = nil, nil -- gcinclude, gcdisplay (Bind)
 -- a right-click on a slot: rc.c the slot pressed on, rc.x/rc.y where; rc.said: the last "no set" line (each once)
 local rc = { c = nil, x = nil, y = nil, said = nil }
 -- a right-click on the window's own background (not a slot): bg.x/bg.y where it was pressed, bg.was the button last
--- frame, bg.cmd the /gcgrid words its menu picked (run after the window ends)
+-- frame, bg.cmd the /meeb grid words its menu picked (run after the window ends)
 local bg = { x = nil, y = nil, was = false, cmd = nil }
 
 -- Saved per character in config\addons\luashitacast\meebswap\bar\<Name>_gear.txt as "x,y,on,scale,alpha,bg,lock" (x,y
--- 'auto' until dragged; lock: 'lock' or 'move', /gcgrid lock). The window starts off and bare (bg off: icons only, as equipmon without its backgrounds); alpha:
+-- 'auto' until dragged; lock: 'lock' or 'move', /meeb grid lock). The window starts off and bare (bg off: icons only, as equipmon without its backgrounds); alpha:
 -- the icons' opacity (the marks stay solid).
 local cfg = { on = false, x = nil, y = nil, scale = 1, alpha = 1, bg = false, locked = false }
 local placed, savedX, savedY = false, nil, nil -- the window put where cfg says (again after pos, reset or scale)
@@ -55,7 +55,7 @@ local function size(w, h) SIZE[1], SIZE[2] = w, h; return SIZE end
 local function u32(c, a) CC[1], CC[2], CC[3], CC[4] = c[1], c[2], c[3], a or c[4] or 1; return imgui.GetColorU32(CC) end
 
 -- Colours. The window and hover text are the bar's; the four meanings take the preset's shade
--- (gctheme keys), kept apart as /gcedit keeps its own.
+-- (gctheme keys), kept apart as /meeb edit keeps its own.
 local COL_BG, COL_EDGE = { 0.04, 0.045, 0.06, 0.70 }, { 1.0, 1.0, 1.0, 0.10 }
 local COL_TIP_BG = { 0.04, 0.045, 0.06, 0.94 }
 local COL_HEAD, COL_KEY, COL_DIM = { 0.93, 0.93, 0.96, 1.0 }, { 0.62, 0.68, 0.80, 1.0 }, { 0.55, 0.55, 0.61, 0.90 }
@@ -84,7 +84,7 @@ local function colours()
     if themeMod and (key ~= 'goomswap') then themeMod.KeepApart(COL, MEANINGS, OWN, 25) end
 end
 
--- Item icons: one texture per item id, made as /gcedit makes them (a few a frame), kept until the profile unloads.
+-- Item icons: one texture per item id, made as /meeb edit makes them (a few a frame), kept until the profile unloads.
 local ICONS_PER_FRAME = 4
 local textures, budget = {}, ICONS_PER_FRAME
 local function icon(id)
@@ -180,8 +180,8 @@ local function holder(slot)
     if (inc.HeldSlots[slot] ~= nil) then return 'hold' end
     return nil
 end
-local OWNER_TEXT = { user = '/lock', aminon = 'Aminon', hoxne = 'Hoxne', proc = '/proc', enchant = 'item use, /gce', move = 'a bag move' }
-local OWNER_OFF = { enchant = '/gce cancel' } -- else gcinclude.LockOwnerFix
+local OWNER_TEXT = { user = '/lock', aminon = 'Aminon', hoxne = 'Hoxne', proc = '/proc', enchant = 'item use, /mbu', move = 'a bag move' }
+local OWNER_OFF = { enchant = '/mbu cancel' } -- else gcinclude.LockOwnerFix
 local function owner_text(o)
     local key = string.match(o, '^hold:(.+)$')
     return OWNER_TEXT[o] or ((key ~= nil) and ('/' .. key)) or o
@@ -272,7 +272,7 @@ local function line(text, col)
     imgui.TextUnformatted(text)
     imgui.PopStyleColor()
 end
--- A layer label /gcedit can open: a set's own name, not a function (EquipIdle()) or a table path (Sets['x']).
+-- A layer label /meeb edit can open: a set's own name, not a function (EquipIdle()) or a table path (Sets['x']).
 local function editable(by)
     if (type(by) ~= 'string') or (by == '') or (by == '?') then return nil end
     if string.find(by, '[%(%[]') or (string.sub(by, 1, 10) == 'gcinclude.') then return nil end
@@ -316,7 +316,7 @@ local function details(c)
     if encumbered(c.game) then line('Encumbered: the game has locked this slot', COL.lock) end
     if c.missed and (w ~= nil) then line(miss_text(tostring(w.name)), COL.warn) end
     local set = (w ~= nil) and editable(w.by) or nil
-    if (set ~= nil) then line('Right-click: /gcedit ' .. set, COL_DIM) end
+    if (set ~= nil) then line('Right-click: /meeb edit ' .. set, COL_DIM) end
     local mine = (inc ~= nil) and (inc.LockedSlots[c.slot] ~= nil) and (inc.LockedSlots[c.slot].user == true)
     line('Ctrl: ' .. (mine and '/unlock' or '/lock') .. '  Alt: take off  Shift: pick gear', COL_DIM)
 end
@@ -565,9 +565,9 @@ end
 
 -- MeebUI's Move windows snaps this window with its own (its snap.lua; Ashita's ImGui has no call that reads another
 -- addon's window, so the two trade files in hud\): the rect goes to <Name>.grid, "x\ty\tw\th\tstamp\tmoved" (os.time();
--- moved: when you last moved it yourself, a drag or /gcgrid pos / reset, which detaches it there), while it is drawn,
+-- moved: when you last moved it yourself, a drag or /meeb grid pos / reset, which detaches it there), while it is drawn,
 -- on a move and every second. MeebUI's place for it (dragged in Move windows, or attached to the edge of one of its
--- windows) comes back in <Name>.gridpos, "x\ty\tstamp", read every 0.25s and taken once when fresh (as /gcgrid pos).
+-- windows) comes back in <Name>.gridpos, "x\ty\tstamp", read every 0.25s and taken once when fresh (as /meeb grid pos).
 local gl = { next = 0, beat = 0, line = nil, moved = 0, drag = false, posAt = 0, pos = nil }
 local function me_name()
     local n = AshitaCore:GetMemoryManager():GetParty():GetMemberName(0)
@@ -679,7 +679,7 @@ local function gear_for(c)
                 and (bit.band(tonumber(r.Slots) or 0, bitSlot) ~= 0)
                 and (bit.band(tonumber(r.Jobs) or 0, bit.lshift(1, job)) ~= 0)
                 and ((tonumber(r.Level) or 0) <= lv) then
-                -- copies alike (name, augment path, augments: as /gcedit tells them apart) share a row
+                -- copies alike (name, augment path, augments: as /meeb edit tells them apart) share a row
                 local info = aug and aug.Read(it, gData.GetAugment) or { augs = {} }
                 local lname = string.lower(r.Name[1])
                 local key = lname .. '\0' .. tostring(info.path or '') .. '\0' .. table.concat(info.augs or {}, '\0')
@@ -864,7 +864,7 @@ local function draw_pick()
     imgui.PopStyleVar(5)
     if not ok then error(why, 0) end
 end
--- Right-click a slot: /gcedit on the set that put it on (or asked for it), that slot selected. Ctrl+click: /lock or
+-- Right-click a slot: /meeb edit on the set that put it on (or asked for it), that slot selected. Ctrl+click: /lock or
 -- /unlock it, as typed (its chat line). Alt+click: take it off; Shift+click: pick other gear (both kept: your /lock).
 local function act(c, click)
     if (click == 'edit') then
@@ -902,7 +902,7 @@ local function act(c, click)
         imgui.OpenPopup('##gcgear_pick')
     end
 end
--- Right-click the grid's background (around the icons, not on one): its /gcgrid options. As a slot's right-click, it
+-- Right-click the grid's background (around the icons, not on one): its /meeb grid options. As a slot's right-click, it
 -- opens on release without a drag, so a camera right-drag that starts over the grid never opens it.
 local MENU_SCALES, MENU_ALPHAS = { 0.75, 1, 1.25, 1.5, 2 }, { 0.4, 0.6, 0.8, 1 }
 local function bg_click(c)
@@ -937,7 +937,7 @@ local function menu_body()
     if imgui.Selectable('Reset position, scale, opacity') then bg.cmd = { 'reset' } end
     if imgui.Selectable('All grid settings...') then bg.cmd = { 'settings' } end
     imgui.Separator()
-    if imgui.Selectable('Hide grid (/gcgrid shows it)') then bg.cmd = { 'off' } end
+    if imgui.Selectable('Hide grid (/meeb grid shows it)') then bg.cmd = { 'off' } end
 end
 local function draw_menu()
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, MENU_PAD)
@@ -1033,15 +1033,15 @@ local function render()
     imgui.PopStyleColor(2)
     imgui.PopStyleVar(3)
     if not ok then error(why, 0) end
-    if (bg.cmd ~= nil) and (inc ~= nil) then -- the background menu's pick, as the /gcgrid command
+    if (bg.cmd ~= nil) and (inc ~= nil) then -- the background menu's pick, as the /meeb grid command
         local a = bg.cmd
         bg.cmd = nil
-        gcgear.HandleCommand({ '/gcgrid', a[1], a[2] })
+        gcgear.HandleCommand({ '/meeb grid', a[1], a[2] })
     end
 end
 local function present()
     if not cfg.on then return end
-    local t0 = (inc ~= nil) and (inc.Perf ~= nil) and inc.PerfNow() or nil -- /gcperf
+    local t0 = (inc ~= nil) and (inc.Perf ~= nil) and inc.PerfNow() or nil -- /meeb perf
     local ok, why = xpcall(render, debug.traceback)
     if (t0 ~= nil) then inc.PerfAdd('gear', t0) end
     if not ok then
@@ -1069,12 +1069,12 @@ function gcgear.Stop()
     textures = {}
 end
 
-function gcgear.Config() return cfg end -- /gcedit Settings reads it; its changes go through HandleCommand
+function gcgear.Config() return cfg end -- /meeb edit Settings reads it; its changes go through HandleCommand
 
--- /gcgrid [on|off] | pos x y | reset | scale N | alpha N | bg [on|off] | lock [on|off] | settings
+-- /meeb grid [on|off] | pos x y | reset | scale N | alpha N | bg [on|off] | lock [on|off] | settings
 function gcgear.HandleCommand(args)
     local arg = (args[2] ~= nil) and string.lower(args[2]) or nil
-    if (arg == 'settings') or (arg == 'config') then -- MeebSwap settings, Gear grid page (/gcedit opened for it)
+    if (arg == 'settings') or (arg == 'config') then -- MeebSwap settings, Gear grid page (/meeb edit opened for it)
         if (inc ~= nil) and (inc.EditorRequest ~= nil) then inc.EditorRequest('page:Gear grid') end
         return
     elseif (arg == 'pos') and (tonumber(args[3]) ~= nil) and (tonumber(args[4]) ~= nil) then
@@ -1091,7 +1091,7 @@ function gcgear.HandleCommand(args)
     elseif (arg == 'alpha') then -- the icons' opacity, 0.2-1 (equipmon's Opacity)
         local n = tonumber(args[3])
         if (n == nil) then
-            inc.Say('Gear grid icon alpha: ' .. tostring(cfg.alpha) .. ' (/gcgrid alpha 0.2-1)')
+            inc.Say('Gear grid icon alpha: ' .. tostring(cfg.alpha) .. ' (/meeb grid alpha 0.2-1)')
             return
         end
         cfg.alpha = math.max(0.2, math.min(1, n))
@@ -1103,22 +1103,22 @@ function gcgear.HandleCommand(args)
         if (v == 'on') then cfg.bg = true
         elseif (v == 'off') then cfg.bg = false
         elseif (v == nil) then cfg.bg = not cfg.bg
-        else inc.Err('usage: /gcgrid bg [on|off]'); return end
+        else inc.Err('usage: /meeb grid bg [on|off]'); return end
         save_cfg()
         inc.Say('Gear grid background: ' .. (cfg.bg and 'On' or 'Off'))
         return
-    elseif (arg == 'lock') then -- the window stays put: a click on a slot can't drag it (/gcgrid pos still moves it)
+    elseif (arg == 'lock') then -- the window stays put: a click on a slot can't drag it (/meeb grid pos still moves it)
         local v = (args[3] ~= nil) and string.lower(args[3]) or nil
         if (v == 'on') then cfg.locked = true
         elseif (v == 'off') then cfg.locked = false
         elseif (v == nil) then cfg.locked = not cfg.locked
-        else inc.Err('usage: /gcgrid lock [on|off]'); return end
+        else inc.Err('usage: /meeb grid lock [on|off]'); return end
         save_cfg()
         inc.Say('Gear grid position: ' .. (cfg.locked and 'Locked' or 'Unlocked (drag to move)'))
         return
     elseif (arg == 'scale') then
         local n = tonumber(args[3])
-        if (n == nil) then inc.Say('Gear grid scale: ' .. tostring(cfg.scale) .. ' (/gcgrid scale 0.5-3)'); return end
+        if (n == nil) then inc.Say('Gear grid scale: ' .. tostring(cfg.scale) .. ' (/meeb grid scale 0.5-3)'); return end
         cfg.scale = math.max(0.5, math.min(3, n))
         if (cfg.x == nil) then placed = false end -- not dragged: kept off the right edge at the new size
         save_cfg()
@@ -1128,7 +1128,7 @@ function gcgear.HandleCommand(args)
     elseif (arg == 'off') then cfg.on = false
     elseif (arg == nil) then cfg.on = not cfg.on
     else
-        inc.Err('usage: /gcgrid [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off|settings]')
+        inc.Err('usage: /meeb grid [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off|settings]')
         return
     end
     save_cfg()

@@ -1,4 +1,4 @@
--- /gcedit: the job file read as text: handler references, conditions and modes. Job code is never executed.
+-- /meeb edit: the job file read as text: handler references, conditions and modes. Job code is never executed.
 -- Read handler references and conditions as text. Job code is never executed.
 -- Dependencies: buff-name lookup and the engine's job-specific lists/settings.
 local analysis = {}

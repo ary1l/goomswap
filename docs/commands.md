@@ -4,6 +4,8 @@
 
 ## Commands
 
+- **MeebSwap's own commands** are `/meeb <word>`, or `/mb <word>` for short: `/meeb edit` = `/mb edit`, `/meeb help`.
+  They were `/gc<word>` before (`/meeb edit`); `/mbu` is now `/mbu`. A key still bound to an old `/gc...` name runs it.
 - **Toggles** take `on` / `off`; no word flips them.
 - **Modes** take a value in any case: no word = next; else its name, start, initials, part, number, or your `HUDAbbr`
   name (`/wm max`, `/mset sb`, `/wm 3`).
@@ -50,40 +52,40 @@
 
 | Command | Does |
 |---|---|
-| `/gce <item>` `/gce cancel` | Equip enchanted item, wait, use, free the slot |
+| `/mbu <item>` `/mbu cancel` | Equip enchanted item, wait, use, free the slot |
 | `/warpring` `/mea` `/holla` `/dem` | Warp/dim rings |
 | `/capacity` `/jubilee` `/dynamisrp` | Hold cape / ring / Dynamis neck |
 | `/abyproc` | Head, hands, legs, feet bare (Abyssea procs) |
-| `/gcswap` | Windower's `//po swap`, by a Porter Moogle: pack, unpack, gear ([Items](features.md#items)) |
-| `/gcgear` | Get gear: this job's gear into the Wardrobes, Packer supplies into Inventory (slips first by a moogle) |
-| `/gcpack` | Unused gear onto storage slips (by a Porter Moogle); `PackExclude` items stay |
-| `/gcswap preview` | What `/gcswap` would do: onto slips, off slips, into your bags; moves nothing |
-| `/gcswap stop` | Escape: stop the run, drop queued bag moves, leave the moogle's menu |
-| `/gcswap auto [on\|off\|gear]` | After a job change, this character: Pack then Get gear (on), Get gear only, or nothing. No word flips it |
-| `/gcmove [release\|cancel]` | Bag moves started in the editor's **Bags** tab |
+| `/meeb swap` | Windower's `//po swap`, by a Porter Moogle: pack, unpack, gear ([Items](features.md#items)) |
+| `/meeb gear` | Get gear: this job's gear into the Wardrobes, Packer supplies into Inventory (slips first by a moogle) |
+| `/meeb pack` | Unused gear onto storage slips (by a Porter Moogle); `PackExclude` items stay |
+| `/meeb swap preview` | What `/meeb swap` would do: onto slips, off slips, into your bags; moves nothing |
+| `/meeb swap stop` | Escape: stop the run, drop queued bag moves, leave the moogle's menu |
+| `/meeb swap auto [on\|off\|gear]` | After a job change, this character: Pack then Get gear (on), Get gear only, or nothing. No word flips it |
+| `/meeb move [release\|cancel]` | Bag moves started in the editor's **Bags** tab |
 
 ### Editor and display
 
 | Command | Does |
 |---|---|
-| `/gcedit [set]` | Set editor ([Editor](gcedit.md)) |
-| `/gcedit last [slot]` | Editor on the set your last action (or that slot) used |
-| `/gcbuild [JOB]` | Job file from gear you own ([/gcbuild](gcbuild.md)) |
-| `/gcimport <file> [JOB]` | GearSwap file → job file ([/gcimport](gcimport.md)) |
+| `/meeb edit [set]` | Set editor ([Editor](gcedit.md)) |
+| `/meeb edit last [slot]` | Editor on the set your last action (or that slot) used |
+| `/meeb build [JOB]` | Job file from gear you own ([/meeb build](gcbuild.md)) |
+| `/meeb import <file> [JOB]` | GearSwap file → job file ([/meeb import](gcimport.md)) |
 | `/checksets [all]` | Bad names, empty sets, gear not owned or in the wrong bag |
-| `/gcbar` `/gchud` | Status bar / boxes under it ([Bar](bar.md)) |
-| `/gcbar scale <0.5-3>` `/gcbar keys [on\|off]` | Bar size / keys on pills |
-| `/gcgrid [on\|off]` | Worn-gear grid ([Gear grid](bar.md#gear-grid-gcgrid)) |
-| `/gcgrid scale` `alpha` `bg` `reset` | Its size, opacity, panel, spot |
-| `/gcgrid settings` | MeebSwap settings, Gear grid page (also: right-click around the grid's icons, All grid settings...) |
-| `/gcgrid lock [on\|off]` | Keep the grid from moving when clicked |
-| `/gcapp [on\|off\|drop]` | Companion app link ([Companion](../companion/README.md)) |
-| `/gcconfig [init]` | Settings file paths; `init` makes `char.lua` ([Settings](settings.md)) |
-| `/gcperf` | Timings in chat; `/gcperf off` stops |
-| `/gcmessages` | Chat lines |
-| `/gchelp [chat]` | Help window with every command and a search box; again closes it. `chat`: the list in chat |
-| `/gcbug` | Report a bug: say what happened, **Send report to dev**. Sends versions, zone and job, job file name, errors since load (**What gets sent** shows it). No GitHub account or email |
-| `/gckey <key> <cmd>` | Bind a key |
+| `/meeb bar` `/meeb hud` | Status bar / boxes under it ([Bar](bar.md)) |
+| `/meeb bar scale <0.5-3>` `/meeb bar keys [on\|off]` | Bar size / keys on pills |
+| `/meeb grid [on\|off]` | Worn-gear grid ([Gear grid](bar.md#gear-grid-gcgrid)) |
+| `/meeb grid scale` `alpha` `bg` `reset` | Its size, opacity, panel, spot |
+| `/meeb grid settings` | MeebSwap settings, Gear grid page (also: right-click around the grid's icons, All grid settings...) |
+| `/meeb grid lock [on\|off]` | Keep the grid from moving when clicked |
+| `/meeb app [on\|off\|drop]` | Companion app link ([Companion](../companion/README.md)) |
+| `/meeb config [init]` | Settings file paths; `init` makes `char.lua` ([Settings](settings.md)) |
+| `/meeb perf` | Timings in chat; `/meeb perf off` stops |
+| `/meeb messages` | Chat lines |
+| `/meeb help [chat]` | Help window with every command and a search box; again closes it. `chat`: the list in chat |
+| `/meeb bug` | Report a bug: say what happened, **Send report to dev**. Sends versions, zone and job, job file name, errors since load (**What gets sent** shows it). No GitHub account or email |
+| `/meeb key <key> <cmd>` | Bind a key |
 
 ## Keys
 
@@ -101,7 +103,7 @@ Bound on load, removed on unload/job change.
 
 Your own (`^` Ctrl, `!` Alt, `+` Shift, `@` Win, `#` Apps):
 
-- Now: `/gckey ^F1 /ma "Cure IV" <stpc>`.
+- Now: `/meeb key ^F1 /ma "Cure IV" <stpc>`.
 - Saved: right-click a pill on the bar, **Key** (goes in `char.lua`).
 
 - One character: `char.lua` `settings = { Keybinds = { {'F7','wm'}, {'^F1','/ja "Provoke" <t>'} } }` (whole list).

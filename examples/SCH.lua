@@ -425,7 +425,7 @@ local sets = {
 };
 profile.Sets = sets;
 
--- Kept for this job by Get gear (/gcgear), with every set's gear: gear into your Wardrobes, supplies into Inventory up to the count; /gcedit Settings edits it.
+-- Kept for this job by Get gear (/meeb gear), with every set's gear: gear into your Wardrobes, supplies into Inventory up to the count; /meeb edit Settings edits it.
 profile.Packer = {
     { Name = 'Echo Drops', Quantity = 12 },
     { Name = 'Grape Daifuku', Quantity = 12 },
@@ -442,7 +442,7 @@ local ByName, Family = gcinclude.ByName, gcinclude.Family;
 profile.OnLoad = function()
     gSettings.AllowAddSet = true;
     gcinclude.NukeModes = {'Power', 'Macc', 'OccultAcumen'}; -- /nukeset oa (or oc, occult, acumen): OccultAcumen set on nukes
-    -- Rules (/gcedit, RULES): when this, wear that, as data.
+    -- Rules (/meeb edit, RULES): when this, wear that, as data.
     gcinclude.Rules = {
         { on = 'Default', when = { mode = { weapon = 'Staff' } }, wear = 'Idle_Staff', exact = true },
         { on = 'Default', when = { buff = 'Sublimation: Activated' }, wear = 'Sublimation', exact = true },

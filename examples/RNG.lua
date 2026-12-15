@@ -306,7 +306,7 @@ local sets = {
     },
 };
 profile.Sets = sets;
--- Kept for this job by Get gear (/gcgear), with every set's gear: gear into your Wardrobes, supplies into Inventory up to the count; /gcedit Settings edits it.
+-- Kept for this job by Get gear (/meeb gear), with every set's gear: gear into your Wardrobes, supplies into Inventory up to the count; /meeb edit Settings edits it.
 profile.Packer = {
     { Name = 'Echo Drops', Quantity = 12 },
     { Name = 'Grape Daifuku', Quantity = 12 },
@@ -326,7 +326,7 @@ profile.OnLoad = function()
     gcinclude.RangeAmmo = { ['Sparrowhawk +2'] = 'Chrono Arrow' }; -- a bow's arrows replace the sets' bullets; add Gastraphetes = '<your bolt>'
     gcinclude.DefaultWeapons = { Weapons = 'Naegling', Range = 'Annihilator' }; -- /wm default puts both back
     gcinclude.settings.RefreshGearMPP = 0; -- no auto Idle_Refresh on this job; /autogear refresh 60 (or set it here) to turn it on
-    -- Rules (/gcedit, RULES): when this, wear that, as data. A rule with at = goes on where gcinclude.RulesAt(...) is in the handlers below.
+    -- Rules (/meeb edit, RULES): when this, wear that, as data. A rule with at = goes on where gcinclude.RulesAt(...) is in the handlers below.
     gcinclude.Rules = {
         { on = 'Default', when = { toggle = { dt = true } }, wear = 'Dt' },
         { on = 'Default', when = { toggle = { kite = true } }, wear = 'Movement', exact = true },

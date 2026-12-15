@@ -1,4 +1,4 @@
--- /gcedit Settings: every MeebSwap setting, its value now and where that comes from (the default, the shared file
+-- /meeb edit Settings: every MeebSwap setting, its value now and where that comes from (the default, the shared file
 -- every character uses, this character's char.lua, the job file open in the editor); change one for this character,
 -- for every character, or for this job. Below them, the job file's own options (WeaponModes, Packer...).
 return function(imgui, palette, set_tip, files, groups, setFile, editorState, feedback, version)
@@ -876,11 +876,11 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         fit_line(110)
         if imgui.BeginDisabled ~= nil and not ready then imgui.BeginDisabled() end
         if imgui.SmallButton('Get gear now##packer_get') and ready then
-            if engine.GetGear() then feedback('Get gear: fetching your sets\' gear and the Packer list (/gcswap stop to stop).') end
+            if engine.GetGear() then feedback('Get gear: fetching your sets\' gear and the Packer list (/meeb swap stop to stop).') end
         end
         if imgui.EndDisabled ~= nil and not ready then imgui.EndDisabled() end
         if imgui.IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled or 0) then
-            set_tip(ready and ('Get gear (/gcgear): every set\'s gear, the Packer list and the items '
+            set_tip(ready and ('Get gear (/meeb gear): every set\'s gear, the Packer list and the items '
                 .. 'MeebSwap wears. Gear goes into your gear bags; supplies into Inventory until it holds the count, '
                 .. 'whole stacks. By a Porter Moogle, pieces you own nowhere come off your storage slips first.'
                 .. (staged and ' Save first: this job\'s list is not saved yet.' or '')) or ('Get gear now needs ' .. tostring(why) .. '.'))
@@ -1158,8 +1158,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         imgui.PopStyleColor(on and 3 or 2)
         return hit
     end
-    -- Bar & HUD: the worn-gear grid's own options (/gcgrid), saved per character by gcgear, not in a settings file.
-    -- Each click runs the /gcgrid command it stands for (its chat line says what changed).
+    -- Bar & HUD: the worn-gear grid's own options (/meeb grid), saved per character by gcgear, not in a settings file.
+    -- Each click runs the /meeb grid command it stands for (its chat line says what changed).
     local GRID_ROWS = {
         { 'Gear grid', 'on', { { 'Shown', 'on', true }, { 'Hidden', 'off', false } } },
         { 'Position', 'lock', { { 'Locked', 'on', true }, { 'Movable', 'off', false } }, 'locked' },
@@ -1176,7 +1176,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local function gear_grid_section()
         local g = gcgear -- loaded in game by gcinclude; not in the companion app
         if (GcAppLook ~= nil) or (type(g) ~= 'table') or (g.Config == nil) or (g.HandleCommand == nil) then
-            imgui.TextColored(palette.dim, 'In game: /gcgrid on|off, lock, bg, scale 0.5-3, alpha 0.2-1, reset.')
+            imgui.TextColored(palette.dim, 'In game: /meeb grid on|off, lock, bg, scale 0.5-3, alpha 0.2-1, reset.')
             return
         end
         local cfg = g.Config()
@@ -1187,13 +1187,13 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 if i > 1 then fit_line(pill_w(o[1]) + 4, false) end
                 local word = (r[2] == 'on') and o[2] or r[2]
                 if segment(o[1], grid_is(cfg[r[4] or 'on'], o[3]), 'gcgrid_' .. r[2] .. i) then
-                    g.HandleCommand({ '/gcgrid', word, (r[2] ~= 'on') and o[2] or nil })
+                    g.HandleCommand({ '/meeb grid', word, (r[2] ~= 'on') and o[2] or nil })
                 end
             end
         end
         imgui.Text('')
         imgui.SameLine(LABEL_W)
-        if W.Button('Reset spot, scale, opacity##gcgrid_reset', 'ghost') then g.HandleCommand({ '/gcgrid', 'reset' }) end
+        if W.Button('Reset spot, scale, opacity##gcgrid_reset', 'ghost') then g.HandleCommand({ '/meeb grid', 'reset' }) end
         if imgui.IsItemHovered() then set_tip('Back to its first spot (the right side), scale 1x and 100% opacity.') end
         imgui.TextColored(palette.dim, 'On the grid: right-click a slot to open its set; right-click around the icons '
             .. 'for these same options.')
@@ -1309,7 +1309,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         ['Weapon skills'] = 'WS range check, Moonshade',
         ['Items & Packer'] = 'Packer, enchanted items, warp rings, capacity capes',
         Keys = 'keybinds', ['Bar & HUD'] = 'the bar, hidden pills, HUD owners, theme',
-        ['Gear grid'] = '/gcgrid, the worn-gear window: shown, locked, background, scale, opacity',
+        ['Gear grid'] = '/meeb grid, the worn-gear window: shown, locked, background, scale, opacity',
         Editor = "this editor's spacing, backups kept, hidden suggestions",
         Modes = 'every mode list for this job: /wm and its shortcuts, picks, /mset, the built-in ones' }
     local HOME_TOOLS = {

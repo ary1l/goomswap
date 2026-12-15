@@ -10,8 +10,8 @@ local lastWriteTime = 0
 local rows = {}
 local visible = false
 
--- The HUD is the drop under /gcbar (gcdisplay draws it): this file shares each box's modes (hud\<Name>.txt),
--- reads the other boxes' and forwards clicks. /gchud turns the drop on or off.
+-- The HUD is the drop under /meeb bar (gcdisplay draws it): this file shares each box's modes (hud\<Name>.txt),
+-- reads the other boxes' and forwards clicks. /meeb hud turns the drop on or off.
 
 local STALE = 15
 
@@ -341,7 +341,7 @@ function gchud.Bind(gcinclude, gcdisplay)
     if (type(disp.SetHud) == 'function') then disp.SetHud(gchud) end
 end
 
--- The drop's lines: every other reporting box (this box's own line is the bar), nil while /gchud is off.
+-- The drop's lines: every other reporting box (this box's own line is the bar), nil while /meeb hud is off.
 local dropSrc, dropRows = nil, nil
 function gchud.DropRows()
     if not visible then return nil end
@@ -443,7 +443,7 @@ function gchud.HandleCommand(args)
     elseif (arg == nil) then
         visible = not visible
     else
-        print(chat.header('GCHUD'):append(chat.error('usage: /gchud [on|off|debug]')))
+        print(chat.header('GCHUD'):append(chat.error('usage: /meeb hud [on|off|debug]')))
         return
     end
     nextRead = 0

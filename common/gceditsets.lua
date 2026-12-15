@@ -1,4 +1,4 @@
--- /gcedit: new sets, copying, Use worn and saving.
+-- /meeb edit: new sets, copying, Use worn and saving.
 return function(
     ARMOR, BASE, ENGINE, SCREEN, augments_of, ctx, current, edit, editorPreferences, editorState, feedback,
     fileWriter, gcedit, group_of, imgui, palette, pending_weapon_mode, read_file, setFile,
@@ -383,7 +383,7 @@ local function save()
     -- a deleted Weapon_ set's mode leaves the /wm list (read again here: the splices above may have rewritten it)
     local gone = ctx.wm_removal().modes
     if (text ~= nil) and (#gone > 0) then text = setFile.RemoveWeaponModes(text, gone) end
-    if (text ~= nil) and editorState.document.dropNotes then -- the header's Remove /gcbuild notes
+    if (text ~= nil) and editorState.document.dropNotes then -- the header's Remove /meeb build notes
         local _, clean = setFile.BuildNotes(text)
         text = clean
     end
@@ -455,8 +455,8 @@ local function save()
         editorState.preferences.start = 'saved'
     end
     if editorState.document.inactive then
-        ctx.gearEngine.Say('/gcedit: saved ' .. editorState.document.file .. '; active job left loaded')
-        -- a draft (/gcimport for another job) is the job file now: read from it from here on
+        ctx.gearEngine.Say('/meeb edit: saved ' .. editorState.document.file .. '; active job left loaded')
+        -- a draft (/meeb import for another job) is the job file now: read from it from here on
         editorState.document.sourcePath, editorState.document.draft, editorState.ui.draftLine = nil, false, nil
         gcedit.Reload()
         editorState.ui.notice, editorState.ui.noticeBad = cleanupError
@@ -465,7 +465,7 @@ local function save()
         return
     end
     ctx.gearEngine.Say(
-        '/gcedit: saved '
+        '/meeb edit: saved '
             .. editorState.document.file
             .. ((backup ~= nil) and (' (old file: ' .. string.match(backup, '[^\\/]+$') .. ')') or '') .. '; reloading'
     )
@@ -489,7 +489,7 @@ end
 -- == Recorded layers (gcaction.Rec*, GcRecords): what real actions wore, set by set. ==
 
 -- A record's writes as layers: { by, writes = { slot, name, blocked, won } } in order, and the final gear per slot.
--- /gcedit: recorded layers (gcaction's records) turned into readable rows.
+-- /meeb edit: recorded layers (gcaction's records) turned into readable rows.
 local function ago(t)
     local d = os.time() - (t or 0)
     if d < 60 then return d .. 's ago' end

@@ -1,5 +1,5 @@
--- /gchelp: MeebSwap's commands in a window (search box, one row per topic) instead of ~30 chat lines.
--- /gchelp again closes it; /gchelp chat prints the list in chat as before. Loaded on first use (gcinclude.Help).
+-- /meeb help: MeebSwap's commands in a window (search box, one row per topic) instead of ~30 chat lines.
+-- /meeb help again closes it; /meeb help chat prints the list in chat as before. Loaded on first use (gcinclude.Help).
 -- Topic colour: the bar's colour preset (gcdisplay.Theme), its MP shade; MeebSwap's own blue without one.
 local gchelp = {}
 
@@ -65,7 +65,7 @@ local function body()
         imgui.EndTable()
     end
     imgui.EndChild()
-    imgui.TextColored(DIM, '/gchelp again closes this. /gchelp chat prints the list in chat.')
+    imgui.TextColored(DIM, '/meeb help again closes this. /meeb help chat prints the list in chat.')
 end
 
 local function render()
@@ -90,7 +90,7 @@ local function present()
         open[1] = false
         if (inc ~= nil) then inc.Crash('Help window closed after an error', why) end
     end
-    if not open[1] then gchelp.Stop() end -- closed (X, /gchelp, an error): no per-frame work
+    if not open[1] then gchelp.Stop() end -- closed (X, /meeb help, an error): no per-frame work
 end
 
 function gchelp.IsOpen() return open[1] == true end

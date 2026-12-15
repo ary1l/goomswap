@@ -387,7 +387,7 @@ local sets = {
 };
 profile.Sets = sets;
 
--- Kept for this job by Get gear (/gcgear), with every set's gear: gear into your Wardrobes, supplies into Inventory up to the count; /gcedit Settings edits it.
+-- Kept for this job by Get gear (/meeb gear), with every set's gear: gear into your Wardrobes, supplies into Inventory up to the count; /meeb edit Settings edits it.
 profile.Packer = {
     { Name = 'Echo Drops', Quantity = 12 },
     { Name = 'Grape Daifuku', Quantity = 12 },
@@ -405,7 +405,7 @@ profile.OnLoad = function()
     gSettings.AllowAddSet = true;
     gcinclude.WeaponModes = {'None'}; -- e.g. {'None', 'Example'} with a Weapon_Example set
     gcinclude.DefaultWeapons = 'None';
-    -- Rules (/gcedit, RULES): when this, wear that, as data.
+    -- Rules (/meeb edit, RULES): when this, wear that, as data.
     gcinclude.Rules = {
         { on = 'Default', when = { toggle = { dt = true } }, wear = 'Dt' },
         { on = 'Default', when = { toggle = { kite = true } }, wear = 'Movement', exact = true },

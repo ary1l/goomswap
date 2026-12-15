@@ -1,4 +1,4 @@
--- /gcedit: the Related and To fill tabs, and renaming sets.
+-- /meeb edit: the Related and To fill tabs, and renaming sets.
 return function(
     LAC_WORDS, NONE, SCREEN, allItems, canDraw, cardText, choose_item, clip_begin, clip_drawn, clip_end, clip_skip,
     conds_on, ctx, current, describe, draw_icon, draw_png, edit, editorPanels, editorPreferences,
@@ -1983,7 +1983,7 @@ local function draw_picker(set)
     imgui.EndChild()
 end
 
--- To fill: what still needs gear, across every set: slots left out (commented out, as /gcbuild leaves them), pieces
+-- To fill: what still needs gear, across every set: slots left out (commented out, as /meeb build leaves them), pieces
 -- you do not own, pieces in a bag you cannot equip from, weapon modes with no weapon you own. Rebuilt on each change.
 fill_list = function()
     if editorState.cache.fillVer == editorState.document.revision then return editorState.cache.fill end
@@ -2066,7 +2066,7 @@ local function draw_fill()
         help(
             'Everything that still needs gear, in every set.\n'
                 .. '- Click a set and slot: it opens on the Gear tab; your pick brings you back here.\n'
-                .. '- Left out: commented out in the file (how /gcbuild leaves gear you lack).\n'
+                .. '- Left out: commented out in the file (how /meeb build leaves gear you lack).\n'
                 .. 'Nothing is saved until Save + reload.'
         )
         local function cnt(list)
@@ -2472,7 +2472,7 @@ local function draw_context_menu()
                 imgui.CloseCurrentPopup()
             end
             -- the piece itself (the copy this slot names, augments and all) to another bag: to Inventory to trade it,
-            -- or to a Wardrobe; a worn one is taken off first and its slot kept empty (/gcmove release)
+            -- or to a Wardrobe; a worn one is taken off first and its slot kept empty (/meeb move release)
             local mv = ((context.kind == 'slot') and (gcmove ~= nil) and (here ~= nil) and (here.kind == 'item'))
                 and owned_for(set, slot) or nil
             if (mv ~= nil) and (mv.container ~= nil) then

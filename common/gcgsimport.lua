@@ -1,7 +1,7 @@
--- /gcimport: a Windower GearSwap job file's sets, as a MeebSwap job file draft. The file is parsed (gcconvert's Lua
+-- /meeb import: a Windower GearSwap job file's sets, as a MeebSwap job file draft. The file is parsed (gcconvert's Lua
 -- parser) and its set assignments evaluated as data: tables, set_combine(...), names it set earlier (gear.X,
 -- locals), string joins. Nothing in it runs, and its logic (states, functions, binds) is not imported: that is for
--- /gcedit's Rules.
+-- /meeb edit's Rules.
 --
 -- GearSwap's own rules, from its source (addons/GearSwap): a slot key is any case of main sub range/ranged ammo head
 -- body hands legs feet neck waist back, ear1/left_ear/learring/lear, ear2/right_ear/rearring/rear,
@@ -911,7 +911,7 @@ function G.Import(text, items)
     if #am > 0 then
         out.notes[#out.notes + 1] = 'Aftermath engaged sets (' .. table.concat(am, ', ', 1, math.min(#am, 6))
             .. ((#am > 6) and ', ...' or '') .. '): MeebSwap wears these by buff, Buffs_Tp[\'Aftermath: Lv.3\'] '
-            .. '(or the level yours used): rename the one you want in /gcedit'
+            .. '(or the level yours used): rename the one you want in /meeb edit'
     end
     -- engaged sets of two modes at once (Tp_Acc_DT: OffenseMode Acc + HybridMode DT): /mset is one mode
     local isMode, isWeapon, combos = {}, {}, {}
@@ -996,7 +996,7 @@ function G.Import(text, items)
     if #out.buffOrder > 0 then
         out.notes[#out.notes + 1] = 'sets.buff.X became Buffs[\'X\']: worn idle and engaged while X is up. One the '
             .. 'file puts on with an action (sets.buff.Souleater in its WS code) belongs in Buffs_Ws / Buffs_Midcast '
-            .. '(/gcedit: its buff row\'s WS / Midcast)'
+            .. '(/meeb edit: its buff row\'s WS / Midcast)'
     end
     -- gear.X a set names but this file never sets (Selindrile's and Mote's keep them in another file): those slots
     -- are left out
@@ -1007,7 +1007,7 @@ function G.Import(text, items)
     table.sort(nogear)
     if #nogear > 0 then
         out.notes[#out.notes + 1] = 'not set in this file, their slots left out (in your globals/items file? paste its '
-            .. 'gear. lines at the top and /gcimport again): ' .. table.concat(nogear, ', ')
+            .. 'gear. lines at the top and /meeb import again): ' .. table.concat(nogear, ', ')
     end
     if #unknown > 0 then
         local names, s = {}, {}
@@ -1068,7 +1068,7 @@ function G.FixNames(imported, lookup)
     end
     if #unknown > 0 then
         imported.notes[#imported.notes + 1] = 'not an item name the game knows (left as is; LuAshitacast will skip it, fix '
-            .. 'it in /gcedit): ' .. list(unknown)
+            .. 'it in /meeb edit): ' .. list(unknown)
     end
     return #changed, cased, #unknown
 end
@@ -1285,7 +1285,7 @@ function G.FixAugments(imported, copies, names)
     if #guessed > 0 then
         table.sort(guessed)
         imported.notes[#imported.notes + 1] = 'augments not matched to a copy you own (summed, LuAshitacast\'s '
-            .. 'spelling where known; check in /gcedit): ' .. table.concat(guessed, ', ')
+            .. 'spelling where known; check in /meeb edit): ' .. table.concat(guessed, ', ')
     end
     return matched, #guessed
 end
@@ -1599,7 +1599,7 @@ function G.Draft(template, imported, info, setFile)
     end
     if #extra > 0 then
         lines[#lines + 1] = ''
-        lines[#lines + 1] = '    -- From the GearSwap file, by names this example has no set for (rename them in /gcedit):'
+        lines[#lines + 1] = '    -- From the GearSwap file, by names this example has no set for (rename them in /meeb edit):'
         for _, name in ipairs(extra) do
             lines[#lines + 1] = '    ' .. key(name) .. ' = ' .. G.SetText(imported.sets[name], quote, key) .. ', -- sets.'
                 .. imported.from[name]
@@ -1613,9 +1613,9 @@ function G.Draft(template, imported, info, setFile)
     local after = G.GroupRules(G.ModeLists(string.sub(template, model.close + 1), imported, template), imported,
         template)
     local text = string.sub(template, 1, model.open - 1)
-    local head = { '-- Imported from ' .. tostring(info.file) .. ' (GearSwap) by /gcimport on ' .. tostring(info.date) .. ': '
+    local head = { '-- Imported from ' .. tostring(info.file) .. ' (GearSwap) by /meeb import on ' .. tostring(info.date) .. ': '
         .. counts.sets .. ' sets, ' .. counts.buffs .. ' buff sets. Its logic (states, functions, binds) is not',
-        '-- imported: add what you need as rules in /gcedit (RULES). Sets this example has and the file did not are empty.' }
+        '-- imported: add what you need as rules in /meeb edit (RULES). Sets this example has and the file did not are empty.' }
     for _, n in ipairs(imported.notes) do head[#head + 1] = '-- ' .. n end
     text = table.concat(head, '\n') .. '\n' .. text .. table.concat(lines, '\n') .. after
     return text, counts
@@ -1792,13 +1792,13 @@ function G.GroupRules(text, imported, template)
     local at = string.find(text, 'gcinclude%.Rules%s*=%s*{')
     local eol = (at ~= nil) and string.find(text, '\n', at, true) or nil
     if eol == nil then
-        imported.notes[#imported.notes + 1] = 'spell group sets no rule wears yet (add one in /gcedit RULES): '
+        imported.notes[#imported.notes + 1] = 'spell group sets no rule wears yet (add one in /meeb edit RULES): '
             .. table.concat(names, ', ')
         return text
     end
     imported.notes[#imported.notes + 1] = 'sets the file\'s code puts on, worn by a rule each (RULES, at the top): '
         .. table.concat(names, ', ')
-    return string.sub(text, 1, eol) .. "        -- /gcimport: sets the file's code puts on (spell groups: unless "
+    return string.sub(text, 1, eol) .. "        -- /meeb import: sets the file's code puts on (spell groups: unless "
         .. 'the spell has a set of its own)\n' .. table.concat(rules, '\n') .. '\n' .. string.sub(text, eol + 1)
 end
 
@@ -1814,7 +1814,7 @@ function G.ItemsFile(path, open)
     return t, char .. '-Items.lua'
 end
 
--- == /gcimport <file> [JOB] ==
+-- == /meeb import <file> [JOB] ==
 local JOBS = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN',
     'BLU', 'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN' }
 local IS_JOB = {}
@@ -1827,7 +1827,7 @@ function G.JobOf(file)
     end
     return nil
 end
--- args: the command's words after /gcimport. Writes <JOB>.proposed.lua in the character's folder (as /gcbuild does).
+-- args: the command's words after /meeb import. Writes <JOB>.proposed.lua in the character's folder (as /meeb build does).
 -- Returns the job, the draft's path and the folder when it was written.
 function G.Run(args, say, err, setFile)
     local words = {}
@@ -1836,8 +1836,8 @@ function G.Run(args, say, err, setFile)
     if (#words > 1) and IS_JOB[string.upper(words[#words])] then job = string.upper(table.remove(words)) end
     local name = table.concat(words, ' ')
     if name == '' then
-        err('/gcimport <file> [JOB]: a GearSwap job file. Put it in your character\'s luashitacast folder (or give '
-            .. 'its whole path): /gcimport Name_WAR.lua')
+        err('/meeb import <file> [JOB]: a GearSwap job file. Put it in your character\'s luashitacast folder (or give '
+            .. 'its whole path): /meeb import Name_WAR.lua')
         return
     end
     if not string.match(name, '%.lua$') then name = name .. '.lua' end
@@ -1849,17 +1849,17 @@ function G.Run(args, say, err, setFile)
         f = io.open(p, 'rb')
         if f ~= nil then path = p break end
     end
-    if f == nil then err('/gcimport: no ' .. name .. ' in your character\'s folder or luashitacast\\.') return end
+    if f == nil then err('/meeb import: no ' .. name .. ' in your character\'s folder or luashitacast\\.') return end
     local text = f:read('*a')
     f:close()
     local items, itemsName = G.ItemsFile(path, io.open) -- its gear.X tables
     job = job or G.JobOf(name) or JOBS[AshitaCore:GetMemoryManager():GetPlayer():GetMainJob()]
-    if job == nil then err('/gcimport: which job? /gcimport ' .. name .. ' WAR') return end
+    if job == nil then err('/meeb import: which job? /meeb import ' .. name .. ' WAR') return end
     local imported, why = G.Import(text, items)
-    if imported == nil then err('/gcimport: ' .. tostring(why)) return end
+    if imported == nil then err('/meeb import: ' .. tostring(why)) return end
     if items ~= nil then imported.notes[#imported.notes + 1] = 'gear.X read from ' .. itemsName .. ' beside it' end
     if #imported.order + #imported.buffOrder + #imported.idleBuffOrder == 0 then
-        err('/gcimport: no sets found in ' .. name .. '.')
+        err('/meeb import: no sets found in ' .. name .. '.')
         return
     end
     local okNames, whyNames = pcall(G.FixNames, imported, item_lookup())
@@ -1873,17 +1873,17 @@ function G.Run(args, say, err, setFile)
         imported.notes[#imported.notes + 1] = 'augments left as GearSwap wrote them (' .. tostring(whyAugs) .. ')'
     end
     local ef = io.open(root .. 'examples\\' .. job .. '.lua', 'rb')
-    if ef == nil then err('/gcimport: no luashitacast\\examples\\' .. job .. '.lua: copy MeebSwap\'s examples folder there.') return end
+    if ef == nil then err('/meeb import: no luashitacast\\examples\\' .. job .. '.lua: copy MeebSwap\'s examples folder there.') return end
     local template = ef:read('*a')
     ef:close()
     local draft, counts = G.Draft(template, imported, { file = string.match(path, '[^\\/]+$'), date = os.date('%Y-%m-%d') }, setFile)
-    if draft == nil then err('/gcimport: ' .. tostring(counts)) return end
+    if draft == nil then err('/meeb import: ' .. tostring(counts)) return end
     local file = job .. '.proposed.lua'
     local out = io.open(dir .. file, 'wb')
-    if out == nil then err('/gcimport: cannot write ' .. file) return end
+    if out == nil then err('/meeb import: cannot write ' .. file) return end
     out:write(draft)
     out:close()
-    say(string.format('%s written from %s: %d sets, %d buff sets%s. Its GearSwap logic is not imported: add rules in /gcedit.',
+    say(string.format('%s written from %s: %d sets, %d buff sets%s. Its GearSwap logic is not imported: add rules in /meeb edit.',
         file, name, counts.sets, counts.buffs, (#imported.notes > 0) and (' (' .. #imported.notes .. ' notes at its top)') or ''))
     return job, dir .. file, dir
 end

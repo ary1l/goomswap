@@ -6,10 +6,10 @@ A LuAshitacast framework for FFXI on **Ashita v4**: one shared engine, a Lua job
 set editor (in game and as a desktop app). You build sets by picking gear you own; the editor writes the Lua, no text
 editor needed.
 
-- **Pack, then Get gear:** one command (`/gcswap`, at a Porter Moogle) packs what this job doesn't use onto storage slips,
+- **Pack, then Get gear:** one command (`/meeb swap`, at a Porter Moogle) packs what this job doesn't use onto storage slips,
   then takes this job's gear off the slips and into your Wardrobes and tops up your Packer supplies (food, meds) in
-  Inventory. `/gcpack` and `/gcgear` do one part each; `/gcswap auto` does it after every job change. Built in, no
-  Packer or Porter needed. `/gcswap stop` stops it ([Items](docs/features.md#items)).
+  Inventory. `/meeb pack` and `/meeb gear` do one part each; `/meeb swap auto` does it after every job change. Built in, no
+  Packer or Porter needed. `/meeb swap stop` stops it ([Items](docs/features.md#items)).
 - **Editor:** every slot shows if you own the piece and where it is; **To fill** lists empty slots; Stats totals the
   set with the stats that matter for it first; drag gear between bags.
 - **Sets by name:** name a set after an action (`Savage Blade`, `Cure IV`, `Burst`) and it is worn. Sets stack slot by
@@ -69,7 +69,7 @@ config/addons/luashitacast/
 ## Bring your gear in
 
 - **From GearSwap:** drag your GearSwap file onto the app window. ([details](docs/gcimport.md))
-- **Starting fresh:** `/gcbuild` makes a job file from gear you own. ([details](docs/gcbuild.md))
+- **Starting fresh:** `/meeb build` makes a job file from gear you own. ([details](docs/gcbuild.md))
 - **Own LuAshitacast file:** **Adopt** in the editor. ([details](docs/rules.md#adopt-a-plain-luashitacast-file))
 
 Then fill empty slots (**To fill** tab) and click **Save + reload**.
@@ -81,13 +81,13 @@ Then fill empty slots (**To fill** tab) and click **Save + reload**.
 
 | Command | Does |
 |---|---|
-| `/gchelp` | Help window with all commands (`/gchelp chat`: in chat) |
+| `/meeb help` | Help window with all commands (`/meeb help chat`: in chat) |
 | `/wm` (F7) | Weapon mode |
 | `/mset` (F9) | Melee mode |
 | `/def` (F10) | DT → MDT → Aminon → off |
 | `/idleset` (Shift+F12) | Idle mode |
-| `/gcbar` | Mode bar |
-| `/gcedit` | In-game editor |
+| `/meeb bar` | Mode bar |
+| `/meeb edit` | In-game editor |
 
 [All commands](docs/commands.md)
 
@@ -97,7 +97,7 @@ Then fill empty slots (**To fill** tab) and click **Save + reload**.
 |---|---|
 | `Profile not found matching: <Name>_<JOB>` | No `<JOB>.lua` in your character folder. Install step 3. |
 | `File not found matching: common\gcinclude.lua` | `common` folder is in the wrong place. Install step 2. |
-| `/gchelp` does nothing | Your job file isn't a MeebSwap file. Copy the example over it, `/lac load`. |
+| `/meeb help` does nothing | Your job file isn't a MeebSwap file. Copy the example over it, `/lac load`. |
 | `/cancel ... did nothing` | `/addon load debuff` |
 | Crash on job change / zoning | In `config/boot/<yours>.ini`, under `[ashita.misc]`, set `aliases.silent = 1` |
 | A slot won't change | `/unlock`. Or a TP / Aftermath hold is keeping your weapons on purpose. |
@@ -106,7 +106,7 @@ Then fill empty slots (**To fill** tab) and click **Save + reload**.
 
 ## Report a bug
 
-`/gcbug` in game, or the bug at the top right of the [app](companion/README.md). Pick what it's about, say what happened,
+`/meeb bug` in game, or the bug at the top right of the [app](companion/README.md). Pick what it's about, say what happened,
 press **Send report to dev**. No GitHub account or email. It's posted as a public issue on this repo.
 
 Sent: versions, zone and job, job file name, errors since load (the app adds its link, each character's job and file,
