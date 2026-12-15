@@ -1438,7 +1438,9 @@ function actionModel.New(context)
             if STATUS_TEXT[string.gsub(c, '^%l', string.upper)] or (c == 'moving') or string.match(c, '^idle mode') then
                 return 1
             end
-            if string.match(c, '^melee mode') or string.match(c, '^ranged mode') then return 2 end
+            if string.match(c, '^melee mode') or string.match(c, '^ranged mode') or string.match(c, '^magic mode') then
+                return 2
+            end
             if (c == 'WS low-buff mode') or (c == 'WS high-buff mode') then return 3 end
             if c == 'DT mode' then return 4 end
             if c == 'proc mode' then return 5 end
@@ -1786,6 +1788,25 @@ function actionModel.New(context)
                 end
             end
         elseif ev == 'Midcast' then
+            -- /magset <mode> (a file with gcinclude.MagicModes; gcinclude.WearMagicMode): Midcast_<mode>, then each
+            -- midcast set worn's <name>_<mode> (Nuke_OA). Their own children (Nuke_OA_Burst) are worn too but not listed.
+            local mmodes = (setFile.MagicModes ~= nil) and setFile.MagicModes(document.model.text) or {}
+            if #mmodes == 0 then
+                notes[#notes + 1] = "/magset: no magic modes in this file (Settings > Job: /magset modes, as { 'OA' }); "
+                    .. 'with them each midcast set gets a <set>_<mode> here.'
+            end
+            local cast = {}
+            for _, w in ipairs(worn) do cast[#cast + 1] = w end
+            for _, m in ipairs(mmodes) do
+                local cond, suf = 'magic mode ' .. m, '_' .. string.lower(m)
+                add('Midcast_' .. m, { cond }, nil, { magset = m })
+                for _, w in ipairs(cast) do
+                    local l = string.lower(w[1])
+                    if (string.sub(l, -#suf) ~= suf) and (l ~= 'midcast') then
+                        add(w[1] .. '_' .. m, plus(w[2], cond), w[1], { magset = m })
+                    end
+                end
+            end
             -- WearChildren over every set the handler wore; left out: TH, idle/weapon swaps (Idle_Staff) and a set that
             -- already carries the word (Burst, Self_Cure: no Burst_Burst)
             local function kids(key, cond)

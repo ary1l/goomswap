@@ -216,6 +216,7 @@ do
                 { '!F10', 'kite' },
                 { '@F10', 'hoxne' },
                 { '+F11', 'nukeset' },
+                { '^F11', 'magset' },
                 { '!F11', 'burst' },
                 { '+F12', 'idleset' },
                 { '!F12', 'def off' },
@@ -305,6 +306,19 @@ do
                     end
                 end
                 if #ranged > 1 then gcdisplay.CreateCycle('RangedSet', ranged) end
+            end
+            -- /magset: magic modes, opt-in, any job. A job file's gcinclude.MagicModes = { 'OA', 'Power', 'Acc' }
+            -- (OnLoad) makes the cycle and its mag pill; Default first. Each mode wears Midcast_<mode>, then
+            -- <each midcast set worn>_<mode> (Nuke_OA, ['Elemental Magic_Acc']), on every spell's midcast
+            -- (gcinclude.WearMagicMode). No list: no cycle, spells work as before.
+            if (type(gcinclude.MagicModes) == 'table') and (#gcinclude.MagicModes > 0) then
+                local magic = { 'Default' }
+                for _, m in ipairs(gcinclude.MagicModes) do
+                    if (type(m) == 'string') and (m ~= '') and (string.lower(m) ~= 'default') then
+                        magic[#magic + 1] = m
+                    end
+                end
+                if #magic > 1 then gcdisplay.CreateCycle('MagicSet', magic) end
             end
             -- /idleset: Idle_<mode> over Idle while idle (gcinclude.EquipIdle). Reraise: your Reraise gear (Twilight
             -- Mail...); the auto Idle_Regen / Idle_Refresh stay off it (SetRegenRefreshGear).
@@ -494,6 +508,14 @@ do
                 gcinclude.PickCycle('RangedSet', args[2])
                 toggle = 'Ranged mode'
                 status = gcdisplay.GetCycle('RangedSet')
+            elseif args[1] == 'magset' then
+                if (gcdisplay.GetCycleValues('MagicSet') == nil) then
+                    gcinclude.Err('no magic modes: add gcinclude.MagicModes = { \'OA\', \'Acc\' } to the job file')
+                    return
+                end
+                gcinclude.PickCycle('MagicSet', args[2])
+                toggle = 'Magic mode'
+                status = gcdisplay.GetCycle('MagicSet')
             elseif args[1] == 'idleset' then
                 gcinclude.PickCycle('IdleSet', args[2])
                 toggle = 'Idle set'
@@ -824,8 +846,8 @@ do
         -- The job file's gcinclude.CycleOrder / CycleStart / CycleSkip ({ TankSet = ... }), then this character's
         -- settings.Modes[<job>] (char.lua, the bar's right-click menus write it), field by field per mode. A value
         -- left out of an order keeps its place after it; a skipped value is still picked by its command or a menu.
-        gcinclude.ModeCycles = T{ 'Weapons', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'RangedSet', 'IdleSet',
-            'NukeSet', 'Weapon', 'TankSet', 'PupMode' }
+        gcinclude.ModeCycles = T{ 'Weapons', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'RangedSet', 'MagicSet',
+            'IdleSet', 'NukeSet', 'Weapon', 'TankSet', 'PupMode' }
         -- these commands read the list itself (/wm 2, /mw 3): it is kept in the cycle's order
         local MODE_SOURCE = { Weapons = 'WeaponModes', Main = 'MainModes', Sub = 'SubModes', Range = 'RangeModes',
             Ammo = 'AmmoModes' }

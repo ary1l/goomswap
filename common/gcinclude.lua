@@ -213,7 +213,7 @@ else
     gcinclude.Err('Gear grid (/gcgrid) disabled: gcgear.lua failed to load: ' .. tostring(gearModule))
 end
 
-gcinclude.AliasList = T{'gcmessages','wsdistance','dt','mdt','th','kite','mset','wsset','rset','nukeset','burst','weapon',
+gcinclude.AliasList = T{'gcmessages','wsdistance','dt','mdt','th','kite','mset','wsset','rset','magset','nukeset','burst','weapon',
     'death','sir','tankset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','gchud','lock','unlock',
     'hoxne','gchelp','gckey','def','gce','checksets','gcperf','smartswap','autogear','gcbar','forcestring','songlock',
     'siphon','warpring','mea','holla','dem','capacity','jubilee','abyproc','dw','dynamisrp','gcbuild','gcimport','gcedit',
@@ -1258,10 +1258,13 @@ function gcinclude.WrapHoldHandlers()
                 end
                 gcinclude.THWorn = false
                 gcinclude.WornSets = (name == 'HandleMidcast') and {} or nil
+                -- a spell's sets (ByName) skip /mset's variant on a job with /magset: the magic mode goes on below
+                gcinclude.CastingSpell = (name ~= 'HandleAbility')
                 local result = original(...)
                 local phase = RULE_PHASE[name]
                 -- job rules: where the job file's own code ends (their sets noted, so _Self/_Burst follow them)
                 local stopped, ran = gcinclude.RunRules(phase, 'job')
+                gcinclude.CastingSpell = false
                 if stopped then
                     gcinclude.WornSets = nil
                     return result
@@ -1271,6 +1274,9 @@ function gcinclude.WrapHoldHandlers()
                 local worn = gcinclude.WornSets
                 gcinclude.WornSets = nil
                 if (name == 'HandleMidcast') then
+                    -- /magset: the magic mode over the job's and job rules' midcast gear; its sets join the worn
+                    -- list, so _Self/_Burst/_Dt go over them too (Nuke_OA_Burst)
+                    for _, n in ipairs(gcinclude.WearMagicMode('Midcast', worn)) do worn[#worn + 1] = n end
                     gcinclude.WearChildren(worn, gcinclude.SpellChildKeys())
                     -- before the buff layer: a buff piece (Nether Void, Dark Seal) beats the Absorb sets
                     gcinclude.CheckAbsorb()
@@ -1297,6 +1303,7 @@ function gcinclude.WrapHoldHandlers()
     local ws = handlerFor('HandleWeaponskill')
     if (type(ws) == 'function') then
         gProfile.HandleWeaponskill = function(...)
+            gcinclude.CastingSpell = false -- a spell handler that errored leaves it on
             if gcaction.Check() then gFunc.CancelAction(); return end
             if gcinclude.MidCast() then return end -- sent as is, the cast keeps its gear
             -- /proc: a weapon skill to proc a mob (Abyssea, Vagary), not to kill it. The job file still runs (its
@@ -1394,6 +1401,7 @@ function gcinclude.WrapHoldHandlers()
         -- when the job file didn't call CheckDefault (which runs them in their places).
         local function run(...)
             gcinclude.RulesRanDefault = false
+            gcinclude.CastingSpell = false -- a spell handler that errored leaves it on
             default(...)
             local pet, idle = gcinclude.HasRules('Pet'), gcinclude.HasRules('Default')
             if not (pet or idle) then return end
@@ -1952,6 +1960,44 @@ function gcinclude.WearRangedMode(phase, worn)
     end
 end
 
+-- /magset exists: the job file listed gcinclude.MagicModes (gcruntime makes the MagicSet cycle).
+function gcinclude.HasMagicModes()
+    return (gcdisplay ~= nil) and (gcdisplay.GetCycleValues('MagicSet') ~= nil)
+end
+
+-- /magset <mode> (not Default), on a spell's midcast: Midcast_<mode> first, then each set the midcast wore's
+-- <name>_<mode> (['Elemental Magic_OA'], Nuke_OA, Cure_Acc), in the order they went on. Weapons stay in (mages swap
+-- staves for midcast; SmartSwap still strips them when TP is kept); gcinclude.MagicModesKeepWeapons = true in the
+-- job file leaves Main/Sub/Range/Ammo out, as /rset does. Returns the names worn (for _Self/_Burst/_Dt). Nothing
+-- when the job has no magic modes.
+gcinclude.CastingSpell = false
+function gcinclude.WearMagicMode(phase, worn)
+    local wore = {}
+    if not gcinclude.HasMagicModes() then return wore end
+    if (gState ~= nil) and (gState.PlayerAction ~= nil) and (gState.PlayerAction.Block == true) then return wore end
+    local mode = gcdisplay.GetCycle('MagicSet')
+    if (mode == nil) or (mode == 'Default') then return wore end
+    local names, done = { phase .. '_' .. mode }, {}
+    local suffix = '_' .. string.lower(mode)
+    for _, n in ipairs(worn or {}) do
+        local l = string.lower(n)
+        -- a set already of this mode is not stacked again (Nuke_OA_OA)
+        if (string.sub(l, -#suffix) ~= suffix) and (l ~= string.lower(phase)) then
+            names[#names + 1] = n .. '_' .. mode
+        end
+    end
+    local keep = (gcinclude.MagicModesKeepWeapons == true)
+    for _, cand in ipairs(names) do
+        local set = gcinclude.FindSet(cand)
+        if (type(set) == 'table') and not done[set] then
+            done[set] = true
+            gFunc.EquipSet(keep and rangedGear(set, cand) or set)
+            wore[#wore + 1] = cand
+        end
+    end
+    return wore
+end
+
 -- Wears the set named after an action (or Dt), then its weapon variant (Savage Blade_Naegling, Dt_Chango; else
 -- Dt_2h / Dt_1h, as EquipMode), then its /mset variant, then both (Dt_Chango_Acc). False if there is none.
 function gcinclude.ByName(name)
@@ -1967,6 +2013,8 @@ function gcinclude.ByName(name)
         local l = string.lower(name)
         if (string.sub(l, 1, 7) == 'preshot') or (string.sub(l, 1, 7) == 'midshot') then mode = nil end
     end
+    -- a spell's set (precast / midcast) on a job with /magset: the magic mode goes on after the handler, not /mset's
+    if (gcinclude.CastingSpell == true) and gcinclude.HasMagicModes() then mode = nil end
     if (mode ~= nil) and (mode ~= 'Default') then
         local v = gcinclude.FindSet(name .. '_' .. mode)
         if (v ~= nil) then gFunc.EquipSet(v) end
@@ -2884,6 +2932,7 @@ end
 local VALUE_SET = { IdleSet = function(v) return (v == 'Default') and 'Idle' or ('Idle_' .. v) end,
     MeleeSet = function(v) return 'Tp_' .. v end,
     RangedSet = function(v) return (v ~= 'Default') and ('Midshot_' .. v) or nil end,
+    MagicSet = function(v) return (v ~= 'Default') and ('Midcast_' .. v) or nil end,
     TankSet = function(v) return (v ~= 'None') and ('Tank_' .. v) or nil end,
     PupMode = function(v) return 'Pet_' .. v end,
     Weapons = function(v) return (v ~= 'None') and ('Weapon_' .. v) or nil end }
@@ -3030,7 +3079,7 @@ function gcinclude.HelpRows()
         'toggles: /th (TH gear until the target is tagged' .. ((#thskip > 0) and (', not on THSkip: '
             .. table.concat(thskip,
             ', ')) or '')
-            .. '; TH-set weapons while on), /kite, /mset [sb|acc|base] (no word: Base > SubtleBlow > Acc), /wsset [default|low|high|pdl|acc|sb] (low: <WS set>_LowBuff, high: <WS set>_HighBuff, pdl: <WS set>_PDL, acc: <WS set>_Acc, sb: <WS set>_SubtleBlow), /rset [default|<mode>] (job files with gcinclude.RangedModes: Preshot_<mode> / Midshot_<mode> over shots, never Main/Sub/Range/Ammo)',
+            .. '; TH-set weapons while on), /kite, /mset [sb|acc|base] (no word: Base > SubtleBlow > Acc), /wsset [default|low|high|pdl|acc|sb] (low: <WS set>_LowBuff, high: <WS set>_HighBuff, pdl: <WS set>_PDL, acc: <WS set>_Acc, sb: <WS set>_SubtleBlow), /rset [default|<mode>] (job files with gcinclude.RangedModes: Preshot_<mode> / Midshot_<mode> over shots, never Main/Sub/Range/Ammo), /magset [default|<mode>] (job files with gcinclude.MagicModes: Midcast_<mode>, then <each midcast set worn>_<mode>, on every spell)',
         'hud    : /gchud [on|off|debug] (the other boxes, dropped under the bar)',
         'checks : /checksets [all], /gcperf (timings in chat every 10s)',
         'ws     : /wsdistance [on|off|N] (no word: the check and your target\'s reach; N = the least reach)',
@@ -3050,7 +3099,7 @@ function gcinclude.HelpRows()
         'on/off : every toggle takes on|off (no arg flips it, but /wsdistance shows); /def off|dt|mdt|aminon',
         'nuke   : Burst set is automatic on a nuke landing in a live skillchain; /burst = Burst set on every nuke (HUD: * on the nuke cell)',
         'keys   : F7 wm, Shift+F7 wm default, F9 mset, Ctrl+F9 tankset, Alt+F9 wsset, F10 def, Alt+F10 kite,',
-        '         Win+F10 hoxne, Shift+F11 nukeset, Alt+F11 burst, Shift+F12 idleset, Alt+F12 def off, Ctrl+Win+Alt+F12 reload',
+        '         Win+F10 hoxne, Shift+F11 nukeset, Ctrl+F11 magset, Alt+F11 burst, Shift+F12 idleset, Alt+F12 def off, Ctrl+Win+Alt+F12 reload',
         '         /gckey <key> <command or /chat command>, e.g. /gckey ^F1 /ma "Cure IV" <stpc>',
         'idle   : /idleset [default|refresh|regen|regain|reraise] (Idle_<mode> over Idle while idle); /mset acc also wears Midshot_Acc (COR RNG PLD)',
         'every box: /mss /<command> (Multisend), one box: /ms sendto <name> /<command>',

@@ -840,7 +840,7 @@ local KEYS = {} -- only key names MeebUI (1-0 - =) and MeebSwap (F1-F12) already
 for _, k in ipairs(COLKEY) do KEYS[#KEYS + 1] = k end
 for i = 1, 12 do KEYS[#KEYS + 1] = 'F' .. i end
 local GS_KEYS = { F7 = 'wm', ['+F7'] = 'wm default', F9 = 'mset', ['^F9'] = 'tankset', ['!F9'] = 'wsset',
-    F10 = 'def', ['!F10'] = 'kite', ['@F10'] = 'hoxne', ['+F11'] = 'nukeset', ['!F11'] = 'burst',
+    F10 = 'def', ['!F10'] = 'kite', ['@F10'] = 'hoxne', ['+F11'] = 'nukeset', ['^F11'] = 'magset', ['!F11'] = 'burst',
     ['+F12'] = 'idleset', ['!F12'] = 'def off',
     ['^!@F12'] = 'lac reload' } -- MeebSwap's default Keybinds (common/gcruntime.lua; ^@!F12 there, in this order here)
 local ed = nil -- the picked slot: { at, barId, n, where, lines, label, orig, kind, id, name, icon, macro }

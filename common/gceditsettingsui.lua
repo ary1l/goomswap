@@ -49,7 +49,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         MoonshadeSkip = true, CapacityCapes = true, GearBags = true, PutAwayBags = true, HUDOwners = true, MyBoxes = true, EditorIgnoreSuggestions = true,
         HoxneLockSlots = true, MainModes = true, SubModes = true, RangeModes = true, NukeModes = true,
         BluMagPhysical = true, BluMagDebuff = true, BluMagStun = true, BluMagBuff = true, BluMagSkill = true,
-        BluMagCure = true, BluMagEnmity = true, BluMagTH = true, AmmoModes = true, MeleeModes = true, RangedModes = true }
+        BluMagCure = true, BluMagEnmity = true, BluMagTH = true, AmmoModes = true, MeleeModes = true, RangedModes = true,
+        MagicModes = true }
     LIST.BarHide = true
     LIST.PackExclude = true
     -- An empty list: what it does, so a new user knows whether to fill it (none of these is needed to start)
@@ -63,6 +64,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         PackExclude = '(none: Pack stores any gear this job does not use; type an item name to keep it off the slips)',
         NukeModes = '(none: /nukeset has its built-in modes; add a name for one more)',
         RangedModes = '(none: no /rset; add a name (Acc, Crit...) for a ranged mode and its ra pill)',
+        MagicModes = '(none: no /magset; add a name (OA, Acc...) for a magic mode and its mag pill)',
     }
     local MAP = { HUDAbbr = true, WeaponClass = true, ElementalWS = true, ReceivedSets = true, WeaponRoles = true,
         RangeAmmo = true, XIRollSet = true }
@@ -1408,6 +1410,15 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             add('/rset', vals, 'Preshot_<value> / Midshot_<value> on shots, no Main/Sub/Range/Ammo (Midshot_Acc...)',
                 'RangedSet')
         end
+        local mm = files.Job('MagicModes') -- /magset: only with a list (Default first, added by the engine)
+        if (type(mm) == 'table') and (#mm > 0) then
+            local vals = { 'Default' }
+            for _, x in ipairs(mm) do
+                if (type(x) == 'string') and (x ~= '') and not lower_eq(x, 'Default') then vals[#vals + 1] = x end
+            end
+            add('/magset', vals, 'Midcast_<value>, then <each midcast set>_<value> on spells (Nuke_OA...)',
+                'MagicSet')
+        end
         for _, f in ipairs(BUILT_IN) do add(f[1], f[2], f[3], f[4], f[5]) end
         if NUKE_JOBS[job_abbr()] then
             local nm = files.Job('NukeModes')
@@ -1774,9 +1785,9 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 imgui.Spacing()
             end
         end
-        section('Your modes', '/mset /rset /nukeset: add a name, then fill its sets (Tp_<mode>, <WS>_<mode>, '
-            .. 'Midshot_<mode>...)')
-        for _, name in ipairs({ 'MeleeModes', 'RangedModes', 'NukeModes' }) do
+        section('Your modes', '/mset /rset /magset /nukeset: add a name, then fill its sets (Tp_<mode>, <WS>_<mode>, '
+            .. 'Midshot_<mode>, Nuke_<mode>...)')
+        for _, name in ipairs({ 'MeleeModes', 'RangedModes', 'MagicModes', 'NukeModes' }) do
             local e = job_entry(name)
             if (e ~= nil) and job_wanted(name) then
                 job_row(e)

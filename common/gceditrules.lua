@@ -40,7 +40,7 @@ return function(o)
     local OP_WORDS = { is = 'is', isnt = 'is not', has = 'has', hasall = 'has all of', start = 'starts with', ends = 'ends with',
         pattern = 'matches (Lua pattern)',
         lt = '<', le = '<=', gt = '>', ge = '>=', eq = '=', ne = 'not' }
-    local CYCLE_NAMES = { 'wm', 'mset', 'nukeset', 'idleset', 'wsset', 'rset', 'tankset', 'weapon', 'pupmode', 'hoxne', 'mw',
+    local CYCLE_NAMES = { 'wm', 'mset', 'nukeset', 'idleset', 'wsset', 'rset', 'magset', 'tankset', 'weapon', 'pupmode', 'hoxne', 'mw',
         'subw', 'rw', 'ammoset' }
     local TOGGLE_NAMES = { 'dt', 'mdt', 'kite', 'th', 'sir', 'proc', 'burst', 'aminon', 'death', 'songlock',
         'forcestring' }
