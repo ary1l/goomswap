@@ -7,7 +7,7 @@ in game and in the MeebSuite app. Pick gear you own; the editor writes the Lua.
 
 - **Sets by name:** name a set after an action (`Savage Blade`, `Cure IV`, `Burst`) and it is worn; sets stack slot by
   slot ([how](docs/sets.md#how-sets-stack)).
-- **Modes:** weapon, melee, WS, defense, idle, nuke, ranged and magic modes, cycled from the bar or keys.
+- **Modes:** weapon, melee, WS, ranged, magic, defense and idle modes, cycled from the bar or keys.
 - **Done for you:** burst sets, obi / Orpheus, actions that can't go off cancelled before gear moves.
 - **Gear in and out:** `/meeb swap` at a Porter Moogle packs unused gear onto slips and takes this job's gear out
   ([Items](docs/features.md#items)).

@@ -313,7 +313,7 @@ gcinclude.WeaponKeywords = T{'remove', 'displaced', 'ignore'}
 gcinclude.BlockedAmmo = T{'hauksbok'}
 gcinclude.WeaponItems = {}
 
--- /mset, /nukeset, /tankset, /pupmode, /weapon: no word cycles; a word picks that value.
+-- /mset, /magset, /tankset, /pupmode, /weapon: no word cycles; a word picks that value.
 
 -- A job id's abbreviation from the client's own strings (trailing NULs dropped), else nil.
 function gcinclude.JobName(id)
@@ -1276,7 +1276,7 @@ function gcinclude.WrapHoldHandlers()
                 end
                 gcinclude.THWorn = false
                 gcinclude.WornSets = (name == 'HandleMidcast') and {} or nil
-                -- a spell's sets (ByName) skip /mset's variant on a job with /magset: the magic mode goes on below
+                -- a spell's sets (ByName) skip /mset's variant while /magset is on a mode: the magic mode goes on below
                 gcinclude.CastingSpell = (name ~= 'HandleAbility')
                 local result = original(...)
                 local phase = RULE_PHASE[name]
@@ -2070,9 +2070,37 @@ function gcinclude.TrueShotStatus()
     gcinclude.Say(line .. '. /trueshot on|off')
 end
 
--- /magset exists: the job file listed gcinclude.MagicModes (gcruntime makes the MagicSet cycle).
+-- /magset's values, every job (/nukeset is the same command): Default first, then the job file's gcinclude.MagicModes
+-- and gcinclude.NukeModes (the old /nukeset list, still read; its Power is Default), else the built-in Macc and
+-- OccultAcumen (as /mset has its own until a job file lists MeleeModes).
+function gcinclude.MagicModeList()
+    local out, seen = { 'Default' }, { default = true }
+    local lists = { gcinclude.MagicModes, gcinclude.NukeModes }
+    for i = 1, 2 do
+        local list = lists[i]
+        if type(list) == 'table' then
+            for _, m in ipairs(list) do
+                local l = (type(m) == 'string') and string.lower(m) or nil
+                if (l ~= nil) and (l ~= '') and not seen[l] and not ((i == 2) and (l == 'power')) then
+                    seen[l] = true
+                    out[#out + 1] = m
+                end
+            end
+        end
+    end
+    if #out == 1 then out = { 'Default', 'Macc', 'OccultAcumen' } end
+    return out
+end
+
+-- /magset exists (every job has it now; nil only before the job loads).
 function gcinclude.HasMagicModes()
     return (gcdisplay ~= nil) and (gcdisplay.GetCycleValues('MagicSet') ~= nil)
+end
+-- /magset is on a mode (not Default)
+function gcinclude.MagicModeOn()
+    if not gcinclude.HasMagicModes() then return false end
+    local m = gcdisplay.GetCycle('MagicSet')
+    return (m ~= nil) and (m ~= 'Default')
 end
 
 -- /magset <mode> (not Default), on a spell's midcast: Midcast_<mode> first, then each set the midcast wore's
@@ -2123,8 +2151,9 @@ function gcinclude.ByName(name)
         local l = string.lower(name)
         if (string.sub(l, 1, 7) == 'preshot') or (string.sub(l, 1, 7) == 'midshot') then mode = nil end
     end
-    -- a spell's set (precast / midcast) on a job with /magset: the magic mode goes on after the handler, not /mset's
-    if (gcinclude.CastingSpell == true) and gcinclude.HasMagicModes() then mode = nil end
+    -- a spell's set (precast / midcast) while /magset is on a mode: the magic mode goes on after the handler, not
+    -- /mset's (/magset Default: /mset's variant, as before every job had /magset)
+    if (gcinclude.CastingSpell == true) and gcinclude.MagicModeOn() then mode = nil end
     if (mode ~= nil) and (mode ~= 'Default') then
         local v = gcinclude.FindSet(name .. '_' .. mode)
         if (v ~= nil) then gFunc.EquipSet(v) end
@@ -3195,7 +3224,7 @@ function gcinclude.HelpRows()
         'toggles: /th (TH gear until the target is tagged' .. ((#thskip > 0) and (', not on THSkip: '
             .. table.concat(thskip,
             ', ')) or '')
-            .. '; TH-set weapons while on), /kite, /mset [sb|acc|base] (no word: Base > SubtleBlow > Acc), /wsset [default|low|high|pdl|acc|sb] (low: <WS set>_LowBuff, high: <WS set>_HighBuff, pdl: <WS set>_PDL, acc: <WS set>_Acc, sb: <WS set>_SubtleBlow), /rset [default|<mode>] (job files with gcinclude.RangedModes: Preshot_<mode> / Midshot_<mode> over shots, never Main/Sub/Range/Ammo), /magset [default|<mode>] (job files with gcinclude.MagicModes: Midcast_<mode>, then <each midcast set worn>_<mode>, on every spell)',
+            .. '; TH-set weapons while on), /kite, /mset [sb|acc|base] (no word: Base > SubtleBlow > Acc), /wsset [default|low|high|pdl|acc|sb] (low: <WS set>_LowBuff, high: <WS set>_HighBuff, pdl: <WS set>_PDL, acc: <WS set>_Acc, sb: <WS set>_SubtleBlow), /rset [default|<mode>] (job files with gcinclude.RangedModes: Preshot_<mode> / Midshot_<mode> over shots, never Main/Sub/Range/Ammo), /magset [default|macc|oa|<mode>] (/nukeset too; every job: Midcast_<mode>, then <each midcast set worn>_<mode>, on every spell; gcinclude.MagicModes lists your own)',
         'hud    : /meeb hud [on|off|debug] (the other boxes, dropped under the bar)',
         'checks : /checksets [all], /meeb perf (timings in chat every 10s)',
         'ws     : /wsdistance [on|off|N] (no word: the check and your target\'s reach; N = the least reach)',
@@ -3216,7 +3245,7 @@ function gcinclude.HelpRows()
         'on/off : every toggle takes on|off (no arg flips it, but /wsdistance shows); /def off|dt|mdt|aminon',
         'nuke   : Burst set is automatic on a nuke landing in a live skillchain; /burst = Burst set on every nuke (HUD: * on the nuke cell)',
         'keys   : F7 wm, Shift+F7 wm default, F9 mset, Ctrl+F9 tankset, Alt+F9 wsset, F10 def, Alt+F10 kite,',
-        '         Win+F10 hoxne, Shift+F11 nukeset, Ctrl+F11 magset, Alt+F11 burst, Shift+F12 idleset, Alt+F12 def off, Ctrl+Win+Alt+F12 reload',
+        '         Win+F10 hoxne, Shift+F11 magset, Alt+F11 burst, Shift+F12 idleset, Alt+F12 def off, Ctrl+Win+Alt+F12 reload',
         '         /meeb key <key> <command or /chat command>, e.g. /meeb key ^F1 /ma "Cure IV" <stpc>',
         'idle   : /idleset [default|refresh|regen|regain|reraise] (Idle_<mode> over Idle while idle); /mset acc also wears Midshot_Acc (COR RNG PLD)',
         'every box: /mss /<command> (Multisend), one box: /ms sendto <name> /<command>',

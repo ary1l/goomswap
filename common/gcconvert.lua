@@ -410,6 +410,8 @@ local FIELD_KEY = {
 }
 local CYCLE_SHORT = {}
 for short, full in pairs(R.CYCLES) do CYCLE_SHORT[full] = short end
+CYCLE_SHORT.MagicSet, CYCLE_SHORT.Sub = 'magset', 'subw' -- names that more than one word reads (nukeset, sw)
+CYCLE_SHORT.NukeSet = 'nukeset' -- a job file's old GetCycle('NukeSet'): the rule keeps that word (its Power still matches)
 local TOGGLE_SHORT = {}
 for short, full in pairs(R.TOGGLES) do TOGGLE_SHORT[full] = short end
 

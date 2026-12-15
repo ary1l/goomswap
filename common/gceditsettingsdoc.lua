@@ -121,9 +121,9 @@ local job = {
     { 'AlwaysDualWield', 'Counts as able to dual wield whatever the support job (BLU: from its spells), so Weapon_<Mode>_1h is not used.', nil, 'false' },
     { 'MeleeModes', 'The /mset modes, Default first. + /mset mode (MELEE heading, Related tab) adds one too; a mode with no Tp_ set of its own wears Tp_Default.', "{ 'Default', 'SubtleBlow', 'Acc', 'Hybrid' }", "{ 'Default', 'SubtleBlow', 'Acc' }" },
     { 'RangedModes', "The /rset modes (ranged), Default added first. Each wears Preshot_<mode> / Midshot_<mode> on shots, then <each shot set worn>_<mode> (Midshot_<wm>_Acc), never Main/Sub/Range/Ammo (/wm keeps them). With a list, /mset acc no longer changes shot gear. None: no /rset, no ra pill.", "{ 'Acc', 'Crit' }", "none" },
-    { 'MagicModes', "The /magset modes (magic, any job), Default added first. Each wears Midcast_<mode> on every spell's midcast, then <each midcast set worn>_<mode> (Nuke_OA, ['Elemental Magic_Acc'], Cure_Acc), after the job file and job rules; _Self / _Burst / _Dt go over them (Nuke_OA_Burst). Weapons in them are worn (MagicModesKeepWeapons leaves them out). With a list, /mset no longer changes spell sets. None: no /magset, no mag pill.", "{ 'OA', 'Power', 'Acc' }", "none" },
+    { 'MagicModes', "The /magset modes (every job; /nukeset is the same), Default added first. Each wears Midcast_<mode> on every spell's midcast, then <each midcast set worn>_<mode> (Nuke_Macc, ['Elemental Magic_OccultAcumen'], Cure_Macc), after the job file and job rules; _Self / _Burst / _Dt go over them (Nuke_Macc_Burst). Rules can read it too (mode magset Macc). Weapons in them are worn (MagicModesKeepWeapons leaves them out). While a mode is on, /mset no longer changes spell sets.", "{ 'Macc', 'OccultAcumen', 'Hybrid' }", "{ 'Macc', 'OccultAcumen' }" },
     { 'MagicModesKeepWeapons', "true: a /magset mode's sets never change Main/Sub/Range/Ammo (as /rset). Not set: they do, like any midcast set (SmartSwap still keeps weapons when it holds TP).", nil, 'false' },
-    { 'NukeModes', "The /nukeset modes (RDM BLM SCH GEO WHM DRK).", "{ 'Power', 'Macc', 'OccultAcumen' }", "{ 'Power', 'Macc' } (DRK: { 'Power', 'OccultAcumen' })" },
+    { 'NukeModes', "Old: the /nukeset list, from before /nukeset became /magset. Still read, as more /magset modes (its Power is Default). New files: MagicModes.", "{ 'Power', 'Macc', 'OccultAcumen' }", "none" },
     { 'profile.Packer', "LuAshitacast's own Packer list for this job: what Get gear fetches with every set's gear (supplies: kept in Inventory up to the count) and the items MeebSwap wears. This job's list: it wins over char.lua's (every job) and meebswap-shared.lua's (everyone) for an item it names; 0 leaves one out. A count, a stack (saved as its size) or all.", "{ 'Echo Drops', { Name = 'Trump Card', Quantity = 99 } }" },
     { 'SIRSkip', 'Spells /sir leaves alone on this job, on top of the SIRSkip setting.', "{ 'Phalanx' }" },
     { 'SIRDefault', '/sir starts on at load and job change on this job (/aminon still turns it off).', nil, 'false' },
@@ -175,7 +175,7 @@ local jobOnly = {
     BluMagPhysical = { BLU = true }, BluMagDebuff = { BLU = true }, BluMagStun = { BLU = true },
     BluMagBuff = { BLU = true }, BluMagSkill = { BLU = true }, BluMagCure = { BLU = true },
     BluMagEnmity = { BLU = true }, BluMagTH = { BLU = true },
-    NukeModes = { RDM = true, BLM = true, SCH = true, GEO = true, WHM = true, DRK = true },
+    NukeModes = {}, -- old: shown only for a job file that still has it
 }
 
 -- Plain names the Settings panel shows (the real key on hover), and the category each setting sits in.
@@ -206,7 +206,7 @@ local names = {
     WeaponModes = '/wm modes', DefaultWeapons = 'Weapons on load', WeaponRoles = '/wm shortcuts',
     MainModes = '/mw picks', SubModes = '/subw picks', RangeModes = '/rw picks', AmmoModes = '/ammoset picks', WeaponItemMap = 'Pick names for exact items',
     AlwaysDualWield = 'Always dual wield', MeleeModes = '/mset modes', RangedModes = '/rset modes', MagicModes = '/magset modes',
-    MagicModesKeepWeapons = '/magset keeps weapons', NukeModes = '/nukeset modes',
+    MagicModesKeepWeapons = '/magset keeps weapons', NukeModes = 'Old /nukeset modes',
     ['profile.Packer'] = 'Packer', CureObi = 'Obi on cures', SafeAmmo = 'Ammo when a shot is stopped',
     RangeAmmo = 'Ammo per range weapon', CORmsg = 'Lucky / unlucky roll messages',
 }

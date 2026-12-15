@@ -44,7 +44,7 @@ Every setting is listed, with what it does, in **MeebSwap settings**.
 
 ## Mode order, load on, skip
 
-Each mode (`/wm` `/mw` `/subw` `/rw` `/ammoset` `/mset` `/wsset` `/idleset` `/nukeset` `/weapon` `/tankset`
+Each mode (`/wm` `/mw` `/subw` `/rw` `/ammoset` `/mset` `/wsset` `/magset` `/idleset` `/weapon` `/tankset`
 `/pupmode`) can step in your order, load on a value of your choice, and skip values when cycled (a click or its
 key). A skipped value is still picked by name (`/tankset meva`) or from the bar's menu.
 

@@ -62,9 +62,9 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         AmmoModes = '(none: add ammo names to switch with /ammoset; one or none needs nothing here)',
         MeleeModes = '(none: /mset has Default, SubtleBlow and Acc; add a name for one more)',
         PackExclude = '(none: Pack stores any gear this job does not use; type an item name to keep it off the slips)',
-        NukeModes = '(none: /nukeset has its built-in modes; add a name for one more)',
+        NukeModes = '(old /nukeset list: read as /magset modes; new files use MagicModes)',
         RangedModes = '(none: no /rset; add a name (Acc, Crit...) for a ranged mode and its ra pill)',
-        MagicModes = '(none: no /magset; add a name (OA, Acc...) for a magic mode and its mag pill)',
+        MagicModes = '(none: /magset has Default, Macc and OccultAcumen; add names for your own list)',
     }
     local MAP = { HUDAbbr = true, WeaponClass = true, ElementalWS = true, ReceivedSets = true, WeaponRoles = true,
         RangeAmmo = true, XIRollSet = true }
@@ -1371,8 +1371,6 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         return (e.JobName(e.ActiveJobId) == job_abbr()) and e or nil -- the job open is the one loaded
     end
     local function lower_eq(a, b) return (a ~= nil) and (b ~= nil) and (string.lower(tostring(a)) == string.lower(tostring(b))) end
-    local NUKE_DEFAULT = { DRK = { 'Power', 'OccultAcumen' } }
-    local NUKE_JOBS = { RDM = true, BLM = true, SCH = true, GEO = true, WHM = true, DRK = true }
     -- { label, values (the job's own order), what it wears, cycle name }: the modes this job has
     local function mode_entries()
         local out, e = {}, engine_now()
@@ -1410,21 +1408,22 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             add('/rset', vals, 'Preshot_<value> / Midshot_<value> on shots, no Main/Sub/Range/Ammo (Midshot_Acc...)',
                 'RangedSet')
         end
-        local mm = files.Job('MagicModes') -- /magset: only with a list (Default first, added by the engine)
-        if (type(mm) == 'table') and (#mm > 0) then
-            local vals = { 'Default' }
-            for _, x in ipairs(mm) do
-                if (type(x) == 'string') and (x ~= '') and not lower_eq(x, 'Default') then vals[#vals + 1] = x end
+        -- /magset, every job: Default, then MagicModes and the old NukeModes (its Power is Default), else Macc and
+        -- OccultAcumen (gcinclude.MagicModeList)
+        local vals, seen = { 'Default' }, { default = true }
+        for i, src in ipairs({ 'MagicModes', 'NukeModes' }) do
+            for _, x in ipairs(files.Job(src) or {}) do
+                local l = (type(x) == 'string') and string.lower(x) or ''
+                if (l ~= '') and not seen[l] and not ((i == 2) and (l == 'power')) then
+                    seen[l] = true
+                    vals[#vals + 1] = x
+                end
             end
-            add('/magset', vals, 'Midcast_<value>, then <each midcast set>_<value> on spells (Nuke_OA...)',
-                'MagicSet')
         end
+        if #vals == 1 then vals = { 'Default', 'Macc', 'OccultAcumen' } end
+        add('/magset', vals, 'Midcast_<value>, then <each midcast set>_<value> on spells (Nuke_Macc...)',
+            'MagicSet')
         for _, f in ipairs(BUILT_IN) do add(f[1], f[2], f[3], f[4], f[5]) end
-        if NUKE_JOBS[job_abbr()] then
-            local nm = files.Job('NukeModes')
-            add('/nukeset', ((type(nm) == 'table') and (#nm > 0)) and nm or NUKE_DEFAULT[job_abbr()] or { 'Power', 'Macc' },
-                'the nuke set for it', 'NukeSet')
-        end
         for _, f in ipairs(BUILT_IN_JOB[job_abbr()] or {}) do add(f[1], f[2], f[3], f[4]) end
         return out
     end
@@ -1785,7 +1784,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 imgui.Spacing()
             end
         end
-        section('Your modes', '/mset /rset /magset /nukeset: add a name, then fill its sets (Tp_<mode>, <WS>_<mode>, '
+        section('Your modes', '/mset /rset /magset: add a name, then fill its sets (Tp_<mode>, <WS>_<mode>, '
             .. 'Midshot_<mode>, Nuke_<mode>...)')
         for _, name in ipairs({ 'MeleeModes', 'RangedModes', 'MagicModes', 'NukeModes' }) do
             local e = job_entry(name)

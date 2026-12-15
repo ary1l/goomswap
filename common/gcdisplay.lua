@@ -127,6 +127,10 @@ end
 
 function gcdisplay.GetCycle(name)
     local ctable = Cycles[name]
+    if (name == 'NukeSet') and (ctable == nil) then -- a job file's old /nukeset read: /magset, Default as Power
+        local m = gcdisplay.GetCycle('MagicSet')
+        return (m == 'Default') and 'Power' or m
+    end
     if (type(ctable) == 'table') then
         return ctable.Array[ctable.Index]
     else
@@ -212,24 +216,23 @@ local CYAN, MAGENTA, PURPLE = { 0.25, 0.88, 1.00, 1.0 }, { 0.94, 0.35, 0.90, 1.0
 local MODE_COL = {
     MeleeSet = { Acc = CYAN, SubtleBlow = MAGENTA },
     RangedSet = { Acc = CYAN },
-    MagicSet = { Acc = CYAN },
+    MagicSet = { Acc = CYAN, Macc = { 0.24, 0.82, 0.71, 1.0 }, OccultAcumen = { 1.00, 0.59, 0.55, 1.0 } }, -- teal, salmon
     WsSet = { High = PURPLE, PDL = MAGENTA, Acc = CYAN, SubtleBlow = MAGENTA },
     -- mp blue, hp green, tp yellow
     IdleSet = { Refresh = { 0.45, 0.70, 1.00, 1.0 }, Regen = { 0.40, 0.90, 0.50, 1.0 },
         Regain = { 0.95, 0.85, 0.35, 1.0 }, Reraise = { 1.00, 0.95, 0.78, 1.0 } }, -- pale gold
-    NukeSet = { Macc = { 0.24, 0.82, 0.71, 1.0 }, OccultAcumen = { 1.00, 0.59, 0.55, 1.0 } }, -- teal, salmon
     Hoxne = { Locked = { 0.82, 0.63, 0.39, 1.0 } }, -- bronze
     TankSet = { Main = { 0.55, 0.74, 1.00, 1.0 }, MEVA = { 0.71, 0.94, 0.35, 1.0 } }, -- periwinkle, lime
 }
 -- a job file's own modes: lime, salmon, periwinkle
 local COL_MORE = { { 0.71, 0.94, 0.35, 1.0 }, { 1.00, 0.59, 0.55, 1.0 }, { 0.55, 0.74, 1.00, 1.0 } }
-local MODE_EMPTY = { MeleeSet = 'Default', WsSet = 'Default', RangedSet = 'Default', MagicSet = 'Default', NukeSet = 'Power', IdleSet = 'Default',
+local MODE_EMPTY = { MeleeSet = 'Default', WsSet = 'Default', RangedSet = 'Default', MagicSet = 'Default', IdleSet = 'Default',
     Hoxne = 'Off', TankSet = 'None' } -- each mode's nothing-laid-over value
 local EMPTY_ANY = { None = true, Off = true, Default = true, Unknown = true }
 -- always something
 local MODE_PLAIN = { Weapons = true, Main = true, Sub = true, Range = true, Ammo = true, Weapon = true, PupMode = true }
 local MODE_TEXT = { MeleeSet = { SubtleBlow = 'sb' }, WsSet = { SubtleBlow = 'sb' },
-    IdleSet = { Refresh = 'mp', Regen = 'hp', Regain = 'tp', Reraise = 'rr' }, NukeSet = { OccultAcumen = 'oa' },
+    IdleSet = { Refresh = 'mp', Regen = 'hp', Regain = 'tp', Reraise = 'rr' }, MagicSet = { OccultAcumen = 'oa' },
     Hoxne = { Locked = 'hoxne' } }
 local TOGGLE_COL = { DTset = { 1.00, 0.54, 0.24, 1.0 }, MDTset = { 0.43, 0.53, 1.00, 1.0 },
     Aminon = { 0.75, 0.47, 0.85, 1.0 },
@@ -242,7 +245,7 @@ local THEMED = {
     { MODE_COL.MeleeSet, 'Acc', 'hit' }, { MODE_COL.MeleeSet, 'SubtleBlow', 'ws' }, { MODE_COL.WsSet, 'High', 'tp' },
     { MODE_COL.IdleSet, 'Refresh', 'mp' }, { MODE_COL.IdleSet, 'Regen', 'hp_full' },
         { MODE_COL.IdleSet, 'Regain', 'tp_max' },
-    { MODE_COL.NukeSet, 'Macc', 'spell' }, { MODE_COL.NukeSet, 'OccultAcumen', 'item' },
+    { MODE_COL.MagicSet, 'Macc', 'spell' }, { MODE_COL.MagicSet, 'OccultAcumen', 'item' },
         { MODE_COL.TankSet, 'Main', 'mp' },
     { MODE_COL.TankSet, 'MEVA', 'heal' }, { COL_MORE, 1, 'heal' }, { COL_MORE, 2, 'hp_25' }, { COL_MORE, 3, 'r3' },
     { TOGGLE_COL, 'DTset', 'hp_25' }, { TOGGLE_COL, 'MDTset', 'mp' }, { TOGGLE_COL, 'Aminon', 'item' },
@@ -465,10 +468,10 @@ function gcdisplay.SplitOutline(dl, x1, y1, x2, y2, split, a, b)
     end
 end
 
--- The bar's pills, in this order: weapon | melee ws ranged (job files with RangedModes) magic (MagicModes) idle nuke weapon tank pup hoxne | def sir th kite proc +
+-- The bar's pills, in this order: weapon | melee ws ranged (job files with RangedModes) magic idle weapon tank pup hoxne | def sir th kite proc +
 -- the job's own toggles. Each as wide as its widest text, so the bar keeps its width while you cycle.
-local BAR_ORDER = { 'MeleeSet', 'WsSet', 'RangedSet', 'MagicSet', 'IdleSet', 'NukeSet', 'Weapon', 'TankSet', 'PupMode', 'Hoxne' }
-local BAR_LABEL = { MeleeSet = 'melee', WsSet = 'ws', RangedSet = 'ra', MagicSet = 'mag', IdleSet = 'idle', NukeSet = 'nuke', Weapon = 'wpn',
+local BAR_ORDER = { 'MeleeSet', 'WsSet', 'RangedSet', 'MagicSet', 'IdleSet', 'Weapon', 'TankSet', 'PupMode', 'Hoxne' }
+local BAR_LABEL = { MeleeSet = 'melee', WsSet = 'ws', RangedSet = 'ra', MagicSet = 'mag', IdleSet = 'idle', Weapon = 'wpn',
     TankSet = 'tank', PupMode = 'pup', Hoxne = 'hox' } -- short, as players write them (BarHide still takes the old words)
 local BAR_TOGGLES = { 'SIR', 'TH', 'Kite', 'PROC', 'Burst', 'Death', 'String', 'SongLock' }
 local TOGGLE_LABEL = { SIR = 'sir', TH = 'th', Kite = 'kite', PROC = 'proc', Burst = 'mb', Death = 'death',
@@ -477,7 +480,7 @@ local DEF_PARTS = { { 'DTset', 'dt' }, { 'MDTset', 'mdt' }, { 'Aminon', 'amin' }
 -- settings.BarHide: pills left off the bar, by the word on them ('harp', 'lock'), their command or their name
 -- Click a pill: the command that cycles it, as the HUD's cells send (ctrl+click the weapon: /mset).
 local BAR_CMD = { Weapons = 'wm', Main = 'mw', Sub = 'subw', Range = 'rw', Ammo = 'ammoset', MeleeSet = 'mset',
-    WsSet = 'wsset', RangedSet = 'rset', MagicSet = 'magset', NukeSet = 'nukeset', Weapon = 'weapon', TankSet = 'tankset', Hoxne = 'hoxne',
+    WsSet = 'wsset', RangedSet = 'rset', MagicSet = 'magset', Weapon = 'weapon', TankSet = 'tankset', Hoxne = 'hoxne',
     PupMode = 'pupmode', IdleSet = 'idleset' }
 local BAR_TCMD = { DTset = 'dt', MDTset = 'mdt', Aminon = 'aminon', SIR = 'sir', TH = 'th', Kite = 'kite',
     Burst = 'burst',
@@ -563,7 +566,7 @@ local B = { dl = nil, lh = 0, wx = nil, first = true, gapNext = nil, extra = 0, 
 -- Hover text: each pill's name, before its full value.
 local TIP_NAME = { Weapons = 'Weapon mode', Main = 'Main pick', Sub = 'Sub pick', Range = 'Range pick',
     Ammo = 'Ammo pick',
-    MeleeSet = 'Melee mode', WsSet = 'WS mode', RangedSet = 'Ranged mode', MagicSet = 'Magic mode', IdleSet = 'Idle mode', NukeSet = 'Nuke mode', Weapon = 'Mage weapon',
+    MeleeSet = 'Melee mode', WsSet = 'WS mode', RangedSet = 'Ranged mode', MagicSet = 'Magic mode', IdleSet = 'Idle mode', Weapon = 'Mage weapon',
     TankSet = 'Tank mode', PupMode = 'Pup mode', Hoxne = 'Hoxne', SIR = 'SIR set', TH = 'TH',
         Kite = 'Kite', PROC = 'Proc',
     Burst = 'Burst on every nuke', Death = 'Death set', String = 'Forced harp', SongLock = 'Song lock' }
@@ -574,7 +577,7 @@ local gear = nil -- gcgear: a dropped box's gear, shown when its name is hovered
 function gcdisplay.SetGear(g) gear = g end
 -- Grouped, a divider between groups: weapons | modes | defense | toggles | the job's own
 local LINE_COLS = { 'wpn', 'Main', 'Sub', 'Range', 'Ammo', 'Weapon', '|', 'MeleeSet', 'WsSet', 'RangedSet', 'MagicSet',
-    'IdleSet', 'NukeSet',
+    'IdleSet',
     'TankSet', 'PupMode', 'Hoxne', '|', 'Def', '|', 'SIR', 'TH', 'Kite', 'PROC', '|', 'Burst', 'Death', 'String',
     'SongLock' }
 -- One line's pills by column. cyc(k): value, still at its load default; vals(k): every value (own box only, for

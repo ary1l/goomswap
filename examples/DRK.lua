@@ -159,7 +159,7 @@ local sets = {
         Legs = 'Nyame Flanchard',
         Feet = 'Nyame Sollerets',
     },
-    OccultAcumen = { -- /nukeset oa: Occult Acumen / Store TP pieces, over Elemental Magic (TP from nukes)
+    OccultAcumen = { -- /magset oa: Occult Acumen / Store TP pieces, over Elemental Magic (TP from nukes)
     },
     ['Drain'] = { -- all tiers
         Neck = 'Erra Pendant',
@@ -258,13 +258,13 @@ profile.OnLoad = function()
     gSettings.AllowAddSet = true;
     gcinclude.WeaponModes = {'None'}; -- e.g. {'None', 'Example'} with a Weapon_Example set
     gcinclude.DefaultWeapons = 'None';
-    gcinclude.NukeModes = {'Power', 'OccultAcumen'}; -- /nukeset oa: OccultAcumen set on nukes (Power = your Elemental Magic set alone)
+    gcinclude.MagicModes = {'OccultAcumen'}; -- /magset oa: OccultAcumen set on nukes (Default = your Elemental Magic set alone)
     -- Rules (/meeb edit, RULES): when this, wear that, as data.
     gcinclude.Rules = {
         { on = 'Default', when = { buff = 'Dread Spikes' }, wear = 'Dread_Spikes_Up', exact = true },
         { on = 'Default', when = { toggle = { dt = true } }, wear = 'Dt' },
         { on = 'Default', when = { toggle = { kite = true } }, wear = 'Movement', exact = true },
-        { on = 'Midcast', when = { mode = { nukeset = 'OccultAcumen' }, skill = 'Elemental Magic' }, wear = 'OccultAcumen', exact = true },
+        { on = 'Midcast', when = { mode = { magset = 'OccultAcumen' }, skill = 'Elemental Magic' }, wear = 'OccultAcumen', exact = true },
     };
     gcinclude.Initialize();
 end

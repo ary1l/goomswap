@@ -297,7 +297,7 @@ local sets = {
         Legs = 'Agwu\'s Slops', -- 9 and 0
         Feet = 'Agwu\'s Pigaches', -- 6 and 0
     },
-    OccultAcumen = { -- /nukeset oa: Occult Acumen / Store TP pieces, over Nuke and Burst (TP from nukes)
+    OccultAcumen = { -- /magset oa: Occult Acumen / Store TP pieces, over Nuke and Burst (TP from nukes)
     },
     Helix = {
         Main = 'Bunzi\'s Rod',
@@ -441,7 +441,7 @@ local ByName, Family = gcinclude.ByName, gcinclude.Family;
 
 profile.OnLoad = function()
     gSettings.AllowAddSet = true;
-    gcinclude.NukeModes = {'Power', 'Macc', 'OccultAcumen'}; -- /nukeset oa (or oc, occult, acumen): OccultAcumen set on nukes
+    -- /magset (Shift+F11): Default, Macc (NukeACC on nukes), OccultAcumen (oa: OccultAcumen set on nukes), built in
     -- Rules (/meeb edit, RULES): when this, wear that, as data.
     gcinclude.Rules = {
         { on = 'Default', when = { mode = { weapon = 'Staff' } }, wear = 'Idle_Staff', exact = true },
@@ -458,9 +458,9 @@ profile.OnLoad = function()
         { on = 'Midcast', at = 'Midcast 1', when = { family = { 'Cure', 'Cura', 'Curaga' }, mpp = { le = 50 }, skill = 'Healing Magic', weather = 'Light' }, wear = 'Cure_LowMP_Storm', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { family = { 'Cure', 'Cura', 'Curaga' }, mpp = { le = 50 }, skill = 'Healing Magic', weather = { isnt = { 'Light' } } }, wear = 'Cure_LowMP', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { family = { 'Cure', 'Cura', 'Curaga' }, skill = 'Healing Magic', toggle = { dt = true } }, wear = 'Cure_Dt', exact = true },
-        { on = 'Midcast', at = 'Midcast 1', when = { mode = { nukeset = 'Macc' }, skill = 'Elemental Magic' }, wear = 'NukeACC', exact = true },
+        { on = 'Midcast', at = 'Midcast 1', when = { mode = { magset = 'Macc' }, skill = 'Elemental Magic' }, wear = 'NukeACC', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { burst = true, skill = 'Elemental Magic' }, wear = 'Burst', exact = true },
-        { on = 'Midcast', at = 'Midcast 1', when = { mode = { nukeset = 'OccultAcumen' }, skill = 'Elemental Magic' }, wear = 'OccultAcumen', exact = true },
+        { on = 'Midcast', at = 'Midcast 1', when = { mode = { magset = 'OccultAcumen' }, skill = 'Elemental Magic' }, wear = 'OccultAcumen', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { buff = 'Klimaform', element = 'weather', skill = 'Elemental Magic' }, wear = 'Klimaform', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { mpp = { le = 40 }, skill = 'Elemental Magic' }, wear = 'Mp_Body', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { name = { has = 'helix' }, skill = 'Elemental Magic' }, wear = 'Helix', exact = true },

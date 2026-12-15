@@ -21,7 +21,7 @@
 | `/mset [sb\|acc\|base]` | Melee mode: `_Default` → `_SubtleBlow` → `_Acc` TP/WS sets; `acc` also wears `Midshot_Acc` (COR/RNG/PLD files) |
 | `/wsset [default\|low\|high\|pdl\|acc\|sb]` | WS sets add `_LowBuff` (attack not capped) / `_HighBuff` / `_PDL` / `_Acc` / `_SubtleBlow` |
 | `/rset [default\|<mode>]` | Ranged mode. Only on a job file with `gcinclude.RangedModes = { 'Acc', 'Crit' }` (OnLoad). Shots wear `Preshot_<mode>` / `Midshot_<mode>`, then `<each shot set worn>_<mode>` (`Midshot_<wm>_Acc`), with Main/Sub/Range/Ammo left out (`/wm` keeps them). With it, `/mset acc` no longer changes shot gear. Bar pill `ra` |
-| `/magset [default\|<mode>]` | Magic mode, any job. Only on a job file with `gcinclude.MagicModes = { 'OA', 'Power', 'Acc' }` (OnLoad; any names, `Default` added first). Every spell's midcast wears `Midcast_<mode>`, then `<each midcast set worn>_<mode>` (`Nuke_OA`, `['Elemental Magic_Acc']`, `Cure_Acc`), after the job file and job rules; `_Self` / `_Burst` / `_Dt` go over them (`Nuke_OA_Burst`). Precast (fast cast) is left alone. Weapons in a mode set are worn; `gcinclude.MagicModesKeepWeapons = true` leaves Main/Sub/Range/Ammo out. With a list, `/mset` no longer changes spell sets. Bar pill `mag`, key Ctrl+F11 |
+| `/magset [default\|macc\|oa\|<mode>]` | Magic mode, every job (`/nukeset` is the same; its `power` is `default`). Built in: `Default`, `Macc`, `OccultAcumen` (`oa`); a job file's `gcinclude.MagicModes = { ... }` replaces them. Every spell's midcast wears `Midcast_<mode>`, then `<each midcast set worn>_<mode>` (`Nuke_Macc`, `['Elemental Magic_OccultAcumen']`, `Cure_Macc`), after the job file and job rules; `_Self` / `_Burst` / `_Dt` go over them. Rules read it as `mode magset Macc`. Precast (fast cast) is left alone. `gcinclude.MagicModesKeepWeapons = true` leaves Main/Sub/Range/Ammo out. While a mode is on, `/mset` no longer changes spell sets. Bar pill `mag`, key Shift+F11 |
 | `/th` | `TH` until tagged (THF main: always) |
 | `/wsdistance [yalms\|on\|off]` | Cancel a WS out of reach; no word: state and target's distance |
 | `/trueshot [on\|off]` | Auto True Shot (on by default, `/trueshot off` opts out): Midshot_TrueShot in the weapon's sweet spot; no word: weapon, kind, window, target's distance (untested) |
@@ -42,7 +42,6 @@
 
 | Command | Does |
 |---|---|
-| `/nukeset [power\|macc\|oa]` | Nuke sets; `oa` = `OccultAcumen` |
 | `/burst` | `Burst` on every nuke |
 | `/weapon` `/death` | BLM/SCH Club/Staff / BLM Death set |
 | `/forcestring` `/songlock` | BRD: Daurdabla every song / keep Main+Sub on enemy songs |
@@ -95,9 +94,9 @@ Bound on load, removed on unload/job change.
 |---|---|---|---|
 | F7 | `/wm` | Shift+F7 | `/wm default` |
 | F9 | `/mset` | Ctrl+F9 | `/tankset` |
-| Alt+F9 | `/wsset` | Ctrl+F11 | `/magset` |
+| Alt+F9 | `/wsset` | Shift+F11 | `/magset` |
 | F10 | `/def` | Alt+F10 | `/kite` |
-| Win+F10 | `/hoxne` | Shift+F11 | `/nukeset` |
+| Win+F10 | `/hoxne` | | |
 | Alt+F11 | `/burst` | Shift+F12 | `/idleset` |
 | Alt+F12 | `/def off` | Ctrl+Win+Alt+F12 | reload |
 

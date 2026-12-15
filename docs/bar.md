@@ -31,7 +31,7 @@ drive that box.
 |---|---|
 | Job / name | yours: job, `Atk` `Def`; others: name and job/levels |
 | Weapon | the `/wm` mode; `+` = a slot pick changed |
-| Modes | `melee` `ws` `idle` `nuke` `tank` `hox`... |
+| Modes | `melee` `ws` `mag` `idle` `tank` `hox`... |
 | `def`, toggles | DT / MDT / Aminon; `sir` `th` `kite` `proc`; the job's own (`mb`, `harp`...) |
 
 ## Gear grid (`/meeb grid`)

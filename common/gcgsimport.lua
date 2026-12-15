@@ -1395,8 +1395,8 @@ end
 function G.Draft(template, imported, info, setFile)
     local model, err = setFile.Parse(template)
     if model == nil then return nil, err end
-    -- Selindrile's CastingMode Resistant (magic accuracy): the example's /nukeset Macc set for that skill (a rule
-    -- with mode = { nukeset = 'Macc' }, skill = 'Elemental Magic' wearing NukeACC), else left out
+    -- Selindrile's CastingMode Resistant (magic accuracy): the example's /magset Macc set for that skill (a rule
+    -- with mode = { magset = 'Macc' }, skill = 'Elemental Magic' wearing NukeACC; old examples: nukeset), else left out
     -- the example's own name for a set Selindrile names otherwise (WHM: erase, Self_Cure, Self_Refresh; BLU: its
     -- Blue Magic sets), when the example has that set and the file doesn't
     local has = {}
@@ -1537,7 +1537,7 @@ function G.Draft(template, imported, info, setFile)
             .. 'Lullaby wears Horde)'
     end
     local macc, folded, gone = {}, {}, {}
-    for skill, set in string.gmatch(template, "nukeset%s*=%s*'Macc'%s*}%s*,%s*skill%s*=%s*'([^']+)'%s*}%s*,%s*wear%s*="
+    for skill, set in string.gmatch(template, "%a%aset%s*=%s*'Macc'%s*}%s*,%s*skill%s*=%s*'([^']+)'%s*}%s*,%s*wear%s*="
         .. "%s*'([^']+)'") do macc[string.lower(skill)] = set end
     local order = {}
     for _, n in ipairs(imported.order) do
@@ -1556,7 +1556,7 @@ function G.Draft(template, imported, info, setFile)
     end
     imported.order = order
     if (#folded + #gone) > 0 then
-        imported.notes[#imported.notes + 1] = 'CastingMode Resistant: ' .. ((#folded > 0) and ('worn on /nukeset macc: '
+        imported.notes[#imported.notes + 1] = 'CastingMode Resistant: ' .. ((#folded > 0) and ('worn on /magset macc: '
             .. table.concat(folded, ', ') .. (#gone > 0 and '; ' or '')) or '') .. ((#gone > 0) and ('left out: '
             .. table.concat(gone, ', ')) or '')
     end

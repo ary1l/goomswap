@@ -48,7 +48,7 @@ local JOBS = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'B
     'BLU', 'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN' }
 -- /wm, /mset...: the gcdisplay cycle each short name reads; any other name is read as it is.
 R.CYCLES = { wm = 'Weapons', mw = 'Main', subw = 'Sub', sw = 'Sub', rw = 'Range', ammoset = 'Ammo', mset = 'MeleeSet',
-    nukeset = 'NukeSet', idleset = 'IdleSet', wsset = 'WsSet', rset = 'RangedSet', magset = 'MagicSet', tankset = 'TankSet', weapon = 'Weapon',
+    nukeset = 'MagicSet', NukeSet = 'MagicSet', idleset = 'IdleSet', wsset = 'WsSet', rset = 'RangedSet', magset = 'MagicSet', tankset = 'TankSet', weapon = 'Weapon',
     pupmode = 'PupMode', hoxne = 'Hoxne' }
 R.TOGGLES = { dt = 'DTset', mdt = 'MDTset', kite = 'Kite', th = 'TH', sir = 'SIR', proc = 'PROC', burst = 'Burst',
     aminon = 'Aminon', death = 'Death', songlock = 'SongLock', forcestring = 'String' }
@@ -103,7 +103,7 @@ R.KEYS = {
     { key = 'pettp', label = "Pet's TP", kind = 'number' },
     { key = 'petname', label = "Pet's name", kind = 'text' },
     { key = 'petstatus', label = "Pet's status", kind = 'text', values = { 'Idle', 'Engaged' } },
-    { key = 'mode', label = 'Mode', kind = 'mode', hint = 'A MeebSwap mode and its value: /wm Naegling, /mset Acc, /nukeset Macc.' },
+    { key = 'mode', label = 'Mode', kind = 'mode', hint = 'A MeebSwap mode and its value: /wm Naegling, /mset Acc, /magset Macc.' },
     { key = 'toggle', label = 'Toggle', kind = 'toggle', hint = 'A MeebSwap toggle, on or off: /dt, /kite, /th...' },
     { key = 'burst', label = 'Magic burst', kind = 'bool', phases = SPELL,
         hint = "The spell lands in a live skillchain of its element (MeebSwap's burst check)." },
@@ -308,7 +308,10 @@ function TEST.mode(c, v)
         if ((R.CYCLES[name] or name) == 'WsSet') and (type(want) == 'string') and (string.lower(want) == 'mid') then
             want = 'Default'
         end
-        if not R.MatchText(c.api.cycle(R.CYCLES[name] or name), want) then return false end
+        local actual = c.api.cycle(R.CYCLES[name] or name)
+        -- /nukeset is /magset now: an old nukeset rule's Power is /magset's Default
+        if (string.lower(tostring(name)) == 'nukeset') and (actual == 'Default') then actual = 'Power' end
+        if not R.MatchText(actual, want) then return false end
     end
     return true
 end
@@ -435,7 +438,7 @@ function R.WhenWords(when)
             local alts = {}
             for _, alt in ipairs(when.any) do alts[#alts + 1] = '(' .. R.WhenWords(alt) .. ')' end
             out[#out + 1] = table.concat(alts, ' or ')
-        elseif ((k == 'toggle') or (k == 'mode')) and (type(when[k]) == 'table') then -- /dt on, /nukeset Macc
+        elseif ((k == 'toggle') or (k == 'mode')) and (type(when[k]) == 'table') then -- /dt on, /magset Macc
             local subs = {}
             for sub in pairs(when[k]) do subs[#subs + 1] = tostring(sub) end
             table.sort(subs)

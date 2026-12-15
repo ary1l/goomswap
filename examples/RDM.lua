@@ -436,7 +436,7 @@ local sets = {
         Feet = 'Leth. Houseaux +3',
     },
     NukeACC = {},
-    OccultAcumen = { -- /nukeset oa: Occult Acumen / Store TP pieces, over Nuke and Burst (TP from nukes)
+    OccultAcumen = { -- /magset oa: Occult Acumen / Store TP pieces, over Nuke and Burst (TP from nukes)
     },
     Burst = {
         Main = 'Bunzi\'s Rod', -- 10 and 0
@@ -668,7 +668,7 @@ profile.OnLoad = function()
     gSettings.AllowAddSet = true;
     gcinclude.WeaponModes = {'None', 'Naegling', 'Maxentius', 'Crocea', 'Caliburnus', 'Mpu', 'Enspell'};
     gcinclude.DefaultWeapons = 'Maxentius';
-    gcinclude.NukeModes = {'Power', 'Macc', 'OccultAcumen'}; -- /nukeset oa (or oc, occult, acumen): OccultAcumen set on nukes
+    -- /magset (Shift+F11): Default, Macc (NukeACC on nukes), OccultAcumen (oa: OccultAcumen set on nukes), built in
     -- Rules (/meeb edit, RULES): when this, wear that, as data. A rule with at = goes on where gcinclude.RulesAt(...) is in the handlers below.
     gcinclude.Rules = {
         { on = 'Default', at = 'Default 1', when = { toggle = { dt = true } }, wear = 'Dt' },
@@ -682,12 +682,12 @@ profile.OnLoad = function()
         { on = 'Midcast', at = 'Midcast 1', when = { family = { 'Cure', 'Cura', 'Curaga' }, mpp = { le = 50 }, skill = 'Healing Magic', weather = 'Light' }, wear = 'Cure_LowMP_Storm', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { family = { 'Cure', 'Cura', 'Curaga' }, mpp = { le = 50 }, skill = 'Healing Magic', weather = { isnt = { 'Light' } } }, wear = 'Cure_LowMP', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { family = { 'Cure', 'Cura', 'Curaga' }, skill = 'Healing Magic', toggle = { dt = true } }, wear = 'Cure_Dt', exact = true },
-        { on = 'Midcast', at = 'Midcast 1', when = { mode = { nukeset = 'Macc' }, skill = 'Elemental Magic' }, wear = 'NukeACC', exact = true },
+        { on = 'Midcast', at = 'Midcast 1', when = { mode = { magset = 'Macc' }, skill = 'Elemental Magic' }, wear = 'NukeACC', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { burst = true, skill = 'Elemental Magic' }, wear = 'Burst', exact = true },
-        { on = 'Midcast', at = 'Midcast 1', when = { mode = { nukeset = 'OccultAcumen' }, skill = 'Elemental Magic' }, wear = 'OccultAcumen', exact = true },
+        { on = 'Midcast', at = 'Midcast 1', when = { mode = { magset = 'OccultAcumen' }, skill = 'Elemental Magic' }, wear = 'OccultAcumen', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { name = { has = 'helix' }, skill = 'Elemental Magic' }, wear = 'Helix', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { mpp = { le = 40 }, skill = 'Elemental Magic' }, wear = 'Mp_Body', exact = true },
-        { on = 'Midcast', at = 'Midcast 1', when = { mode = { nukeset = 'Macc' }, skill = 'Enfeebling Magic' }, wear = 'EnfeeblingACC', exact = true },
+        { on = 'Midcast', at = 'Midcast 1', when = { mode = { magset = 'Macc' }, skill = 'Enfeebling Magic' }, wear = 'EnfeeblingACC', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { skill = 'Enfeebling Magic' }, first = {
             { when = { name = { has = { 'Paralyze', 'Slow', 'Addle' } } }, wear = 'Mind_Enfeebling', exact = true },
             { when = { name = { has = 'Poison' } }, wear = 'Int_Enfeebling', exact = true },

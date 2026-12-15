@@ -148,7 +148,7 @@ local sets = {
         Legs = 'Agwu\'s Slops', -- 9 and 0
         Feet = 'Ea Pigaches', -- 4 and 4
     },
-    OccultAcumen = { -- /nukeset oa: Occult Acumen / Store TP pieces, over Nuke and Burst (TP from nukes)
+    OccultAcumen = { -- /magset oa: Occult Acumen / Store TP pieces, over Nuke and Burst (TP from nukes)
     },
     Helix = {
         Main = 'Bunzi\'s Rod',
@@ -366,7 +366,7 @@ profile.OnLoad = function()
     gSettings.AllowAddSet = true;
     gcinclude.WeaponModes = {'None'}; -- e.g. {'None', 'Example'} with a Weapon_Example set
     gcinclude.DefaultWeapons = 'None';
-    gcinclude.NukeModes = {'Power', 'Macc', 'OccultAcumen'}; -- /nukeset oa (or oc, occult, acumen): OccultAcumen set on nukes
+    -- /magset (Shift+F11): Default, Macc (NukeACC on nukes), OccultAcumen (oa: OccultAcumen set on nukes), built in
     -- Rules (/meeb edit, RULES): when this, wear that, as data. A rule with at = goes on where gcinclude.RulesAt(...) is in the handlers below.
     gcinclude.Rules = {
         { on = 'Default', when = { mode = { weapon = 'Staff' } }, wear = 'Idle_Staff', exact = true },
@@ -374,9 +374,9 @@ profile.OnLoad = function()
         { on = 'Default', when = { toggle = { kite = true } }, wear = 'Movement', exact = true },
         { on = 'Precast', when = { mode = { weapon = 'Staff' } }, wear = 'Idle_Staff', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { skill = 'Elemental Magic' }, wear = 'Nuke', exact = true },
-        { on = 'Midcast', at = 'Midcast 1', when = { mode = { nukeset = 'Macc' }, skill = 'Elemental Magic' }, wear = 'NukeACC', exact = true },
+        { on = 'Midcast', at = 'Midcast 1', when = { mode = { magset = 'Macc' }, skill = 'Elemental Magic' }, wear = 'NukeACC', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { burst = true, skill = 'Elemental Magic' }, wear = 'Burst', exact = true },
-        { on = 'Midcast', at = 'Midcast 1', when = { mode = { nukeset = 'OccultAcumen' }, skill = 'Elemental Magic' }, wear = 'OccultAcumen', exact = true },
+        { on = 'Midcast', at = 'Midcast 1', when = { mode = { magset = 'OccultAcumen' }, skill = 'Elemental Magic' }, wear = 'OccultAcumen', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { name = { has = 'helix' }, skill = 'Elemental Magic' }, wear = 'Helix', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { burst = true, name = { has = 'helix' }, skill = 'Elemental Magic' }, wear = 'Burst', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { skill = 'Elemental Magic', toggle = { death = true } }, wear = 'Death_Mode', exact = true },

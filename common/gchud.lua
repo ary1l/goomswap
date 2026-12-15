@@ -361,7 +361,7 @@ gchud.Send = send -- a click on a dropped line: that box runs the command
 -- Each box's weapon mode and pick lists, for the bar's right-click menu on its line: hud\<Name>.lists, written once
 -- per load (the lists only change with the job file), read when a menu opens.
 -- the bar's right-click menus
-local PICK_LISTS = { 'Weapons', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'RangedSet', 'MagicSet', 'IdleSet', 'NukeSet',
+local PICK_LISTS = { 'Weapons', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'RangedSet', 'MagicSet', 'IdleSet',
     'Weapon',
     'TankSet', 'PupMode' }
 local function write_lists()

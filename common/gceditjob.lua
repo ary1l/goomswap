@@ -94,7 +94,8 @@ function analysis.New(options)
         SongLock = 'song lock',
     }
     local CYCLE_TEXT = {
-        NukeSet = 'nuke mode',
+        MagicSet = 'magic mode',
+        NukeSet = 'nuke mode (now /magset)',
         Weapon = 'weapon',
         Weapons = 'weapon mode',
         PupMode = 'pup mode',

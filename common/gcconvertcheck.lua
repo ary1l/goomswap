@@ -192,7 +192,7 @@ local function random_state(lits, rnd, names)
     local buffs = {}
     for _, l in ipairs(names) do if rnd(4) == 1 then buffs[l] = 1 end end
     local cycles, toggles = {}, {}
-    for _, c in ipairs({ 'MeleeSet', 'NukeSet', 'Weapons', 'Weapon', 'TankSet', 'IdleSet', 'WsSet', 'PupMode', 'Hoxne' }) do
+    for _, c in ipairs({ 'MeleeSet', 'MagicSet', 'Weapons', 'Weapon', 'TankSet', 'IdleSet', 'WsSet', 'PupMode', 'Hoxne' }) do
         cycles[c] = (rnd(2) == 1) and pick(names) or ((rnd(2) == 1) and 'Default' or 'None')
     end
     for _, t in ipairs({ 'DTset', 'MDTset', 'Kite', 'TH', 'SIR', 'PROC', 'Burst', 'String', 'SongLock', 'Death', 'Aminon' }) do

@@ -406,7 +406,7 @@ profile.OnLoad = function()
         { on = 'Midcast', at = 'Midcast 2', when = { family = { 'Cure', 'Cura', 'Curaga' }, mpp = { le = 50 }, skill = 'Healing Magic', weather = { isnt = { 'Light' } } }, wear = 'Cure_LowMP', exact = true },
         { on = 'Midcast', at = 'Midcast 2', when = { family = { 'Cure', 'Cura', 'Curaga' }, skill = 'Healing Magic', toggle = { dt = true } }, wear = 'Cure_Dt', exact = true },
         { on = 'Midcast', at = 'Midcast 2', when = { name = { 'Paralyna', 'Erase', 'Blindna', 'Silena', 'Poisona', 'Stona', 'Viruna' }, skill = 'Healing Magic' }, wear = 'erase', exact = true },
-        { on = 'Midcast', at = 'Midcast 2', when = { mode = { nukeset = 'Macc' }, skill = 'Elemental Magic' }, wear = 'NukeACC', exact = true },
+        { on = 'Midcast', at = 'Midcast 2', when = { mode = { magset = 'Macc' }, skill = 'Elemental Magic' }, wear = 'NukeACC', exact = true },
         { on = 'Midcast', at = 'Midcast 2', when = { skill = 'Dark Magic' }, wear = 'Enfeebling Magic', exact = true },
         { on = 'Midcast', when = { family = 'Refresh', target = 'me' }, wear = 'Self_Refresh', exact = true },
     };

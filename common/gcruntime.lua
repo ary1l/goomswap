@@ -220,8 +220,7 @@ do
                 { 'F10', 'def' },
                 { '!F10', 'kite' },
                 { '@F10', 'hoxne' },
-                { '+F11', 'nukeset' },
-                { '^F11', 'magset' },
+                { '+F11', 'magset' },
                 { '!F11', 'burst' },
                 { '+F12', 'idleset' },
                 { '!F12', 'def off' },
@@ -312,19 +311,11 @@ do
                 end
                 if #ranged > 1 then gcdisplay.CreateCycle('RangedSet', ranged) end
             end
-            -- /magset: magic modes, opt-in, any job. A job file's gcinclude.MagicModes = { 'OA', 'Power', 'Acc' }
-            -- (OnLoad) makes the cycle and its mag pill; Default first. Each mode wears Midcast_<mode>, then
-            -- <each midcast set worn>_<mode> (Nuke_OA, ['Elemental Magic_Acc']), on every spell's midcast
-            -- (gcinclude.WearMagicMode). No list: no cycle, spells work as before.
-            if (type(gcinclude.MagicModes) == 'table') and (#gcinclude.MagicModes > 0) then
-                local magic = { 'Default' }
-                for _, m in ipairs(gcinclude.MagicModes) do
-                    if (type(m) == 'string') and (m ~= '') and (string.lower(m) ~= 'default') then
-                        magic[#magic + 1] = m
-                    end
-                end
-                if #magic > 1 then gcdisplay.CreateCycle('MagicSet', magic) end
-            end
+            -- /magset (/nukeset is the same): magic modes, every job (gcinclude.MagicModeList: Default, then the job
+            -- file's MagicModes / old NukeModes, else Macc and OccultAcumen). Each mode wears Midcast_<mode>, then
+            -- <each midcast set worn>_<mode> (Nuke_Macc, ['Elemental Magic_OccultAcumen']), on every spell's midcast
+            -- (gcinclude.WearMagicMode); job rules read it as mode = { magset = 'Macc' } (old nukeset rules too).
+            gcdisplay.CreateCycle('MagicSet', gcinclude.MagicModeList())
             -- /idleset: Idle_<mode> over Idle while idle (gcinclude.EquipIdle). Reraise: your Reraise gear (Twilight
             -- Mail...); the auto Idle_Regen / Idle_Refresh stay off it (SetRegenRefreshGear).
             gcdisplay.CreateCycle('IdleSet', { 'Default', 'Refresh', 'Regen', 'Regain', 'Reraise' })
@@ -340,19 +331,10 @@ do
             if gcgear ~= nil then gcgear.Bind(gcinclude, gcdisplay) end
             if (mJob == 'RDM') or (mJob == 'BLM') or (mJob == 'SCH') or (mJob == 'GEO') then
                 gcdisplay.CreateToggle('Burst', false) -- /burst: Burst set on every nuke, not only on live skillchains
-                -- a job can add modes (RDM GEO BLM SCH: 'OccultAcumen')
-                gcdisplay.CreateCycle('NukeSet', gcinclude.NukeModes or { 'Power', 'Macc' })
                 if (mJob == 'BLM') or (mJob == 'SCH') then
                     gcdisplay.CreateCycle('Weapon', { [1] = 'Club', [2] = 'Staff' })
                     if mJob == 'BLM' then gcdisplay.CreateToggle('Death', false) end
                 end
-            end
-            if mJob == 'WHM' then
-                -- a job can add modes (RDM GEO BLM SCH: 'OccultAcumen')
-                gcdisplay.CreateCycle('NukeSet', gcinclude.NukeModes or { 'Power', 'Macc' })
-            elseif mJob == 'DRK' then
-                -- /nukeset oa: OccultAcumen set on nukes
-                gcdisplay.CreateCycle('NukeSet', gcinclude.NukeModes or { 'Power', 'OccultAcumen' })
             end
             if (mJob == 'PLD') or (mJob == 'RUN') then
                 gcdisplay.CreateCycle('TankSet', { [1] = 'None', [2] = 'Main', [3] = 'MEVA' })
@@ -527,12 +509,11 @@ do
                 gcinclude.PickCycle('RangedSet', args[2])
                 toggle = 'Ranged mode'
                 status = gcdisplay.GetCycle('RangedSet')
-            elseif args[1] == 'magset' then
-                if (gcdisplay.GetCycleValues('MagicSet') == nil) then
-                    gcinclude.Err('no magic modes: add gcinclude.MagicModes = { \'OA\', \'Acc\' } to the job file')
-                    return
-                end
-                gcinclude.PickCycle('MagicSet', args[2])
+            elseif (args[1] == 'magset') or (args[1] == 'nukeset') then -- /nukeset: the old name (power = default)
+                if (gcdisplay.GetCycleValues('MagicSet') == nil) then return end
+                local pick = args[2]
+                if (pick ~= nil) and (string.lower(pick) == 'power') then pick = 'Default' end
+                gcinclude.PickCycle('MagicSet', pick)
                 toggle = 'Magic mode'
                 status = gcdisplay.GetCycle('MagicSet')
             elseif args[1] == 'idleset' then
@@ -681,11 +662,7 @@ do
             end
             if (player.MainJob == 'RDM') or (player.MainJob == 'BLM') or (player.MainJob == 'SCH')
                 or (player.MainJob == 'GEO') then
-                if args[1] == 'nukeset' then
-                    gcinclude.PickCycle('NukeSet', args[2])
-                    toggle = 'Nuking Gear Set'
-                    status = gcdisplay.GetCycle('NukeSet')
-                elseif args[1] == 'burst' then
+                if args[1] == 'burst' then
                     gcinclude.FlipToggle('Burst', args[2])
                     toggle = 'Burst set on every nuke'
                     status = gcdisplay.GetToggle('Burst')
@@ -704,11 +681,6 @@ do
                         end
                     end
                 end
-            end
-            if ((player.MainJob == 'WHM') or (player.MainJob == 'DRK')) and (args[1] == 'nukeset') then
-                gcinclude.PickCycle('NukeSet', args[2])
-                toggle = 'Nuking Gear Set'
-                status = gcdisplay.GetCycle('NukeSet')
             end
             if (player.MainJob == 'PLD') or (player.MainJob == 'RUN') then
                 if args[1] == 'tankset' then
@@ -866,7 +838,7 @@ do
         -- settings.Modes[<job>] (char.lua, the bar's right-click menus write it), field by field per mode. A value
         -- left out of an order keeps its place after it; a skipped value is still picked by its command or a menu.
         gcinclude.ModeCycles = T{ 'Weapons', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'RangedSet', 'MagicSet',
-            'IdleSet', 'NukeSet', 'Weapon', 'TankSet', 'PupMode' }
+            'IdleSet', 'Weapon', 'TankSet', 'PupMode' }
         -- these commands read the list itself (/wm 2, /mw 3): it is kept in the cycle's order
         local MODE_SOURCE = { Weapons = 'WeaponModes', Main = 'MainModes', Sub = 'SubModes', Range = 'RangeModes',
             Ammo = 'AmmoModes' }
@@ -890,6 +862,24 @@ do
         -- [name] = { order, start, skip, own = { field = 'all' | 'job' } } for job ('PLD'): each mode and toggle. The
         -- job file's (CycleOrder / CycleStart / CycleSkip; a toggle's start true or false), then char.lua's
         -- settings.Modes.all (every job), then settings.Modes[job], field by field.
+        -- /magset's prefs: MagicSet's, else the old NukeSet's (from before /nukeset folded into /magset), its
+        -- Power read as Default
+        local function power(v)
+            if (type(v) == 'string') and (string.lower(v) == 'power') then return 'Default' end
+            if type(v) ~= 'table' then return v end
+            local c = {}
+            for i, x in ipairs(v) do c[i] = power(x) end
+            return c
+        end
+        local function old_nuke(t, name)
+            if t[name] ~= nil then return t[name] end
+            if (name ~= 'MagicSet') or (t.NukeSet == nil) then return nil end
+            local o = t.NukeSet
+            if type(o) ~= 'table' then return power(o) end
+            local c = {}
+            for k, x in pairs(o) do c[k] = power(x) end
+            return c
+        end
         function gcinclude.ModePrefs(job)
             local out = {}
             local jf = { order = gcinclude.CycleOrder, start = gcinclude.CycleStart, skip = gcinclude.CycleSkip }
@@ -902,10 +892,10 @@ do
             for _, name in ipairs(names) do
                 local p = { own = {} }
                 for _, field in ipairs(MODE_FIELDS) do
-                    if type(jf[field]) == 'table' then p[field] = jf[field][name] end
+                    if type(jf[field]) == 'table' then p[field] = old_nuke(jf[field], name) end
                 end
                 for _, l in ipairs(layers) do
-                    local o = (type(l[2]) == 'table') and l[2][name] or nil
+                    local o = (type(l[2]) == 'table') and old_nuke(l[2], name) or nil
                     if type(o) == 'table' then
                         for _, field in ipairs(MODE_FIELDS) do
                             if o[field] ~= nil then p[field], p.own[field] = o[field], l[1] end

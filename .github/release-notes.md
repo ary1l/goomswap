@@ -5,7 +5,8 @@ GoomSwap is MeebSwap now, with `/meeb` commands, ranged and magic modes, and a n
 **New**
 - New name: MeebSwap, in the MeebSuite app. Commands are `/meeb <word>` or `/mb <word>` (`/meeb edit` was `/gcedit`); `/gce` is now `/mbu`. A key still bound to an old `/gc...` command keeps working. GoomSwap's data carries over on load.
 - Ranged modes (`/rset`, bar pill "ra"): a job file with `gcinclude.RangedModes = { 'Acc', ... }` wears `Preshot_<mode>` / `Midshot_<mode>` on shots.
-- Magic modes (`/magset`, bar pill "mag", Ctrl+F11): a job file with `gcinclude.MagicModes = { 'OA', 'Acc' }` wears `Midcast_<mode>` and `<set>_<mode>` on every spell's midcast. Fast cast is left alone.
+- Magic modes (`/magset`, bar pill "mag", Shift+F11) on every job, replacing nuke modes. Built in: Default, Macc and OccultAcumen; `gcinclude.MagicModes = { ... }` sets your own. Each wears `Midcast_<mode>` and `<set>_<mode>` (like `Nuke_Macc`) on every spell's midcast, and rules can check it. Fast cast is left alone.
+- `/nukeset`, `gcinclude.NukeModes` and rules that check nukeset still work: they are read as `/magset` (Power is Default).
 - Auto True Shot (`/trueshot`, on by default): wears `Midshot_TrueShot` when you shoot from the weapon's sweet spot. It does nothing without that set.
 - App Home: cards for Characters, Updates and Open. Updates shows each part (MeebSwap, MeebUI, LuAshitacast, DecentWarp) with its own Update, plus Update all and Reload all.
 - Gear grid settings have their own page (`/meeb grid settings`, or right-click the grid > All grid settings).
