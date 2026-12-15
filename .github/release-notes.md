@@ -1,25 +1,16 @@
-## MeebSwap 0.99.1
+## MeebSwap 0.99.8
 
-A rebuilt MeebSuite app Home, a gear grid you set up with a right-click, and Shorthand item lookup. MeebSwap and MeebUI now share one version number. Nothing changes in how MeebSwap swaps gear.
+GoomSwap is MeebSwap now, with `/meeb` commands, ranged and magic modes, and a new app Home. Your GoomSwap data comes over by itself.
 
 **New**
-- App Home: updates on one card (Update now or Check, Reload MeebUI + MeebSwap, What's new), a dot and one word per addon in the game table, and one window at a time.
-- Click a character's name anywhere in the app to open its set editor.
-- Gear grid (`/gcgrid`): right-click around the icons for Lock, Scale, Background, Icon opacity, Reset and Hide, also in `/gcedit` Settings > Bar & HUD. It snaps and attaches in MeebUI's Move windows.
-- Shorthand: find an item, ability, spell or weaponskill by name to fill in its id; Add starts with the game's command; easier adding and saving.
-- `/gchelp` opens a searchable help window (`/gchelp chat` prints the old list).
-- Packer: lists for everyone, all jobs or this job; find items by name or id.
-- Gear stat card: tidier layout, augments in blue, the item's cap or requirement beside its name.
-- MeebSwap settings show how many edits are waiting, with Save + reload in the window.
-- Colour presets: the same 16 as MeebUI, with text accents lightened where they were hard to read.
-
-**Changed**
-- Commands: `/gcgrid` is the worn-gear grid, `/gcgear` is Get gear, `/gcpack` is Pack. `/gcswap` does both as before; `/gcswap auto on|off|gear` sets swapping on job change.
-- `/ontic` and `/shard` are gone. Use Shorthand entries for those item uses.
+- New name: MeebSwap, in the MeebSuite app. Commands are `/meeb <word>` or `/mb <word>` (`/meeb edit` was `/gcedit`); `/gce` is now `/mbu`. A key still bound to an old `/gc...` command keeps working. GoomSwap's data carries over on load.
+- Ranged modes (`/rset`, bar pill "ra"): a job file with `gcinclude.RangedModes = { 'Acc', ... }` wears `Preshot_<mode>` / `Midshot_<mode>` on shots.
+- Magic modes (`/magset`, bar pill "mag", Ctrl+F11): a job file with `gcinclude.MagicModes = { 'OA', 'Acc' }` wears `Midcast_<mode>` and `<set>_<mode>` on every spell's midcast. Fast cast is left alone.
+- Auto True Shot (`/trueshot`, on by default): wears `Midshot_TrueShot` when you shoot from the weapon's sweet spot. It does nothing without that set.
+- App Home: cards for Characters, Updates and Open. Updates shows each part (MeebSwap, MeebUI, LuAshitacast, DecentWarp) with its own Update, plus Update all and Reload all.
+- Gear grid settings have their own page (`/meeb grid settings`, or right-click the grid > All grid settings).
+- Set up: Loaded at start reads `/exec` scripts and load lines with arguments, and names the lines it misses.
 
 **Fixed**
-- A Sub weapon with no Main is no longer sent again with every packet.
-- Reloads after an update go once per game folder and wait their turn, so nothing is sent twice.
-- A failed Dev or Alpha download retries once on its own.
-- A game with an older MeebSwap that turns down the app's reload says what to type there.
-- Bug report: Send says when the note is too short.
+- Right-clicking the gear grid no longer turns it off with an error.
+- After zoning, MeebSwap waits until your bags are loaded, so a carried weapon no longer reads as missing.
