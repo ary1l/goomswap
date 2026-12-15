@@ -2709,7 +2709,7 @@ local function draw_home()
     draw_whats_new(P, x, y0, w, h)
 end
 
--- the notes on screen, top centre under the strip, newest first, each fading out at its end
+-- the notes on screen, in the middle of the window (aryl 12-14), newest first, each fading out at its end
 local function draw_notes()
     local t = love.timer.getTime()
     for i = #notes.shown, 1, -1 do
@@ -2717,7 +2717,9 @@ local function draw_notes()
     end
     if #notes.shown == 0 then return end
     local P, w, h = pal(), love.graphics.getDimensions()
-    local y = strip_h() + 16
+    local total = 0 -- the stack's height (each note's from the frame before; a new one: about 60)
+    for _, n in ipairs(notes.shown) do total = total + (n.h or 60) + 8 end
+    local y = math.max(strip_h() + 16, math.floor((h - total + 8) / 2))
     for i, n in ipairs(notes.shown) do
         local alpha = math.max(0, math.min(1, (n.till - t) / NOTE_FADE, (t - n.born) / 0.15))
         local rise = math.max(0, 1 - (t - n.born) / 0.22) -- sliding down into place (eased out)
@@ -2759,7 +2761,8 @@ local function draw_notes()
                 n.till = math.max(n.till, t + NOTE_FADE + 0.4) -- being read: it waits
                 if cimgui.IsMouseClicked(0, false) then n.till = t end -- a click: away
             end
-            y = y + cimgui.GetWindowHeight() + 8
+            n.h = cimgui.GetWindowHeight()
+            y = y + n.h + 8
         end
         cimgui.End()
         cimgui.PopStyleColor(2)

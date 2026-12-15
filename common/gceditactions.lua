@@ -1438,7 +1438,7 @@ function actionModel.New(context)
             if STATUS_TEXT[string.gsub(c, '^%l', string.upper)] or (c == 'moving') or string.match(c, '^idle mode') then
                 return 1
             end
-            if string.match(c, '^melee mode') then return 2 end
+            if string.match(c, '^melee mode') or string.match(c, '^ranged mode') then return 2 end
             if (c == 'WS low-buff mode') or (c == 'WS high-buff mode') then return 3 end
             if c == 'DT mode' then return 4 end
             if c == 'proc mode' then return 5 end
@@ -1764,6 +1764,26 @@ function actionModel.New(context)
             if buffs == nil then
                 notes[#notes + 1] = "Buffs_Ws: a set per buff (Buffs_Ws = { ['Aftermath: Lv.3'] = {...} }), worn while "
                     .. 'that buff is up; make Buffs_Ws to list them here.'
+            end
+        elseif (ev == 'Preshot') or (ev == 'Midshot') then
+            -- /rset <mode> (a file with gcinclude.RangedModes; gcinclude.WearRangedMode): <phase>_<mode>, then each shot
+            -- set worn's <name>_<mode> (Midshot_Chango_Acc), never Main/Sub/Range/Ammo. Every mode listed, as /rset picks one.
+            local modes = (setFile.RangedModes ~= nil) and setFile.RangedModes(document.model.text) or {}
+            if #modes == 0 then
+                notes[#notes + 1] = "/rset: no ranged modes in this file (Settings > Job: /rset modes, as { 'Acc' }); "
+                    .. 'with them each shot set gets a <set>_<mode> here.'
+            end
+            local shot = {}
+            for _, w in ipairs(worn) do shot[#shot + 1] = w end
+            for _, m in ipairs(modes) do
+                local cond, suf = 'ranged mode ' .. m, '_' .. string.lower(m)
+                add(ev .. '_' .. m, plus({}, cond), nil, { rset = m })
+                for _, w in ipairs(shot) do
+                    local l = string.lower(w[1])
+                    if (string.sub(l, -#suf) ~= suf) and (l ~= string.lower(ev)) then
+                        add(w[1] .. '_' .. m, plus(w[2], cond), w[1], { rset = m })
+                    end
+                end
             end
         elseif ev == 'Midcast' then
             -- WearChildren over every set the handler wore; left out: TH, idle/weapon swaps (Idle_Staff) and a set that
