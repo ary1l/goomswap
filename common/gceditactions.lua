@@ -1361,6 +1361,17 @@ function actionModel.New(context)
         local included = false
         for _, name in ipairs(result.layers) do if name == set.name then included = true; break end end
         if not included then apply(set.name) end
+        -- a /rset mode's shot set (Midshot_Acc, Preshot_Acc, Midshot_<wm>_Acc on a file with RangedModes): the engine
+        -- never wears its Main/Sub/Range/Ammo (gcinclude WearRangedMode), so the weapons stay over it
+        if (not over) and (setFile.RangedModes ~= nil) then
+            local l = string.lower(set.name)
+            if (string.sub(l, 1, 7) == 'preshot') or (string.sub(l, 1, 7) == 'midshot') then
+                for _, m in ipairs(setFile.RangedModes(document.model.text)) do
+                    local suf = '_' .. string.lower(m)
+                    if (#l > #suf) and (string.sub(l, -#suf) == suf) then apply_weapons(); break end
+                end
+            end
+        end
         if over then
             if (action.key == 'Engaged') or ((((gearEngine ~= nil) and gearEngine.settings) or {}).IdleWeapons == false) then apply_weapons()
             else -- idle: a weapon the idle sets name stays (Main: Main and Sub; Range: Range and Ammo)

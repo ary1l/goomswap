@@ -606,6 +606,16 @@ local function melee_modes_of(s, extra)
     return out
 end
 
+-- The /rset modes: the file's gcinclude.RangedModes list, Default left out ({}: none, no /rset).
+local function ranged_modes_of(s)
+    local out = {}
+    local list = string.match('\n' .. (s or ''), '\n%s*gcinclude%.RangedModes%s*=%s*T?(%b{})')
+    for _, m in string.gmatch(list or '', "(['\"])(.-)%1") do
+        if (m ~= '') and (string.lower(m) ~= 'default') then out[#out + 1] = m end
+    end
+    return out
+end
+
 -- Whether name is one of Weapon_<mode>'s own sets, worn in its place: _1h (no dual wield), _<mset> or <mset>
 -- (Weapon_Mpu_Acc, Weapon_MpuAcc: the engine reads both), each with _1h too. msets: the /mset modes.
 -- /gcbuild's notes in a job file: its header (the comment lines at the top, when the first says "Proposed by
@@ -1534,6 +1544,7 @@ return {
     OrderWeaponModes = weapon_modes_ordered,
     ModeMentions = mode_mentions,
     MeleeModes = melee_modes_of,
+    RangedModes = ranged_modes_of,
     WeaponVariantOf = weapon_variant_of,
     BuildNotes = build_notes,
     RemoveWeaponModes = weapon_modes_without,
