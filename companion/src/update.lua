@@ -325,7 +325,7 @@ if cfg ~= '' then -- the private dev repos: curl with the tester key's headers (
     ok = (code == 0)
     if (not ok) and (err == nil) then
         err = (code == 22) and ('GitHub said no: the build was likely just replaced by a newer one (Check '
-            .. 'now, then Update all), or the tester key can\'t read MeebSuite\'s dev builds')
+            .. 'now, then Update + reload all), or the tester key can\'t read MeebSuite\'s dev builds')
             or ('curl exit ' .. tostring(code))
     end
     love.thread.getChannel(ch):push({ ok = ok, err = err })
@@ -1396,7 +1396,7 @@ function U.Update(auto, again, only)
             U.err = (not fine) and tostring(e) or nil
             -- (a dev build just made: GitHub serves the old zip for a minute or so)
             if (not fine) and dev and string.find(U.err, 'zip holds', 1, true) then
-                U.err = 'the new dev build is still on its way: Update all again in a minute'
+                U.err = 'the new dev build is still on its way: Update + reload all again in a minute'
             end
             if not fine then H.note('Update: ' .. U.err, true) end
         end)

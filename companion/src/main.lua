@@ -2116,7 +2116,7 @@ local function home_running(P, x0, nameW, name_cell)
             cimgui.GetWindowDrawList():AddCircleFilled(cimgui.ImVec2_Float(mn.x - 10, (mn.y + mx.y) / 2), 3.5, u32(col), 12)
             tip((v == nil) and what.unknown
                 or (due and ('Loaded: ' .. v .. (extra or '') .. '. Its folder holds ' .. folder .. ': Reload loads it.')
-                or (behind and ('Loaded: ' .. v .. (extra or '') .. '. Newest: ' .. newest .. ' (Update all, on the Updates card).')
+                or (behind and ('Loaded: ' .. v .. (extra or '') .. '. Newest: ' .. newest .. ' (Update + reload all, on the Updates card).')
                 or (what.ok .. ' ' .. v .. (extra or '') .. ((v == newest) and ', the newest.' or '.')))))
             return due
         end
@@ -2311,7 +2311,7 @@ function HC.upd_settings(P, bw)
     tip('How often to check (not under 15 minutes: GitHub allows about 60 checks an hour).')
     local ibox = ffi.new('bool[1]', updater.AutoInstall())
     if cimgui.Checkbox('Install updates automatically##home_updi', ibox) then updater.SetAutoInstall(ibox[0]) end
-    tip('Off (the default): a check only tells you; you press Update all.\nOn: what the timed check finds installs by'
+    tip('Off (the default): a check only tells you; you press Update + reload all.\nOn: what the timed check finds installs by'
         .. ' itself (a backup is kept, the app starts again). Skipped while the set editor has unsaved edits.\nThe games'
         .. ' are not reloaded mid-play: Reload in game now (beside the update button) does that when it suits you.')
     -- version info: on by default; the name box only while it's on
@@ -2339,7 +2339,7 @@ function HC.upd_settings(P, bw)
         updater.WantAll('decentwarp', wbox[0])
         if wbox[0] and (updater.latest.decentwarp == nil) then updater.Check() end
     end
-    tip('On: Update all puts DecentWarp in addons\\decentwarp in each game folder, and keeps it up to date (load it'
+    tip('On: Update + reload all puts DecentWarp in addons\\decentwarp in each game folder, and keeps it up to date (load it'
         .. ' in game with /addon load decentwarp, or add the line on Set up). Off: not put in where it isn\'t yet; a'
         .. ' copy already there stays and keeps updating.')
     if wbox[0] then -- its version in each game folder, against the newest
@@ -2357,7 +2357,7 @@ function HC.upd_settings(P, bw)
         table.sort(vs)
         local line = (#vs > 0) and ('Installed ' .. table.concat(vs, ', ')) or 'Not installed yet'
         if st.latest == nil then line = line .. '; newest: not checked yet'
-        elseif (old > 0) or (none > 0) then line = line .. '; newest ' .. st.latest .. ': Update all'
+        elseif (old > 0) or (none > 0) then line = line .. '; newest ' .. st.latest .. ': Update + reload all'
         else line = line .. ' (newest)' end
         cimgui.Indent(cimgui.GetFrameHeight() + 6)
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(((old > 0) or (none > 0)) and (st.latest ~= nil) and P.ok or P.dim or P.text))
@@ -2373,7 +2373,7 @@ function HC.upd_settings(P, bw)
         updater.WantAll('tourist', tbox[0])
         if tbox[0] and (updater.latest.tourist == nil) then updater.Check() end
     end
-    tip('On: Update all downloads the zone pictures for MeebUI\'s Tourist once, straight from their maker Bryenne\'s'
+    tip('On: Update + reload all downloads the zone pictures for MeebUI\'s Tourist once, straight from their maker Bryenne\'s'
         .. ' own page (github.com/Bryenne-Sylph/tourist), into addons\\meebui\\assets\\tourist in each game folder'
         .. ' with MeebUI. Off: not put in where they aren\'t yet; pictures already there stay.')
     if tbox[0] then
@@ -2382,7 +2382,7 @@ function HC.upd_settings(P, bw)
         for _, r in ipairs(st.roots) do if r.version == nil then none = none + 1 end end
         cimgui.Indent(cimgui.GetFrameHeight() + 6)
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((none > 0) and P.ok or P.dim))
-        cimgui.TextUnformatted((none > 0) and string.format('Not in %d game folder(s) yet: Update all', none) or 'Installed')
+        cimgui.TextUnformatted((none > 0) and string.format('Not in %d game folder(s) yet: Update + reload all', none) or 'Installed')
         cimgui.PopStyleColor(1)
         cimgui.Unindent(cimgui.GetFrameHeight() + 6)
     end
@@ -2415,7 +2415,7 @@ function HC.have_tip(name, key, st)
     return name .. ' in each game folder:\n' .. table.concat(lines, '\n')
 end
 
--- Home > Updates: the app's version, Update all / Check now and Reload all, a row a part (name, installed > new, its
+-- Home > Updates: the app's version, Update + reload all / Check now and Reload all, a row a part (name, installed > new, its
 -- own Update), what's new (the update waiting, or the one just put in), and the settings under it
 local function updates_card(P, w)
     HC.card(P, '##home_updcard', w, (app.pending ~= nil) and P.ok or P.edge, function(iw)
@@ -2429,44 +2429,54 @@ local function updates_card(P, w)
         cimgui.SameLine(x0 + iw - HC.small_w('Hide settings'), 0)
         if button(setL, P.btn, P.text) then homeUi.updSettings = not homeUi.updSettings end
         tip('How the app checks for updates, version info, DecentWarp and Tourist pictures.')
-        -- Update all (or Check now), and Reload all beside it
+        -- one main button, the step that fits now: an update waiting: Update + reload all (the install reloads the
+        -- connected games itself); an automatic install held: Reload in game now; else Reload all (games connected) or
+        -- Check now. Check now stays beside a reload, small.
         cimgui.Dummy(cimgui.ImVec2_Float(iw, 2))
+        local nBusy, nOn = reloading_count()
+        local held = updater.Held() > 0
+        local checking = updater.state == 'checking'
+        local wait = reload_wait(nil)
+        local kind = busy and 'busy' or (held and 'held') or (go and 'update') or (((nOn > 0) and not checking) and 'reload')
+            or 'check'
+        local label = ({ busy = ((updater.state == 'downloading') and 'Downloading' or 'Installing') .. '...',
+            held = 'Reload in game now', update = 'Update + reload all', reload = 'Reload all',
+            check = checking and 'Checking...' or 'Check now' })[kind] .. '##home_main'
+        local inert = (kind == 'busy') or ((kind == 'check') and checking) or ((kind == 'reload') and (wait ~= nil))
         local fpad = cimgui.GetStyle().FramePadding
         cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_FramePadding, cimgui.ImVec2_Float(fpad.x * 2 + 6, fpad.y * 2 + 3))
-        local chk = button(busy and (((updater.state == 'downloading') and 'Downloading' or 'Installing') .. '...##home_chk')
-            or (go and 'Update all##home_chk')
-            or ((updater.state == 'checking') and 'Checking...##home_chk')
-            or 'Check now##home_chk', go and P.okBg or P.save, go and P.ok or nil, true) -- (ok: a text colour)
+        local hit = button(label, inert and P.btn or (((kind == 'update') or (kind == 'held')) and P.okBg or P.save),
+            inert and P.dim or (((kind == 'update') or (kind == 'held')) and P.ok or nil), true)
         cimgui.PopStyleVar(1)
-        if busy then app.animating = true end
-        if chk and not busy then if go then updater.ReleaseHeld(); updater.Update() else check_and_reload() end end
-        if go then
-            tip('Installs every update below (' .. pending_words() .. '). Files replaced are kept first'
-                .. ' (luashitacast\\meebswap\\backup, luashitacast\\luashitacast-backup, config\\addons\\meebui\\backup);'
-                .. ' connected games reload what changed, and the app starts again if it changed.\nJob files, settings,'
-                .. ' hotbars and icons already there are not touched.')
-        elseif not busy then
+        if busy or checking then app.animating = true end
+        if hit and not inert then
+            if kind == 'update' then updater.ReleaseHeld(); updater.Update()
+            elseif kind == 'held' then updater.ReleaseHeld()
+            elseif kind == 'reload' then reload_everywhere()
+            else check_and_reload() end
+        end
+        if kind == 'update' then
+            tip('Installs every update below (' .. pending_words() .. '), then reloads them in every connected game'
+                .. ' (MeebUI, then MeebSwap, a game at a time); the app starts again if it changed. Files replaced are'
+                .. ' kept first (luashitacast\\meebswap\\backup, luashitacast\\luashitacast-backup,'
+                .. ' config\\addons\\meebui\\backup). Job files, settings, hotbars and icons already there are not touched.')
+        elseif kind == 'held' then
+            tip('An automatic update was installed; the games still run the old one. This sends /lac reload and'
+                .. ' /addon reload MeebUI to them, one game at a time (a second or two of reloading: not mid-fight).')
+        elseif kind == 'reload' then
+            tip(wait or ('Reloads MeebUI and MeebSwap (your job file) in every connected game, one after the other, a'
+                .. ' few seconds apart. LuAshitacast: its own Reload, on its row.'))
+        elseif kind == 'check' and not checking then
             tip('Asks GitHub now for the newest MeebSwap and MeebUI, and reloads in game what changed since a game loaded'
                 .. ' it. Once a day it also sends your versions, if Send version info is on.')
         end
-        local nBusy, nOn = reloading_count()
-        if updater.Held() > 0 then -- an automatic install: its game reloads wait for you
+        if (kind == 'reload') or (kind == 'held') then -- (Check now, small, beside the reload)
             cimgui.SameLine(0, 10)
-            if button('Reload in game now##home_held', P.ok, P.bg, true) then updater.ReleaseHeld() end
-            tip('An automatic update was installed; the games still run the old one. This sends /lac reload and'
-                .. ' /addon reload MeebUI to them, one game at a time (a second or two of reloading: not mid-fight).')
-        elseif nOn > 0 then -- MeebUI and MeebSwap, in every connected game (LuAshitacast: its row's Reload)
-            cimgui.SameLine(0, 10)
-            local wait = reload_wait(nil)
-            if (wait == nil) and (busy or go) then
-                wait = busy and 'An update is being installed: wait for it to finish.'
-                    or 'Update all first: it installs the new files and reloads the games itself.'
+            if button((checking and 'Checking...' or 'Check now') .. '##home_chk', P.btn, checking and P.dim or nil, true)
+                and not checking then
+                check_and_reload()
             end
-            if reload_button('Reload all##home_rall', P.btn, nil, true, wait) then reload_everywhere() end
-            if wait == nil then
-                tip('Reloads MeebUI and MeebSwap (your job file) in every connected game, one after the other, a few'
-                    .. ' seconds apart. LuAshitacast: its own Reload, on its row.')
-            end
+            tip('Asks GitHub now for updates.')
         end
         -- What's new, at the line's right: the updates waiting (their notes open under the rows)
         if app.pending then
@@ -2544,7 +2554,7 @@ local function updates_card(P, w)
                     end
                     tip('Installs ' .. r.name .. ' ' .. tostring(r.p.version) .. ' alone'
                         .. ((r.key == 'goomswap') and r.p.app and ' (and this app, which starts again)' or '')
-                        .. '. Update all puts in every waiting update together.')
+                        .. '. Update + reload all puts in every waiting update together.')
                 elseif (r.key == 'lac') and (nOn > 0) then
                     cimgui.SameLine(cAct, 0)
                     local wait = reload_wait(nil)
@@ -2605,7 +2615,7 @@ local function updates_card(P, w)
                 if homeUi.juNotes then release_notes(P, 'goomswap', ju.to, page, ju.to, 'ju', iw) end
             end
         end
-        -- what's new: the updates waiting (the button is beside Update all)
+        -- what's new: the updates waiting (the button is beside Update + reload all)
         if app.pending and homeUi.updNotes then
             cimgui.Separator()
             for i, it in ipairs(app.pending) do

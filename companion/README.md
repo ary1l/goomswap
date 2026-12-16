@@ -33,10 +33,10 @@ The set editor (`/meeb edit`) in its own window, outside the game. Windows 64-bi
 - **Characters** also shows each game folder's health: MeebSwap or MeebUI behind, MeebUI's pictures missing.
 - **Updates** (Home): the app's version, then a row per part (MeebSwap, MeebUI, LuAshitacast, DecentWarp, and
   pictures or icons when they have an update): installed, newest, and its own **Update**. Checked every 15 minutes to
-  12 hours, or **Check now**. **Update all** puts the newest MeebSwap, [meebui](https://github.com/ary1l/goomui) and
-  its pictures, and LuAshitacast in each game folder the app knows, keeps the old files in `backup` folders and
-  reloads connected games. **Reload all** reloads MeebUI and MeebSwap in every connected game; LuAshitacast's row has
-  its own **Reload**. **What's new** (the update waiting, or the one just put in) is on the same card. Job files,
+  12 hours, or **Check now**. The main button does the step that fits: **Update + reload all** puts the newest MeebSwap,
+  [meebui](https://github.com/ary1l/goomui) and its pictures, and LuAshitacast in each game folder the app knows, keeps
+  the old files in `backup` folders, then reloads them in every connected game; with nothing to update it is **Reload
+  all** (MeebUI and MeebSwap in every connected game). LuAshitacast's row has its own **Reload**. **What's new** (the update waiting, or the one just put in) is on the same card. Job files,
   settings and hotbars are never touched. Tick **DecentWarp** (Updates > Settings) to keep it up to date too.
 - **On top** keeps the window over a windowed / borderless game. Theme, font and **Scale**: Home > gear > Look.
 - **Hotbars** (with MeebUI): drag actions onto that character's MeebUI bars, slot to slot to swap, right-click to
