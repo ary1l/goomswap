@@ -663,14 +663,14 @@ end
 local function lighten(c, k) return { c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k, c[3] + (1 - c[3]) * k, c[4] or 1 } end
 local function mixc(a, b, t) return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, a[4] or 1 } end
 local hov = {} -- button label -> how lit it is now (0..1)
-local function button(label, col, textCol, full) -- full: a full-size button (a card's choices), else a small one
+local function button(label, col, textCol, full, width) -- full: a full-size button (a card's choices), else a small one; width: a full one's own (0: its label's)
     local face = mixc(col, lighten(col, 0.12), hov[label] or 0)
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Button, v4(face))
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ButtonHovered, v4(face))
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_ButtonActive, v4(lighten(col, 0.24)))
     if textCol ~= nil then cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(textCol)) end
     local hit
-    if full then hit = cimgui.Button(label, cimgui.ImVec2_Float(0, 0)) else hit = cimgui.SmallButton(label) end
+    if full then hit = cimgui.Button(label, cimgui.ImVec2_Float(width or 0, 0)) else hit = cimgui.SmallButton(label) end
     cimgui.PopStyleColor((textCol ~= nil) and 4 or 3)
     hov[label] = ease_to(hov[label] or 0, cimgui.IsItemHovered(0) and 1 or 0, 18)
     return hit
@@ -2072,20 +2072,19 @@ local function home_builds(P, bw)
     end
 end
 -- Home > Running: what each connected game runs now
-local function home_running(P, labW, row)
-    -- what each connected game runs now, a column per addon (MeebSwap, MeebUI, LuAshitacast): its version, warn
-    -- coloured when its folder holds another one (a reload is due); then the game's own Reload (MeebUI and MeebSwap,
-    -- one after the other). LuAshitacast's reload is on the More row (it is rarely needed).
+local function home_running(P, x0, nameW, name_cell)
+    -- Home > Characters: a row a character: its button (name_cell; nameW wide), then what its game runs now, a column
+    -- per addon (MeebSwap, MeebUI, LuAshitacast): its version, warn coloured when its folder holds another one (a
+    -- reload is due); then the game's own Reload (MeebUI and MeebSwap, one after the other). Offline: one dim word.
+    -- The heads go on the card title's line (the caller drew the title just before).
     local on = {}
-    for _, key in ipairs(L.order) do if L.chars[key].online then on[#on + 1] = L.chars[key] end end
+    for _, key in ipairs(L.order) do on[#on + 1] = L.chars[key] end
     if #on > 0 then
-        local nameW = 0
-        for _, c in ipairs(on) do nameW = math.max(nameW, text_w(name_of(c))) end
         local cellW = 14 + math.max(text_w('reload'), text_w('update'), text_w('0.98.0.7777'))
         local gsW = math.max(text_w('MeebSwap'), cellW)
         local guW = math.max(text_w('MeebUI'), cellW)
         local lacW = math.max(text_w('LuAshitacast'), cellW)
-        local cGs = labW + nameW + 14
+        local cGs = x0 + nameW + 24
         local cGu = cGs + gsW + 18
         local cLac = cGu + guW + 18
         local cRel = cLac + lacW + 18
@@ -2094,8 +2093,7 @@ local function home_running(P, labW, row)
         local nGs = (lgs ~= nil) and lgs.version or updater.appVersion
         local nGu = (lgu ~= nil) and lgu.version or nil
         local nLac = updater.SRC.lac.version
-        -- the heads: the addon's name over its column
-        row('In game', 6)
+        -- the heads: the addon's name over its column, on the title's line
         for _, h in ipairs({ { cGs, 'MeebSwap', nGs }, { cGu, 'MeebUI', nGu }, { cLac, 'LuAshitacast', nLac } }) do
             cimgui.SameLine(h[1], 0)
             cimgui.TextDisabled('%s', h[2])
@@ -2123,11 +2121,17 @@ local function home_running(P, labW, row)
             return due
         end
         for i, c in ipairs(on) do
-            row('', 2)
+            if i == 1 then cimgui.Dummy(cimgui.ImVec2_Float(1, 2)) end
+            name_cell(i, c)
             local hl = c.world.hello or {}
             local h = health(install_root(hl.install)) or {}
-            cimgui.TextUnformatted(name_of(c))
             cimgui.SameLine(cGs, 0)
+            if not c.online then
+                cimgui.TextDisabled('%s', 'offline')
+                tip('Not connected: its game is closed, or MeebSwap is not loaded there. Its data is from '
+                    .. when(c.savedAt) .. '.')
+                goto next_char
+            end
             local gsOld = ver(hl.gs, h.gs, nGs, nil, { ok = 'MeebSwap as loaded in this game:',
                 unknown = 'This game runs an older MeebSwap that doesn\'t say its version (and turns down some of this app\'s'
                     .. ' reloads). In that game, type /addon reload luashitacast once: it loads the MeebSwap in its folder.' })
@@ -2151,6 +2155,7 @@ local function home_running(P, labW, row)
                 tip('Reloads MeebUI (where it runs) and then MeebSwap (/lac reload: your job file) on ' .. name_of(c)
                     .. ', a few seconds apart.' .. (due and ' Its folder holds a version it has not loaded yet.' or ''))
             end
+            ::next_char::
         end
     end
 end
@@ -2463,6 +2468,13 @@ local function updates_card(P, w)
                     .. ' seconds apart. LuAshitacast: its own Reload, on its row.')
             end
         end
+        -- What's new, at the line's right: the updates waiting (their notes open under the rows)
+        if app.pending then
+            local nl = (homeUi.updNotes and 'Hide what\'s new' or 'What\'s new') .. '##upd_notes'
+            cimgui.SameLine(x0 + iw - HC.small_w(nl), 0)
+            if button(nl, homeUi.updNotes and P.save or P.btn, nil, true) then homeUi.updNotes = not homeUi.updNotes end
+            tip('The release notes of the updates waiting.')
+        end
         -- the rows: name, installed > new, and its own button
         local rows = {}
         for _, key in ipairs(HC.UPD_ROWS) do
@@ -2571,7 +2583,7 @@ local function updates_card(P, w)
             cimgui.PopStyleColor(1)
             app.animating = true -- (keeps drawing until it is done)
         end
-        -- what's new: the update just put in (until Close, or a click on the mascot)
+        -- the update just put in: one line (its notes behind What's new), until Close or a click on the mascot
         local ju = app.justUpdated
         if ju then
             local l = updater.latest.goomswap
@@ -2583,19 +2595,20 @@ local function updates_card(P, w)
                 cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
                 cimgui.TextUnformatted('Updated to ' .. ju.to)
                 cimgui.PopStyleColor(1)
-                cimgui.SameLine(x0 + iw - HC.small_w('Close'), 0)
+                local jl = (homeUi.juNotes and 'Hide what\'s new' or 'What\'s new') .. '##ju_notes'
+                cimgui.SameLine(x0 + iw - HC.small_w('Close') - 8 - HC.small_w(jl), 0)
+                if button(jl, homeUi.juNotes and P.save or P.btn) then homeUi.juNotes = not homeUi.juNotes end
+                tip('What changed in ' .. ju.to .. '.')
+                cimgui.SameLine(0, 8)
                 if button('Close##whatsnew_x', P.btn) then app.justUpdated = nil end
-                tip('Puts this away (until the next update). The notes are also on the release page on GitHub.')
-                release_notes(P, 'goomswap', ju.to, page, ju.to, 'ju', iw)
+                tip('Puts this line away (until the next update). The notes are also on the release page on GitHub.')
+                if homeUi.juNotes then release_notes(P, 'goomswap', ju.to, page, ju.to, 'ju', iw) end
             end
         end
-        -- what's new: the updates waiting (behind a button: the rows above say what changes)
-        if app.pending then
-            cimgui.Spacing()
-            if button((homeUi.updNotes and 'Hide what\'s new' or 'What\'s new') .. '##upd_notes', P.btn, nil, true) then
-                homeUi.updNotes = not homeUi.updNotes
-            end
-            for i, it in ipairs(homeUi.updNotes and app.pending or {}) do
+        -- what's new: the updates waiting (the button is beside Update all)
+        if app.pending and homeUi.updNotes then
+            cimgui.Separator()
+            for i, it in ipairs(app.pending) do
                 cimgui.Spacing()
                 if it.src.pinned then -- (LuAshitacast and the pinned files: no notes here; its page)
                     if it.page and button(it.src.name .. ' ' .. it.version .. ' on GitHub##notes_page' .. i, P.btn, nil, true) then
@@ -2723,21 +2736,28 @@ local function draw_home()
         return string.rep(' ', math.ceil(18 / math.max(1, text_w(' ')))) .. name_of(c)
             .. ((job ~= nil) and ('  ' .. job) or '') .. '##home_ch' .. i
     end
-    -- wide enough for every character's button on one line, when the window has the room
-    local charsW = 0
+    -- the characters' buttons: one width, the longest label's
+    local chW = text_w('Characters') + 2 * fp
     for i, key in ipairs(L.order) do
-        charsW = charsW + ((i > 1) and 6 or 0) + text_w((string.gsub(ch_label(i, L.chars[key]), '##.*$', ''))) + 2 * fp
+        chW = math.max(chW, text_w((string.gsub(ch_label(i, L.chars[key]), '##.*$', ''))) + 2 * fp)
     end
-    local colW = math.min(math.max(640, labW + 2 * (nW + fW) + 18 + 8, charsW + 4), w - 76)
+    local colW = math.min(math.max(640, labW + 2 * (nW + fW) + 18 + 8), w - 76)
     local cardW = colW + 28 -- (a card: the column and its padding)
     local cx = (w - cardW) / 2
     local dl = cimgui.GetWindowDrawList()
-    -- top: the mascot, its bubble, its name; the gear at the column's right
-    local m, top, mh = home_mascot(P, t, x, y, h, cx, colW - 38, dl) -- (room for the gear)
+    -- the mascot, its bubble and its name: in the room left of the cards when there is enough (the cards then start
+    -- at the top), else over them. The gear: right of the cards (or at the column's top right, over them).
+    local side = cx >= 330
+    local m, top, mh
+    if side then
+        m, top, mh = home_mascot(P, t, x, y - math.max(24, h * 0.08) + 16, h, 16, math.min(cx - 40, 440), dl)
+    else
+        m, top, mh = home_mascot(P, t, x, y, h, cx, colW - 38, dl) -- (room for the gear)
+    end
     local nameBottom = cimgui.GetCursorScreenPos().y
-    HC.gear(P, dl, x + cx + cardW - 30, y + 8)
+    if cx >= 48 then HC.gear(P, dl, x + cx + cardW + 10, y + 16) else HC.gear(P, dl, x + cx + cardW - 30, y + 8) end
     -- the cards, one under the other: Characters, Updates, Open, then Look (when open from the gear)
-    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(x + cx, math.max(top + mh + 24, nameBottom + 12)))
+    cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(x + cx, side and (y + 16) or math.max(top + mh + 24, nameBottom + 12)))
     cimgui.BeginGroup()
     local function row(label, gap)
         if gap then cimgui.Dummy(cimgui.ImVec2_Float(colW, gap)) end
@@ -2751,26 +2771,21 @@ local function draw_home()
             cimgui.TextDisabled('%s', 'A game with MeebSwap connecting adds its character here. New game folder: Set up, below.')
             return
         end
-        -- as many to a line as fit the card; the rest on more lines under them
-        local rightX = cimgui.GetCursorScreenPos().x + iw
-        local padX = cimgui.GetStyle().FramePadding.x
-        for i, key in ipairs(L.order) do
-            local c = L.chars[key]
-            local label = ch_label(i, c)
-            if i > 1 then
-                local bw = text_w((string.gsub(label, '##.*$', ''))) + 2 * padX
-                if cimgui.GetItemRectMax().x + 6 + bw <= rightX then cimgui.SameLine(0, 6) else cimgui.Dummy(cimgui.ImVec2_Float(1, 2)) end
-            end
-            if button(label, (app.active == c) and P.save or P.btn, nil, true) then
+        -- a row a character: its button (a click opens its set editor), what its game runs, its Reload
+        local function name_cell(i, c)
+            cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_ButtonTextAlign, cimgui.ImVec2_Float(0, 0.5))
+            local hit = button(ch_label(i, c), (app.active == c) and P.save or P.btn, nil, true, chW)
+            cimgui.PopStyleVar(1)
+            if hit then
                 switch_to(c)
                 if app.active == c then sets_open() end -- (not switched: Home stays, the Log says why)
             end
             local mn, mx2 = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
             cimgui.GetWindowDrawList():AddCircleFilled(cimgui.ImVec2_Float(mn.x + 12, (mn.y + mx2.y) / 2), 3.5,
                 u32(quiet(c) and P.warn or (c.online and P.ok or P.dim)), 12)
-            tip(c.online and 'Connected: open its file.' or ('Offline (its data from ' .. when(c.savedAt) .. ').'))
+            tip(c.online and 'Connected: open its file.' or ('Offline (its data from ' .. when(c.savedAt) .. '): open its file.'))
         end
-        home_running(P, labW, row) -- (what each connected game runs now, and its Reload)
+        home_running(P, cimgui.GetCursorPosX(), chW, name_cell)
     end)
     cimgui.Dummy(cimgui.ImVec2_Float(cardW, 6))
     updates_card(P, cardW)
