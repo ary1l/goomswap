@@ -1985,42 +1985,48 @@ end
 -- target.Distance and /wsdistance), the window lies past both hitboxes: LandSandBoat ranged_utilities.lua
 -- (attackDistancePenalty: sweetSpot + defender hitbox + attacker hitbox), so a big mob moves it out.
 -- The window per kind, in yalms past both hitboxes: LandSandBoat's sweetSpotDefaults starts (throwing 0, gun 3,
--- shortbow 4, crossbow 5, longbow 6); ends the nearer of theirs and a tester's retail measurement (12-15, Raging
--- Monkey, center to center: crossbow 6.5-10, gun 4.5-5.6, longbow 7.5-10.9, shortbow 5.5-7.8, every start = theirs
+-- shortbow 4, crossbow 5, longbow 6); ends the nearer of theirs and a tester's retail measurement (12-15,
+-- center to center: crossbow 6.5-10, gun 4.5-5.6, longbow 7.5-10.9, shortbow 5.5-7.8, every start = theirs
 -- + 1.5 of hitboxes, so ends - 1.5). Cannon as gun (LSB: "needs re-verification"), throwing LSB's.
 gcinclude.TrueShotSpots = { throwing = { 0.0, 1.3 }, gun = { 3.0, 4.1 }, cannon = { 3.0, 4.1 },
     shortbow = { 4.0, 6.3 }, crossbow = { 5.0, 8.4 }, longbow = { 6.0, 9.4 } }
--- The kind, from the item's resource: Skill 25 Archery / 26 Marksmanship / 27 Throwing, and the sub kind LandSandBoat
--- keeps per weapon (item_weapon.sql subskill: Archery 4 longbow, 0 shortbow; Marksmanship 0 crossbow, 1 gun, 2
--- cannon). Ashita's IItem.WeaponUnknown0000 ("0-5 and 255") is read as that sub kind: NOT verified; /trueshot shows
--- the value for a test with a plain Longbow (should read 4) and Shortbow (0). A weapon named in
--- settings.TrueShotWeapons wins: { ['Gandiva'] = 'longbow', ['Failnaught'] = { 6.0, 9.4 } } (a kind or a window).
-local TS_SUB = { [25] = { [4] = 'longbow', [0] = 'shortbow' }, [26] = { [0] = 'crossbow', [1] = 'gun', [2] = 'cannon' } }
+-- The kind: Skill 27 Throwing from the item's resource; a bow, crossbow or gun by item id from common/gctrueshotdata.lua
+-- (LandSandBoat item_weapon.sql subskill). The item's resource doesn't hold it: IItem.WeaponUnknown0000 was tried and
+-- gave no kinds in game (tester 12-16), so it is no longer read. A weapon named in settings.TrueShotWeapons wins:
+-- { ['Gandiva'] = 'longbow', ['Failnaught'] = { 6.0, 9.4 } } (a kind or a window).
+local tsKinds = nil
+local function tsKindOf(id)
+    if (tsKinds == nil) then
+        local ok, t = pcall(gFunc.LoadFile, 'common\\gctrueshotdata.lua')
+        tsKinds = (ok and type(t) == 'table') and t or {}
+    end
+    return tsKinds[id]
+end
 local function trueShotWeapon()
-    local r, name = nil, nil
+    local r, name, wid = nil, nil, nil
     for _, slot in ipairs({ 3, 4 }) do -- LAC slots: 3 Range, 4 Ammo (a throwing weapon can sit in either)
         local e = gEquip.GetCurrentEquip(slot)
         local id = (e ~= nil) and (e.Item ~= nil) and e.Item.Id or nil
         local res = (id ~= nil) and (id > 0) and AshitaCore:GetResourceManager():GetItemById(id) or nil
         if (res ~= nil) and ((res.Skill == 25) or (res.Skill == 26) or (res.Skill == 27)) then
-            r, name = res, res.Name[1]
+            r, name, wid = res, res.Name[1], id
             break
         end
     end
     if (r == nil) then return nil end
-    local sub = tonumber(r.WeaponUnknown0000)
-    local kind, from = nil, 'resource'
+    local id = tonumber(wid)
+    local kind, from = nil, 'item table'
     local over = (type(gcinclude.settings.TrueShotWeapons) == 'table') and name and gcinclude.settings.TrueShotWeapons[name]
     if (over ~= nil) then
         kind, from = over, 'TrueShotWeapons'
     elseif (r.Skill == 27) then
-        kind = 'throwing'
-    elseif (TS_SUB[r.Skill] ~= nil) then
-        kind = TS_SUB[r.Skill][sub]
+        kind, from = 'throwing', 'resource'
+    elseif (id ~= nil) then
+        kind = tsKindOf(id)
     end
     local spot = (type(kind) == 'table') and kind or gcinclude.TrueShotSpots[kind or '']
     if (type(kind) == 'table') then kind = 'own window' end
-    return { name = name, skill = r.Skill, sub = sub, kind = kind, from = from, spot = spot }
+    return { name = name, skill = r.Skill, id = id, kind = kind, from = from, spot = spot }
 end
 -- in: the target is in the window; also the parts, for /trueshot
 function gcinclude.TrueShotCheck(target)
@@ -2054,8 +2060,8 @@ function gcinclude.TrueShotStatus()
     if (w == nil) then
         line = line .. '; no bow, gun, crossbow or throwing weapon worn'
     else
-        line = line .. string.format('; %s: skill %s, sub kind %s -> %s (%s)', tostring(w.name), tostring(w.skill),
-            tostring(w.sub), tostring(w.kind or 'unknown'), w.from)
+        line = line .. string.format('; %s (item %s, skill %s) -> %s (%s)', tostring(w.name), tostring(w.id),
+            tostring(w.skill), tostring((type(w.kind) == 'string') and w.kind or 'unknown'), w.from)
         if (w.spot == nil) then
             line = line .. "; kind unknown: name it in TrueShotWeapons ({ ['" .. tostring(w.name) .. "'] = 'longbow' })"
         elseif (lo ~= nil) then
