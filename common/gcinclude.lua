@@ -3278,7 +3278,7 @@ function gcinclude.Help(arg)
         end
     end
     print(chat.header('MeebSwap'):append(chat.message('MeebSwap ' .. gcinclude.Version
-        .. ': commands below; docs: github.com/ary1l/goomswap')))
+        .. ': commands below; docs: github.com/ary1l/meebswap')))
     for _, r in ipairs(gcinclude.HelpRows()) do
         print(chat.header('MeebSwap'):append(chat.message(r[1] .. ' : ' .. r[2])))
     end

@@ -75,7 +75,7 @@ release|release-all)
         done
         [ -n "$got" ] || die "$1 $2: no goomsuite-manifest.txt (or meebsuite-manifest.txt) on its release yet (not published, or still being made): nothing signed"
         [ "$(sed -n 1p "$m")" = "# $got-manifest 1" ] || die "$1 $2: not a MeebSuite manifest: nothing signed"
-        r2=$(sed -n 2p "$m")
+        r2=$(sed -n 2p "$m"); r2=${r2,,}   # (GitHub's spelling: ary1l/meebSwap, ary1l/MeebUI)
         [ "$r2" = "# repo ary1l/$1" ] || [ "$r2" = "# repo ary1l/$new" ] || die "$1 $2: the manifest is for another project: nothing signed"
         [ "$(sed -n 3p "$m")" = "# version $2" ] || die "$1 $2: the manifest is for another version: nothing signed"
         echo "$1 $2: $(grep -vc '^#' "$m") files."

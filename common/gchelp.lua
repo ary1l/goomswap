@@ -42,7 +42,7 @@ end
 local function body()
     imgui.TextColored(TOPIC, 'MeebSwap ' .. tostring(inc.Version))
     imgui.SameLine()
-    imgui.TextColored(DIM, 'docs: github.com/ary1l/goomswap')
+    imgui.TextColored(DIM, 'docs: github.com/ary1l/meebswap')
     imgui.TextColored(DIM, 'Search')
     imgui.SameLine()
     imgui.SetNextItemWidth(-1)

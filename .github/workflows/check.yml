@@ -29,5 +29,5 @@ jobs:
       - name: Same version as goomui
         run: |
           v=$(sed -n "s/^gcinclude\.Version = '\([^']*\)'.*/\1/p" common/gcinclude.lua)
-          o=$( (curl -fsSL https://raw.githubusercontent.com/ary1l/goomui/main/meebui.lua || curl -fsSL https://raw.githubusercontent.com/ary1l/meebui/main/meebui.lua || curl -fsSL https://raw.githubusercontent.com/ary1l/goomui/main/goomui.lua) | sed -n "s/^addon\.version *= *'\([^']*\)'.*/\1/p")
+          o=$( (curl -fsSL https://raw.githubusercontent.com/ary1l/meebui/main/meebui.lua || curl -fsSL https://raw.githubusercontent.com/ary1l/goomui/main/meebui.lua || curl -fsSL https://raw.githubusercontent.com/ary1l/goomui/main/goomui.lua) | sed -n "s/^addon\.version *= *'\([^']*\)'.*/\1/p")
           if [ "$v" != "$o" ]; then echo "::warning file=common/gcinclude.lua::GoomSwap $v, goomui ${o:-?} on its main: bump both to one version"; else echo "GoomSwap = goomui = $v"; fi

@@ -1,4 +1,4 @@
--- The app's updater: the newest GitHub release of MeebSwap (ary1l/goomswap: its zip) and of MeebUI (ary1l/goomui: its
+-- The app's updater: the newest GitHub release of MeebSwap (ary1l/meebswap: its zip) and of MeebUI (ary1l/meebui: its
 -- tag's source zip), checked at start and every hour (Home > Updates: 15 minutes to 12 hours) (off: Home's or the Log's checkbox; update.txt in the app's
 -- save folder). Update downloads what is newer and puts it in each Ashita folder the app knows (the characters'
 -- games), the files it replaces kept first:
@@ -129,19 +129,19 @@ local function has_goomui(root)
     return U.Wanted('goomui', root) or fs.exists(root .. 'addons/meebui/meebui.lua') or fs.exists(root .. 'addons/goomui/goomui.lua')
 end
 
--- == GitHub names. Each list: the goom-era name first (what is there now, and what an app from before 0.99.8 knows),
--- then MeebSuite's. The app asks the first and, when GitHub has no such repo (404), the next; links and signed lists
--- may name any of them. So the org and repos can be renamed on GitHub (GoomSuite -> MeebSuite) with no new app:
--- GitHub redirects a renamed repo's links and API, but after an org rename its old name's API answers 404 (GitHub
--- docs, renaming an organization). Lower case (matched against lowered links). ==
+-- == GitHub names. Each list: MeebSuite's name first (renamed 12-16: org meebSuite, ary1l/meebSwap, ary1l/MeebUI,
+-- meebswap-dev, meebui-dev), then the goom-era one (what an app from before 0.99.8 knows). The app asks the first and,
+-- when GitHub has no such repo (404), the next; links and signed lists may name any of them. GitHub redirects a
+-- renamed repo's links and API, but after an org rename its old name's API answers 404 (GitHub docs, renaming an
+-- organization). Lower case (matched against lowered links; GitHub's own spelling has capitals). ==
 local NAMES = {
     orgs = { 'meebsuite', 'goomsuite' }, -- (the private dev repos' owner: MeebSuite since 12-16; the old name answers the API 404)
-    goomswap = { 'ary1l/goomswap', 'ary1l/meebswap' }, goomui = { 'ary1l/goomui', 'ary1l/meebui' },
-    ['goomswap-dev'] = { 'goomswap-dev', 'meebswap-dev' }, ['goomui-dev'] = { 'goomui-dev', 'meebui-dev' },
+    goomswap = { 'ary1l/meebswap', 'ary1l/goomswap' }, goomui = { 'ary1l/meebui', 'ary1l/goomui' },
+    ['goomswap-dev'] = { 'meebswap-dev', 'goomswap-dev' }, ['goomui-dev'] = { 'meebui-dev', 'goomui-dev' },
 }
 U.NAMES = NAMES
 local function esc(s) return (string.gsub(s, '[%%%.%-%+%*%?%^%$%(%)%[%]]', '%%%0')) end
--- every private dev repo name: 'org/repo', old first
+-- every private dev repo name: 'org/repo', new first
 local function dev_repos(dev)
     local t = {}
     for _, o in ipairs(NAMES.orgs) do for _, r in ipairs(NAMES[dev]) do t[#t + 1] = o .. '/' .. r end end
@@ -207,8 +207,8 @@ local SOURCES = {
     { key = 'assets', name = 'MeebUI pictures', reload = '/addon reload meebui',
         pinned = 'f0ef889bf8c7fe56e28f21f1eb5bb7cc63a84e11', version = '4', -- (the 'assets' branch's commit)
         digest = '788c43c70a89170938bc1843eb4f89184855b8788e0fd8f357025c471667c5f0', -- (manifest.py digest --top)
-        archive = 'https://github.com/ary1l/goomui/archive/%s.zip',
-        tree = 'https://github.com/ary1l/goomui/tree/%s',
+        archive = 'https://github.com/ary1l/meebui/archive/%s.zip',
+        tree = 'https://github.com/ary1l/meebui/tree/%s',
         present = function(root) return has_goomui(root) end,
         installed = function(root) return assets_version(root) end },
     -- MeebUI Tourist's pictures (about 300 MB): straight from Bryenne's own repository (Bryenne-Sylph/tourist), at a
@@ -238,8 +238,8 @@ local SOURCES = {
     { key = 'icons', name = 'MeebUI icons', reload = '/addon reload meebui',
         pinned = 'icons', version = '2',
         digest = '1aee3a5afabfccd987c7fba57365da41763abdc8dda495316fad80985766c81c', -- (manifest.py digest: the zip's root)
-        archive = 'https://github.com/ary1l/goomui/releases/download/%s/goomui_icons.zip',
-        tree = 'https://github.com/ary1l/goomui/releases/tag/%s',
+        archive = 'https://github.com/ary1l/meebui/releases/download/%s/goomui_icons.zip',
+        tree = 'https://github.com/ary1l/meebui/releases/tag/%s',
         present = function(root) return has_goomui(root) end,
         installed = icons_version },
     -- DecentWarp (ary1l/decentwarp): no releases, its main branch is the release; the version is decentwarp.lua's
@@ -364,7 +364,7 @@ function U.SetKey(k)
 end
 local function keyed(url)
     if U.Key() == '' then return false end
-    for _, o in ipairs(NAMES.orgs) do -- (GoomSuite, or MeebSuite once renamed)
+    for _, o in ipairs(NAMES.orgs) do -- (meebSuite, or the old GoomSuite)
         if string.find(string.lower(url), '^https://api%.github%.com/repos/' .. esc(o) .. '/') then return true end
     end
     return false
