@@ -56,4 +56,33 @@ function X.RemoveOld()
     return all
 end
 
+-- One app at a time (dev 12-16): a named mutex held for as long as this app runs (Windows frees it when the process
+-- ends). Another app holding it: wait up to ms for it to end (an update's restart starts the new app while the old one
+-- closes), then false. Not Windows, or the call fails: true (nothing stops the app).
+function X.Single(ms)
+    if jit.os ~= 'Windows' then return true end
+    local ok, mine = pcall(function()
+        pcall(ffi.cdef, [[
+            void* CreateMutexA(void* attr, int owner, const char* name);
+            uint32_t WaitForSingleObject(void* h, uint32_t ms);
+        ]])
+        local k = ffi.load('kernel32')
+        local h = k.CreateMutexA(nil, 0, 'Local\\MeebSuiteApp')
+        if h == nil then return true end
+        X.mutex = h -- (kept: the handle lives as long as the app)
+        local r = k.WaitForSingleObject(h, ms or 0)
+        return (r == 0) or (r == 0x80) -- WAIT_OBJECT_0, WAIT_ABANDONED (the other app ended without letting go)
+    end)
+    return (not ok) or mine
+end
+
+-- A box saying another app is open (this one has no window).
+function X.Tell(text)
+    if jit.os ~= 'Windows' then return end
+    pcall(function()
+        pcall(ffi.cdef, 'int MessageBoxA(void* w, const char* text, const char* caption, unsigned int type);')
+        ffi.load('user32').MessageBoxA(nil, text, 'MeebSuite', 0x40) -- MB_ICONINFORMATION
+    end)
+end
+
 return X

@@ -964,7 +964,7 @@ local function restart(dir)
     if jit.os == 'Windows' then
         pcall(ffi.cdef, 'void* ShellExecuteA(void* w, const char* op, const char* file, const char* params,'
             .. ' const char* dir, int show);')
-        local file, params, show = exe, nil, 1
+        local file, params, show = exe, '--restart', 1 -- (--restart: the new app waits for this one to close, exe.Single)
         if #moves > 0 then -- a hidden cmd: waits for this app to close, moves the .new files in, starts the new app
             local L = { '@echo off', 'cd /d "' .. native(dir) .. '"', 'set n=0', ':wait', 'set /a n+=1',
                 'ping -n 2 127.0.0.1 >nul' }
@@ -972,7 +972,7 @@ local function restart(dir)
                 L[#L + 1] = 'if exist "' .. m .. '.new" move /y "' .. m .. '.new" "' .. m .. '" >nul 2>&1'
             end
             for _, m in ipairs(moves) do L[#L + 1] = 'if exist "' .. m .. '.new" if %n% lss 30 goto wait' end
-            L[#L + 1] = 'start "" "' .. name .. '"'
+            L[#L + 1] = 'start "" "' .. name .. '" --restart'
             L[#L + 1] = '(goto) 2>nul & del "%~f0"'
             local bat = dir .. '/meebswap_update.cmd'
             if not write(bat, table.concat(L, '\r\n') .. '\r\n') then return false end

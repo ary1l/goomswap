@@ -3113,6 +3113,12 @@ function love.load(args)
         love.window.setMode(1280, 760, { resizable = true, minwidth = 900, minheight = 500, vsync = 1 })
         love.window.setTitle('MeebSuite')
     end
+    if exe.other then -- another MeebSuite app is open (conf.lua exe.Single): only one at a time
+        love.update, love.draw = function() end, function() end
+        exe.Tell('MeebSuite is already open. Look for it on the taskbar.')
+        love.event.quit()
+        return
+    end
     app.oldExe = not exe.RemoveOld() -- (still running: tried again for a few seconds, in love.update)
     pcall(function() love.window.setIcon(love.image.newImageData('meeble.png')) end)
     pcall(load_window)
