@@ -1,3 +1,14 @@
+## MeebSwap 0.99.9
+
+The app is MeebSuite.exe now, and only one copy opens at a time.
+
+**New**
+- The app is MeebSuite.exe, with Meeble as its icon. Old GoomSuite.exe shortcuts still open it.
+- One app at a time: a second start says MeebSuite is already open.
+- MeebUI's App button starts the app, and its Equipment window shows your worn gear's totals and augments.
+- Gear grid: kept on screen and sized by screen height (1440p and 4K), with a reset.
+- App Home: Characters and Updates in one card, and Reload all beside Characters.
+
 ## MeebSwap 0.99.8
 
 GoomSwap is MeebSwap now, with `/meeb` commands, ranged and magic modes, and a new app Home. Your GoomSwap data comes over by itself.
