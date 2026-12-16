@@ -135,7 +135,10 @@ end
 -- renamed repo's links and API, but after an org rename its old name's API answers 404 (GitHub docs, renaming an
 -- organization). Lower case (matched against lowered links; GitHub's own spelling has capitals). ==
 local NAMES = {
-    orgs = { 'meebsuite', 'goomsuite' }, -- (the private dev repos' owner: MeebSuite since 12-16; the old name answers the API 404)
+    -- (the private dev repos' owner, MeebSuite since 12-16. Not the old GoomSuite: its API answers 404 since the rename
+    -- and the name is free for anyone, so a 404 from MeebSuite (a key without access) must not fall through to an
+    -- unsigned dev / alpha build from whoever takes it.)
+    orgs = { 'meebsuite' },
     goomswap = { 'ary1l/meebswap', 'ary1l/goomswap' }, goomui = { 'ary1l/meebui', 'ary1l/goomui' },
     ['goomswap-dev'] = { 'meebswap-dev', 'goomswap-dev' }, ['goomui-dev'] = { 'meebui-dev', 'goomui-dev' },
 }
@@ -364,7 +367,7 @@ function U.SetKey(k)
 end
 local function keyed(url)
     if U.Key() == '' then return false end
-    for _, o in ipairs(NAMES.orgs) do -- (meebSuite, or the old GoomSuite)
+    for _, o in ipairs(NAMES.orgs) do -- (meebSuite)
         if string.find(string.lower(url), '^https://api%.github%.com/repos/' .. esc(o) .. '/') then return true end
     end
     return false
