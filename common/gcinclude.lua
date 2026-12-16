@@ -1400,12 +1400,14 @@ function gcinclude.WrapHoldHandlers()
                 if (type(original) == 'function') then result = original(...) end
                 local phase = RULE_PHASE[name]
                 local worn = nil
+                -- the sets the job file and its job rules wore (a DoubleShot rule's too), for the /rset and True Shot sets
+                local stopped = gcinclude.RunRules(phase, 'job')
                 if shot then worn, gcinclude.WornSets = gcinclude.WornSets, nil end
-                if gcinclude.RunRules(phase, 'job') then return result end
+                if stopped then return result end
                 -- /rset: the ranged mode over the job's and job rules' shot gear, under the top rules
                 if shot and not ((gState.PlayerAction ~= nil) and (gState.PlayerAction.Block == true)) then
                     gcinclude.WearRangedMode(phase, worn)
-                    gcinclude.WearTrueShot(phase)
+                    gcinclude.WearTrueShot(phase, worn)
                 end
                 gcinclude.RunRules(phase, 'top')
                 return result
@@ -2043,13 +2045,28 @@ function gcinclude.TrueShotCheck(target)
     local lo, hi = w.spot[1] + me + mob, w.spot[2] + me + mob
     return (d >= lo) and (d <= hi), w, d, lo, hi, me, mob
 end
-function gcinclude.WearTrueShot(phase)
+-- In the window: Midshot_TrueShot, then each set the shot wore's <name>_TrueShot (DoubleShot_TrueShot, Barrage_TrueShot),
+-- in the order they went on, so a combined set decides which pieces win when both apply. Either kind alone is enough.
+function gcinclude.WearTrueShot(phase, worn)
     if (phase ~= 'Midshot') or (gcinclude.settings.AutoTrueShot == false) then return end
-    local set = gcinclude.FindSet('Midshot_TrueShot')
-    if (type(set) ~= 'table') then return end
+    local sets, done = {}, {}
+    local function add(name)
+        local set = gcinclude.FindSet(name)
+        if (type(set) == 'table') and not done[set] then
+            done[set] = true
+            sets[#sets + 1] = { set, name }
+        end
+    end
+    add('Midshot_TrueShot')
+    for _, n in ipairs(worn or {}) do
+        local l = string.lower(n)
+        if (l ~= 'midshot') and (string.sub(l, -9) ~= '_trueshot') then add(n .. '_TrueShot') end
+    end
+    if (#sets == 0) then return end
     -- weapon kind or distance not read (or anything failing): the shot keeps its gear as before
     local ok, inside = pcall(gcinclude.TrueShotCheck, gData.GetActionTarget())
-    if ok and inside then gFunc.EquipSet(rangedGear(set, 'Midshot_TrueShot')) end
+    if not (ok and inside) then return end
+    for _, e in ipairs(sets) do gFunc.EquipSet(rangedGear(e[1], e[2])) end
 end
 -- /trueshot with no word: on/off, the weapon's kind and window, the target's distance (nothing changes)
 function gcinclude.TrueShotStatus()
