@@ -2109,7 +2109,7 @@ local function home_running(P, x0, nameW, name_cell)
             if reload_button('Reload all##home_rlall', P.save, nil, false, wait) then reload_everywhere() end
             if wait == nil then
                 tip('Reloads MeebUI and MeebSwap (your job file) in every connected game, one after the other, a few'
-                    .. ' seconds apart. LuAshitacast: its own Reload, on the Updates card.')
+                    .. ' seconds apart. LuAshitacast: its own Reload, in Updates, below.')
             end
         end
         -- a box: a dot and one word (its version on hover). Green ok: loaded and the newest. Amber reload: its folder
@@ -2128,7 +2128,7 @@ local function home_running(P, x0, nameW, name_cell)
             cimgui.GetWindowDrawList():AddCircleFilled(cimgui.ImVec2_Float(mn.x - 10, (mn.y + mx.y) / 2), 3.5, u32(col), 12)
             tip((v == nil) and what.unknown
                 or (due and ('Loaded: ' .. v .. (extra or '') .. '. Its folder holds ' .. folder .. ': Reload loads it.')
-                or (behind and ('Loaded: ' .. v .. (extra or '') .. '. Newest: ' .. newest .. ' (Update + reload all, on the Updates card).')
+                or (behind and ('Loaded: ' .. v .. (extra or '') .. '. Newest: ' .. newest .. ' (Update + reload all, in Updates, below).')
                 or (what.ok .. ' ' .. v .. (extra or '') .. ((v == newest) and ', the newest.' or '.')))))
             return due
         end
@@ -2427,10 +2427,10 @@ function HC.have_tip(name, key, st)
     return name .. ' in each game folder:\n' .. table.concat(lines, '\n')
 end
 
--- Home > Updates: the app's version, Update + reload all / Check now, a row a part (name, installed > new, its
+-- Home > Updates (the lower half of the Characters card): the app's version, Update + reload all / Check now, a row a part (name, installed > new, its
 -- own Update), what's new (the update waiting, or the one just put in), and the settings under it
-local function updates_card(P, w)
-    HC.card(P, '##home_updcard', w, (app.pending ~= nil) and P.ok or P.edge, function(iw)
+local function updates_body(P, iw)
+    do
         local x0 = cimgui.GetCursorPosX()
         local busy = (updater.state == 'downloading') or (updater.state == 'installing')
         local go = (app.pending ~= nil) and not busy
@@ -2641,7 +2641,7 @@ local function updates_card(P, w)
             HC.upd_settings(P, iw)
         end
         home_builds(P, iw) -- (dev and alpha builds: hidden unless on, or Ctrl + Alt + D / A held over Home)
-    end)
+    end
 end
 
 -- Home > the gear (top right of Home's column): Look, Copy diagnostics, Report a problem
@@ -2772,7 +2772,7 @@ local function draw_home()
     end
     local nameBottom = cimgui.GetCursorScreenPos().y
     if cx >= 48 then HC.gear(P, dl, x + cx + cardW + 10, y + 16) else HC.gear(P, dl, x + cx + cardW - 30, y + 8) end
-    -- the cards, one under the other: Characters, Updates, Open, then Look (when open from the gear)
+    -- the cards, one under the other: Open, then Characters with Updates under them, then Look (when open from the gear)
     cimgui.SetCursorScreenPos(cimgui.ImVec2_Float(x + cx, side and (y + 16) or math.max(top + mh + 24, nameBottom + 12)))
     cimgui.BeginGroup()
     local function row(label, gap)
@@ -2781,11 +2781,15 @@ local function draw_home()
         cimgui.TextDisabled('%s', label)
         cimgui.SameLine(labW, 0)
     end
-    HC.card(P, '##home_chcard', cardW, nil, function(iw)
+    HC.card(P, '##home_opencard', cardW, nil, function(iw)
+        HC.card_title(P, 'Open')
+        HC.tiles(P, iw)
+    end)
+    cimgui.Dummy(cimgui.ImVec2_Float(cardW, 6))
+    HC.card(P, '##home_chcard', cardW, (app.pending ~= nil) and P.ok or nil, function(iw)
         HC.card_title(P, 'Characters', (#L.order == 0) and 'none yet' or nil)
         if #L.order == 0 then
-            cimgui.TextDisabled('%s', 'A game with MeebSwap connecting adds its character here. New game folder: Set up, below.')
-            return
+            cimgui.TextDisabled('%s', 'A game with MeebSwap connecting adds its character here. New game folder: Set up, above.')
         end
         -- a row a character: its button (a click opens its set editor), what its game runs, its Reload
         local function name_cell(i, c)
@@ -2801,14 +2805,12 @@ local function draw_home()
                 u32(quiet(c) and P.warn or (c.online and P.ok or P.dim)), 12)
             tip(c.online and 'Connected: open its file.' or ('Offline (its data from ' .. when(c.savedAt) .. '): open its file.'))
         end
-        home_running(P, cimgui.GetCursorPosX(), chW, name_cell)
-    end)
-    cimgui.Dummy(cimgui.ImVec2_Float(cardW, 6))
-    updates_card(P, cardW)
-    cimgui.Dummy(cimgui.ImVec2_Float(cardW, 6))
-    HC.card(P, '##home_opencard', cardW, nil, function(iw)
-        HC.card_title(P, 'Open')
-        HC.tiles(P, iw)
+        if #L.order > 0 then home_running(P, cimgui.GetCursorPosX(), chW, name_cell) end
+        -- Updates, in the same card under a line
+        cimgui.Dummy(cimgui.ImVec2_Float(iw, 4))
+        cimgui.Separator()
+        cimgui.Dummy(cimgui.ImVec2_Float(iw, 4))
+        updates_body(P, iw)
     end)
     if homeUi.look then
         cimgui.Dummy(cimgui.ImVec2_Float(cardW, 6))
