@@ -3,7 +3,8 @@
 -- MeebUI asks by writing hud\<Name>.want (os.time()) about every second while its Equipment window is open; while
 -- that is under 5s old, the worn gear is read twice a second and, when it changed, hud\<Name>.gear is rewritten:
 -- one "group\tname\ttext" line per row (stats.Build model.rows, nonzero, the editor's group order). Nothing is read
--- or written while MeebUI isn't asking.
+-- or written while MeebUI isn't asking. '#' lines: #items (pieces read), #err (why the totals failed), #aug (a worn
+-- piece's augments by item id).
 -- Sources: game slots 0-15 (XiPackets SAVE_EQUIP_KIND) as the editor's slot names (gcsetfile SCREEN); the worn
 -- item from IInventory:GetEquippedItem (as gcgear poll); augments by gcaugments Read with gData.GetAugment (as
 -- gcgear rank_of); the description cleaned as the editor's describe (gceditinspect: element icons and Shift-JIS
@@ -80,6 +81,11 @@ function M.Tick(dir, name)
     local ok, model = pcall(mods.stats.Build, items)
     local lines = { '#items\t' .. #items } -- '#' lines: for MeebUI's note (how many pieces read, or the error)
     if not ok then lines[#lines + 1] = '#err\t' .. string.gsub(tostring(model), '[\t\n]', ' ') end
+    for _, item in ipairs(items) do -- each worn piece's augments, for MeebUI's item info: '#aug', id, then '|'-joined
+        if #item.augments > 0 then
+            lines[#lines + 1] = '#aug\t' .. item.id .. '\t' .. string.gsub(table.concat(item.augments, '|'), '[\t\n]', ' ')
+        end
+    end
     if ok and (type(model) == 'table') then
         for _, row in ipairs(model.rows or {}) do
             if (row.text ~= nil) and (row.name ~= nil) then
