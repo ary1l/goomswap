@@ -23,7 +23,20 @@ local bg = { x = nil, y = nil, was = false, cmd = nil }
 -- Saved per character in config\addons\luashitacast\meebswap\bar\<Name>_gear.txt as "x,y,on,scale,alpha,bg,lock" (x,y
 -- 'auto' until dragged; lock: 'lock' or 'move', /meeb grid lock). The window starts off and bare (bg off: icons only, as equipmon without its backgrounds); alpha:
 -- the icons' opacity (the marks stay solid).
-local cfg = { on = false, x = nil, y = nil, scale = 1, alpha = 1, bg = false, locked = false }
+local cfg = { on = false, x = nil, y = nil, scale = nil, alpha = 1, bg = false, locked = false } -- scale nil: auto
+-- The screen's size (ImGui's, as MeebUI reads it); 1920x1080 before the first frame.
+local function screen()
+    local ok, w, h = pcall(function() local d = imgui.GetIO().DisplaySize; return d.x, d.y end)
+    w, h = ok and tonumber(w) or 0, ok and tonumber(h) or 0
+    if (w <= 0) or (h <= 0) then return 1920, 1080 end
+    return w, h
+end
+-- Scale auto: the grid keeps its share of the screen's height (1 on 1080p, 1.25 on 1440p, 2 on 4K), in steps of 0.25.
+local function scale_now()
+    if (cfg.scale ~= nil) then return cfg.scale end
+    local _, h = screen()
+    return math.max(0.5, math.min(3, math.floor(h / 1080 * 4 + 0.5) / 4))
+end
 local placed, savedX, savedY = false, nil, nil -- the window put where cfg says (again after pos, reset or scale)
 
 -- The game's equipment slots (0 Main .. 15 Back; LAC's slot numbers are these + 1), in the equipment window's order.
@@ -531,7 +544,7 @@ local STALE = 15 -- s, as gchud
 local function alt_tip(name, job, e)
     line(name .. '  ' .. tostring(job or ''), COL_HEAD)
     if (e.cells == nil) then line('No gear shared yet (an older MeebSwap there?)', COL_DIM); return end
-    local cell, gap = sizes(cfg.scale)
+    local cell, gap = sizes(scale_now())
     grid(e.cells, cell, gap, 1, false)
     local enc, locks, feats, held, rp, missed = 0, {}, {}, {}, {}, {}
     for _, c in ipairs(e.cells) do
@@ -602,7 +615,7 @@ local function save_cfg()
     local f = io.open(dir .. file, 'w')
     if (f == nil) then return end
     local function n(v) return (tonumber(v) ~= nil) and string.format('%d', v) or 'auto' end
-    f:write(string.format('%s,%s,%s,%s,%s,%s,%s', n(cfg.x), n(cfg.y), cfg.on and 'on' or 'off', tostring(cfg.scale),
+    f:write(string.format('%s,%s,%s,%s,%s,%s,%s', n(cfg.x), n(cfg.y), cfg.on and 'on' or 'off', tostring(cfg.scale or 'auto'),
         tostring(cfg.alpha), cfg.bg and 'on' or 'off', cfg.locked and 'lock' or 'move'))
     f:close()
 end
@@ -624,7 +637,7 @@ local function load_cfg()
     cfg.x, cfg.y = tonumber(v[1]), tonumber(v[2])
     if (cfg.x == nil) or (cfg.y == nil) then cfg.x, cfg.y = nil, nil end
     cfg.on = (v[3] == 'on')
-    cfg.scale = math.max(0.5, math.min(3, tonumber(v[4]) or 1))
+    cfg.scale = (tonumber(v[4]) ~= nil) and math.max(0.5, math.min(3, tonumber(v[4]))) or nil -- 'auto': nil
     cfg.alpha = math.max(0.2, math.min(1, tonumber(alpha) or 1))
     cfg.bg = (bg == 'on')
 end
@@ -932,6 +945,8 @@ local function menu_body()
         bg.cmd = { 'lock', cfg.locked and 'off' or 'on' }
     end
     menu_choices('Scale', MENU_SCALES, cfg.scale, 'scale', function (v) return tostring(v) .. 'x' end)
+    imgui.SameLine(0, 8)
+    if imgui.Selectable('Auto##gcgmscaleauto', cfg.scale == nil, 0, size(textw('Auto'), 0)) then bg.cmd = { 'scale', 'auto' } end
     menu_choices('Icon opacity', MENU_ALPHAS, cfg.alpha, 'alpha', function (v) return tostring(math.floor(v * 100 + 0.5)) .. '%' end)
     if imgui.Selectable(cfg.bg and 'Background off' or 'Background on') then bg.cmd = { 'bg', cfg.bg and 'off' or 'on' } end
     if imgui.Selectable('Reset position, scale, opacity') then bg.cmd = { 'reset' } end
@@ -1001,19 +1016,20 @@ function gl.take()
 end
 local function render()
     if (disp ~= nil) and (disp.UiHidden ~= nil) and disp.UiHidden() then return end
-    local cell, gap = sizes(cfg.scale)
+    local cell, gap = sizes(scale_now())
     gl.take()
     if not placed then
         local x, y = cfg.x, cfg.y
         if (x == nil) or (y == nil) then -- not dragged yet: the right side, a little below the middle
-            local ok, sw, sh = pcall(function()
-                local s = imgui.GetMainViewport().Size
-                return s.x, s.y
-            end)
-            sw, sh = ok and tonumber(sw) or 1280, ok and tonumber(sh) or 720
+            local sw, sh = screen()
             x = math.floor(sw - (4 * cell + 3 * gap + 2 * PAD[1]) - 40)
             y = math.floor(sh * 0.55)
         end
+        -- kept on screen (issue #32: a spot saved on a bigger screen, or before a resolution change, was off it)
+        local sw, sh = screen()
+        local gw, gh = 4 * cell + 3 * gap + 2 * PAD[1], 4 * cell + 3 * gap + 2 * PAD[2]
+        x = math.max(0, math.min(x, math.floor(sw - gw)))
+        y = math.max(0, math.min(y, math.floor(sh - gh)))
         imgui.SetNextWindowPos(va(x, y), ImGuiCond_Always)
         placed, savedX, savedY = true, x, y
     end
@@ -1075,6 +1091,7 @@ function gcgear.Config() return cfg end -- /meeb edit Settings reads it; its cha
 function gcgear.HandleCommand(args)
     local arg = (args[2] ~= nil) and string.lower(args[2]) or nil
     if (arg == 'settings') or (arg == 'config') then -- MeebSwap settings, Gear grid page (/meeb edit opened for it)
+        if not cfg.on then cfg.on, placed = true, false; save_cfg() end -- (issue #32: shown too, so its page has a grid)
         if (inc ~= nil) and (inc.EditorRequest ~= nil) then inc.EditorRequest('page:Gear grid') end
         return
     elseif (arg == 'pos') and (tonumber(args[3]) ~= nil) and (tonumber(args[4]) ~= nil) then
@@ -1083,10 +1100,10 @@ function gcgear.HandleCommand(args)
         save_cfg()
         return
     elseif (arg == 'reset') then -- back to the first spot and size
-        cfg.x, cfg.y, cfg.scale, cfg.alpha, placed = nil, nil, 1, 1, false
+        cfg.x, cfg.y, cfg.scale, cfg.alpha, cfg.on, placed = nil, nil, nil, 1, true, false
         gl.moved = os.time()
         save_cfg()
-        inc.Say('Gear grid: first spot, scale 1, alpha 1')
+        inc.Say('Gear grid: shown at its first spot, scale auto (fits the screen), alpha 1')
         return
     elseif (arg == 'alpha') then -- the icons' opacity, 0.2-1 (equipmon's Opacity)
         local n = tonumber(args[3])
@@ -1118,17 +1135,20 @@ function gcgear.HandleCommand(args)
         return
     elseif (arg == 'scale') then
         local n = tonumber(args[3])
-        if (n == nil) then inc.Say('Gear grid scale: ' .. tostring(cfg.scale) .. ' (/meeb grid scale 0.5-3)'); return end
-        cfg.scale = math.max(0.5, math.min(3, n))
+        if (n == nil) and (string.lower(tostring(args[3])) ~= 'auto') then
+            inc.Say('Gear grid scale: ' .. tostring(cfg.scale or ('auto (' .. scale_now() .. ')')) .. ' (/meeb grid scale 0.5-3 | auto)')
+            return
+        end
+        cfg.scale = (n ~= nil) and math.max(0.5, math.min(3, n)) or nil
         if (cfg.x == nil) then placed = false end -- not dragged: kept off the right edge at the new size
         save_cfg()
-        inc.Say('Gear grid scale: ' .. tostring(cfg.scale))
+        inc.Say('Gear grid scale: ' .. tostring(cfg.scale or ('auto (' .. scale_now() .. ')')))
         return
     elseif (arg == 'on') then cfg.on = true
     elseif (arg == 'off') then cfg.on = false
     elseif (arg == nil) then cfg.on = not cfg.on
     else
-        inc.Err('usage: /meeb grid [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off|settings]')
+        inc.Err('usage: /meeb grid [on|off|pos x y|reset|scale N|auto|alpha N|bg on|off|lock on|off|settings]')
         return
     end
     save_cfg()
