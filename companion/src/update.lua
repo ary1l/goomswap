@@ -955,7 +955,10 @@ local function swap_app(from, dir)
 end
 
 local function restart(dir)
-    local name = 'GoomSuite.exe'
+    -- MeebSuite.exe (the app's name since 0.99.9); GoomSuite.exe where only that is there
+    local f = io.open(dir .. '/MeebSuite.exe', 'rb')
+    if f ~= nil then f:close() end
+    local name = (f ~= nil) and 'MeebSuite.exe' or 'GoomSuite.exe'
     local exe = native(dir .. '/' .. name)
     if H.closeLink ~= nil then pcall(H.closeLink) end -- (the new app takes the port)
     if jit.os == 'Windows' then
@@ -1349,7 +1352,7 @@ local function install(items, auto)
     if restartDir == nil then run_later() end
     if restartDir ~= nil then
         H.note('The app is updated: it starts again.', false)
-        if not restart(restartDir) then H.note('Start GoomSuite.exe again to use the new app.', true) end
+        if not restart(restartDir) then H.note('Start MeebSuite.exe again to use the new app.', true) end
     end
 end
 

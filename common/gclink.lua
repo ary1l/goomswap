@@ -756,7 +756,7 @@ local function auth_begin()
     local key = auth.ReadKey(auth.KeyPaths(os.getenv('APPDATA')))
     if key == nil then
         tell('nokey', 'something answers on 127.0.0.1:' .. M.PORT .. ' but there is no link key (%APPDATA%\\'
-            .. auth.APP_IDENTITY .. '\\' .. auth.KEY_FILE .. '): open the newest companion\\app\\GoomSuite.exe.')
+            .. auth.APP_IDENTITY .. '\\' .. auth.KEY_FILE .. '): open the newest companion\\app\\MeebSuite.exe.')
         return false
     end
     local first, kept = auth.GameStart()
@@ -773,7 +773,7 @@ local function auth_answer(msg) -- true: the app holds the key; hello and everyt
     local proof, why = auth.GameCheck(state.key, state.auth, msg)
     if proof == nil then
         tell('auth ' .. why, 'what answers on 127.0.0.1:' .. M.PORT .. ' failed the link handshake (' .. why
-            .. '): not GoomSuite.exe, or an older one. Nothing is sent to it.')
+            .. '): not MeebSuite.exe, or an older one. Nothing is sent to it.')
         return false
     end
     queue(proof)
@@ -825,7 +825,7 @@ local function pump()
     if not state.greeted then -- the handshake sent, its answer not here yet
         if t - state.authAt > AUTH_WAIT then
             tell('noanswer', 'the app on 127.0.0.1:' .. M.PORT .. ' didn\'t answer the link handshake: open the '
-                .. 'newest companion\\app\\GoomSuite.exe.')
+                .. 'newest companion\\app\\MeebSuite.exe.')
             close_sock(); backoff()
         elseif not flush() then
             close_sock(); backoff()
@@ -912,7 +912,7 @@ function M.Command(args)
     if args[2] == 'on' then
         GcAppOn = nil
         M.Start()
-        say('Companion: on. It connects whenever the app (companion\\app\\GoomSuite.exe) is open (127.0.0.1:' .. M.PORT .. ').')
+        say('Companion: on. It connects whenever the app (companion\\app\\MeebSuite.exe) is open (127.0.0.1:' .. M.PORT .. ').')
     elseif args[2] == 'drop' then -- what the app asked to drop (ask_drop), as its window's Drop
         say('Companion: ' .. settle_drop(true))
     elseif args[2] == 'off' then

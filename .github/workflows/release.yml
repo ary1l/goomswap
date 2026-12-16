@@ -31,10 +31,11 @@ jobs:
       - name: Build the app
         if: steps.v.outputs.skip != '1'
         run: |
-          cp companion/app/GoomSuite.exe /tmp/committed.exe
+          cp companion/app/MeebSuite.exe /tmp/committed.exe 2>/dev/null || : > /tmp/committed.exe
           bash companion/build/build.sh
-          if ! cmp -s /tmp/committed.exe companion/app/GoomSuite.exe; then
-            echo "::warning::The committed companion/app/GoomSuite.exe is not this version's build: the release has the new one (run companion/build/build.sh and commit it to match)."
+          test -s companion/app/MeebSuite.exe && test -s companion/app/GoomSuite.exe || { echo "::error::build.sh made no MeebSuite.exe + GoomSuite.exe"; exit 1; }
+          if ! cmp -s /tmp/committed.exe companion/app/MeebSuite.exe; then
+            echo "::warning::The committed companion/app/MeebSuite.exe is not this version's build: the release has the new one (run companion/build/build.sh and commit it to match)."
           fi
       - name: Release
         if: steps.v.outputs.skip != '1'

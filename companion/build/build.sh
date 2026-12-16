@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the companion app into companion/app/: "GoomSuite.exe" (LÖVE 11.5, 64-bit, fused with the app in
+# Builds the companion app into companion/app/: "MeebSuite.exe" and its copy "GoomSuite.exe" (LÖVE 11.5, 64-bit, fused with the app in
 # companion/src/, Meeble as its icon) and the DLLs and licences it runs with, beside it. The build is reproducible:
 # with src/ unchanged the exe comes out the same, so commit whatever git shows changed. (app/README.md is not
 # built: it says what each file there is.)
@@ -9,7 +9,8 @@ B="$(cd "$(dirname "$0")" && pwd)"
 C="$(dirname "$B")"
 D="$B/downloads"
 W="$B/work"
-APP="GoomSuite"
+APP="MeebSuite"
+OLD="GoomSuite" # the name before: the same build again, for apps that update from before the rename (src/exe.lua)
 LOVE_URL=https://github.com/love2d/love/releases/download/11.5/love-11.5-win64.zip
 LOVE_SHA=ba6e56be2685e53c817749c4a5007f51137136fe5a3ab64920508babc2e74369
 CIMGUI_URL=https://codeberg.org/apicici/cimgui-love/releases/download/1.92-0-1/cimgui-love-windows-x64-1.92.0-1.zip
@@ -77,7 +78,8 @@ EOF
 # the exe: Meeble as its icon, then the app inside it (a fused LÖVE game); all of it into companion/app/
 node "$B/seticon.mjs" "$W/love.exe" "$B/meeble.ico" "$W/love-meeble.exe" >/dev/null
 cat "$W/love-meeble.exe" "$W/game.love" > "$W/app/$APP.exe"
+cp "$W/app/$APP.exe" "$W/app/$OLD.exe"
 mkdir -p "$C/app"
 cp "$W/app/"* "$C/app/"
 rm -rf "$W"
-echo "Built $C/app/$APP.exe (with its DLLs beside it)"
+echo "Built $C/app/$APP.exe and its copy $OLD.exe (with their DLLs beside them)"

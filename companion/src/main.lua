@@ -1,4 +1,4 @@
--- MeebSwap's companion app (GoomSuite.exe, before: MeebSwap.exe): the set editor (/meeb edit) in its own window, outside the game.
+-- MeebSwap's companion app (MeebSuite.exe, before: GoomSuite.exe, GoomSwap.exe): the set editor (/meeb edit) in its own window, outside the game.
 -- It runs MeebSwap's own editor files (luashitacast\common\gcedit*.lua, from the game's folder) through stand-ins
 -- for the game (shim\): an Ashita-style imgui on cimgui-love, and Ashita / LuaAshitacast / MeebSwap read from what
 -- each character's game sends over the link (link.lua; the game connects by itself). Bag moves, Save's reload and other
@@ -26,7 +26,7 @@ local hotbars = require('hotbars') -- MeebUI's hotbars (the strip's Hotbars butt
 local setup = require('setup') -- a game folder from nothing to working (Home's Set up)
 local shorthand = require('shorthand') -- Shorthand's file: its names, commands and settings (Home's Shorthand)
 local updater = require('update') -- MeebSwap's newest release: the strip's Update button
-local exe = require('exe') -- the app's exe name; deletes the old MeebSwap.exe
+local exe = require('exe') -- the app's exe name; the hand-over from GoomSuite.exe; deletes an old GoomSwap.exe
 
 local STRIP = 34 -- the character strip's least height (more for a bigger font); the editor fills the rest
 local BANNER = 26 -- the offline bar under the strip, while the open character's game is away
@@ -2504,7 +2504,7 @@ local function updates_body(P, iw)
                     haveTip = HC.have_tip(src.name, key, st), latest = st.latest }
                 if (key == 'goomswap') and (p ~= nil) and p.app then -- (the app comes with MeebSwap's update)
                     rows[#rows + 1] = { key = 'app', name = 'This app', p = p, have = tostring(updater.appVersion or '?'),
-                        haveTip = 'This app (GoomSuite.exe). It comes with MeebSwap\'s update and starts again after it.',
+                        haveTip = 'This app (MeebSuite.exe). It comes with MeebSwap\'s update and starts again after it.',
                         with = true }
                 end
             end
@@ -3059,7 +3059,7 @@ local function input() inputAt = love.timer.getTime() end
 -- where and how big the window was left (the app's save folder), restored at start. Maximized: the size from before
 -- that is kept, with a flag (restored maximized). The window comes back whole on its screen (title bar reachable).
 local function save_window()
-    if not love.window.isOpen() then return end -- (MeebSwap.exe handing over has none: it saved 0 x 0 = whole screen)
+    if not love.window.isOpen() then return end -- (GoomSuite.exe handing over has none: it saved 0 x 0 = whole screen)
     local max = love.window.isMaximized()
     local x, y, d = love.window.getPosition()
     local w, h = love.graphics.getDimensions()
@@ -3103,6 +3103,16 @@ end
 
 
 function love.load(args)
+    -- GoomSuite.exe (the old name) with MeebSuite.exe beside it: start that and close (conf.lua: no window)
+    if exe.Forward() then
+        if exe.Start(exe.NEW) then
+            love.update, love.draw = function() end, function() end
+            love.event.quit()
+            return
+        end
+        love.window.setMode(1280, 760, { resizable = true, minwidth = 900, minheight = 500, vsync = 1 })
+        love.window.setTitle('MeebSuite')
+    end
     app.oldExe = not exe.RemoveOld() -- (still running: tried again for a few seconds, in love.update)
     pcall(function() love.window.setIcon(love.image.newImageData('meeble.png')) end)
     pcall(load_window)

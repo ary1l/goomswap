@@ -139,7 +139,7 @@ local function add_lines(root, name, lines)
     local backup = path .. '.meebswap-' .. os.date('%Y%m%d-%H%M%S')
     if not write(backup, text) then return say('Could not copy scripts\\' .. name .. ' first: nothing changed.', true) end
     local nl = string.find(text, '\r\n', 1, true) and '\r\n' or '\n'
-    local add = ((text ~= '') and not string.find(text, '\n$') and nl or '') .. nl .. '# MeebSwap (added by GoomSuite.exe)' .. nl
+    local add = ((text ~= '') and not string.find(text, '\n$') and nl or '') .. nl .. '# MeebSwap (added by MeebSuite.exe)' .. nl
         .. table.concat(lines, nl) .. nl
     -- MeebUI was goomui: with /addon load meebui added, the old /addon load goomui line is turned off (a comment)
     for _, l in ipairs(lines) do

@@ -42,7 +42,7 @@ Optional:
    /lac load
    ```
 
-5. Run `companion\app\GoomSuite.exe` (the MeebSuite app). Its Home > **Set up** can do steps 2 to 4 for you.
+5. Run `companion\app\MeebSuite.exe` (the MeebSuite app). Its Home > **Set up** can do steps 2 to 4 for you.
 
 Done when this works:
 
