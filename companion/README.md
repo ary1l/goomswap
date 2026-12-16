@@ -21,8 +21,8 @@ The set editor (`/meeb edit`) in its own window, outside the game. Windows 64-bi
   `/lac reload`. **Reload in game** appears when the game connects.
 - **Drop a GearSwap file** on the window: it is imported as a draft ([/meeb import](../docs/gcimport.md)). The character
   needs one login with MeebSwap loaded and the app open first.
-- **Home** (the mascot's face, top right): cards for **Characters**, **Updates** and **Open** (Set editor, MeebSwap
-  settings, Hotbars, Characters, Set up, Shorthand). The gear at the top right holds **Look**, **Copy diagnostics**
+- **Home** (the mascot's face, top right): **Open** on top (Set editor, MeebSwap settings, Hotbars, Characters, Set up,
+  Shorthand), then one card with **Characters** (each game's versions, its Reload, and **Reload all**) and **Updates**. The gear at the top right holds **Look**, **Copy diagnostics**
   (versions, game folders and recent notes, without character names or your Windows user name) and **Report a problem**.
 - **Report a bug:** the bug at the top right (or Home > gear > **Report a problem**) keeps that moment; pick what it's about,
   say what happened, **Send report to dev**. Sent: app and addon versions, the link, each character's job and file,
@@ -35,8 +35,8 @@ The set editor (`/meeb edit`) in its own window, outside the game. Windows 64-bi
   pictures or icons when they have an update): installed, newest, and its own **Update**. Checked every 15 minutes to
   12 hours, or **Check now**. The main button does the step that fits: **Update + reload all** puts the newest MeebSwap,
   [meebui](https://github.com/ary1l/goomui) and its pictures, and LuAshitacast in each game folder the app knows, keeps
-  the old files in `backup` folders, then reloads them in every connected game; with nothing to update it is **Reload
-  all** (MeebUI and MeebSwap in every connected game). LuAshitacast's row has its own **Reload**. **What's new** (the update waiting, or the one just put in) is on the same card. Job files,
+  the old files in `backup` folders, then reloads them in every connected game; with nothing to update it is **Check
+  now**. **Reload all** (Characters' title line) reloads MeebUI and MeebSwap in every connected game. LuAshitacast's row has its own **Reload**. **What's new** (the update waiting, or the one just put in) is on the same card. Job files,
   settings and hotbars are never touched. Tick **DecentWarp** (Updates > Settings) to keep it up to date too.
 - **On top** keeps the window over a windowed / borderless game. Theme, font and **Scale**: Home > gear > Look.
 - **Hotbars** (with MeebUI): drag actions onto that character's MeebUI bars, slot to slot to swap, right-click to

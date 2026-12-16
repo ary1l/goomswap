@@ -59,7 +59,7 @@ function V.ParseManifest(text)
             m.n = m.n + 1
         end
     end
-    if m.head['goomsuite-manifest'] ~= '1' then return nil, 'not a MeebSuite manifest' end
+    if m.head['goomsuite-manifest'] ~= '1' and m.head['meebsuite-manifest'] ~= '1' then return nil, 'not a MeebSuite manifest' end
     return m
 end
 

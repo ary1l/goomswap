@@ -294,8 +294,18 @@ end
 
 
 local running = false
+local worn = nil -- gcwornstats (loaded on first use): the worn gear's totals while MeebUI's Equipment window asks
+local function worn_tick()
+    if worn == nil then
+        local ok, m = pcall(gFunc.LoadFile, 'common\\gcwornstats.lua')
+        worn = (ok and (type(m) == 'table')) and m or false
+    end
+    local player = me()
+    if worn and (player ~= nil) then worn.Tick(dir(), player.Name) end
+end
 local function present()
     if (not running) or (inc == nil) or (disp == nil) then return end
+    pcall(worn_tick)
     local now = os.clock()
     if (now >= nextWrite) then
         nextWrite = now + 0.25
