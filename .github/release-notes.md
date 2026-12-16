@@ -1,3 +1,15 @@
+## MeebSwap 0.99.10
+
+Auto True Shot now knows your bow, crossbow or gun by itself, and you can make True Shot sets for Double Shot and other shot buffs.
+
+**New**
+- Auto True Shot reads the weapon kind from the item (longbow, shortbow, crossbow, gun, cannon; list from LandSandBoat), so most players need no TrueShotWeapons list. A TrueShotWeapons entry still wins. `/trueshot` shows the item and where its kind came from.
+- True Shot combo sets: in True Shot range, after `Midshot_TrueShot`, each set the shot wore gets its `<set>_TrueShot`, like `DoubleShot_TrueShot`, so you pick which pieces win when both apply.
+- Sets your job rules put on (like a Double Shot rule's set) now also get their /rset versions, like `DoubleShot_Acc`.
+
+**Fixed**
+- Updates use the new GitHub names (meebSwap, MeebUI, meebSuite) first; the old names still work.
+
 ## MeebSwap 0.99.9
 
 The app is MeebSuite.exe now, and only one copy opens at a time.
