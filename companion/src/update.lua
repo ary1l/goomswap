@@ -135,7 +135,7 @@ end
 -- GitHub redirects a renamed repo's links and API, but after an org rename its old name's API answers 404 (GitHub
 -- docs, renaming an organization). Lower case (matched against lowered links). ==
 local NAMES = {
-    orgs = { 'goomsuite', 'meebsuite' }, -- (the private dev repos' owner)
+    orgs = { 'meebsuite', 'goomsuite' }, -- (the private dev repos' owner: MeebSuite since 12-16; the old name answers the API 404)
     goomswap = { 'ary1l/goomswap', 'ary1l/meebswap' }, goomui = { 'ary1l/goomui', 'ary1l/meebui' },
     ['goomswap-dev'] = { 'goomswap-dev', 'meebswap-dev' }, ['goomui-dev'] = { 'goomui-dev', 'meebui-dev' },
 }
@@ -746,6 +746,13 @@ function U.Check()
                 for u in string.gmatch(text or '', '"browser_download_url"%s*:%s*"([^"]+)"') do
                     -- (lower case: GitHub names MeebUI's repository MeebUI in its links)
                     if match_any(string.lower(u), asset) then url = u break end
+                end
+                -- a dev or alpha build's link names the repo it was built in; the API answers 404 for an old org name
+                -- (GitHub: an org rename doesn't redirect API calls), so fetch it from the repo that just answered
+                local ans = isDev and url and (isAlpha and src.alphaApi or src.devApi)[which or 1]
+                local base = ans and string.match(ans, '^(https://api%.github%.com/repos/[^/]+/[^/]+/)')
+                if base then
+                    url = string.gsub(url, '^https://api%.github%.com/repos/[^/]+/[^/]+/', function() return base end, 1)
                 end
             elseif tag and string.match(tag, '^[%w%._%-]+$') then
                 -- (the archive of the repo that answered: MeebUI's, under its old or new name)
