@@ -3289,7 +3289,27 @@ local function save_changed(all)
     end
 end
 
+-- Where this app is, for the game: each known game folder's meebswap\app.txt holds the exe's full path, so MeebUI's
+-- Home can start the app (its App button). Written when it differs, checked every 30 s (folders are found as games
+-- connect).
+local appNote = { at = -30, done = {} }
+local function note_app_path()
+    if (exe.dir == nil) or (love.timer.getTime() - appNote.at < 30) then return end
+    appNote.at = love.timer.getTime()
+    local path = exe.dir .. '\\' .. exe.NEW
+    local f = io.open(path, 'rb')
+    if f == nil then path = exe.dir .. '\\' .. exe.name else f:close() end
+    for _, root in ipairs(updater.installs()) do
+        local dir = root .. 'config/addons/luashitacast/meebswap/'
+        if (appNote.done[root] ~= path) and fs.exists(dir) then
+            local o = io.open(dir .. 'app.txt', 'wb')
+            if o ~= nil then o:write(path); o:close(); appNote.done[root] = path end
+        end
+    end
+end
+
 function love.update(dt)
+    pcall(note_app_path)
     if app.linkRetry ~= nil then
         if L.Start() then app.linkRetry = nil
         elseif love.timer.getTime() > app.linkRetry then
