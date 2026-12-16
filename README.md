@@ -1,4 +1,4 @@
-# MeebSwap
+# meebSwap
 
 [![Downloads](https://img.shields.io/github/downloads/ary1l/goomswap/total?label=downloads)](https://github.com/ary1l/goomswap/releases)
 
