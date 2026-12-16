@@ -44,7 +44,11 @@ function M.Tick(dir, name)
     local at = tonumber(f:read('*l') or '') or 0
     f:close()
     if os.time() - at > 5 then lastKey = nil; return end
-    if not load() then return end
+    if not load() then
+        local out = io.open(dir .. name .. '.gear', 'w')
+        if out ~= nil then out:write('#err\tthe set editor\'s stat code (gceditstats.lua) did not load'); out:close() end
+        return
+    end
     local inv, res = AshitaCore:GetMemoryManager():GetInventory(), AshitaCore:GetResourceManager()
     local worn, key = {}, {}
     for slot = 0, 15 do
@@ -74,7 +78,8 @@ function M.Tick(dir, name)
         end
     end
     local ok, model = pcall(mods.stats.Build, items)
-    local lines = {}
+    local lines = { '#items\t' .. #items } -- '#' lines: for MeebUI's note (how many pieces read, or the error)
+    if not ok then lines[#lines + 1] = '#err\t' .. string.gsub(tostring(model), '[\t\n]', ' ') end
     if ok and (type(model) == 'table') then
         for _, row in ipairs(model.rows or {}) do
             if (row.text ~= nil) and (row.name ~= nil) then
