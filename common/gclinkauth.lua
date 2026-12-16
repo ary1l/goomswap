@@ -120,7 +120,7 @@ function A.ValidKey(k)
     return (type(k) == 'string') and (string.match(k, '^%x+$') ~= nil) and (#k == 64)
 end
 
--- Where the game finds the app's key: LÖVE's save folder for the app, fused (GoomSuite.exe) or run as a folder.
+-- Where the game finds the app's key: LÖVE's save folder for the app, fused (MeebSuite.exe, or GoomSuite.exe before) or run as a folder.
 function A.KeyPaths(appdata)
     if (type(appdata) ~= 'string') or (appdata == '') then return {} end
     return { appdata .. '\\' .. A.APP_IDENTITY .. '\\' .. A.KEY_FILE,

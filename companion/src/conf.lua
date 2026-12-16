@@ -1,4 +1,6 @@
--- The MeebSuite app's window (LÖVE 11.5).
+-- The MeebSuite app's window (LÖVE 11.5). Started under its old name (GoomSuite.exe) with MeebSuite.exe beside it:
+-- no window, it only starts MeebSuite.exe (exe.lua).
+local exe = require('exe')
 function love.conf(t)
     t.identity = 'goomswap-companion' -- its save folder (imgui.ini: where things were left); kept through the rename
     t.version = '11.5'
@@ -16,4 +18,5 @@ function love.conf(t)
     t.modules.joystick = false
     t.modules.physics = false
     t.modules.video = false
+    if exe.Forward() then t.window = false end
 end
