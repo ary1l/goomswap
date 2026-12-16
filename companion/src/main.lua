@@ -2083,7 +2083,7 @@ local function home_running(P, labW, row)
         for _, c in ipairs(on) do nameW = math.max(nameW, text_w(name_of(c))) end
         local cellW = 14 + math.max(text_w('reload'), text_w('update'), text_w('0.98.0.7777'))
         local gsW = math.max(text_w('MeebSwap'), cellW)
-        local guW = math.max(text_w('goomui'), cellW)
+        local guW = math.max(text_w('MeebUI'), cellW)
         local lacW = math.max(text_w('LuAshitacast'), cellW)
         local cGs = labW + nameW + 14
         local cGu = cGs + gsW + 18
@@ -2096,7 +2096,7 @@ local function home_running(P, labW, row)
         local nLac = updater.SRC.lac.version
         -- the heads: the addon's name over its column
         row('In game', 6)
-        for _, h in ipairs({ { cGs, 'MeebSwap', nGs }, { cGu, 'goomui', nGu }, { cLac, 'LuAshitacast', nLac } }) do
+        for _, h in ipairs({ { cGs, 'MeebSwap', nGs }, { cGu, 'MeebUI', nGu }, { cLac, 'LuAshitacast', nLac } }) do
             cimgui.SameLine(h[1], 0)
             cimgui.TextDisabled('%s', h[2])
             tip((h[3] ~= nil) and ('Newest: ' .. h[3] .. '. Green: loaded and the newest. Amber: a reload or update is due.')
