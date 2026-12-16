@@ -1,8 +1,9 @@
 -- The worn gear's stat totals for MeebUI's meeb Equipment window, by the set editor's own stat code (gceditstats
 -- stats.Build, its Stats tab's rows), so both show the same numbers.
 -- MeebUI asks by writing hud\<Name>.want (os.time()) about every second while its Equipment window is open; while
--- that is under 5s old, the worn gear is read twice a second and, when it changed, hud\<Name>.gear is rewritten:
--- one "group\tname\ttext" line per row (stats.Build model.rows, nonzero, the editor's group order). Nothing is read
+-- that is under 5s old, the worn gear is read twice a second and, when it changed, hud\<Name>.stats is rewritten
+-- (not .gear: that is gcgear.lua's slot file other boxes read): one "group\tname\ttext" line per row (stats.Build
+-- model.rows, nonzero, the editor's group order). Nothing is read
 -- or written while MeebUI isn't asking. '#' lines: #items (pieces read), #err (why the totals failed), #aug (a worn
 -- piece's augments by item id).
 -- Sources: game slots 0-15 (XiPackets SAVE_EQUIP_KIND) as the editor's slot names (gcsetfile SCREEN); the worn
@@ -46,7 +47,7 @@ function M.Tick(dir, name)
     f:close()
     if os.time() - at > 5 then lastKey = nil; return end
     if not load() then
-        local out = io.open(dir .. name .. '.gear', 'w')
+        local out = io.open(dir .. name .. '.stats', 'w')
         if out ~= nil then out:write('#err\tthe set editor\'s stat code (gceditstats.lua) did not load'); out:close() end
         return
     end
@@ -93,7 +94,7 @@ function M.Tick(dir, name)
             end
         end
     end
-    local out = io.open(dir .. name .. '.gear', 'w')
+    local out = io.open(dir .. name .. '.stats', 'w')
     if out ~= nil then out:write(table.concat(lines, '\n')); out:close() end
 end
 
