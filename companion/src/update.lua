@@ -157,7 +157,8 @@ local function named(src, pub, dev, zip)
     for _, r in ipairs(src.repos) do
         local e = esc(r)
         src.api[#src.api + 1] = 'https://api.github.com/repos/' .. r .. '/releases/latest'
-        src.signed[#src.signed + 1] = '^https://github%.com/' .. e .. '/releases/download/[%w%._%-]+/goomsuite%-manifest%.(%a+)$'
+        -- the signed list under its old name or MeebSuite's (goomsuite- / meebsuite-manifest.txt and .sig); captures: name, ext
+        src.signed[#src.signed + 1] = '^https://github%.com/' .. e .. '/releases/download/[%w%._%-]+/(%a+suite)%-manifest%.(%a+)$'
         src.page[#src.page + 1] = '^https://github%.com/' .. e .. '/releases/tag/'
         src.archives[#src.archives + 1] = 'https://github.com/' .. r .. '/archive/refs/tags/%s.zip'
         if zip then src.asset[#src.asset + 1] = '^https://github%.com/' .. e .. '/releases/download/[%w%._%-]+/[%w%._%-]+%.zip$' end
@@ -768,9 +769,17 @@ function U.Check()
                     dev = isDev }
                 -- a release (not a dev or alpha build), once the owner's key is set: only with its signed file list
                 if (U.SIGN_KEY ~= '') and (not isDev) and src.signed then
+                    -- a pair under one name: MeebSuite's when the release has both, else the old one
+                    local got = { meebsuite = {}, goomsuite = {} }
                     for u in string.gmatch(text, '"browser_download_url"%s*:%s*"([^"]+)"') do
-                        local ext = match_any(string.lower(u), src.signed)
-                        if ext == 'txt' then l.manifest = u elseif ext == 'sig' then l.sig = u end
+                        local lu = string.lower(u)
+                        for _, pat in ipairs(src.signed) do
+                            local nm, ext = string.match(lu, pat)
+                            if got[nm] ~= nil and (ext == 'txt' or ext == 'sig') then got[nm][ext] = u break end
+                        end
+                    end
+                    for _, nm in ipairs({ 'meebsuite', 'goomsuite' }) do
+                        if got[nm].txt and got[nm].sig then l.manifest, l.sig = got[nm].txt, got[nm].sig break end
                     end
                     if (l.manifest == nil) or (l.sig == nil) then
                         U.err = string.format('%s %s is out but not signed yet: it is offered once it is.', src.name, l.version)
