@@ -1,7 +1,7 @@
 ## MeebSwap next
 
 **New**
-- Gear grid: Copy to every character (its right-click menu, or `/meeb grid copy`) sends its spot, scale, opacity, background and lock to your other characters, so you set it up once.
+- Gear grid: Copy to every character (its right-click menu, its settings page, or `/meeb grid copy`) sends its spot, scale, opacity, background and lock to your other characters, so you set it up once. Characters already logged in with the grid shown take it within a few seconds, with no reload.
 
 ## MeebSwap 0.99.11
 
