@@ -122,6 +122,16 @@ local function gun_clash(set)
     return set.gunWin, set.gunTwins
 end
 
+-- A near-miss word in the set's name (gceditactions NameHint): the word and the name it likely meant, per edit.
+local function name_hint(set)
+    if (ctx.actions == nil) or (ctx.actions.NameHint == nil) then return nil end
+    if set.hintVer ~= editorState.document.revision then
+        local ok, word, meant = pcall(ctx.actions.NameHint, set)
+        set.hintWord, set.hintMeant, set.hintVer = ok and word or nil, ok and meant or nil, editorState.document.revision
+    end
+    return set.hintWord, set.hintMeant
+end
+
 local function set_completion_tip(set, status)
     if set.code or set.extra then
         return 'Code-defined or nested set: slot completeness cannot be determined without executing Lua.'
@@ -144,6 +154,11 @@ local function set_completion_tip(set, status)
             .. ' RP.'
     end
     if status.edited then detail = detail .. '\nIncludes unsaved edits.' end
+    local word, meant = name_hint(set)
+    if word ~= nil then
+        detail = detail .. '\nNothing reads "' .. word .. '" in this name: did you mean ' .. meant .. '? (Set names: '
+            .. 'docs/set-naming.md)'
+    end
     local win, twins = gun_clash(set)
     if win ~= nil then
         detail = detail .. '\nSame gun as ' .. table.concat(twins, ', ') .. ' (case, spaces and _ ignored): only '
@@ -155,6 +170,7 @@ end
 local function has_issue(set)
     local status = set_status(set)
     return status.missing > 0 or status.empty > 0 or #status.unfinished > 0 or (gun_clash(set) ~= nil)
+        or (name_hint(set) ~= nil)
 end
 
 -- Nothing seems to look for it (gceditactions Unused), redone when the set list or an edit changes.

@@ -19,6 +19,8 @@ A missing set is skipped. Make one by name in the editor and it is worn.
 
 ## Set names
 
+Full rules, every ending and the editor's checks: [Set naming](set-naming.md).
+
 | Set | Worn |
 |---|---|
 | `['Savage Blade']`, `['Savage Blade_Acc']` | that WS; with `/mset acc` |

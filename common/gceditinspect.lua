@@ -1634,6 +1634,14 @@ local function draw_set(set)
         if imgui.IsItemHovered() then
             set_tip('Fill this set from another (Dt, Idle...), then change only what differs.')
         end
+        if (set.parentName == nil) and (set.code == nil) and not set.extra and not string.match(set.lname, '^weapon_')
+            and item('Create sets from this...##gcedit_versions') then
+            editorState.ui.requestVersions = set.name
+        end
+        if imgui.IsItemHovered() then
+            set_tip('The layered sets this one can have (Midshot_<gun>, Tp_Acc, Cure_Self, Idle_Refresh...), each '
+                .. 'named and checked: tick, Make. Or an ending of your own.')
+        end
         if item('Compare...##gcedit') then
             editorState.ui.copyFind[1], editorState.ui.pickMode = '', 'compare'
             editorState.ui.openSetChooser = true

@@ -367,6 +367,176 @@ local function draw_weapon_sets()
     imgui.EndPopup()
 end
 
+-- == Create sets from this: the layered sets a set can have, by the naming rules (docs/set-naming.md), each named
+-- and checked; tick, then Make (empty overlays, or copies). aryl 12-17. ==
+local function version_rows(set)
+    local doc, rows, seen = editorState.document, {}, {}
+    local A = ctx.actions
+    local l = set.lname
+    local shot = A.IsShot(set.name)
+    local st = {}
+    local a = A.ActionFor(set, st)
+    local ev = (a ~= nil) and a.event or nil
+    local function row(group, name, why)
+        if (name == nil) or seen[string.lower(name)] then return end
+        seen[string.lower(name)] = true
+        local s = doc.model.byLower[string.lower(name)]
+        rows[#rows + 1] = { group = group, name = name, why = why, have = (s ~= nil) and not doc.deleted[s.name],
+            tick = { false } }
+    end
+    local msets = {}
+    for _, m in ipairs(setFile.MeleeModes(doc.model.text, doc.newModes)) do
+        if string.lower(m) ~= 'default' then msets[#msets + 1] = m end
+    end
+    local rsets = (setFile.RangedModes ~= nil) and setFile.RangedModes(doc.model.text) or {}
+    -- weapon modes: gcinclude weaponVariant (ByName / EquipMode / EquipIdle); a shot set by its own name
+    for _, w in ipairs(A.WeaponModes()) do
+        if string.lower(w) ~= 'none' then
+            row('Weapon mode (/wm)', shot and (set.name .. '_' .. w) or A.VariantName(set, w), 'while /wm is ' .. w)
+        end
+    end
+    if shot then
+        for _, g in ipairs(A.FileGuns()) do
+            row('Gun in Range', set.name .. '_' .. g.key, 'while ' .. g.item .. ' is in Range, on a /wm mode with no '
+                .. set.name .. '_<mode>')
+        end
+        for _, m in ipairs(rsets) do row('Ranged mode (/rset)', set.name .. '_' .. m, 'with /rset ' .. m) end
+        if (#rsets == 0) then
+            for _, m in ipairs(msets) do row('Melee mode (/mset)', set.name .. '_' .. m, 'with /mset ' .. m) end
+        end
+        if string.lower(set.name) == 'midshot' then row('Other', 'Midshot_TrueShot', 'in the gun\'s True Shot range') end
+    elseif (ev == 'Midcast') or (ev == 'Precast') then
+        if ev == 'Midcast' then
+            row('Spell target and state', set.name .. '_Self', 'cast on yourself')
+            row('Spell target and state', set.name .. '_Others', 'cast on a party member')
+            row('Spell target and state', set.name .. '_Burst', 'a nuke landing in a skillchain')
+            row('Spell target and state', set.name .. '_Dt', 'with /dt')
+            for _, m in ipairs((setFile.MagicModes ~= nil) and setFile.MagicModes(doc.model.text) or {}) do
+                row('Magic mode (/magset)', set.name .. '_' .. m, 'with /magset ' .. m)
+            end
+        end
+    else
+        -- /mset: EquipMode (Tp_, Ws_) and ByName (Dt, a WS's or ability's own set); not Idle (/idleset) or the rest
+        local takes = (l == 'dt') or (((ev == 'Weaponskill') or (ev == 'Ability')) and (a.action == set.name))
+        for _, m in ipairs(msets) do
+            local n = ((l == 'tp_default') or (l == 'ws_default')) and (string.sub(set.name, 1, 2) .. '_' .. m)
+                or (takes and (set.name .. '_' .. m) or nil)
+            row('Melee mode (/mset)', n, 'with /mset ' .. m)
+        end
+        if (ev == 'Weaponskill') and (st.wsset == nil) then
+            -- gcinclude WearChildren: Ws_Default's children drop _Default (Ws_LowBuff, Ws_Dt)
+            local wb = (l == 'ws_default') and 'Ws' or set.name
+            for _, k in ipairs({ { 'LowBuff', 'low' }, { 'HighBuff', 'high' }, { 'PDL', 'pdl' }, { 'Acc', 'acc' },
+                { 'SubtleBlow', 'sb' } }) do
+                row('WS mode (/wsset)', wb .. '_' .. k[1], 'with /wsset ' .. k[2])
+            end
+            row('Other', wb .. '_Dt', 'with /dt')
+        end
+        if l == 'idle' then
+            for _, m in ipairs({ 'Refresh', 'Regen', 'Regain', 'Reraise' }) do
+                row('Idle mode (/idleset)', 'Idle_' .. m, 'with /idleset ' .. string.lower(m))
+            end
+        end
+    end
+    return rows
+end
+
+local function draw_versions()
+    local ui = editorState.ui
+    if ui.requestVersions ~= nil then
+        local set = editorState.document.model.byName[ui.requestVersions]
+        ui.requestVersions = nil
+        if set ~= nil then
+            ui.versions = { base = set, rows = version_rows(set), copy = { false }, custom = { '' } }
+            imgui.OpenPopup('##gcedit_versions')
+        end
+    end
+    if not imgui.BeginPopup('##gcedit_versions') then return end
+    local V = ui.versions
+    if V ~= nil then
+        imgui.TextColored(palette.section, 'Create sets from ' .. V.base.name)
+        imgui.PushTextWrapPos(540)
+        imgui.TextColored(palette.dim, 'Each goes on over ' .. V.base.name .. ' when its mode is on. Tick the ones '
+            .. 'whose gear should differ, then Make. Nothing is written until Save + reload. Names: docs/set-naming.md.')
+        imgui.PopTextWrapPos()
+        imgui.Checkbox('Start as a copy of ' .. V.base.name .. '##gcv_copy', V.copy)
+        if imgui.IsItemHovered() then
+            set_tip('Off (the default): an empty layer; fill only what differs, and later changes to ' .. V.base.name
+                .. ' still apply.\nOn: a full copy, which then no longer follows it.')
+        end
+        local lh = (imgui.GetFrameHeightWithSpacing ~= nil) and imgui.GetFrameHeightWithSpacing() or 24
+        local borders = ImGuiChildFlags_Borders or ImGuiChildFlags_Border or 1
+        imgui.BeginChild('##gcv_list', { 540, math.min(360, (#V.rows + 6) * lh) }, borders)
+        local group = nil
+        if #V.rows == 0 then imgui.TextColored(palette.dim, 'No built-in layers for this set: type an ending below.') end
+        for i, r in ipairs(V.rows) do
+            if r.group ~= group then
+                group = r.group
+                imgui.TextColored(palette.section, group)
+            end
+            if r.have then
+                imgui.TextColored(palette.dim, '  ' .. r.name .. '  (have)')
+            else
+                imgui.Checkbox(r.name .. '##gcv' .. i, r.tick)
+            end
+            imgui.SameLine()
+            imgui.TextColored(palette.dim, r.why)
+        end
+        imgui.EndChild()
+        -- an ending of your own: the name previewed and checked (exists, near-miss word)
+        imgui.PushItemWidth(260)
+        imgui.InputTextWithHint('##gcv_custom', 'Or an ending of your own: Acc, Naegling', V.custom, 40)
+        imgui.PopItemWidth()
+        local suf = string.gsub(string.gsub(V.custom[1] or '', '^%s*(.-)%s*$', '%1'), '^_+', '')
+        local custom = (suf ~= '') and (V.base.name .. '_' .. suf) or nil
+        local customOk = false
+        if custom ~= nil then
+            local word, meant = nil, nil
+            if ctx.actions.NameHint ~= nil then
+                local ok, w2, m2 = pcall(ctx.actions.NameHint, { name = custom, lname = string.lower(custom) })
+                if ok then word, meant = w2, m2 end
+            end
+            if has_set(custom) then
+                imgui.TextColored(palette.warn, custom .. ' exists (names ignore case).')
+            elseif string.find(suf, '[\r\n]') then
+                imgui.TextColored(palette.bad, 'One line.')
+            else
+                customOk = true
+                imgui.TextColored(palette.dim, 'Makes ' .. custom)
+                if word ~= nil then
+                    imgui.TextColored(palette.warn, 'Nothing reads "' .. word .. '": did you mean ' .. meant .. '?')
+                end
+            end
+        end
+        local n = customOk and 1 or 0
+        for _, r in ipairs(V.rows) do
+            if r.tick[1] and not r.have then n = n + 1 end
+        end
+        if make_button('Make ' .. n .. '##gcv_make') and (n > 0) then
+            local from = V.copy[1] and V.base or nil
+            local made, first = {}, nil
+            local function mk(name)
+                if has_set(name) then return end
+                make_set(name, from, true)
+                local s = editorState.document.model.byName[name]
+                if (s ~= nil) and (s.after == nil) and not V.base.new then s.after = V.base.name end
+                made[#made + 1] = name
+                first = first or name
+            end
+            for _, r in ipairs(V.rows) do
+                if r.tick[1] and not r.have then mk(r.name) end
+            end
+            if customOk then mk(custom) end
+            if (first ~= nil) and (go_to ~= nil) then pcall(go_to, first) end
+            feedback('Made ' .. table.concat(made, ', ') .. ' (unsaved): fill what differs, then Save + reload.')
+            imgui.CloseCurrentPopup()
+        end
+        imgui.SameLine()
+        if imgui.Button('Cancel##gcv_cancel') then imgui.CloseCurrentPopup() end
+    end
+    imgui.EndPopup()
+end
+
 -- A new /mset mode's sets: <set>_<mode> over each base the engine lays a melee mode over (gcinclude.EquipMode:
 -- Tp_, Ws_; ByName: Dt and the sets named for a weapon skill or ability). Tp_ and Ws_ start ticked.
 local function mset_set_rows(mode)
@@ -2577,6 +2747,7 @@ end
 
     return { draw_over = draw_over, draw_picker = draw_picker, fill_list = fill_list, draw_fill = draw_fill,
         draw_weapon_sets = draw_weapon_sets,
+        draw_versions = draw_versions,
         draw_mset_mode = draw_mset_mode,
         draw_wm_mode = draw_wm_mode,
         draw_put_in = draw_put_in, draw_upgrade = draw_upgrade,

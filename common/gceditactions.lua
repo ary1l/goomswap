@@ -920,6 +920,22 @@ function actionModel.New(context)
         return (l == 'preshot') or (l == 'midshot')
     end
     local function gun_norm(x) return (string.gsub(string.lower(tostring(x or '')), '[^%w]', '')) end
+    -- The guns (Range items) in the file's Weapon_ sets: { key = GunKey, item = name, mode = Weapon_ set }, once each.
+    local function file_guns()
+        local out, seen = {}, {}
+        if (gearEngine == nil) or (gearEngine.GunKey == nil) then return out end
+        for _, s in ipairs(document.model.list) do
+            if (s.parentName == nil) and string.match(s.lname, '^weapon_') and not (document.deleted or {})[s.name] then
+                local v = current(s, 'Range')
+                local key = ((v ~= nil) and (v.kind == 'item')) and gearEngine.GunKey(v.name) or nil
+                if (key ~= nil) and not seen[string.lower(key)] then
+                    seen[string.lower(key)] = true
+                    out[#out + 1] = { key = key, item = v.name, set = s.name }
+                end
+            end
+        end
+        return out
+    end
     -- Preshot_/Midshot_ sets that match each other loosely (gcinclude GunSet: case, spaces, _ and punctuation
     -- ignored): the one worn is the first by lower-case name. nil: the set is no shot set or has no twin.
     local function gun_twins(set)
@@ -2168,6 +2184,77 @@ function actionModel.New(context)
         return out
     end
 
+    -- The words a set name can end in (docs/set-naming.md; each checked in gcinclude/gcruntime): /wm, /mset, /rset,
+    -- /magset modes, /idleset (gcruntime IdleSet cycle), /wsset keys, spell children (SpellChildKeys), and the
+    -- engine's own endings; plus the guns in the file's Weapon_ sets (GunKey). Lower case -> as written.
+    local function name_words()
+        local out = {}
+        local function add(w)
+            if (type(w) == 'string') and (w ~= '') and (out[string.lower(w)] == nil) then out[string.lower(w)] = w end
+        end
+        for _, w in ipairs(weapon_modes()) do add(w) end
+        for _, m in ipairs(setFile.MeleeModes(document.model.text, document.newModes)) do add(m) end
+        for _, m in ipairs((setFile.RangedModes ~= nil) and setFile.RangedModes(document.model.text) or {}) do add(m) end
+        for _, m in ipairs((setFile.MagicModes ~= nil) and setFile.MagicModes(document.model.text) or {}) do add(m) end
+        for _, m in ipairs({ 'Refresh', 'Regen', 'Regain', 'Reraise', 'LowBuff', 'HighBuff', 'PDL', 'Acc',
+            'SubtleBlow', 'Self', 'Others', 'Burst', 'Dt', 'DW', 'Proc', '2h', '1h', 'Precast', 'TrueShot', 'Received',
+            'Default' }) do add(m) end
+        for _, g in ipairs(file_guns()) do add(g.key) end
+        return out
+    end
+    local function edit_distance(a, b)
+        local prev = {}
+        for j = 0, #b do prev[j] = j end
+        for i = 1, #a do
+            local cur = { [0] = i }
+            for j = 1, #b do
+                cur[j] = math.min(prev[j] + 1, cur[j - 1] + 1,
+                    prev[j - 1] + ((string.sub(a, i, i) == string.sub(b, j, j)) and 0 or 1))
+            end
+            prev = cur
+        end
+        return prev[#b]
+    end
+    -- A name whose ending looks like a typo of a known word (Midshot_Armagedon, Tp_Ac): the word and the name it
+    -- likely meant, else nil. Only near misses in words of 5+ letters (1 letter off, 2 for 7+), so a job file's own endings
+    -- (MNK's _Impetus) stay quiet. A shot set's gun part counts as one word (Midshot_Death_Penalty).
+    local function name_hint(set)
+        if (set.code ~= nil) or set.extra or (set.parentName ~= nil) then return nil end
+        local n, base, rest = set.name, nil, nil
+        local i = #n
+        while i > 1 do
+            if string.sub(n, i, i) == '_' then
+                local b = string.sub(n, 1, i - 1)
+                if has_set(b) or has_set(b .. '_Default') then base, rest = b, string.sub(n, i + 1) break end
+            end
+            i = i - 1
+        end
+        if base == nil then return nil end
+        local words = name_words()
+        if is_shot(base) then
+            for _, g in ipairs(file_guns()) do
+                if gun_norm(rest) == gun_norm(g.key) then return nil end
+            end
+        end
+        local parts = {}
+        for w in string.gmatch(rest, '[^_]+') do parts[#parts + 1] = w end
+        for k, w in ipairs(parts) do
+            local lw = string.lower(w)
+            if (words[lw] == nil) and (#lw >= 5) then -- short ones (Idle_Pdt) too easily a word of your own
+                local best, bd = nil, (#lw >= 7) and 3 or 2
+                for lk, word in pairs(words) do
+                    local d = edit_distance(lw, lk)
+                    if (d > 0) and (d < bd) then best, bd = word, d end
+                end
+                if best ~= nil then
+                    parts[k] = best
+                    return w, base .. '_' .. table.concat(parts, '_')
+                end
+            end
+        end
+        return nil
+    end
+
     -- A shot set another matches loosely (Midshot_DeathPenalty, Midshot_Death_Penalty): the one worn, else nil.
     local function GunClash(set)
         local t = gun_twins(set)
@@ -2180,6 +2267,9 @@ function actionModel.New(context)
     return {
         Layers = layers_of,
         GunClash = GunClash,
+        NameHint = name_hint,
+        FileGuns = file_guns,
+        IsShot = is_shot,
         IsSetLabel = is_set_label,
         Labels = labels_of,
         RecordsFor = records_for,
