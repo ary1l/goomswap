@@ -1,4 +1,4 @@
-## MeebSwap next
+## MeebSwap 0.99.11
 
 **Fixed**
 - The "won't go on" ammo stop from 0.99.10 is gone: it could stop set ammo like BLU's pebble by mistake. Ammo that doesn't fit your ranged weapon is still never sent.
