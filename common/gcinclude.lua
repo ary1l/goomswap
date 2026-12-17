@@ -2747,7 +2747,7 @@ end
 -- Fit (LandSandBoat src/map/utils/charutils.cpp EquipItem, SLOT_RANGED/SLOT_AMMO): the same skill (25 Archery, 26
 -- Marksmanship) and, but for Archery, the same subskill (0 crossbow/bolt, 1 gun/bullet, 2 cannon/shell). Both kinds by
 -- item from common/gctrueshotdata.lua (it holds range weapons and ammo); TrueShotWeapons names a weapon's kind too.
--- An item not in that table (a tathlum, pet food, a server's own item) is left alone; AmmoRefusedNow is the backstop.
+-- An item not in that table (a tathlum, pet food, a server's own item) is left alone.
 local AmmoFit = { group = { longbow = 'bow', shortbow = 'bow', crossbow = 'crossbow', gun = 'gun', cannon = 'cannon' },
     byName = nil }
 function AmmoFit.kind(name) -- 'longbow' .. 'cannon', or nil
@@ -2801,87 +2801,6 @@ function gcinclude.AmmoFor(range, ammo)
         if (wk == nil) or (AmmoFit.group[wk] == AmmoFit.group[rk]) then return want end
     end
     return false
-end
-
--- Ammo the game won't put on (bullets with a crossbow, ammo not in your bags): LAC sends it again every packet and
--- the character blinks (dev 12-16: an AFK character with a crossbow and bullets in Ammo mode blinked for hours). The
--- item data Ashita gives has no ammo kind (AmmoFor), so it is told by what happens: the same ammo sent AmmoTryCount
--- times over AmmoTryWait s or more, never worn, with the same Range worn all along, is held off Ammo while that Range
--- stays on (AmmoRefuseHold s at most, then tried again), and said once per ammo and range weapon.
-gcinclude.AmmoTryCount, gcinclude.AmmoTryWait, gcinclude.AmmoRefuseHold = 4, 5, 60
-gcinclude.AmmoTries, gcinclude.AmmoRefused, gcinclude.AmmoRefusedSaid = {}, {}, {}
-local AMMO_SKIP = { remove = true, displaced = true, ignore = true }
--- Only while an Ammo mode (/ammoset) or a Range pick (/rw) is set (dev 12-17: BLU's set ammo, a pebble, was held
--- in Odyssey with neither set): ammo that only comes from sets is sent as LAC always did.
-local function ammoPicked()
-    if (gcdisplay == nil) or (gcdisplay.GetCycle == nil) then return false end
-    for _, c in ipairs({ 'Ammo', 'Range' }) do
-        local v = gcdisplay.GetCycle(c)
-        if (type(v) == 'string') and (v ~= 'None') and (v ~= 'Unknown') then return true end
-    end
-    return false
-end
-gcinclude.AmmoPicked = ammoPicked
-local function wornItemId(slot)
-    local e = (gEquip ~= nil) and gEquip.GetCurrentEquip(slot) or nil
-    return (e ~= nil) and (e.Item ~= nil) and e.Item.Id or 0
-end
-local function idName(id)
-    if (id == nil) or (id == 0) then return nil end
-    local r = AshitaCore:GetResourceManager():GetItemById(id)
-    return (r ~= nil) and (r.Name ~= nil) and r.Name[1] or nil
-end
-local function ammoKey(item)
-    local name = (type(item) == 'table') and item.Name or item
-    if (type(name) ~= 'string') then return nil end
-    local key = string.lower(name)
-    if AMMO_SKIP[key] then return nil end
-    return key, name
-end
-function gcinclude.AmmoRefusedNow(item)
-    local key = ammoKey(item)
-    if (key == nil) then return false end
-    local g = gcinclude.AmmoRefused[key]
-    if (g == nil) then return false end
-    if not ammoPicked() then gcinclude.AmmoRefused[key], gcinclude.AmmoTries[key] = nil, nil; return false end
-    if (os.clock() < g.till) and (wornItemId(3) == g.range) then return true end
-    gcinclude.AmmoRefused[key], gcinclude.AmmoTries[key] = nil, nil -- another Range (or the wait is over): tried again
-    return false
-end
--- ProcessBuffer: this ammo is going out; rangeItem = the Range in the same swap (nil: the worn one stays)
-function gcinclude.NoteAmmoSent(item, rangeItem)
-    local key, name = ammoKey(item)
-    if (key == nil) then return end
-    if not ammoPicked() then gcinclude.AmmoTries[key] = nil; return end
-    local worn = idName(wornItemId(4))
-    if (worn ~= nil) and (string.lower(worn) == key) then gcinclude.AmmoTries[key] = nil; return end
-    local range = wornItemId(3)
-    local rangeName = idName(range)
-    -- a Range swap in this same buffer, or zoning: not counted
-    if ((rangeItem ~= nil) and ((rangeName == nil) or (string.lower(rangeName) ~= string.lower(tostring(rangeItem.Name)))))
-        or ((gcinclude.Zoning ~= nil) and gcinclude.Zoning()) then
-        gcinclude.AmmoTries[key] = nil
-        return
-    end
-    local now = os.clock()
-    local t = gcinclude.AmmoTries[key]
-    local wornId = wornItemId(4)
-    -- the worn Ammo changed between sends (another set's item went on): not refused, so counting starts again
-    if (t == nil) or (t.range ~= range) or (t.worn ~= wornId) or (now - t.first > 30) then
-        gcinclude.AmmoTries[key] = { first = now, n = 1, range = range, worn = wornId }
-        return
-    end
-    t.n = t.n + 1
-    if (t.n >= gcinclude.AmmoTryCount) and (now - t.first >= gcinclude.AmmoTryWait) then
-        gcinclude.AmmoRefused[key] = { range = range, till = now + gcinclude.AmmoRefuseHold }
-        gcinclude.AmmoTries[key] = nil
-        local said = key .. '|' .. tostring(range)
-        if not gcinclude.AmmoRefusedSaid[said] then
-            gcinclude.AmmoRefusedSaid[said] = true
-            gcinclude.Say(name .. ' won\'t go on' .. ((rangeName ~= nil) and (' with ' .. rangeName) or '')
-                .. ', so MeebSwap stops trying while that stays on. Change Ammo mode (/ammoset) or the ranged weapon.')
-        end
-    end
 end
 
 function gcinclude.WrapBuffer()
@@ -2962,17 +2881,6 @@ function gcinclude.WrapBuffer()
                 rec('RecWrite', 4, 'ignore', false, false, 'Ammo not sent: ' .. tostring(ammo.Name)
                     .. ' does not fit ' .. tostring(range.Name) .. ' (RangeAmmo has no pick for it)')
                 shadow[4] = nil
-            end
-        end
-        -- Ammo the game turned down with this Range (AmmoRefusedNow): not sent again every packet
-        local ammoNow = shadow[4]
-        if (ammoNow ~= nil) and (gcinclude ~= nil) and (gcinclude.AmmoRefusedNow ~= nil) then
-            if gcinclude.AmmoRefusedNow(ammoNow) then
-                gEquip.GcRawToBuffer(4, { Name = 'ignore' })
-                shadow[4] = nil
-                rec('RecWrite', 4, 'ignore', false, false, 'Ammo held: the game would not put it on with this Range')
-            else
-                pcall(gcinclude.NoteAmmoSent, ammoNow, shadow[3])
             end
         end
         rec('RecEnd')

@@ -1,8 +1,7 @@
 ## MeebSwap next
 
 **Fixed**
-- The "won't go on" ammo stop only applies while you've picked an Ammo mode (/ammoset) or a ranged weapon (/rw). Ammo that comes only from your sets (like BLU's pebble) is sent as before.
-- The same stop no longer trips when your sets just swap the ammo slot back and forth (one set's ammo, then another's): it only counts while the worn ammo stays the same.
+- The "won't go on" ammo stop from 0.99.10 is gone: it could stop set ammo like BLU's pebble by mistake. Ammo that doesn't fit your ranged weapon is still never sent.
 
 ## MeebSwap 0.99.10
 
