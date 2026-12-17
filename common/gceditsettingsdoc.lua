@@ -130,7 +130,7 @@ local job = {
     { 'THSkip', 'Spells /th leaves alone on this job, on top of the THSkip setting.', "{ 'Absorb-TP' }" },
     { 'CureObi', 'Hachirin-no-Obi on Cure, Cura, Curaga in Light day or weather: true or false here wins over ElementGear.Cures.', 'true', 'ElementGear.Cures' },
     { 'SafeAmmo', "Ammo put on when a shot is stopped for blocked ammo (Hauksbok): a name, or by its last word.", "{ Bullet = 'Chrono Bullet', Arrow = 'Chrono Arrow' }" },
-    { 'RangeAmmo', 'With that range weapon on, ammo of another kind (Arrow, Bullet, Bolt) becomes this one.', "{ ['Sparrowhawk +2'] = 'Chrono Arrow' }" },
+    { 'RangeAmmo', "Ammo that fits the ranged weapon. Key: a weapon's name or a kind (Bow, Longbow, Shortbow, Crossbow, Gun, Cannon). Value: one ammo, or { TP = ..., WS = ... } (WS while weaponskilling). A set's own ammo stays when it fits; ammo that doesn't becomes this pick, or isn't sent when there is none.", "{ Gun = { TP = 'Chrono Bullet', WS = 'Living Bullet' }, Crossbow = 'Quelling Bolt' }" },
     { 'CORmsg', 'COR: lucky and unlucky roll number messages.', nil, 'true' },
     { 'LockstyleSet', '/lockstyleset N 4s after load and job change, on this job.', '3', 'the LockstyleSet setting' },
     { 'BluMagPhysical', "BLU: physical Blue Magic (the rules' BluPhysical).", "{ 'Sinker Drill', 'Heavy Strike' }",
@@ -208,7 +208,7 @@ local names = {
     AlwaysDualWield = 'Always dual wield', MeleeModes = '/mset modes', RangedModes = '/rset modes', MagicModes = '/magset modes',
     MagicModesKeepWeapons = '/magset keeps weapons', NukeModes = 'Old /nukeset modes',
     ['profile.Packer'] = 'Packer', CureObi = 'Obi on cures', SafeAmmo = 'Ammo when a shot is stopped',
-    RangeAmmo = 'Ammo per range weapon', CORmsg = 'Lucky / unlucky roll messages',
+    RangeAmmo = 'Ammo per ranged weapon or kind', CORmsg = 'Lucky / unlucky roll messages',
 }
 local categories = {
     { 'Common', { 'DTGearHPP', 'RefreshGearMPP', 'RegenGearHPP', 'WeaponTPGuard', 'MoonshadeTP', 'Messages', 'LockstyleSet',

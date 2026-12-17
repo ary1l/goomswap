@@ -323,7 +323,7 @@ profile.OnLoad = function()
     gcinclude.SafeAmmo = { Bullet = 'Chrono Bullet', Arrow = 'Chrono Arrow' }; -- keyed by the blocked ammo's last word; add Bolt if you use one
     gcinclude.WeaponModes = {'None', 'Naegling'}; -- /wm: melee pair
     gcinclude.RangeModes = {'None', 'Annihilator', 'Fomalhaut', 'Armageddon', 'Gastraphetes', 'Sparrowhawk +2'}; -- /rw: bow or gun
-    gcinclude.RangeAmmo = { ['Sparrowhawk +2'] = 'Chrono Arrow' }; -- a bow's arrows replace the sets' bullets; add Gastraphetes = '<your bolt>'
+    gcinclude.RangeAmmo = { Bow = 'Chrono Arrow', Gun = 'Chrono Bullet' }; -- ammo that fits: a set's bullets become arrows with a bow; by kind (Bow, Crossbow, Gun, Cannon) or weapon name, one ammo or { TP = '...', WS = '...' }
     gcinclude.DefaultWeapons = { Weapons = 'Naegling', Range = 'Annihilator' }; -- /wm default puts both back
     gcinclude.settings.RefreshGearMPP = 0; -- no auto Idle_Refresh on this job; /autogear refresh 60 (or set it here) to turn it on
     -- Rules (/meeb edit, RULES): when this, wear that, as data. A rule with at = goes on where gcinclude.RulesAt(...) is in the handlers below.

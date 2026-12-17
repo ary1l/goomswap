@@ -2689,20 +2689,68 @@ function gcinclude.NoteMainAway(main, sub)
         .. ' stays off Sub until a main weapon is on.')
 end
 
--- RangeAmmo = { ['Sparrowhawk +2'] = 'Chrono Arrow' }: with that range weapon on, ammo of another kind (the name's
--- last word: Arrow, Bullet, Bolt) is swapped for this one. The item data Ashita gives has no ammo kind, so the
--- job file says it; nil = keep the ammo as is.
-function gcinclude.AmmoFor(range, ammo)
-    local map = gcinclude.RangeAmmo
-    if (type(map) ~= 'table') or (type(range) ~= 'string') or (type(ammo) ~= 'string') then return nil end
-    local want = nil
-    for k, v in pairs(map) do
-        if (string.lower(k) == string.lower(range)) then want = v end
+-- Ammo that fits the Range (dev 12-17, a tester's idea). RangeAmmo keys: a range weapon's name, or a kind: Bow
+-- (Longbow, Shortbow), Crossbow, Gun, Cannon; a name wins over a kind, Longbow/Shortbow over Bow. Value: one ammo, or
+-- { TP = 'Chrono Bullet', WS = 'Living Bullet' } (WS while weaponskilling, TP else; one missing: the other is used).
+-- A set's own ammo stays when it fits the Range (a magical WS set's bullet); ammo that doesn't fit becomes the pick
+-- here, and with no pick it is not sent (Ammo stays as worn) instead of being sent with a Range it can't go with.
+-- Fit (LandSandBoat src/map/utils/charutils.cpp EquipItem, SLOT_RANGED/SLOT_AMMO): the same skill (25 Archery, 26
+-- Marksmanship) and, but for Archery, the same subskill (0 crossbow/bolt, 1 gun/bullet, 2 cannon/shell). Both kinds by
+-- item from common/gctrueshotdata.lua (it holds range weapons and ammo); TrueShotWeapons names a weapon's kind too.
+-- An item not in that table (a tathlum, pet food, a server's own item) is left alone; AmmoRefusedNow is the backstop.
+local AmmoFit = { group = { longbow = 'bow', shortbow = 'bow', crossbow = 'crossbow', gun = 'gun', cannon = 'cannon' },
+    byName = nil }
+function AmmoFit.kind(name) -- 'longbow' .. 'cannon', or nil
+    if (type(name) ~= 'string') then return nil end
+    local over = (type(gcinclude.settings) == 'table') and (type(gcinclude.settings.TrueShotWeapons) == 'table')
+        and gcinclude.settings.TrueShotWeapons or nil
+    if (over ~= nil) then
+        for k, v in pairs(over) do
+            if (type(k) == 'string') and (string.lower(k) == string.lower(name)) and AmmoFit.group[v] then return v end
+        end
     end
-    local function kind(n) return string.lower(string.match(n, '(%a+)%s*$') or '') end
-    local shot = { arrow = true, bullet = true, bolt = true } -- anything else in Ammo (Ampulla, tathlum, remove) stays
-    if (type(want) == 'string') and shot[kind(ammo)] and (kind(want) ~= kind(ammo)) then return want end
-    return nil
+    if (AmmoFit.byName == nil) then -- once: the table's items by their (lower case) name
+        AmmoFit.byName = {}
+        tsKindOf(0)
+        local res = AshitaCore:GetResourceManager()
+        for id, k in pairs(tsKinds or {}) do
+            local r = res:GetItemById(id)
+            local n = (r ~= nil) and (r.Name ~= nil) and r.Name[1] or nil
+            if (type(n) == 'string') and (n ~= '') then AmmoFit.byName[string.lower(n)] = k end
+        end
+    end
+    return AmmoFit.byName[string.lower(name)]
+end
+function AmmoFit.pick(rangeName, kind)
+    local map = gcinclude.RangeAmmo
+    if (type(map) ~= 'table') then return nil end
+    local want = {}
+    for k, v in pairs(map) do
+        if (type(k) == 'string') then want[string.lower(k)] = v end
+    end
+    local v = want[string.lower(rangeName)]
+    if (v == nil) then v = want[kind] end
+    if (v == nil) then v = want[AmmoFit.group[kind]] end
+    if (type(v) == 'table') then
+        local a = gData.GetAction()
+        local tp, ws = v.TP or v.Tp or v.tp, v.WS or v.Ws or v.ws
+        if (a ~= nil) and (a.ActionType == 'Weaponskill') then v = ws or tp else v = tp or ws end
+    end
+    return (type(v) == 'string') and (v ~= '') and v or nil
+end
+-- The ammo to send instead (a name), false = don't send this ammo, nil = it fits (or isn't known): send it as is.
+function gcinclude.AmmoFor(range, ammo)
+    if (type(range) ~= 'string') or (type(ammo) ~= 'string') then return nil end
+    local skip = { remove = true, displaced = true, ignore = true }
+    if skip[string.lower(range)] or skip[string.lower(ammo)] then return nil end
+    local rk, ak = AmmoFit.kind(range), AmmoFit.kind(ammo)
+    if (rk == nil) or (ak == nil) or (AmmoFit.group[rk] == AmmoFit.group[ak]) then return nil end
+    local want = AmmoFit.pick(range, rk)
+    if (want ~= nil) and (string.lower(want) ~= string.lower(ammo)) then
+        local wk = AmmoFit.kind(want)
+        if (wk == nil) or (AmmoFit.group[wk] == AmmoFit.group[rk]) then return want end
+    end
+    return false
 end
 
 -- Ammo the game won't put on (bullets with a crossbow, ammo not in your bags): LAC sends it again every packet and
@@ -2835,15 +2883,20 @@ function gcinclude.WrapBuffer()
                 gcinclude.LastSubSent = sub.Name
             end
         end
-        -- RangeAmmo, only when this swap touches Range or Ammo (the worn gear is read only then)
-        if (type(gcinclude.RangeAmmo) == 'table') and ((shadow[3] ~= nil) or (shadow[4] ~= nil)) then
+        -- Ammo that fits the Range (AmmoFor, RangeAmmo), only when this swap touches Range or Ammo (worn gear read then)
+        if (shadow[3] ~= nil) or (shadow[4] ~= nil) then
             local worn = ((shadow[3] == nil) or (shadow[4] == nil)) and gData.GetEquipment() or {}
             local range, ammo = shadow[3] or worn.Range, shadow[4] or worn.Ammo
-            local fix = gcinclude.AmmoFor(range and range.Name, ammo and ammo.Name)
-            if (fix ~= nil) then
+            local ok, fix = pcall(gcinclude.AmmoFor, range and range.Name, ammo and ammo.Name)
+            if ok and (type(fix) == 'string') then
                 gEquip.GcRawToBuffer(4, { Name = fix })
                 rec('RecWrite', 4, fix, false, false, 'Ammo: ' .. fix .. ' for ' .. range.Name)
                 shadow[4] = { Name = string.lower(fix) } -- what goes out now
+            elseif ok and (fix == false) and (shadow[4] ~= nil) then
+                gEquip.GcRawToBuffer(4, { Name = 'ignore' })
+                rec('RecWrite', 4, 'ignore', false, false, 'Ammo not sent: ' .. tostring(ammo.Name)
+                    .. ' does not fit ' .. tostring(range.Name) .. ' (RangeAmmo has no pick for it)')
+                shadow[4] = nil
             end
         end
         -- Ammo the game turned down with this Range (AmmoRefusedNow): not sent again every packet

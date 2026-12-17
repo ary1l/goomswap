@@ -5,6 +5,7 @@ Auto True Shot now knows your bow, crossbow or gun by itself, and you can make T
 **New**
 - Auto True Shot reads the weapon kind from the item (longbow, shortbow, crossbow, gun, cannon; list from LandSandBoat), so most players need no TrueShotWeapons list. A TrueShotWeapons entry still wins. `/trueshot` shows the item and where its kind came from.
 - True Shot combo sets: in True Shot range, after `Midshot_TrueShot`, each set the shot wore gets its `<set>_TrueShot`, like `DoubleShot_TrueShot`, so you pick which pieces win when both apply.
+- Ammo that fits your ranged weapon: RangeAmmo now takes a kind (Bow, Crossbow, Gun, Cannon) as well as a weapon name, and a TP and a WS ammo, like `Gun = { TP = 'Chrono Bullet', WS = 'Living Bullet' }`. A set's own ammo stays when it fits (a magical WS set's bullet); ammo that doesn't fit the weapon you have on becomes your pick, or isn't sent at all.
 - Sets your job rules put on (like a Double Shot rule's set) now also get their /rset versions, like `DoubleShot_Acc`.
 
 **Fixed**
