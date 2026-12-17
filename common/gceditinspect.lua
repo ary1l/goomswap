@@ -1465,8 +1465,8 @@ local function draw_set(set)
         return
     end
     -- a set of sets (Buffs = { ['Aftermath: Lv.3'] = {...} }): its sets, and a new one by key
-    local holder = (set.children ~= nil) or ((set.parentName == nil) and not set.new and (set.close ~= nil)
-        and (set.count == 0) and BUFF_HOLDERS[set.lname])
+    local holder = (set.children ~= nil) or ((set.parentName == nil) and (set.new or (set.close ~= nil))
+        and (set.count == 0) and (BUFF_HOLDERS[set.lname] or string.match(set.lname, '^buffs_ws_')))
     if holder then
         local doc = editorState.document
         imgui.TextColored(palette.dim, 'A set per buff, worn while that buff is up. Click one to edit it.')

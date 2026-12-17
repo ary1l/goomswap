@@ -72,6 +72,32 @@ If two sets match the same gun, the first by name is worn and the editor's **Iss
 Two `/wm` modes on one gun (`Armageddon`, `DualArmageddon`): with only `Midshot_Armageddon`, both modes wear it.
 Make `Midshot_DualArmageddon` to give the second mode its own.
 
+## Buff sets: gear while a buff is up
+
+A buff set is not named with an ending. It sits inside a holder, keyed by the buff's name as the game's buff list shows it:
+
+| Holder | Worn |
+| --- | --- |
+| `Buffs` | idle and engaged |
+| `Buffs_Tp` | engaged only |
+| `Buffs_Idle` | idle only (not engaged) |
+| `Buffs_Ws` | on every weapon skill |
+| `Buffs_Ws_<WS>` | on that one weapon skill, over `Buffs_Ws` |
+| `Buffs_Precast`, `Buffs_Midcast` | on spells |
+
+Join buffs with `&` for a set worn only while all of them are up. Single buffs go on first (A to Z), then combos by size, so the biggest combo wins the slots they share.
+
+```lua
+['Buffs_Ws_Last Stand'] = {
+    ['Aftermath: Lv.3'] = { ... },          -- Last Stand while AM3 is up
+    ['Aftermath: Lv.3&Haste'] = { ... },    -- Last Stand while AM3 and Haste are both up
+},
+```
+
+On a weapon skill the order is: the WS's sets (with its /wm, /mset, /wsset, /dt layers), then `Buffs_Ws`, then `Buffs_Ws_<WS>`, then the Hoxne combos. A buff set doesn't change with /wm or /mset: for "AM3 only on one mode", use a job-file rule.
+
+The editor's More > Create sets from this... lists these under Buff for a WS set (Aftermath: Lv.3, each buff your file already has a buff set for, and Aftermath: Lv.3 & one of those), plus a box for a buff of your own that checks each name against the game's buff list.
+
 ## The editor's checks
 
 - **Issues** filter, and the set's hover: a word in a name that looks like a typo of a known ending

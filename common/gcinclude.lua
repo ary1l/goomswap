@@ -1361,6 +1361,12 @@ function gcinclude.WrapHoldHandlers()
                 if (gcdisplay.GetToggle('DTset') == true) then gcinclude.WearChildren(worn, {'Dt'}) end
                 gcinclude.CheckHoxneWs()
                 gcinclude.CheckBuffSets('Buffs_Ws')
+                -- one WS's own buff sets over those: ['Buffs_Ws_Last Stand'] = { ['Aftermath: Lv.3'] = {...},
+                -- ['Aftermath: Lv.3&Haste'] = {...} } (same rules as Buffs_Ws: & = every buff up, biggest combo wins)
+                local wsAct = gData.GetAction()
+                if (wsAct ~= nil) and (type(wsAct.Name) == 'string') then
+                    gcinclude.CheckBuffSets('Buffs_Ws_' .. wsAct.Name)
+                end
                 gcinclude.CheckHoxneWsCombos() -- Hoxne + buff over the plain buff sets
                 return r
             end, ...)
@@ -3594,7 +3600,7 @@ function gcinclude.CheckAminonLock()
 end
 
 -- Buffs (idle and engaged, HandleDefault), Buffs_Tp (engaged only) and Buffs_Idle (not engaged) over it, Buffs_Ws
--- (weaponskills), Buffs_Precast and Buffs_Midcast (spells): { [buff name] = set }, each worn while that buff is up,
+-- (weaponskills; then Buffs_Ws_<WS name> for that one WS), Buffs_Precast and Buffs_Midcast (spells): { [buff name] = set }, each worn while that buff is up,
 -- e.g. Buffs_Tp = { ['Saber Dance'] = {...} }. Name it as the buff list shows it.
 -- Combos join buffs with & (Buffs_Tp['Impetus&Footwork']) and are worn only while every buff is up.
 -- Order: single buffs A-Z, then combos by buff count, so the largest combo wins shared slots.

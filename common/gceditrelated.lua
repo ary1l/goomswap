@@ -377,12 +377,12 @@ local function version_rows(set)
     local st = {}
     local a = A.ActionFor(set, st)
     local ev = (a ~= nil) and a.event or nil
-    local function row(group, name, why)
+    local function row(group, name, why, holder, key)
         if (name == nil) or seen[string.lower(name)] then return end
         seen[string.lower(name)] = true
         local s = doc.model.byLower[string.lower(name)]
         rows[#rows + 1] = { group = group, name = name, why = why, have = (s ~= nil) and not doc.deleted[s.name],
-            tick = { false } }
+            tick = { false }, holder = holder, key = key }
     end
     local msets = {}
     for _, m in ipairs(setFile.MeleeModes(doc.model.text, doc.newModes)) do
@@ -432,6 +432,27 @@ local function version_rows(set)
             end
             row('Other', wb .. '_Dt', 'with /dt')
         end
+        -- buffs (gcinclude HandleWeaponskill: Buffs_Ws for every WS, then Buffs_Ws_<WS> for this one; & = all up):
+        -- Aftermath: Lv.3, each buff the file already keys a buff set by, and Aftermath: Lv.3 & the first of those
+        local holder = (l == 'ws_default') and 'Buffs_Ws'
+            or (((ev == 'Weaponskill') and (a.action == set.name)) and ('Buffs_Ws_' .. set.name) or nil)
+        if holder ~= nil then
+            local whom = (holder == 'Buffs_Ws') and 'any WS' or set.name
+            local am, buffs, bseen = 'Aftermath: Lv.3', {}, { ['aftermath: lv.3'] = true }
+            for _, s in ipairs(doc.model.list) do
+                if (s.parentName ~= nil) and (s.key ~= nil) and string.match(string.lower(s.parentName), '^buffs')
+                    and not string.find(s.key, '&', 1, true) and not bseen[string.lower(s.key)] then
+                    bseen[string.lower(s.key)] = true
+                    buffs[#buffs + 1] = s.key
+                end
+            end
+            local function brow(key, why)
+                row('Buff (' .. holder .. ')', setFile.ChildName(holder, key), why, holder, key)
+            end
+            brow(am, whom .. ', while ' .. am .. ' is up')
+            for _, b in ipairs(buffs) do brow(b, whom .. ', while ' .. b .. ' is up') end
+            brow(am .. '&' .. (buffs[1] or 'Haste'), whom .. ', while both are up (wins over each alone)')
+        end
         if l == 'idle' then
             for _, m in ipairs({ 'Refresh', 'Regen', 'Regain', 'Reraise' }) do
                 row('Idle mode (/idleset)', 'Idle_' .. m, 'with /idleset ' .. string.lower(m))
@@ -447,7 +468,10 @@ local function draw_versions()
         local set = editorState.document.model.byName[ui.requestVersions]
         ui.requestVersions = nil
         if set ~= nil then
-            ui.versions = { base = set, rows = version_rows(set), copy = { false }, custom = { '' } }
+            local rows = version_rows(set)
+            local bh = nil
+            for _, r in ipairs(rows) do bh = bh or r.holder end
+            ui.versions = { base = set, rows = rows, copy = { false }, custom = { '' }, buff = { '' }, holder = bh }
             imgui.OpenPopup('##gcedit_versions')
         end
     end
@@ -456,7 +480,7 @@ local function draw_versions()
     if V ~= nil then
         imgui.TextColored(palette.section, 'Create sets from ' .. V.base.name)
         imgui.PushTextWrapPos(540)
-        imgui.TextColored(palette.dim, 'Each goes on over ' .. V.base.name .. ' when its mode is on. Tick the ones '
+        imgui.TextColored(palette.dim, 'Each goes on over ' .. V.base.name .. ' when its mode or buff is on. Tick the ones '
             .. 'whose gear should differ, then Make. Nothing is written until Save + reload. Names: docs/set-naming.md.')
         imgui.PopTextWrapPos()
         imgui.Checkbox('Start as a copy of ' .. V.base.name .. '##gcv_copy', V.copy)
@@ -508,25 +532,73 @@ local function draw_versions()
                 end
             end
         end
-        local n = customOk and 1 or 0
+        -- a buff (or buffs joined by &) of your own, in this WS's buff holder: each part a game buff name
+        local buffName, buffOk = nil, false
+        if V.holder ~= nil then
+            imgui.PushItemWidth(260)
+            imgui.InputTextWithHint('##gcv_buff', 'Or a buff: Berserk, or Aftermath: Lv.3&Berserk', V.buff, 64)
+            imgui.PopItemWidth()
+            local key = string.gsub(V.buff[1] or '', '^%s*(.-)%s*$', '%1')
+            if key ~= '' then
+                local parts, bad = {}, nil
+                for b in string.gmatch(key, '[^&]+') do
+                    local t = string.match(b, '^%s*(.-)%s*$')
+                    if t ~= '' then
+                        parts[#parts + 1] = t
+                        local hit = false
+                        for _, n in ipairs(buff_names_from(t)) do
+                            if string.lower(n) == string.lower(t) then hit = true break end
+                        end
+                        if (not hit) and (bad == nil) then bad = t end
+                    end
+                end
+                key = table.concat(parts, '&')
+                buffName = setFile.ChildName(V.holder, key)
+                if string.find(key, "['\\\r\n]") or (#parts == 0) then
+                    imgui.TextColored(palette.bad, "No quotes or line breaks.")
+                elseif has_set(buffName) then
+                    imgui.TextColored(palette.warn, buffName .. ' exists.')
+                else
+                    buffOk = true
+                    imgui.TextColored(palette.dim, 'Makes ' .. buffName .. ((#parts > 1) and ' (all up)' or ''))
+                    if bad ~= nil then
+                        local near = buff_names_from(string.sub(bad, 1, 3))
+                        imgui.TextColored(palette.warn, 'No buff named "' .. bad .. '" in the game'
+                            .. ((#near > 0) and (': ' .. table.concat(near, ', ', 1, math.min(#near, 4)) .. '?') or '.'))
+                    end
+                end
+                V.buffKey = key
+            end
+        end
+        local n = (customOk and 1 or 0) + (buffOk and 1 or 0)
         for _, r in ipairs(V.rows) do
             if r.tick[1] and not r.have then n = n + 1 end
         end
         if make_button('Make ' .. n .. '##gcv_make') and (n > 0) then
             local from = V.copy[1] and V.base or nil
             local made, first = {}, nil
-            local function mk(name)
+            local function mk(name, holder, key)
                 if has_set(name) then return end
-                make_set(name, from, true)
-                local s = editorState.document.model.byName[name]
-                if (s ~= nil) and (s.after == nil) and not V.base.new then s.after = V.base.name end
+                if holder ~= nil then -- a buff set inside its holder (made empty first when the file has none)
+                    local by = editorState.document.model.byLower
+                    if by[string.lower(holder)] == nil then make_set(holder, nil, true) end
+                    local hs = by[string.lower(holder)]
+                    if hs == nil then return end
+                    make_set(name, from, true, hs, key)
+                    name = setFile.ChildName(hs.name, key)
+                else
+                    make_set(name, from, true)
+                    local s = editorState.document.model.byName[name]
+                    if (s ~= nil) and (s.after == nil) and not V.base.new then s.after = V.base.name end
+                end
                 made[#made + 1] = name
                 first = first or name
             end
             for _, r in ipairs(V.rows) do
-                if r.tick[1] and not r.have then mk(r.name) end
+                if r.tick[1] and not r.have then mk(r.name, r.holder, r.key) end
             end
             if customOk then mk(custom) end
+            if buffOk then mk(buffName, V.holder, V.buffKey) end
             if (first ~= nil) and (go_to ~= nil) then pcall(go_to, first) end
             feedback('Made ' .. table.concat(made, ', ') .. ' (unsaved): fill what differs, then Save + reload.')
             imgui.CloseCurrentPopup()

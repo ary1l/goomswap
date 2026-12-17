@@ -1033,7 +1033,8 @@ local function focus_kind(set, elementalWS)
     if string.match(l, '^precast') or string.match(l, '_precast$') then return 'precast' end
     if string.match(l, '^preshot') then return 'preshot' end
     if string.match(l, '^midshot') then return 'midshot' end
-    if (g == 'Weapon skills') or (g == 'Named weapon skills') or string.match(l, '^hoxne_ws') or (l == 'buffs_ws') then
+    if (g == 'Weapon skills') or (g == 'Named weapon skills') or string.match(l, '^hoxne_ws') or (l == 'buffs_ws')
+        or string.match(l, '^buffs_ws_') then
         if (type(elementalWS) == 'table') and (g == 'Named weapon skills')
             and ((elementalWS[name] ~= nil) or (elementalWS[base] ~= nil)) then return 'magicws' end
         return 'ws'

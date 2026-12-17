@@ -1071,6 +1071,13 @@ function actionModel.New(context)
         buffs_precast = { 'on spells (precast)', ', precast' }, buffs_midcast = { 'on spells (midcast)', ', spells' } }
     local function when_description(set)
         local holder = (set.parentName ~= nil) and BUFF_HOLDER[string.lower(set.parentName)] or nil
+        local oneWs = (set.parentName ~= nil) and string.match(set.parentName, '^[Bb][Uu][Ff][Ff][Ss]_[Ww][Ss]_(.+)$') or nil
+        if (oneWs ~= nil) and (set.key ~= nil) then -- Buffs_Ws_<WS>: that one WS (gcinclude HandleWeaponskill)
+            local both = string.find(set.key, '&', 1, true) and ('all of ' .. string.gsub(set.key, '%s*&%s*', ', ')
+                .. ' are') or (set.key .. ' is')
+            return 'On ' .. oneWs .. ' while ' .. both .. ' up: MeebSwap puts it on over ' .. oneWs .. ' and Buffs_Ws '
+                .. '(name buffs as the buff list shows them; & = all of them up).', set.key .. ' up, ' .. oneWs
+        end
         if (holder ~= nil) and (set.key ~= nil) then
             return 'While ' .. set.key .. ' is up, ' .. holder[1] .. ': MeebSwap puts it on over your sets (name it as '
                 .. 'the buff list shows it).', set.key .. ' up' .. holder[2]
@@ -2220,6 +2227,7 @@ function actionModel.New(context)
     -- (MNK's _Impetus) stay quiet. A shot set's gun part counts as one word (Midshot_Death_Penalty).
     local function name_hint(set)
         if (set.code ~= nil) or set.extra or (set.parentName ~= nil) then return nil end
+        if string.match(string.lower(set.name), '^buffs') then return nil end -- Buffs_Ws_<WS>: a WS name, not an ending
         local n, base, rest = set.name, nil, nil
         local i = #n
         while i > 1 do
