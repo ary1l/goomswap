@@ -9,6 +9,7 @@ Auto True Shot now knows your bow, crossbow or gun by itself, and you can make T
 
 **Fixed**
 - Updates use the new GitHub names (meebSwap, MeebUI, meebSuite) first; the old names still work.
+- Ammo the game won't put on (like bullets with a crossbow from Ammo mode) is no longer re-sent every moment, which made your character blink. MeebSwap stops after a few seconds, says so once, and tries again when you change the ranged weapon.
 
 ## MeebSwap 0.99.9
 
