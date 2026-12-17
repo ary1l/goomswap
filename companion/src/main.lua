@@ -643,7 +643,15 @@ local function pin(on)
     end
 end
 
-local function tip(t) if cimgui.IsItemHovered(0) then cimgui.SetTooltip('%s', t) end end
+-- a hover tip, wrapped at about 32 characters' width of the font (any font size or Scale)
+local function tip(t)
+    if not cimgui.IsItemHovered(0) then return end
+    cimgui.BeginTooltip()
+    cimgui.PushTextWrapPos(cimgui.GetFontSize() * 32)
+    cimgui.TextUnformatted(t)
+    cimgui.PopTextWrapPos()
+    cimgui.EndTooltip()
+end
 local homeKey = nil -- Home's tester key box (char[256])
 local homePingName = nil -- Home's name for the version list (char[32])
 local homeKeyHow = false -- its steps shown
@@ -2465,10 +2473,9 @@ local function updates_body(P, iw)
             else check_and_reload() end
         end
         if kind == 'update' then
-            tip('Installs every update below (' .. pending_words() .. '), then reloads them in every connected game'
-                .. ' (MeebUI, then MeebSwap, a game at a time); the app starts again if it changed. Files replaced are'
-                .. ' kept first (luashitacast\\meebswap\\backup, luashitacast\\luashitacast-backup,'
-                .. ' config\\addons\\meebui\\backup). Job files, settings, hotbars and icons already there are not touched.')
+            tip('Installs ' .. pending_words() .. ', then reloads every connected game, one at a time. The app'
+                .. ' restarts if it changed. Old files go to backup folders; job files, settings and hotbars stay as'
+                .. ' they are.')
         elseif kind == 'held' then
             tip('An automatic update was installed; the games still run the old one. This sends /lac reload and'
                 .. ' /addon reload MeebUI to them, one game at a time (a second or two of reloading: not mid-fight).')
