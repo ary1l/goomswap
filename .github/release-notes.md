@@ -1,3 +1,8 @@
+## MeebSwap next
+
+**Fixed**
+- The "won't go on" ammo stop only applies while you've picked an Ammo mode (/ammoset) or a ranged weapon (/rw). Ammo that comes only from your sets (like BLU's pebble) is sent as before.
+
 ## MeebSwap 0.99.10
 
 Auto True Shot now knows your bow, crossbow or gun by itself, and you can make True Shot sets for Double Shot and other shot buffs.

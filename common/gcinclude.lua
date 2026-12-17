@@ -2811,6 +2811,17 @@ end
 gcinclude.AmmoTryCount, gcinclude.AmmoTryWait, gcinclude.AmmoRefuseHold = 4, 5, 60
 gcinclude.AmmoTries, gcinclude.AmmoRefused, gcinclude.AmmoRefusedSaid = {}, {}, {}
 local AMMO_SKIP = { remove = true, displaced = true, ignore = true }
+-- Only while an Ammo mode (/ammoset) or a Range pick (/rw) is set (dev 12-17: BLU's set ammo, a pebble, was held
+-- in Odyssey with neither set): ammo that only comes from sets is sent as LAC always did.
+local function ammoPicked()
+    if (gcdisplay == nil) or (gcdisplay.GetCycle == nil) then return false end
+    for _, c in ipairs({ 'Ammo', 'Range' }) do
+        local v = gcdisplay.GetCycle(c)
+        if (type(v) == 'string') and (v ~= 'None') and (v ~= 'Unknown') then return true end
+    end
+    return false
+end
+gcinclude.AmmoPicked = ammoPicked
 local function wornItemId(slot)
     local e = (gEquip ~= nil) and gEquip.GetCurrentEquip(slot) or nil
     return (e ~= nil) and (e.Item ~= nil) and e.Item.Id or 0
@@ -2832,6 +2843,7 @@ function gcinclude.AmmoRefusedNow(item)
     if (key == nil) then return false end
     local g = gcinclude.AmmoRefused[key]
     if (g == nil) then return false end
+    if not ammoPicked() then gcinclude.AmmoRefused[key], gcinclude.AmmoTries[key] = nil, nil; return false end
     if (os.clock() < g.till) and (wornItemId(3) == g.range) then return true end
     gcinclude.AmmoRefused[key], gcinclude.AmmoTries[key] = nil, nil -- another Range (or the wait is over): tried again
     return false
@@ -2840,6 +2852,7 @@ end
 function gcinclude.NoteAmmoSent(item, rangeItem)
     local key, name = ammoKey(item)
     if (key == nil) then return end
+    if not ammoPicked() then gcinclude.AmmoTries[key] = nil; return end
     local worn = idName(wornItemId(4))
     if (worn ~= nil) and (string.lower(worn) == key) then gcinclude.AmmoTries[key] = nil; return end
     local range = wornItemId(3)
