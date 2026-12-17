@@ -50,4 +50,5 @@ What you have on, 4x4 like the equipment window, with marks:
 - **Ctrl+click**: lock / unlock. **Alt+click**: take it off. **Shift+click**: pick another piece for the slot.
 - `/meeb grid scale 0.5`–`3`, `/meeb grid alpha 0.2`–`1`, `/meeb grid reset`. Replaces equipmon.
 - `/meeb grid lock [on|off]`: the grid stays put, so clicking a slot can't drag it. `/meeb grid pos x y` still moves it.
+- `/meeb grid copy` (or Copy to every character in its right-click menu): its spot, scale, opacity, background and lock go to every other character, and to any new one. A character already logged in takes them when MeebSwap loads again.
 - The same options without typing: **Right-click around the icons** (with its background on), or `/meeb edit` Settings > **Bar & HUD** > Gear grid.

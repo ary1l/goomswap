@@ -78,6 +78,7 @@
 | `/meeb grid scale` `alpha` `bg` `reset` | Its size, opacity, panel, spot |
 | `/meeb grid settings` | MeebSwap settings, Gear grid page (also: right-click around the grid's icons, All grid settings...) |
 | `/meeb grid lock [on\|off]` | Keep the grid from moving when clicked |
+| `/meeb grid copy` | Copy the grid's spot, scale, opacity, background and lock to every character |
 | `/meeb app [on\|off\|drop]` | Companion app link ([Companion](../companion/README.md)) |
 | `/meeb config [init]` | Settings file paths; `init` makes `char.lua` ([Settings](settings.md)) |
 | `/meeb perf` | Timings in chat; `/meeb perf off` stops |

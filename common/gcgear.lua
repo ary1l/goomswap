@@ -619,10 +619,33 @@ local function save_cfg()
         tostring(cfg.alpha), cfg.bg and 'on' or 'off', cfg.locked and 'lock' or 'move'))
     f:close()
 end
+-- /meeb grid copy: this character's line written over every other character's <Name>_gear.txt in bar\, and to
+-- _every_gear.txt, which a character with no file of its own starts from. How many other characters' files.
+local EVERY = '_every_gear.txt'
+local function copy_cfg()
+    save_cfg()
+    local dir, file = path()
+    if (dir == nil) then return nil end
+    local f = io.open(dir .. file, 'r')
+    if (f == nil) then return nil end
+    local line = f:read('*a') or ''
+    f:close()
+    local n = 0
+    local ok, names = pcall(ashita.fs.get_directory, dir, '.*')
+    for _, name in pairs((ok and type(names) == 'table') and names or {}) do
+        if (type(name) == 'string') and name:match('^[^_].*_gear%.txt$') and (name:lower() ~= file:lower()) then
+            local o = io.open(dir .. name, 'w')
+            if (o ~= nil) then o:write(line); o:close(); n = n + 1 end
+        end
+    end
+    local o = io.open(dir .. EVERY, 'w')
+    if (o ~= nil) then o:write(line); o:close() end
+    return n
+end
 local function load_cfg()
     local dir, file = path()
     if (dir == nil) then return end
-    local f = io.open(dir .. file, 'r')
+    local f = io.open(dir .. file, 'r') or io.open(dir .. EVERY, 'r') -- none of its own yet: the copied one
     if (f == nil) then return end
     local text = f:read('*a') or ''
     f:close()
@@ -951,6 +974,7 @@ local function menu_body()
     if imgui.Selectable(cfg.bg and 'Background off' or 'Background on') then bg.cmd = { 'bg', cfg.bg and 'off' or 'on' } end
     if imgui.Selectable('Reset position, scale, opacity') then bg.cmd = { 'reset' } end
     if imgui.Selectable('All grid settings...') then bg.cmd = { 'settings' } end
+    if imgui.Selectable('Copy to every character') then bg.cmd = { 'copy' } end
     imgui.Separator()
     if imgui.Selectable('Hide grid (/meeb grid shows it)') then bg.cmd = { 'off' } end
 end
@@ -1087,7 +1111,7 @@ end
 
 function gcgear.Config() return cfg end -- /meeb edit Settings reads it; its changes go through HandleCommand
 
--- /meeb grid [on|off] | pos x y | reset | scale N | alpha N | bg [on|off] | lock [on|off] | settings
+-- /meeb grid [on|off] | pos x y | copy | reset | scale N | alpha N | bg [on|off] | lock [on|off] | settings
 function gcgear.HandleCommand(args)
     local arg = (args[2] ~= nil) and string.lower(args[2]) or nil
     if (arg == 'settings') or (arg == 'config') then -- MeebSwap settings, Gear grid page (/meeb edit opened for it)
@@ -1098,6 +1122,12 @@ function gcgear.HandleCommand(args)
         cfg.x, cfg.y, placed = math.floor(tonumber(args[3])), math.floor(tonumber(args[4])), false
         gl.moved = os.time()
         save_cfg()
+        return
+    elseif (arg == 'copy') then -- spot, scale, opacity, background and lock to every character (copy_cfg)
+        local n = copy_cfg()
+        if (n == nil) then inc.Err('Gear grid: no character loaded yet'); return end
+        inc.Say('Gear grid: spot, scale, opacity, background and lock copied to ' .. n .. ' other character'
+            .. ((n == 1) and '' or 's') .. ' and any new one. One already logged in takes it when MeebSwap loads again.')
         return
     elseif (arg == 'reset') then -- back to the first spot and size
         cfg.x, cfg.y, cfg.scale, cfg.alpha, cfg.on, placed = nil, nil, nil, 1, true, false
@@ -1148,7 +1178,7 @@ function gcgear.HandleCommand(args)
     elseif (arg == 'off') then cfg.on = false
     elseif (arg == nil) then cfg.on = not cfg.on
     else
-        inc.Err('usage: /meeb grid [on|off|pos x y|reset|scale N|auto|alpha N|bg on|off|lock on|off|settings]')
+        inc.Err('usage: /meeb grid [on|off|pos x y|copy|reset|scale N|auto|alpha N|bg on|off|lock on|off|settings]')
         return
     end
     save_cfg()
