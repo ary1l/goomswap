@@ -921,9 +921,27 @@ function actionModel.New(context)
             if (string.lower(m) ~= string.lower(w)) and not has_set(base .. '_' .. m) then miss[#miss + 1] = m end
         end
         local note = 'only while /wm is ' .. w .. ' (the mode\'s name, not the weapon you hold)'
+        -- Weapon_<w>_1h (gcruntime WeaponSetFor: worn when you can't dual wield) keeps the /wm name, so this set
+        -- covers both; a mode of its own for the other hand setup (DualArmageddon) does not (aryl's COR 12-17)
+        local lw, split = string.lower(w), nil
+        if has_set('Weapon_' .. w .. '_1h') then
+            note = note .. '; also with Weapon_' .. w .. '_1h (no dual wield), same /wm name'
+        else
+            for _, m in ipairs(miss) do
+                if string.find(string.lower(m), lw, 1, true) or string.find(lw, string.lower(m), 1, true) then
+                    split = m
+                    break
+                end
+            end
+        end
         if #miss == 0 then return note end
         local list = (#miss <= 4) and table.concat(miss, ', ') or 'your other modes'
-        return note .. '; on /wm ' .. list .. ' ' .. base .. ' alone is worn (make ' .. base .. '_<mode> for one)'
+        note = note .. '; on /wm ' .. list .. ' ' .. base .. ' alone is worn (make ' .. base .. '_<mode> for one)'
+        if split ~= nil then
+            note = note .. '. For ' .. split .. ' and ' .. w .. ' as one mode: Weapon_' .. w .. '_1h holds the '
+                .. 'no dual wield weapons under /wm ' .. w .. ', and this set covers both'
+        end
+        return note
     end
     -- Where the job file wears this set as another's version: ByName(base) also wears base_<wm>, base_<mset> and
     -- base_<wm>_<mset> when made (Midshot_Acc for ByName('Midshot')). The base's ByName uses, each with the modes.
