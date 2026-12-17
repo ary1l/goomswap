@@ -7,9 +7,15 @@ Auto True Shot now knows your bow, crossbow or gun by itself, and you can make T
 - True Shot combo sets: in True Shot range, after `Midshot_TrueShot`, each set the shot wore gets its `<set>_TrueShot`, like `DoubleShot_TrueShot`, so you pick which pieces win when both apply.
 - Ammo that fits your ranged weapon: RangeAmmo now takes a kind (Bow, Crossbow, Gun, Cannon) as well as a weapon name, and a TP and a WS ammo, like `Gun = { TP = 'Chrono Bullet', WS = 'Living Bullet' }`. A set's own ammo stays when it fits (a magical WS set's bullet); ammo that doesn't fit the weapon you have on becomes your pick, or isn't sent at all.
 - Sets your job rules put on (like a Double Shot rule's set) now also get their /rset versions, like `DoubleShot_Acc`.
+- Shot sets by gun: with no `Midshot_<mode>` for your /wm mode, `Midshot_<gun>` goes on by the gun in your Range slot (`Midshot_Anarchy` for Anarchy +2, `Midshot_DeathPenalty` for Death Penalty), so two weapon modes on one gun share its shot sets. Case, spaces, `_` and +N don't matter. The same for Preshot.
+- Buff sets for one weapon skill: `['Buffs_Ws_Last Stand'] = { ['Aftermath: Lv.3'] = {...}, ['Aftermath: Lv.3&Haste'] = {...} }` goes on for that weapon skill only, over `Buffs_Ws`. `&` means all of those buffs are up.
+- Set editor: More > Create sets from this... lists every layered set a set can have (weapon mode, gun, /mset, /wsset, /rset, /magset, buffs, /idleset), named for you: tick, Make. Or type an ending, checked as you type.
+- Set naming guide: `docs/set-naming.md`, every ending and when it's worn.
+- Set editor Issues: a set name with a near-miss word (`Midshot_Armagedon`) asks "did you mean", and two sets for the same gun say which one is worn.
 
 **Fixed**
 - Updates use the new GitHub names (meebSwap, MeebUI, meebSuite) first; the old names still work.
+- Set editor: a weapon-mode version's "Used for" line says it goes on while /wm is that mode's name, not whenever you hold that weapon.
 - Ammo the game won't put on (like bullets with a crossbow from Ammo mode) is no longer re-sent every moment, which made your character blink. MeebSwap stops after a few seconds, says so once, and tries again when you change the ranged weapon.
 
 ## MeebSwap 0.99.9

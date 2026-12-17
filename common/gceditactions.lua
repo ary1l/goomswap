@@ -2194,7 +2194,10 @@ function actionModel.New(context)
     -- The words a set name can end in (docs/set-naming.md; each checked in gcinclude/gcruntime): /wm, /mset, /rset,
     -- /magset modes, /idleset (gcruntime IdleSet cycle), /wsset keys, spell children (SpellChildKeys), and the
     -- engine's own endings; plus the guns in the file's Weapon_ sets (GunKey). Lower case -> as written.
+    local wordsMemo = nil -- per edit: name_hint runs for each set in the list
     local function name_words()
+        if (wordsMemo ~= nil) and (wordsMemo.rev == document.revision) and (wordsMemo.text == document.model.text)
+            and (wordsMemo.n == #(document.newModes or {})) then return wordsMemo.out end
         local out = {}
         local function add(w)
             if (type(w) == 'string') and (w ~= '') and (out[string.lower(w)] == nil) then out[string.lower(w)] = w end
@@ -2207,6 +2210,7 @@ function actionModel.New(context)
             'SubtleBlow', 'Self', 'Others', 'Burst', 'Dt', 'DW', 'Proc', '2h', '1h', 'Precast', 'TrueShot', 'Received',
             'Default' }) do add(m) end
         for _, g in ipairs(file_guns()) do add(g.key) end
+        wordsMemo = { rev = document.revision, text = document.model.text, n = #(document.newModes or {}), out = out }
         return out
     end
     local function edit_distance(a, b)

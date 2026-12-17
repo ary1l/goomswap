@@ -436,6 +436,11 @@ local function version_rows(set)
         -- Aftermath: Lv.3, each buff the file already keys a buff set by, and Aftermath: Lv.3 & the first of those
         local holder = (l == 'ws_default') and 'Buffs_Ws'
             or (((ev == 'Weaponskill') and (a.action == set.name)) and ('Buffs_Ws_' .. set.name) or nil)
+        local hs = (holder ~= nil) and doc.model.byLower[string.lower(holder)] or nil
+        if (hs ~= nil) and ((hs.code ~= nil) or (hs.parentName ~= nil) or ((hs.close == nil) and not hs.new)
+            or (((hs.count or 0) > 0) and (hs.children == nil))) then
+            holder = nil -- written as code, or a plain set by that name: the file's own, left alone
+        end
         if holder ~= nil then
             local whom = (holder == 'Buffs_Ws') and 'any WS' or set.name
             local am, buffs, bseen = 'Aftermath: Lv.3', {}, { ['aftermath: lv.3'] = true }
