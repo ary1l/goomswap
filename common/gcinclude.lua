@@ -2166,6 +2166,32 @@ function gcinclude.GunKey(item)
     local k = string.gsub(string.gsub(item, '%s*%+%d+$', ''), '[^%w]', '')
     return (k ~= '') and k or nil
 end
+-- Loose form for matching a gun's set: lower case, letters and digits only (Midshot_Death_Penalty, midshot_deathpenalty
+-- and Midshot_DeathPenalty all match Death Penalty +1).
+function gcinclude.GunNorm(s)
+    return (string.gsub(string.lower(tostring(s or '')), '[^%w]', ''))
+end
+-- name .. '_' .. <gun><suffix>, matched loosely: every set named <name>_<anything> whose rest is the same loosely; the
+-- first by name (lower case) when more than one (the editor's Issues flags that, naming the one worn).
+local gunMemo, gunMemoOf = {}, nil
+function gcinclude.GunSet(name, gun, suffix)
+    suffix = suffix or ''
+    gcinclude.FindSet('') -- the index, built
+    if (gunMemoOf ~= setIndexOf) then gunMemo, gunMemoOf = {}, setIndexOf end
+    local want = string.lower(name) .. '_' .. gcinclude.GunNorm(gun .. suffix)
+    if (gunMemo[want] == nil) then
+        local pre, keys = string.lower(name) .. '_', {}
+        for k in pairs(setIndex or {}) do
+            if (string.sub(k, 1, #pre) == pre) and (pre .. gcinclude.GunNorm(string.sub(k, #pre + 1)) == want) then
+                keys[#keys + 1] = k
+            end
+        end
+        table.sort(keys)
+        gunMemo[want] = keys[1] or false
+    end
+    return gunMemo[want] and setIndex[gunMemo[want]] or nil
+end
+
 -- The Range item's GunKey now, nil for none.
 local function rangeGunKey()
     local e = gData.GetEquipment()
@@ -2186,7 +2212,7 @@ function gcinclude.ByName(name)
     -- a shot's set with no <name>_<wm> (/wm DualArmageddon, no Midshot_DualArmageddon): <name>_<gun> by the Range
     -- item (Midshot_Armageddon), so two modes on one gun share it. The mode's own set always wins (aryl 12-17).
     local gun = (shot and (w == nil)) and rangeGunKey() or nil
-    if (gun ~= nil) then w = gcinclude.FindSet(name .. '_' .. gun) end
+    if (gun ~= nil) then w = gcinclude.GunSet(name, gun) end
     if (w ~= nil) then gFunc.EquipSet(w) end
     local mode = gcdisplay.GetCycle('MeleeSet')
     -- a shot's set on a job with /rset: the ranged mode is worn after the handler (WearRangedMode), not /mset's
@@ -2198,7 +2224,7 @@ function gcinclude.ByName(name)
         local v = gcinclude.FindSet(name .. '_' .. mode)
         if (v ~= nil) then gFunc.EquipSet(v) end
         local both = weaponVariant(name, weapon, '_' .. mode)
-        if (both == nil) and (gun ~= nil) then both = gcinclude.FindSet(name .. '_' .. gun .. '_' .. mode) end
+        if (both == nil) and (gun ~= nil) then both = gcinclude.GunSet(name, gun, '_' .. mode) end
         if (both ~= nil) then gFunc.EquipSet(both) end
     end
     return true

@@ -111,6 +111,17 @@ local function set_color(set, status)
     if status.empty == 0 then return palette.ok end
 end
 
+-- Shot sets that match the same gun loosely (Midshot_DeathPenalty, Midshot_Death_Penalty): the one worn and all of
+-- them (gceditactions GunClash), per edit.
+local function gun_clash(set)
+    if (ctx.actions == nil) or (ctx.actions.GunClash == nil) then return nil end
+    if set.gunVer ~= editorState.document.revision then
+        local ok, win, twins = pcall(ctx.actions.GunClash, set)
+        set.gunWin, set.gunTwins, set.gunVer = ok and win or nil, ok and twins or nil, editorState.document.revision
+    end
+    return set.gunWin, set.gunTwins
+end
+
 local function set_completion_tip(set, status)
     if set.code or set.extra then
         return 'Code-defined or nested set: slot completeness cannot be determined without executing Lua.'
@@ -133,12 +144,17 @@ local function set_completion_tip(set, status)
             .. ' RP.'
     end
     if status.edited then detail = detail .. '\nIncludes unsaved edits.' end
+    local win, twins = gun_clash(set)
+    if win ~= nil then
+        detail = detail .. '\nSame gun as ' .. table.concat(twins, ', ') .. ' (case, spaces and _ ignored): only '
+            .. win .. ' is worn. Keep one.'
+    end
     return detail
 end
 
 local function has_issue(set)
     local status = set_status(set)
-    return status.missing > 0 or status.empty > 0 or #status.unfinished > 0
+    return status.missing > 0 or status.empty > 0 or #status.unfinished > 0 or (gun_clash(set) ~= nil)
 end
 
 -- Nothing seems to look for it (gceditactions Unused), redone when the set list or an edit changes.

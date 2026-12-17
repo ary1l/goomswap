@@ -919,6 +919,28 @@ function actionModel.New(context)
         local l = string.lower(base)
         return (l == 'preshot') or (l == 'midshot')
     end
+    local function gun_norm(x) return (string.gsub(string.lower(tostring(x or '')), '[^%w]', '')) end
+    -- Preshot_/Midshot_ sets that match each other loosely (gcinclude GunSet: case, spaces, _ and punctuation
+    -- ignored): the one worn is the first by lower-case name. nil: the set is no shot set or has no twin.
+    local function gun_twins(set)
+        local base, rest = string.match(set.name, '^([Pp][Rr][Ee][Ss][Hh][Oo][Tt])_(.+)$')
+        if base == nil then base, rest = string.match(set.name, '^([Mm][Ii][Dd][Ss][Hh][Oo][Tt])_(.+)$') end
+        if base == nil then return nil end
+        local pre, key, out = string.lower(base) .. '_', gun_norm(rest), {}
+        for _, s in ipairs(document.model.list) do
+            if (s.parentName == nil) and (string.sub(s.lname, 1, #pre) == pre)
+                and (gun_norm(string.sub(s.lname, #pre + 1)) == key) then
+                out[#out + 1] = s
+            end
+        end
+        if #out < 2 then return nil end
+        table.sort(out, function(x, y) return x.lname < y.lname end)
+        return out
+    end
+    local function gun_winner(set)
+        local t = gun_twins(set)
+        return (t ~= nil) and t[1].name or nil
+    end
     local function wmode_note(base, w)
         -- a shot's version: by the mode's name first, else by the gun (gcinclude ByName, aryl 12-17)
         if is_shot(base) then
@@ -952,14 +974,21 @@ function actionModel.New(context)
             if has_set(base) then modes, vst = version_modes(rest) end
             -- Midshot_<gun> (no /wm mode of that name): worn by the Range item's name (gcinclude GunKey: Anarchy +2 ->
             -- Anarchy). Not Midshot_TrueShot, not an /rset mode's set.
-            if (modes == nil) and has_set(base) and is_shot(base) and string.match(rest, '^%w+$')
-                and (string.lower(rest) ~= 'trueshot') then
+            if (modes == nil) and is_shot(base) and has_set(base) and (string.lower(rest) ~= 'trueshot') then
                 local rset = false
                 for _, m in ipairs((setFile.RangedModes ~= nil) and setFile.RangedModes(document.model.text) or {}) do
                     if string.lower(m) == string.lower(rest) then rset = true end
                 end
                 if not rset then
-                    modes, vst = nil, { gun = rest }
+                    -- Midshot_Death_Penalty_Acc: the gun, then an /mset mode
+                    local g, m = string.match(rest, '^(.+)_([^_]+)$')
+                    local _, mst = nil, nil
+                    if m ~= nil then _, mst = version_modes(m) end
+                    if (mst ~= nil) and (mst.mset ~= nil) and (mst.wmode == nil) then
+                        vst = { gun = g, mset = mst.mset }
+                    else
+                        vst = { gun = rest }
+                    end
                 end
             end
             if (modes ~= nil) or ((vst ~= nil) and (vst.gun ~= nil)) then
@@ -970,8 +999,13 @@ function actionModel.New(context)
                         for _, c in ipairs(u.conds) do conds[#conds + 1] = c end
                         if #conds == 0 then conds[1] = EVENT_ALL[u.event] or u.event end
                         if vst.gun ~= nil then
-                            conds[#conds + 1] = 'while ' .. vst.gun .. ' (any +N) is in Range, on a /wm mode with no '
-                                .. base .. '_<mode> of its own'
+                            conds[#conds + 1] = 'while a gun named ' .. vst.gun .. ' is in Range (any +N; case, spaces '
+                                .. 'and _ ignored), on a /wm mode with no ' .. base .. '_<mode> of its own'
+                            if vst.mset ~= nil then conds[#conds + 1] = 'with melee mode ' .. vst.mset .. ' (/mset)' end
+                            local win = gun_winner(set)
+                            if (win ~= nil) and (win ~= set.name) then
+                                conds[#conds + 1] = 'but ' .. win .. ' matches the same gun and is worn instead'
+                            end
                         elseif (vst.wmode ~= nil) and is_shot(base) then
                             conds[#conds + 1] = wmode_note(base, vst.wmode)
                             if (vst.mset ~= nil) then conds[#conds + 1] = 'with melee mode ' .. vst.mset .. ' (/mset)' end
@@ -1155,9 +1189,21 @@ function actionModel.New(context)
                     item = (type(r) == 'table') and r.Name or nil
                 end
                 local gun = gearEngine.GunKey(item)
-                if (gun ~= nil) and look(name .. '_' .. gun .. suffix, gun .. ' in Range (no ' .. name .. '_'
-                    .. tostring(w or '<mode>') .. ' of its own)' .. also, true) then
-                    return
+                if gun ~= nil then
+                    local pre, key, hit = string.lower(name) .. '_', gun_norm(gun .. suffix), nil
+                    for _, s in ipairs(document.model.list) do
+                        if (s.parentName == nil) and (string.sub(s.lname, 1, #pre) == pre)
+                            and (gun_norm(string.sub(s.lname, #pre + 1)) == key) and ((hit == nil) or (s.lname < hit)) then
+                            hit = s.lname
+                        end
+                    end
+                    if hit ~= nil then
+                        look(document.model.byLower[hit].name, item .. ' in Range (no ' .. name .. '_'
+                            .. tostring(w or '<mode>') .. ' of its own)' .. also, true)
+                        return
+                    end
+                    -- none: To fill names the set to make (Midshot_DeathPenalty for Death Penalty +1)
+                    if suffix == '' then misses[#misses + 1] = name .. '_' .. gun end
                 end
             end
             local h = hands()
@@ -2122,8 +2168,18 @@ function actionModel.New(context)
         return out
     end
 
+    -- A shot set another matches loosely (Midshot_DeathPenalty, Midshot_Death_Penalty): the one worn, else nil.
+    local function GunClash(set)
+        local t = gun_twins(set)
+        if t == nil then return nil end
+        local names = {}
+        for _, s in ipairs(t) do names[#names + 1] = s.name end
+        return t[1].name, names
+    end
+
     return {
         Layers = layers_of,
+        GunClash = GunClash,
         IsSetLabel = is_set_label,
         Labels = labels_of,
         RecordsFor = records_for,
