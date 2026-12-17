@@ -2216,7 +2216,7 @@ function gcinclude.ByName(name)
     local l = string.lower(name)
     local shot = (string.sub(l, 1, 7) == 'preshot') or (string.sub(l, 1, 7) == 'midshot')
     -- a shot's set with no <name>_<wm> (/wm DualArmageddon, no Midshot_DualArmageddon): <name>_<gun> by the Range
-    -- item (Midshot_Armageddon), so two modes on one gun share it. The mode's own set always wins (aryl 12-17).
+    -- item (Midshot_Armageddon), so two modes on one gun share it. The mode's own set always wins (dev 12-17).
     local gun = (shot and (w == nil)) and rangeGunKey() or nil
     if (gun ~= nil) then w = gcinclude.GunSet(name, gun) end
     if (w ~= nil) then gFunc.EquipSet(w) end

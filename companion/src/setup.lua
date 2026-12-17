@@ -112,7 +112,7 @@ local function wanted_addons(root)
     return list
 end
 -- (a line may load with arguments after the name; a script may /exec others in scripts\, followed 3 deep; a UTF-8
--- BOM, as Notepad saves one, is skipped. aryl 12-14: flagged though every load line was there; cause not confirmed)
+-- BOM, as Notepad saves one, is skipped. dev 12-14: flagged though every load line was there; cause not confirmed)
 local function missing_lines(text, list, root, depth, have)
     have = have or {}
     depth = depth or 0

@@ -914,7 +914,7 @@ function actionModel.New(context)
     end
     -- A weapon mode version (Midshot_Armageddon) goes by the /wm mode's name, never by the weapon held: on another
     -- mode with the same gun (DualArmageddon) the job file looks for base_<that mode> and, with none, wears base
-    -- alone. Names those modes, so the line can't be read as 'whenever Armageddon is in Range' (aryl 12-17).
+    -- alone. Names those modes, so the line can't be read as 'whenever Armageddon is in Range' (dev 12-17).
     local function is_shot(base)
         local l = string.lower(base)
         return (l == 'preshot') or (l == 'midshot')
@@ -958,7 +958,7 @@ function actionModel.New(context)
         return (t ~= nil) and t[1].name or nil
     end
     local function wmode_note(base, w)
-        -- a shot's version: by the mode's name first, else by the gun (gcinclude ByName, aryl 12-17)
+        -- a shot's version: by the mode's name first, else by the gun (gcinclude ByName, dev 12-17)
         if is_shot(base) then
             return 'while /wm is ' .. w .. ', or on a /wm mode with no ' .. base .. '_<mode> of its own while '
                 .. w .. ' (any +N) is in Range'
@@ -969,7 +969,7 @@ function actionModel.New(context)
         end
         local note = 'only while /wm is ' .. w .. ' (the mode\'s name, not the weapon you hold)'
         -- Weapon_<w>_1h (gcruntime WeaponSetFor: worn when you can't dual wield) keeps the /wm name, so this set
-        -- covers both (aryl's COR 12-17)
+        -- covers both (dev's COR 12-17)
         if has_set('Weapon_' .. w .. '_1h') then
             note = note .. '; also with Weapon_' .. w .. '_1h (no dual wield), same /wm name'
         end

@@ -368,7 +368,7 @@ local function draw_weapon_sets()
 end
 
 -- == Create sets from this: the layered sets a set can have, by the naming rules (docs/set-naming.md), each named
--- and checked; tick, then Make (empty overlays, or copies). aryl 12-17. ==
+-- and checked; tick, then Make (empty overlays, or copies). dev 12-17. ==
 local function version_rows(set)
     local doc, rows, seen = editorState.document, {}, {}
     local A = ctx.actions

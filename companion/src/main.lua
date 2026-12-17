@@ -795,7 +795,7 @@ local MASCOTS = {
     { key = 'daifuku', name = 'Daifuku', file = 'daifuku_body.png', face = 'daifuku.png', h = 150 },
 }
 -- Home's Backdrop pick: behind every page, faint (bg_*.jpg beside main.lua; build.sh puts them in the app). Goomy
--- meadow and Goomy rain were taken out 12-15 (aryl): a saved pick of either shows Goomy forest.
+-- meadow and Goomy rain were taken out 12-15 (dev): a saved pick of either shows Goomy forest.
 local BACKDROPS = {
     { key = 'plain', name = 'Plain' },
     { key = 'apple', name = 'Goomy apple', file = 'bg_apple.jpg' },
@@ -2835,7 +2835,7 @@ local function draw_home()
     cimgui.PopStyleVar(1)
 end
 
--- the notes on screen, in the middle of the window (aryl 12-14), newest first, each fading out at its end
+-- the notes on screen, in the middle of the window (dev 12-14), newest first, each fading out at its end
 local function draw_notes()
     local t = love.timer.getTime()
     for i = #notes.shown, 1, -1 do
