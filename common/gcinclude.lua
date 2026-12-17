@@ -2159,6 +2159,20 @@ function gcinclude.WearMagicMode(phase, worn)
     return wore
 end
 
+-- A gun's set key from an item name: ' +N' off the end, then anything but letters and digits dropped (Anarchy +2 ->
+-- Anarchy, Death Penalty -> DeathPenalty), as a set name can't hold them bare. nil for none.
+function gcinclude.GunKey(item)
+    if type(item) ~= 'string' then return nil end
+    local k = string.gsub(string.gsub(item, '%s*%+%d+$', ''), '[^%w]', '')
+    return (k ~= '') and k or nil
+end
+-- The Range item's GunKey now, nil for none.
+local function rangeGunKey()
+    local e = gData.GetEquipment()
+    local r = (type(e) == 'table') and e.Range or nil
+    return gcinclude.GunKey((type(r) == 'table') and r.Name or nil)
+end
+
 -- Wears the set named after an action (or Dt), then its weapon variant (Savage Blade_Naegling, Dt_Chango; else
 -- Dt_2h / Dt_1h, as EquipMode), then its /mset variant, then both (Dt_Chango_Acc). False if there is none.
 function gcinclude.ByName(name)
@@ -2167,13 +2181,16 @@ function gcinclude.ByName(name)
     gFunc.EquipSet(set)
     local weapon = weaponMode()
     local w = weaponVariant(name, weapon)
+    local l = string.lower(name)
+    local shot = (string.sub(l, 1, 7) == 'preshot') or (string.sub(l, 1, 7) == 'midshot')
+    -- a shot's set with no <name>_<wm> (/wm DualArmageddon, no Midshot_DualArmageddon): <name>_<gun> by the Range
+    -- item (Midshot_Armageddon), so two modes on one gun share it. The mode's own set always wins (aryl 12-17).
+    local gun = (shot and (w == nil)) and rangeGunKey() or nil
+    if (gun ~= nil) then w = gcinclude.FindSet(name .. '_' .. gun) end
     if (w ~= nil) then gFunc.EquipSet(w) end
     local mode = gcdisplay.GetCycle('MeleeSet')
     -- a shot's set on a job with /rset: the ranged mode is worn after the handler (WearRangedMode), not /mset's
-    if gcinclude.HasRangedModes() then
-        local l = string.lower(name)
-        if (string.sub(l, 1, 7) == 'preshot') or (string.sub(l, 1, 7) == 'midshot') then mode = nil end
-    end
+    if gcinclude.HasRangedModes() and shot then mode = nil end
     -- a spell's set (precast / midcast) while /magset is on a mode: the magic mode goes on after the handler, not
     -- /mset's (/magset Default: /mset's variant, as before every job had /magset)
     if (gcinclude.CastingSpell == true) and gcinclude.MagicModeOn() then mode = nil end
@@ -2181,6 +2198,7 @@ function gcinclude.ByName(name)
         local v = gcinclude.FindSet(name .. '_' .. mode)
         if (v ~= nil) then gFunc.EquipSet(v) end
         local both = weaponVariant(name, weapon, '_' .. mode)
+        if (both == nil) and (gun ~= nil) then both = gcinclude.FindSet(name .. '_' .. gun .. '_' .. mode) end
         if (both ~= nil) then gFunc.EquipSet(both) end
     end
     return true

@@ -843,7 +843,7 @@ profile.HandlePreshot = function()
 end
 
 profile.HandleMidshot = function()
-    ByName('Midshot'); -- then Midshot_<wm>, Midshot_Acc on /mset acc, Midshot_<wm>_Acc: the ones made
+    ByName('Midshot'); -- then Midshot_<wm> (else Midshot_<gun> by the Range item), Midshot_Acc on /mset acc, Midshot_<wm>_Acc: the ones made
     gcinclude.CheckTH();
 end
 

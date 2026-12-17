@@ -915,7 +915,16 @@ function actionModel.New(context)
     -- A weapon mode version (Midshot_Armageddon) goes by the /wm mode's name, never by the weapon held: on another
     -- mode with the same gun (DualArmageddon) the job file looks for base_<that mode> and, with none, wears base
     -- alone. Names those modes, so the line can't be read as 'whenever Armageddon is in Range' (aryl 12-17).
+    local function is_shot(base)
+        local l = string.lower(base)
+        return (l == 'preshot') or (l == 'midshot')
+    end
     local function wmode_note(base, w)
+        -- a shot's version: by the mode's name first, else by the gun (gcinclude ByName, aryl 12-17)
+        if is_shot(base) then
+            return 'while /wm is ' .. w .. ', or on a /wm mode with no ' .. base .. '_<mode> of its own while '
+                .. w .. ' (any +N) is in Range'
+        end
         local miss = {}
         for _, m in ipairs(weapon_modes()) do
             if (string.lower(m) ~= string.lower(w)) and not has_set(base .. '_' .. m) then miss[#miss + 1] = m end
@@ -941,15 +950,35 @@ function actionModel.New(context)
             local base, rest = string.sub(set.name, 1, i - 1), string.sub(set.name, i + 1)
             local modes, vst = nil, nil
             if has_set(base) then modes, vst = version_modes(rest) end
-            if modes ~= nil then
+            -- Midshot_<gun> (no /wm mode of that name): worn by the Range item's name (gcinclude GunKey: Anarchy +2 ->
+            -- Anarchy). Not Midshot_TrueShot, not an /rset mode's set.
+            if (modes == nil) and has_set(base) and is_shot(base) and string.match(rest, '^%w+$')
+                and (string.lower(rest) ~= 'trueshot') then
+                local rset = false
+                for _, m in ipairs((setFile.RangedModes ~= nil) and setFile.RangedModes(document.model.text) or {}) do
+                    if string.lower(m) == string.lower(rest) then rset = true end
+                end
+                if not rset then
+                    modes, vst = nil, { gun = rest }
+                end
+            end
+            if (modes ~= nil) or ((vst ~= nil) and (vst.gun ~= nil)) then
                 local out = {}
                 for _, u in ipairs(job_uses({ name = base, lname = string.lower(base) })) do
                     if u.kind == 'byname' then
                         local conds = {}
                         for _, c in ipairs(u.conds) do conds[#conds + 1] = c end
                         if #conds == 0 then conds[1] = EVENT_ALL[u.event] or u.event end
-                        conds[#conds + 1] = 'with ' .. modes
-                        if vst.wmode ~= nil then conds[#conds + 1] = wmode_note(base, vst.wmode) end
+                        if vst.gun ~= nil then
+                            conds[#conds + 1] = 'while ' .. vst.gun .. ' (any +N) is in Range, on a /wm mode with no '
+                                .. base .. '_<mode> of its own'
+                        elseif (vst.wmode ~= nil) and is_shot(base) then
+                            conds[#conds + 1] = wmode_note(base, vst.wmode)
+                            if (vst.mset ~= nil) then conds[#conds + 1] = 'with melee mode ' .. vst.mset .. ' (/mset)' end
+                        else
+                            conds[#conds + 1] = 'with ' .. modes
+                            if vst.wmode ~= nil then conds[#conds + 1] = wmode_note(base, vst.wmode) end
+                        end
                         out[#out + 1] = { event = u.event, line = u.line, conds = conds, nots = u.nots }
                     end
                 end
@@ -1110,6 +1139,26 @@ function actionModel.New(context)
         local function weapon_layer(name, suffix, also, optional)
             if (w ~= nil) and look(name .. '_' .. w .. suffix, 'weapon mode ' .. w .. ' (/wm)' .. also, optional) then
                 return
+            end
+            -- a shot with no <name>_<wm>: <name>_<gun> by the Range item (gcinclude ByName): the weapon mode's
+            -- Weapon_ set's Range, else the one worn now
+            local ln = string.lower(name)
+            if ((ln == 'preshot') or (ln == 'midshot')) and (gearEngine ~= nil) and (gearEngine.GunKey ~= nil) then
+                local item = nil
+                local ws = (w ~= nil) and document.model.byLower['weapon_' .. string.lower(w)] or nil
+                local v = (ws ~= nil) and current(ws, 'Range') or nil
+                if (v ~= nil) and (v.kind == 'item') then item = v.name end
+                if item == nil then
+                    local ok, e = false, nil
+                    if (gData ~= nil) then ok, e = pcall(gData.GetEquipment) end
+                    local r = (ok and (type(e) == 'table')) and e.Range or nil
+                    item = (type(r) == 'table') and r.Name or nil
+                end
+                local gun = gearEngine.GunKey(item)
+                if (gun ~= nil) and look(name .. '_' .. gun .. suffix, gun .. ' in Range (no ' .. name .. '_'
+                    .. tostring(w or '<mode>') .. ' of its own)' .. also, true) then
+                    return
+                end
             end
             local h = hands()
             if h ~= nil then

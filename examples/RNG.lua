@@ -397,7 +397,8 @@ profile.HandlePreshot = function()
 end
 
 profile.HandleMidshot = function()
-    -- Midshot, then the ones made of: Midshot_<wm> (the /wm mode's own), Midshot_Acc on /mset acc,
+    -- Midshot, then the ones made of: Midshot_<wm> (the /wm mode's own; with none, Midshot_<gun> by the Range
+    -- item: Anarchy +2 -> Midshot_Anarchy), Midshot_Acc on /mset acc,
     -- Midshot_<wm>_Acc
     ByName('Midshot');
 
