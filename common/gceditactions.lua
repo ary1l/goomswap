@@ -910,7 +910,20 @@ function actionModel.New(context)
         local st = {}
         local a = action_for({ name = 'Dt_' .. rest, lname = string.lower('Dt_' .. rest) }, st)
         if (a == nil) or ((st.mset == nil) and (st.wmode == nil) and (st.hands == nil)) then return nil end
-        return (string.gsub(tostring(a.as or ''), '^as if ', ''))
+        return (string.gsub(tostring(a.as or ''), '^as if ', '')), st
+    end
+    -- A weapon mode version (Midshot_Armageddon) goes by the /wm mode's name, never by the weapon held: on another
+    -- mode with the same gun (DualArmageddon) the job file looks for base_<that mode> and, with none, wears base
+    -- alone. Names those modes, so the line can't be read as 'whenever Armageddon is in Range' (aryl 12-17).
+    local function wmode_note(base, w)
+        local miss = {}
+        for _, m in ipairs(weapon_modes()) do
+            if (string.lower(m) ~= string.lower(w)) and not has_set(base .. '_' .. m) then miss[#miss + 1] = m end
+        end
+        local note = 'only while /wm is ' .. w .. ' (the mode\'s name, not the weapon you hold)'
+        if #miss == 0 then return note end
+        local list = (#miss <= 4) and table.concat(miss, ', ') or 'your other modes'
+        return note .. '; on /wm ' .. list .. ' ' .. base .. ' alone is worn (make ' .. base .. '_<mode> for one)'
     end
     -- Where the job file wears this set as another's version: ByName(base) also wears base_<wm>, base_<mset> and
     -- base_<wm>_<mset> when made (Midshot_Acc for ByName('Midshot')). The base's ByName uses, each with the modes.
@@ -920,7 +933,8 @@ function actionModel.New(context)
             i = string.find(set.name, '_', i + 1, true)
             if i == nil then return {} end
             local base, rest = string.sub(set.name, 1, i - 1), string.sub(set.name, i + 1)
-            local modes = has_set(base) and version_modes(rest) or nil
+            local modes, vst = nil, nil
+            if has_set(base) then modes, vst = version_modes(rest) end
             if modes ~= nil then
                 local out = {}
                 for _, u in ipairs(job_uses({ name = base, lname = string.lower(base) })) do
@@ -929,6 +943,7 @@ function actionModel.New(context)
                         for _, c in ipairs(u.conds) do conds[#conds + 1] = c end
                         if #conds == 0 then conds[1] = EVENT_ALL[u.event] or u.event end
                         conds[#conds + 1] = 'with ' .. modes
+                        if vst.wmode ~= nil then conds[#conds + 1] = wmode_note(base, vst.wmode) end
                         out[#out + 1] = { event = u.event, line = u.line, conds = conds, nots = u.nots }
                     end
                 end
