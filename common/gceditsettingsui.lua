@@ -1195,6 +1195,13 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         imgui.SameLine(LABEL_W)
         if W.Button('Reset spot, scale, opacity##gcgrid_reset', 'ghost') then g.HandleCommand({ '/meeb grid', 'reset' }) end
         if imgui.IsItemHovered() then set_tip('Back to its first spot (the right side), scale 1x and 100% opacity.') end
+        imgui.SameLine()
+        if W.Button('Copy to all characters##gcgrid_copy', 'ghost') then g.HandleCommand({ '/meeb grid', 'copy' }) end
+        if imgui.IsItemHovered() then
+            set_tip('This character\'s spot, scale, opacity, background and lock on every other character and any new '
+                .. 'one (/meeb grid copy). Ones logged in take it in a few seconds. Attached in MeebUI\'s Move windows: '
+                .. 'that link is MeebUI\'s (Home > Share settings, Bar).')
+        end
         imgui.TextColored(palette.dim, 'On the grid: right-click a slot to open its set; right-click around the icons '
             .. 'for these same options.')
     end

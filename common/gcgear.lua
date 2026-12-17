@@ -602,7 +602,9 @@ function gl.rect(x, y, w, h)
     gl.line, gl.next, gl.beat = line, now + 0.1, now + 1
 end
 
--- Per-character file.
+-- Per-character file. fileLine: its text as this character last wrote or read it (a copy from another character
+-- changes the file: watch_cfg takes it while the grid is up, no reload needed).
+local fileLine, watchAt = nil, 0
 local function path()
     local p = gData.GetPlayer()
     if (p == nil) or (p.Name == nil) or (p.Name == '') then return nil, nil end
@@ -615,9 +617,11 @@ local function save_cfg()
     local f = io.open(dir .. file, 'w')
     if (f == nil) then return end
     local function n(v) return (tonumber(v) ~= nil) and string.format('%d', v) or 'auto' end
-    f:write(string.format('%s,%s,%s,%s,%s,%s,%s', n(cfg.x), n(cfg.y), cfg.on and 'on' or 'off', tostring(cfg.scale or 'auto'),
-        tostring(cfg.alpha), cfg.bg and 'on' or 'off', cfg.locked and 'lock' or 'move'))
+    local line = string.format('%s,%s,%s,%s,%s,%s,%s', n(cfg.x), n(cfg.y), cfg.on and 'on' or 'off',
+        tostring(cfg.scale or 'auto'), tostring(cfg.alpha), cfg.bg and 'on' or 'off', cfg.locked and 'lock' or 'move')
+    f:write(line)
     f:close()
+    fileLine = line
 end
 -- /meeb grid copy: this character's line written over every other character's <Name>_gear.txt in bar\, and to
 -- _every_gear.txt, which a character with no file of its own starts from. How many other characters' files.
@@ -649,6 +653,7 @@ local function load_cfg()
     if (f == nil) then return end
     local text = f:read('*a') or ''
     f:close()
+    fileLine = text
     local v = {}
     for part in string.gmatch(text, '[^,\r\n]+') do v[#v + 1] = part end
     if (#v < 4) then return end
@@ -1038,7 +1043,26 @@ function gl.take()
     cfg.x, cfg.y, placed = x, y, false
     save_cfg()
 end
+-- every 2 s: this character's file changed by another character's /meeb grid copy (Copy to all characters): taken
+-- as at load (a tester 12-17: the grid had to be set up again on each character)
+local function watch_cfg()
+    local now = os.clock()
+    if (now < watchAt) then return end
+    watchAt = now + 2
+    local dir, file = path()
+    if (dir == nil) or (fileLine == nil) then return end
+    local f = io.open(dir .. file, 'r')
+    if (f == nil) then return end
+    local text = f:read('*a') or ''
+    f:close()
+    if (text == fileLine) or (text == '') then return end
+    local wasOn = cfg.on
+    pcall(load_cfg)
+    cfg.on = wasOn or cfg.on
+    placed = false
+end
 local function render()
+    pcall(watch_cfg)
     if (disp ~= nil) and (disp.UiHidden ~= nil) and disp.UiHidden() then return end
     local cell, gap = sizes(scale_now())
     gl.take()
@@ -1127,7 +1151,7 @@ function gcgear.HandleCommand(args)
         local n = copy_cfg()
         if (n == nil) then inc.Err('Gear grid: no character loaded yet'); return end
         inc.Say('Gear grid: spot, scale, opacity, background and lock copied to ' .. n .. ' other character'
-            .. ((n == 1) and '' or 's') .. ' and any new one. One already logged in takes it when MeebSwap loads again.')
+            .. ((n == 1) and '' or 's') .. ' and any new one. Ones logged in with the grid up take it in a few seconds.')
         return
     elseif (arg == 'reset') then -- back to the first spot and size
         cfg.x, cfg.y, cfg.scale, cfg.alpha, cfg.on, placed = nil, nil, nil, 1, true, false
