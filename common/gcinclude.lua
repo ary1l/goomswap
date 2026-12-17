@@ -2865,8 +2865,10 @@ function gcinclude.NoteAmmoSent(item, rangeItem)
     end
     local now = os.clock()
     local t = gcinclude.AmmoTries[key]
-    if (t == nil) or (t.range ~= range) or (now - t.first > 30) then
-        gcinclude.AmmoTries[key] = { first = now, n = 1, range = range }
+    local wornId = wornItemId(4)
+    -- the worn Ammo changed between sends (another set's item went on): not refused, so counting starts again
+    if (t == nil) or (t.range ~= range) or (t.worn ~= wornId) or (now - t.first > 30) then
+        gcinclude.AmmoTries[key] = { first = now, n = 1, range = range, worn = wornId }
         return
     end
     t.n = t.n + 1
