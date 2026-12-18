@@ -537,10 +537,14 @@ function M.New(g, orders)
             end
             if best == nil then return next_step() end
             if g.free(0) == 0 then -- full: this job's gear into the Wardrobes, then on with the slips
-                run.refills = (run.refills or 0) + 1
-                if run.refills > M.TRIES then
-                    return stop('Inventory is full: no room to take pieces off your slips.', true)
+                -- stop only when the last fill made no room (nothing came off a slip since it). Before, 3 fills at
+                -- most: with a few slots free each round takes a few pieces, so a run with many stopped half done
+                -- (dev 12-18: "Inventory is full" after the Wardrobes took 2 pieces)
+                if (run.refillTook ~= nil) and (run.refillTook == (run.took or 0)) then
+                    return stop('Inventory is full: no room to take pieces off your slips (this job\'s gear in it '
+                        .. 'could not go to a Wardrobe: your gear bags are full, or the rest isn\'t this job\'s gear).', true)
                 end
+                run.refillTook = run.took or 0
                 table.insert(run.steps, 1, 'unpack')
                 table.insert(run.steps, 1, 'fill')
                 return next_step()

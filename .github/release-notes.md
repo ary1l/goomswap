@@ -3,6 +3,9 @@
 **New**
 - Gear grid: Copy to every character (its right-click menu, its settings page, or `/meeb grid copy`) sends its spot, scale, opacity, background and lock to your other characters, so you set it up once. Characters already logged in with the grid shown take it within a few seconds, with no reload.
 
+**Fixed**
+- Get gear by a Porter Moogle: with Inventory nearly full it kept moving this job's gear into the Wardrobes and taking more off your slips only three times, then stopped with "Inventory is full". Now it goes on as long as each round makes room, and stops only when nothing more fits.
+
 ## MeebSwap 0.99.11
 
 **Fixed**
