@@ -70,21 +70,29 @@ function M.Tick(dir, name)
         local r = it and res:GetItemById(it.Id) or nil
         if (r ~= nil) and (r.Name ~= nil) and (type(r.Name[1]) == 'string') then
             local text = (r.Description ~= nil) and (type(r.Description[1]) == 'string') and r.Description[1] or ''
-            local augs = {}
+            local augs, head = {}, {}
             if mods.aug ~= nil then
                 local ok, a = pcall(mods.aug.Read, it, gData.GetAugment)
-                if ok and (type(a) == 'table') and (type(a.augs) == 'table') then augs = a.augs end
+                if ok and (type(a) == 'table') and (type(a.augs) == 'table') then
+                    augs = a.augs
+                    -- Path / Rank first (Odyssey, Unity, Sortie...): shown even when the stats can't be read (tester 12-18)
+                    if a.path ~= nil and tostring(a.path) ~= '' then head[#head + 1] = 'Path: ' .. tostring(a.path) end
+                    if a.rank ~= nil then head[#head + 1] = 'Rank: ' .. tostring(a.rank) end
+                end
             end
             items[#items + 1] = { name = r.Name[1], slot = SLOT[slot], id = it.Id, description = clean(text),
-                augments = augs }
+                augments = augs, head = head }
         end
     end
     local ok, model = pcall(mods.stats.Build, items)
     local lines = { '#items\t' .. #items } -- '#' lines: for MeebUI's note (how many pieces read, or the error)
     if not ok then lines[#lines + 1] = '#err\t' .. string.gsub(tostring(model), '[\t\n]', ' ') end
     for _, item in ipairs(items) do -- each worn piece's augments, for MeebUI's item info: '#aug', id, then '|'-joined
-        if #item.augments > 0 then
-            lines[#lines + 1] = '#aug\t' .. item.id .. '\t' .. string.gsub(table.concat(item.augments, '|'), '[\t\n]', ' ')
+        local all = {}
+        for _, t in ipairs(item.head) do all[#all + 1] = t end
+        for _, t in ipairs(item.augments) do all[#all + 1] = t end
+        if #all > 0 then
+            lines[#lines + 1] = '#aug\t' .. item.id .. '\t' .. string.gsub(table.concat(all, '|'), '[\t\n]', ' ')
         end
     end
     if ok and (type(model) == 'table') then
